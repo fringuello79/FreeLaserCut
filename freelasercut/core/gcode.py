@@ -1347,7 +1347,21 @@ def _generate(doc: Document, profile, opts: JobOptions = None) -> GcodeJob:
                     job.warnings.append(tr("{0}: lo Z si abbassa a ogni passata solo sui laser con l'asse Z motorizzato "
                                            "(Laser → profilo): qui resta fermo", cs.label()))
                 z_down = 0.0
-                for k_pass in range(max(1, cs.passes)):
+                # 0.23.6 (Costanzo): «Tutte le passate su una forma, poi la successiva». Ogni forma si finisce prima
+                # di andare alla prossima (fori compresi, sempre prima del loro contorno): niente giri a vuoto fra una
+                # passata e l'altra. Le linee aperte si rifanno avanti e indietro. Con lo Z che scende a ogni passata
+                # non vale: lì serve un giro intero per quota.
+                each = getattr(cs, "passes_each", False) and cs.passes > 1 and not z_on
+                if each:
+                    ordered = order_polys(polys, cur, opts.inner_first, opts.optimize)
+                    for p in ordered:
+                        for k_pass in range(cs.passes):
+                            back = not p.closed and k_pass % 2 == 1
+                            _emit_polys(w, [geom.Poly(p.pts[::-1], False) if back else p], cs)
+                    if ordered:
+                        last = ordered[-1]
+                        cur = last.pts[0] if last.closed or cs.passes % 2 == 0 else last.pts[-1]
+                for k_pass in range(0 if each else max(1, cs.passes)):
                     if z_on and k_pass:
                         # 0.21.0 (rapporto H): fra una passata e l'altra lo Z scende del passo scelto, laser spento
                         w.raw("M5 S0")

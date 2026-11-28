@@ -113,7 +113,8 @@ class MaterialLibraryDialog(QDialog):
         f = QFormLayout()
         self.e_name = QLineEdit()
         self.e_op = QComboBox()
-        self.e_op.addItems(["incisione", "taglio"])
+        for k, lab in (("incisione", tr("Incisione")), ("taglio", tr("Taglio"))):
+            self.e_op.addItem(lab, k)  # 0.23.5: si vede tradotta, il dato resta «incisione»/«taglio»
         self.e_th = _dspin(0, 100, 0, 2, 0.5, " mm")
         self.e_th.setSpecialValueText("superficie")
         self.e_mode = QComboBox()
@@ -227,12 +228,13 @@ class MaterialLibraryDialog(QDialog):
         groups = {}
         mono = style.mono_font(9)
         for m in mats.library(self.ratio(), self.model()):
-            hay = f"{m.name} {m.operation} {m.thickness:g} {m.note}".lower()
+            hay = f"{m.name} {m.shown_name()} {m.operation} {m.label()} {m.thickness:g} {m.note} {m.shown_note()}"
+            hay = hay.lower()
             if op and m.operation != op or any(t not in hay for t in q):
                 continue
             g = groups.get(m.name)
             if g is None:
-                g = groups[m.name] = QTreeWidgetItem([m.name])
+                g = groups[m.name] = QTreeWidgetItem([m.shown_name()])
                 g.setFlags(g.flags() & ~Qt.ItemIsSelectable)
                 f = g.font(0)
                 f.setWeight(f.Weight.DemiBold)
@@ -243,7 +245,7 @@ class MaterialLibraryDialog(QDialog):
             for c in (1, 2, 3):
                 it.setFont(c, mono)
             it.setData(0, Qt.UserRole, m)
-            it.setToolTip(0, m.note or m.summary())
+            it.setToolTip(0, m.shown_note() or m.summary())
             g.addChild(it)
             if cur is not None and m.key() == cur.key():
                 self.tree.setCurrentItem(it)
@@ -269,13 +271,13 @@ class MaterialLibraryDialog(QDialog):
             return
         user = m.key() in {u.key() for u in mats.load_user()}
         self.b_del.setEnabled(user)
-        self.title.setText(f"{m.name} — {m.label()}")
+        self.title.setText(f"{m.shown_name()} — {m.label()}")
         self.src.setText(tr("Voce tua") if user else
                          tr("Stima per {0:g} W dalla tabella {1}", self.e_watts.value(), m.source)
                          if self.ratio() and not self.official() else
-                         tr("Tabella {0}", m.source))
-        self.e_name.setText(m.name)
-        self.e_op.setCurrentText(m.operation)
+                         mats.shown(m.source) if m.source.startswith("Tabella ") else tr("Tabella {0}", m.source))
+        self.e_name.setText(m.shown_name())
+        self.e_op.setCurrentIndex(max(0, self.e_op.findData(m.operation)))
         self.e_th.setValue(m.thickness)
         self.e_mode.setCurrentIndex(max(0, self.e_mode.findData(m.mode)))
         self.e_power.setValue(m.power)
@@ -283,7 +285,7 @@ class MaterialLibraryDialog(QDialog):
         self.e_passes.setValue(m.passes)
         self.e_interval.setValue(m.interval)
         self.e_defocus.setValue(m.defocus)
-        self.e_note.setText(m.note)
+        self.e_note.setText(m.shown_note())
         hints = []
         if m.defocus:
             hints.append(tr("Sfocatura {0:g} mm: abbassa il fuoco di {1:g} mm sotto la superficie (il raggio resta stretto anche a metà spessore).", m.defocus, m.defocus))
@@ -295,10 +297,14 @@ class MaterialLibraryDialog(QDialog):
 
     def edited(self):
         m = self._current() or mats.Material(tr("Nuovo materiale"), "incisione")
-        return replace(m, name=self.e_name.text().strip() or m.name, operation=self.e_op.currentText(),
+        name, note = self.e_name.text().strip(), self.e_note.text().strip()
+        # 0.23.5: il nome e la nota si vedono tradotti; se non li hai cambiati resta il dato originale (stessa chiave)
+        name = m.name if name == m.shown_name() else name
+        note = m.note if note == (m.shown_note() or "") else note
+        return replace(m, name=name or m.name, operation=self.e_op.currentData(),
                        thickness=self.e_th.value(), mode=self.e_mode.currentData(), power=self.e_power.value(),
                        speed=self.e_speed.value(), passes=self.e_passes.value(), interval=self.e_interval.value(),
-                       defocus=self.e_defocus.value(), note=self.e_note.text().strip(), source="Personale")
+                       defocus=self.e_defocus.value(), note=note, source="Personale")
 
     # ---------------------------------------------------------------- azioni
     def _apply(self):
@@ -335,7 +341,8 @@ class MaterialLibraryDialog(QDialog):
         if cs is None:
             return
         self.e_mode.setCurrentIndex(max(0, self.e_mode.findData(cs.mode if cs.mode != "offset_fill" else "fill")))
-        self.e_op.setCurrentText("taglio" if cs.mode == "line" and cs.power_max >= 80 else "incisione")
+        op = "taglio" if cs.mode == "line" and cs.power_max >= 80 else "incisione"
+        self.e_op.setCurrentIndex(self.e_op.findData(op))
         self.e_power.setValue(cs.power_max)
         self.e_speed.setValue(cs.speed)
         self.e_passes.setValue(cs.passes)
@@ -728,7 +735,8 @@ class MaterialTestDialog(QDialog):
 
     def seed(self, m):
         """Griglia intorno ai valori di un materiale: potenza ±40%, velocità ±50%."""
-        self.title.setText(tr("{0} {1:g} mm", m.name, m.thickness) if m.thickness else m.name)
+        name = m.shown_name()
+        self.title.setText(tr("{0} {1:g} mm", name, m.thickness) if m.thickness else name)
         self.mode.setCurrentIndex(1 if m.mode == "line" else 0)
         self.p_min.setValue(max(1.0, round(m.power * 0.6)))
         self.p_max.setValue(min(100.0, round(m.power * 1.4)) if m.power < 100 else 100.0)

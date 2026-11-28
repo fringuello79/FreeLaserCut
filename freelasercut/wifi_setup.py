@@ -31,7 +31,7 @@ OWN_NET_IP = "192.168.4.1"  # l'indirizzo della scheda quando fa da sé la rete 
 # indirizzo 192.168.4.1, gli stessi delle schede MKS)
 OWN_NET_NAMES = ("MKS_DLC", "FluidNC", "GRBL_ESP", "ESP32", "LONGER", "LASER", "SCULPFUN")
 OWN_NET_PASSWORD = "12345678"  # quella predefinita delle schede MKS (pubblica, stampata nelle guide)
-PORTS = (8080, 23)  # telnet: MKS / Longer 8080, Grbl_ESP32 / FluidNC 23
+PORTS = (8080, 23, 8847)  # telnet: MKS / Longer 8080, Grbl_ESP32 / FluidNC 23, Longer Ray5 Mini 8847 (0.23.6)
 GUEST_WORDS = ("guest", "ospiti", "ospite", "gast", "gäste", "invitados", "invités", "invites", "convidados")
 SPECIAL = set("$;()[]")
 
@@ -239,17 +239,45 @@ def parse_mode(lines):
     return None
 
 
-def board_state(mode, ip):
-    """"off" spenta · "own" fa la sua rete (192.168.4.x) · "net" è in una rete · "idle" accesa ma non collegata."""
+def board_state(mode, ip, own_ip=None):
+    """"off" spenta · "own" fa la sua rete (192.168.4.x, o own_ip se la scheda l'ha detto) · "net" è in una rete ·
+    "idle" accesa ma non collegata."""
     if mode in ("OFF", "BT"):
         return "off"
-    if ip and ip.startswith("192.168.4."):
+    if ip and (ip.startswith("192.168.4.") or ip == own_ip):
         return "own"
     if mode == "AP":
         return "own"
     if ip and ip != "0.0.0.0":
         return "net"
     return "idle"
+
+
+# 0.23.6 (rapporto FLC-20261128-1845-0A95, Longer Ray5 Mini, «[Board:LGT Laser RAY5 MINI V1.1]», Grbl_ESP32 1.3a del
+# 03/11/2021; fonte: solo i registri di quella scheda): la scheda tiene accese INSIEME la sua rete (192.168.0.1, non
+# 192.168.4.1) e la rete di casa. In $I scrive due righe: «[MSG:Mode=STA:SSID=…:Status=Connected:IP=192.168.1.139:…]»
+# e «[MSG:Mode=AP:SSDI=LongerLaser_4F08:IP=192.168.0.1:…]». «[ESP111]» risponde SEMPRE 192.168.0.1, anche quando è nella
+# rete di casa. All'avvio: «Local access point … started, 192.168.0.1», «HTTP Started», «TELNET Started 8847»,
+# «Client Started», «Connecting <rete>», e circa 1,5 s dopo «Connected with <indirizzo>». Non ha $50…$54.
+def sta_ip(info_lines):
+    """L'indirizzo nella rete di casa scritto dalla scheda in $I («Mode=STA:…:Status=Connected:IP=…»), o None."""
+    for l in info_lines or ():
+        up = str(l).upper().replace(" ", "")
+        if "MODE=STA" in up and "STATUS=CONNECTED" in up:
+            ip = find_ip(l)
+            if ip and ip != "0.0.0.0":
+                return ip
+    return None
+
+
+def ap_ip(info_lines):
+    """L'indirizzo della rete propria scritto dalla scheda in $I («Mode=AP:…:IP=…»), o None."""
+    for l in info_lines or ():
+        if "MODE=AP" in str(l).upper().replace(" ", ""):
+            ip = find_ip(l)
+            if ip and ip != "0.0.0.0":
+                return ip
+    return None
 
 
 def parse_message(line):

@@ -145,6 +145,9 @@ class CutSettings:
     tabs: bool = False
     tab_size: float = 0.5  # mm di ponticello
     tab_count: int = 4
+    # 0.23.6 (Costanzo): con più passate in Linea, tutte le passate su una forma e poi la successiva (di partenza no:
+    # un giro intero per passata, come sempre)
+    passes_each: bool = False
     # 0.21.0: linea tratteggiata (perforazione, linee da piegare o da staccare a mano): tratti accesi e spenti
     perforate: bool = False
     perf_cut: float = 2.0  # mm di tratto acceso
@@ -204,6 +207,7 @@ class CutSettings:
         cs.pause_park = cs.pause_park is True
         cs.gray_power = cs.gray_power is True
         cs.perforate = cs.perforate is True
+        cs.passes_each = cs.passes_each is True
         cs.ramp = cs.ramp is True
         cs.steady_travel = cs.steady_travel is True
         cs.z_step = 0.0 if not isinstance(cs.z_step, (int, float)) or isinstance(cs.z_step, bool) \

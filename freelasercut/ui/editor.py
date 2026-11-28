@@ -52,6 +52,7 @@ class Editor(QObject):
         super().__init__()
         self.doc = doc or Document()
         self.selection = []  # forme di primo livello, ultima = più recente
+        self._first_id = None  # 0.23.6: id della prima forma scelta con un clic (vedi first_selected)
         self.current_layer = 1
         self._hist = {}  # piano (uid) -> (annulla, ripeti): ogni piano ha la sua cronologia
         self._pending = None
@@ -375,6 +376,23 @@ class Editor(QObject):
     # ================================================================ selezione
     def select(self, shapes, mode="replace"):
         shapes = [s for s in shapes if s is not None]
+        was_first, was_empty = self.first_selected() is not None, not self.selection
+        self._select(shapes, mode)
+        # 0.23.6 (Schivo): la prima forma scelta dalla persona, quella che in Allinea resta ferma. Vale quando la
+        # selezione parte da una forma sola (un clic) e poi cresce; un riquadro o «Seleziona tutto» non hanno un ordine
+        if mode == "replace" or was_empty:
+            self._first_id = self.selection[0].id if len(self.selection) == 1 else None
+        else:
+            self._first_id = self.selection[0].id if was_first and self.selection else None
+        self.selection_changed.emit()
+
+    def first_selected(self):
+        """La forma scelta per prima, se la selezione è nata da un clic (0.23.6); altrimenti None. Si controlla sulla
+        selezione di adesso: i comandi che la cambiano per conto loro (Incolla, Separa…) la fanno decadere."""
+        sel = self.selection
+        return sel[0] if sel and self._first_id is not None and sel[0].id == self._first_id else None
+
+    def _select(self, shapes, mode):
         if mode == "replace":
             self.selection = list(shapes)
         elif mode == "add":
@@ -389,7 +407,6 @@ class Editor(QObject):
                     self.selection.append(s)
         elif mode == "remove":
             self.selection = [s for s in self.selection if s not in shapes]
-        self.selection_changed.emit()
 
     def clear_selection(self):
         if self.selection:
@@ -1054,13 +1071,21 @@ class Editor(QObject):
         self.selection_changed.emit()
 
     def align(self, kind):
+        """0.23.6 (Schivo): la forma scelta per prima resta ferma e le altre si allineano a lei. Una forma bloccata
+        fa da riferimento comunque (non si può spostare): prima, con una bloccata e una libera, non succedeva niente.
+        Selezione senza un ordine (riquadro, Seleziona tutto): come sempre, tutte sull'ingombro della selezione."""
         sel = self.editable()
-        if len(sel) < 2:
+        locked = [s for s in self.selection if s.locked]
+        first = self.first_selected()
+        ref = (first if first in locked else locked[0]) if locked else first
+        movers = [s for s in sel if s is not ref]
+        if not movers or (ref is None and len(sel) < 2):
             self.message.emit(tr("Seleziona almeno due forme da allineare"))
             return
-        locked = [s for s in self.selection if s.locked]
-        ref = locked[0].bounds() if locked else None
-        self.run(tr("Allinea"), ops.align, sel, kind, ref)
+        self.run(tr("Allinea"), ops.align, movers, kind, ref.bounds() if ref is not None else None)
+        if ref is not None:
+            self.message.emit(tr("Allineate alla forma bloccata, che resta ferma") if ref.locked else
+                              tr("Allineate alla prima forma selezionata, che resta ferma"))
 
     def distribute(self, axis, mode):
         if not self._need(3, tr("Seleziona almeno tre forme da distribuire")):
@@ -1068,10 +1093,17 @@ class Editor(QObject):
         self.run(tr("Distribuisci"), ops.distribute, self.editable(), axis, mode)
 
     def same_size(self, which):
-        if not self._need(2, tr("Seleziona almeno due forme: l'ultima dà la misura")):
-            return
+        """0.23.6 (Ale): la misura la dà la prima forma selezionata, come in Allinea (prima era l'ultima). Una forma
+        bloccata dà la misura comunque. Selezione senza un ordine (riquadro, Seleziona tutto): l'ultima, come prima."""
         sel = self.editable()
-        self.run(tr("Stessa misura"), ops.same_size, sel, sel[-1], which)
+        locked = [s for s in self.selection if s.locked]
+        first = self.first_selected()
+        ref = (first if first in locked else locked[0]) if locked else (first or (sel[-1] if sel else None))
+        targets = [s for s in sel if s is not ref]
+        if ref is None or not targets:
+            self.message.emit(tr("Seleziona almeno due forme: la prima dà la misura"))
+            return
+        self.run(tr("Stessa misura"), ops.same_size, targets, ref, which)
 
     def flip(self, horizontal):
         if self.editable():

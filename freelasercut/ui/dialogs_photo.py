@@ -602,6 +602,11 @@ class PhotoDialog(QDialog):
         prev.thumbnail((PREVIEW_SIDE, PREVIEW_SIDE), Image.LANCZOS)
         self.prev_src = prev
         self.size_mm = size_mm  # (larghezza, altezza) attuali sul piano
+        # 0.23.6 (Evoluzione2, 28/11): la foto resta grande com'è. Prima «Applica» rifaceva l'altezza dai pixel e la
+        # larghezza dal numero arrotondato al decimo: una foto stirata a mano (o arrivata stirata da un SVG) cambiava
+        # misure solo per aver toccato il contrasto, e usciva dal suo contorno di taglio.
+        self._geom0 = (tuple(float(v) for v in st.crop), int(st.rotate) % 360)  # ritaglio e rotazione di partenza
+        self._stretch = self._stretch_now(original, st, size_mm)  # (altezza/larghezza sul piano) : (nei pixel)
 
         from PySide6.QtGui import QGuiApplication
 
@@ -1367,10 +1372,33 @@ class PhotoDialog(QDialog):
                     outlines=self.v_outline.isChecked(), edges=self.v_edges.isChecked(),
                     min_size_mm=self.v_speck.value() / 100.0, keep=self.v_keep.isChecked())
 
+    @staticmethod
+    def _stretch_now(original, st, size_mm):
+        """Di quanto la foto sul piano è più alta (o più bassa) di come la vorrebbero i suoi pixel: 1 = proporzionata."""
+        w_px, h_px = original.size
+        if int(st.rotate) % 180 == 90:
+            w_px, h_px = h_px, w_px
+        a, c, b, d = photo.crop_px((h_px, w_px), st.crop)
+        if min(b - a, d - c, size_mm[0], size_mm[1]) <= 0:
+            return 1.0
+        k = (size_mm[1] / size_mm[0]) / ((d - c) / (b - a))
+        return k if 0.02 < k < 50 else 1.0
+
     def target_size(self, processed):
-        """(larghezza, altezza) in mm della foto preparata (la larghezza scelta, l'altezza segue le proporzioni)."""
+        """(larghezza, altezza) in mm della foto preparata.
+        0.23.6: se ritaglio, rotazione e larghezza sono quelli di partenza, le misure restano esattamente quelle che la
+        foto ha sul piano. Se cambia la larghezza, il ritaglio o la rotazione, l'altezza segue le proporzioni dei pixel
+        (come prima) tenendo lo stesso stiramento che la foto aveva; girata di 90°, lo stiramento gira con lei."""
         w = self.width_mm.value()
-        return w, w * processed.height / max(processed.width, 1)
+        typed = abs(w - round(self.size_mm[0], 1)) > 1e-6  # la persona ha scritto un'altra larghezza
+        if not typed:
+            w = self.size_mm[0]
+        geom = (tuple(float(v) for v in self.crop), int(self.rotate) % 360)
+        if not typed and geom == self._geom0:
+            return self.size_mm[0], self.size_mm[1]
+        turned = (geom[1] - self._geom0[1]) % 180 == 90
+        k = 1.0 / self._stretch if turned else self._stretch
+        return w, w * processed.height / max(processed.width, 1) * k
 
     def mode(self):
         return self._mode

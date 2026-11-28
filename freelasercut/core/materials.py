@@ -33,8 +33,17 @@ class Material:
         return (self.name.lower(), self.operation, round(self.thickness, 2))
 
     def label(self):
+        from ..i18n import tr
+
         t = f" {self.thickness:g} mm" if self.thickness else ""
-        return f"{self.operation.capitalize()}{t}"
+        op = {_E: tr("Incisione"), _C: tr("Taglio")}.get(self.operation, self.operation.capitalize())
+        return f"{op}{t}"
+
+    def shown_name(self):
+        return shown(self.name)
+
+    def shown_note(self):
+        return shown(self.note)
 
     def summary(self):
         from .. import units
@@ -46,6 +55,27 @@ class Material:
 
 
 _E, _C = "incisione", "taglio"
+
+
+def shown(text):
+    """0.23.5 (PeterZ): nome, nota o fonte di una voce delle tabelle nella lingua dell'interfaccia. I dati restano in
+    italiano, come le chiavi: le voci salvate dall'utente, i progetti e i comandi da Claude non cambiano. Un testo che
+    non è nei cataloghi (le voci scritte dall'utente) si mostra com'è."""
+    if not text:
+        return text
+    from ..i18n import tr
+
+    return tr(text)
+
+
+def table_texts():
+    """Tutti i testi delle tabelle che si mostrano tradotti (per le prove delle traduzioni)."""
+    out = set()
+    for m in builtin() + [x for model in _E1_TABLES for x in official(model)]:
+        out.update(t for t in (m.name, m.note, m.source) if t)
+    return out
+
+
 # nome, operazione, spessore, potenza, velocità, passate, sfocatura, nota
 _LONGER_B1_40W = [
     ("Bambù", _E, 0, 50, 10000, 1, 0, ""),
@@ -253,4 +283,4 @@ def apply_to_layer(m: Material, cs):
         cs.interval = m.interval
     cs.burn_curve = ""  # un altro materiale: la curva imparata del precedente non vale più
     if not cs.name:
-        cs.name = f"{m.name} · {m.label()}"
+        cs.name = f"{shown(m.name)} · {m.label()}"

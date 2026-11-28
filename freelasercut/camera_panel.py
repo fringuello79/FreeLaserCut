@@ -237,6 +237,7 @@ class CameraPanel(QWidget):
         if idx in (SIM_CAMERA, PHONE_CAMERA):
             return  # la camera simulata e la foto dal telefono non sono scelte da ricordare
         qs.setValue("camera_choice", "none" if idx is None else idx if is_net(idx) else int(idx))
+        qs.remove("camera_none_default")  # 0.23.6: da qui la scelta è della persona
         if isinstance(idx, int) and self.head.index() is None and self.head.choice() == idx:
             # 0.20.3: era la scelta salvata per la testa (non aperta): ora è del piano, la testa non se la riprende
             qs.setValue("head_camera_choice", "none")
@@ -264,7 +265,13 @@ class CameraPanel(QWidget):
                 return
             self._close_src()
             self.update_state()
-            self.state.setText(tr("Telecamera spenta (scelta tua). Per usarne una premi ⟳ e sceglila."))
+            qs = getattr(self.win, "qs", None)
+            if qs is not None and qs.value("camera_none_default") in (True, "true", "1", 1):
+                # 0.23.6: installazione nuova, nessuno ha ancora scelto
+                self.state.setText(tr("Nessuna telecamera in uso. Se ne hai una sul piano o sulla testa del laser, premi "
+                                      "⟳ e sceglila."))
+            else:
+                self.state.setText(tr("Telecamera spenta (scelta tua). Per usarne una premi ⟳ e sceglila."))
             return
         perm = camera_mod.mac_camera_permission(lambda ok: self.search(manual=True))  # 0.20.8: solo macOS
         if perm == "asked":

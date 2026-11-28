@@ -1,9 +1,9 @@
 # Prove automatiche di FreeLaserCut, per area
 
 Generato da `tests/run_tests.py` (non modificare a mano): ogni suite sta nell'area della sua descrizione.
-Suite: 328. Lancio completo: `python tests/run_tests.py`; una sola: `python tests/<file> [banco]`.
+Suite: 348. Lancio completo: `python tests/run_tests.py`; una sola: `python tests/<file> [banco]`.
 
-## Wi-Fi, rete e telefono (24)
+## Wi-Fi, rete e telefono (26)
 
 - `test_v110.py`: Guardia fiamme, taratura da foto del test, controllo dal telefono
 - `test_v120.py`: Laser in Wi-Fi, copie delle impostazioni della scheda, 39 modelli pronti
@@ -29,8 +29,10 @@ Suite: 328. Lancio completo: `python tests/run_tests.py`; una sola: `python test
 - `test_v235_falcon.py`: Creality Falcon (rapporti 4A62 e 9917): homing ricordato dopo i riavvii della scheda, freccia verso il finecorsa bloccata anche dopo un riavvio, allarme al bordo spiegato; Falcon A1 Pro riconosciuto dalla scheda e Wi-Fi guidato che dice di usare il cavo
 - `test_v234_telefono_lucciola.py`: Controllo dal telefono, Lucciola: permesso solo per la sessione e con i movimenti, prima accensione dal PC, potenza sotto il tetto, spenta se il telefono tace, con «■», togliendo i permessi, con lavoro, allarme, Puntino, K40 e cavo staccato; frecce con la Lucciola del telefono
 - `test_v234_telefono_lucciola.py` (Banco): Controllo dal telefono, Lucciola, nell'interfaccia Banco
+- `test_v236_wifi_ray5.py`: Wi-Fi guidato con la Longer Ray5 Mini (rapporto 0A95, dBM): scheda con la sua rete e quella di casa insieme, indirizzo letto da $I, porta 8847, password sbagliata, le schede di prima non cambiano
+- `test_v236_wifi_ray5.py` (Banco): Wi-Fi guidato con la Longer Ray5 Mini, nell'interfaccia Banco
 
-## Telecamera e guardia fiamme (15)
+## Telecamera e guardia fiamme (17)
 
 - `test_v107.py`: Telecamera: la scelta si ricorda, «Nessuna» non accende la webcam
 - `test_v111.py`: Fiamma con il cuore bianco, nomi sotto i comandi
@@ -47,6 +49,8 @@ Suite: 328. Lancio completo: `python tests/run_tests.py`; una sola: `python test
 - `test_v201_lentezza.py`: Telecamera USB a riposo quando nessuno la guarda, rallentamenti nel registro e nel rapporto
 - `test_v202_camera_testa.py`: Calibrazione completa della camera della testa (griglia incisa, lente, inclinazione, verifica onesta), mosaico preciso, camera del piano aiutata, vista raddrizzata e zoom, crocetta dal centro camera
 - `test_v202_camera_testa.py` (Banco): Calibrazione completa e vista della testa nell'interfaccia Banco
+- `test_v236_camera_spenta.py`: Camera: su un'installazione nuova si parte con «Nessuna telecamera» e la webcam del PC non si accende; chi usava già il programma non cambia niente; ⟳ cerca lo stesso, guasto messo apposta
+- `test_v236_camera_spenta.py` (Banco): Camera spenta di partenza su un'installazione nuova, nell'interfaccia Banco
 
 ## Nesting e piani di lavoro (15)
 
@@ -66,7 +70,7 @@ Suite: 328. Lancio completo: `python tests/run_tests.py`; una sola: `python test
 - `test_v195_varie.py`: Nesting manuale che sporge dai pannelli, elenco delle scorciatoie, Sculpfun E1 dalla scheda e tabella Sculpfun, Riconosci → Applica che tiene angolo e assi
 - `test_v195_varie.py` (Banco): Nesting manuale e scorciatoie nell'interfaccia Banco
 
-## Materiali (7)
+## Materiali (9)
 
 - `test_v03.py`: Materiali, test materiale, vettorizzazione, testo variabile e curvo
 - `test_v160.py`: Materiali imparati: la curva del tuo legno dalle foto dei test, toni e anteprima
@@ -75,8 +79,10 @@ Suite: 328. Lancio completo: `python tests/run_tests.py`; una sola: `python test
 - `test_v212_catalogo.py`: Catalogo: VEVOR A7 5W (come l'Atomstack A5 Pro) e Sculpfun iCube Ultra Dual 12W e 1.2W IR (area prudente 135 × 135, dichiarata 150 × 135, famiglia nel riconoscimento, nota sul raggio a 1064 nm, accelerazione 500, tabella dei materiali Sculpfun con interlinea 0,05), traduzioni
 - `test_v225_test_forma.py`: Test materiale con la forma selezionata o con il pezzo di una foto (la zona con più grigi trovata da sola), richiesta di Stefano Modena
 - `test_v225_test_forma.py` (Banco): Test materiale con la forma o la foto nell'interfaccia Banco
+- `test_v236_materiali_lingue.py`: Libreria materiali nella lingua dell'interfaccia (PeterZ): nomi, note e operazione tradotti, dati in italiano, niente doppioni salvando, nome del livello
+- `test_v236_materiali_lingue.py` (Banco): Libreria materiali nella lingua dell'interfaccia, nell'interfaccia Banco
 
-## Foto e immagini (36)
+## Foto e immagini (38)
 
 - `test_v10.py`: Foto veloci, Prepara foto, foto in linee e riempimento, prova foto
 - `test_v102.py`: Anteprima che non copre la foto, zoom a punti veri in Prepara foto
@@ -114,8 +120,10 @@ Suite: 328. Lancio completo: `python tests/run_tests.py`; una sola: `python test
 - `test_v234_k40_righe_un_verso.py`: Macchina K40 (scheda M2 Nano): righe in un verso solo (file degli impulsi, riempimenti e foto non bidirezionali) nel modo raster con due «G» come MeerK40t, niente giro della scheda a ogni riga; stessi punti bruciati, guasti messi apposta, 300 G-code a caso, ponte con FLC_K40_SENZA_GIRI e FLC_K40_RASTER
 - `test_v235_ritaglio_foto.py`: Foto ritagliata a forma (rapporto 3536, Daniel Z.): una foto già ritagliata più una forma nuova prende la forma nuova e non la somma delle due; «Ritaglia con la forma» con una foto e una forma ritaglia la foto; Annulla, Togli il ritaglio, disegni come prima, guasti messi apposta
 - `test_v235_ritaglio_foto.py` (Banco): Foto ritagliata a forma, una forma nuova su una foto già ritagliata, nell'interfaccia Banco
+- `test_v236_foto_misure.py`: Prepara foto (Evoluzione2, con video): toccando solo contrasto o gamma la foto resta grande com'è e dov'è, anche stirata, girata, ritagliata con una forma e con il contorno da tagliare; larghezza scritta, ritaglio nuovo, rotazione, Annulla, linee e riempimenti, guasto messo apposta
+- `test_v236_foto_misure.py` (Banco): Prepara foto che non cambia le misure, nell'interfaccia Banco
 
-## Lavoro e G-code (59)
+## Lavoro e G-code (61)
 
 - `test_gcode.py`: Generatore G-code (eseguito sul simulatore)
 - `test_controller.py`: Controller: verifica, errori, override, ripresa, fire
@@ -176,8 +184,10 @@ Suite: 328. Lancio completo: `python tests/run_tests.py`; una sola: `python test
 - `test_v233_rotativo_inverti.py` (Banco): Rotativo, «Inverti il senso di rotazione» nell'interfaccia Banco
 - `test_v235_tempo_restante.py`: Lavoro e G-code, tempo rimanente (Deborah K.): pesato riga per riga con la stima, senza le pause e senza le righe ancora nel buffer della scheda, levigato e mai in risalita; lavori simulati, simulatore e finestra
 - `test_v235_macro.py`: Movimento, macro (idea di Mauro D.): pulsanti personali con poche righe di G-code; commenti e righe sbagliate, conferma per laser acceso e impostazioni della scheda, M5 aggiunto alla fine, solo con la macchina ferma e pronta, mai con la K40, finestra per scriverle, pannello che non si allarga
+- `test_v236_passate_per_forma.py`: Livelli in Linea con più passate (Costanzo): con «Tutte le passate su una forma, poi la successiva» ogni forma si finisce prima di andare alla prossima, fori prima del contorno, linee aperte avanti e indietro, meno strada a vuoto; senza la spunta G-code identico a prima; ponticelli, Z a ogni passata, file del progetto, finestra del livello, guasti messi apposta
+- `test_v236_scatola_sola.py`: Scatola nera dell'invio, da sola: tempi fra righe mandate e confermate, righe in viaggio, soste, buffer vuoto, file dei tempi; mai il testo del G-code
 
-## Macchina, connessione e profili (65)
+## Macchina, connessione e profili (69)
 
 - `test_v104.py`: Rapporto per l'assistenza, registro della comunicazione, installatore
 - `test_v122.py`: Assi invertibili, velocità in mm/s, MKS DLC32
@@ -244,6 +254,10 @@ Suite: 328. Lancio completo: `python tests/run_tests.py`; una sola: `python test
 - `test_v230_homing.py`: Configurazione guidata: l'angolo dello 0 scelto non si perde (rapporto BCAB, Falcon A1): la freccia vale con «Sì» o «No», allarme o riavvio a metà spostamento non valgono, contrasto fra angolo e frecce: si chiede
 - `test_v230_homing.py` (Banco): Configurazione guidata: l'angolo dello 0 scelto non si perde, interfaccia Banco
 - `test_v234_livelli_predefiniti.py`: Livelli dei progetti nuovi (Richmond): Usa questi livelli per i progetti nuovi, file importati, dopo la riapertura, progetti salvati, ritorno alla fabbrica
+- `test_v236_lucio.py`: Lucio, l'assistente in prova (solo in italiano): l'archivio delle risposte cita solo comandi, schede della guida e scritte che esistono; ogni comando chiesto per nome viene trovato; domande con parole proprie, domande che non c'entrano, tono; «guardo io» sullo stato vero; pulsante accanto alla ricerca, fumetto, Mostrami che apre il menu e lo evidenzia, niente menu né voli mentre il laser lavora, Senza voli, Spento; la domanda anonima parte solo con il sì della persona e solo ripulita; in un'altra lingua non c'è; guasti messi apposta
+- `test_v236_lucio.py` (Banco): Lucio, l'assistente in prova, nell'interfaccia Banco: pulsante accanto a «Cosa vuoi fare?», Mostrami apre la ricerca dei comandi
+- `test_v236_scatola_nera.py`: Scatola nera dell'invio dentro il programma: lavoro al simulatore, rapporto di assistenza e registro salvato, K40 con scheda finta (lavoro chiuso per silenzio), finestra ferma, guasti messi apposta
+- `test_v236_usb_finestra.py`: Registratore USB dell'incisore (in prova), finestra: solo con le funzioni in prova sbloccate, senza USBPcap, registrazione, invio all'assistenza, chiusura a registrazione accesa
 
 ## Disegno e modifica (34)
 
@@ -282,7 +296,7 @@ Suite: 328. Lancio completo: `python tests/run_tests.py`; una sola: `python test
 - `test_v233_scala_percento.py`: Barra delle misure, casella della scala in percentuale: scala uniforme attorno al punto di riferimento, un passo di Annulla, di nuovo 100 % (anche con il cursore dentro), limiti, «150%» in L e A ma non negli altri campi, posto nella barra
 - `test_v235_salva_dxf.py`: Salvare il disegno in DXF (Modesto): forme in polilinee e spline esatte, un layer per livello con il suo colore, millimetri e coordinate del piano; andata e ritorno, menu File, nomi dei layer, guasti messi apposta
 
-## Interfaccia (62)
+## Interfaccia (67)
 
 - `test_v06.py`: Lingue: inglese, italiano, spagnolo, francese, portoghese, tedesco
 - `test_v07.py`: Interfaccia Banco: ricerca comandi, strati, percorso, menu radiale, cabina, Officina
@@ -346,8 +360,13 @@ Suite: 328. Lancio completo: `python tests/run_tests.py`; una sola: `python test
 - `test_v235_note_progetto.py` (Banco): Note del progetto nell'interfaccia Banco: senza coprire pannelli e isole
 - `test_v235_salva_dxf.py` (Banco): Salvare il disegno in DXF nell'interfaccia Banco
 - `test_v235_macro.py` (Banco): Movimento, macro nell'interfaccia Banco (Officina)
+- `test_v236_allinea_primo.py`: Allinea e Centra (Schivo): la forma selezionata per prima resta ferma e le altre si allineano a lei; una forma bloccata fa da riferimento (prima non succedeva niente); riquadro e Seleziona tutto come sempre; Annulla, Incolla, guida, traduzioni, guasti messi apposta
+- `test_v236_allinea_primo.py` (Banco): Allinea e Centra sulla prima forma selezionata, nell'interfaccia Banco
+- `test_v236_passate_per_forma.py` (Banco): Tutte le passate su una forma per volta, nell'interfaccia Banco
+- `test_v236_scatola_nera.py` (Banco): Scatola nera dell'invio nell'interfaccia Banco
+- `test_v236_usb_finestra.py` (Banco): Registratore USB dell'incisore (in prova), finestra nell'interfaccia Banco
 
-## Avvio, installazione, aggiornamenti e assistenza (11)
+## Avvio, installazione, aggiornamenti e assistenza (12)
 
 - `test_v104_aggiorna.py`: Aggiornamento dal programma: Release di GitHub, SHA-256, installatore /AGGIORNA
 - `test_v178.py`: Ricevitore dei rapporti attivo: pulsante Invia
@@ -360,3 +379,4 @@ Suite: 328. Lancio completo: `python tests/run_tests.py`; una sola: `python test
 - `test_v190_cpu.py`: Processori vecchi: istruzioni lette all'avvio e librerie compatibili
 - `test_v226_veste_grafica.py`: Nuova veste grafica: icona con una misura per ogni uso e angoli trasparenti, logo nuovo in finestra, sito e installatori, schermata di avvio blu e arancio con il motto nella lingua del programma, almeno 4 secondi, nomi che scorrono a righe alternate
 - `test_v229_avvio.py`: Schermata d'avvio fluida: le librerie pesanti si caricano a parte mentre la schermata si ridisegna di continuo
+- `test_v236_usb_registratore.py`: Registratore USB dell'incisore (in prova): lettura delle registrazioni, riconoscimento dell'incisore, file che tiene solo i suoi pacchetti, tempi fra righe e conferme, avvio e arresto con un programma finto, file grezzi cancellati

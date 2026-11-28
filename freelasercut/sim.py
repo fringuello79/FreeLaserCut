@@ -502,6 +502,9 @@ class SimSerial:
         # 0.19.1: come il Mecpow vero del rapporto FLC-20261112-2153 (interruttore «$wifi», niente $50…$54)
         "thmg": "[PRODUCER:THMG LS WIFI V1.1]\r\n[V1.0.10(8M.H35.20260130)]\r\n[VER:1.1h.20260130:]\r\n"
                 "[OPT:VPH,63,512]\r\n[MSG:Using machine:THMG LS WIFI V1.1]\r\n",
+        # 0.23.6: come la Longer Ray5 Mini vera del rapporto FLC-20261128-1845-0A95 (due reti insieme, niente $50…$54)
+        "ray5": "[VER:1.3a.20211103:]\r\n[OPT:HSW,63,2048]\r\n[Board:LGT Laser RAY5 MINI V1.1]\r\n[Machine:RAY5mini]\r\n"
+                "[Software:v0.4.1]\r\n[Working Size:XSIZE=130.000:YSIZE=140.000]\r\n",
     }
 
     def wifi_board(self, kind="lgt", **kw):
@@ -520,6 +523,10 @@ class SimSerial:
         "mks" con silent=True (0.20.5): come le MKS DLC32 vere dei rapporti del 16/11/2026: al riavvio provano la rete di
         casa senza scrivere niente; se non la trovano riaccendono subito la loro rete e «[ESP110]» resta STA.
         Con keeps_mode=False la modalità torna AP a ogni riavvio (una scheda che non tiene la rete di casa).
+        "ray5" (0.23.6): la Longer Ray5 Mini del rapporto 0A95. Tiene accese insieme la sua rete (192.168.0.1) e la rete
+        di casa; «[ESP100]», «[ESP101]», «[ESP110]STA» ok, «$53=…» e «$54=…» rifiutati; «[ESP111]» dice sempre
+        192.168.0.1; all'avvio «Local access point … 192.168.0.1», «HTTP Started», «TELNET Started 8847», «Client
+        Started», «Connecting <rete>» e poi «Connected with <indirizzo>» (con la password sbagliata niente altro).
         nets: {rete: password} che esistono «in casa»; join_ip: l'indirizzo che la scheda riceve."""
         w = dict(kind=kind, mode="OFF", ip="0.0.0.0", ssid="", password="", ap="MKS_DLC",
                  nets={"CasaMia": "passwordgiusta"}, join_ip="192.168.1.77", messages=True, restart=True, drop=False,
@@ -527,13 +534,15 @@ class SimSerial:
                  fail_s=1.5, silent=False, keeps_mode=True)
         if kind == "thmg":
             w.update(mode="AP", ip="192.168.4.1", ap="MECPOW_SIM")
+        if kind == "ray5":
+            w.update(mode="STA", ip="0.0.0.0", ap="LongerLaser_4F08", telnet=8847)
         w.update(kw)
         return self._wifi_resume(w, boot=False)
 
     def _wifi_resume(self, w, boot=True):
         self.wifi = w
         self.info_text = self.WIFI_INFO[w["kind"]]
-        if w["kind"] in ("none", "locked", "fluidnc", "grbl_esp32", "thmg"):
+        if w["kind"] in ("none", "locked", "fluidnc", "grbl_esp32", "thmg", "ray5"):
             for n in (50, 51, 52, 53, 54):
                 self.settings.pop(n, None)
         else:
@@ -545,6 +554,11 @@ class SimSerial:
 
     def _wifi_status_line(self):
         w = self.wifi
+        if w["kind"] == "ray5":  # le due righe, come la scheda vera
+            sta = ""
+            if w["ip"] != "0.0.0.0":
+                sta = f"[MSG:Mode=STA:SSID={w['ssid']}:Status=Connected:IP={w['ip']}:MAC=30-ED-A0-DD-4F-08]\r\n"
+            return sta + f"[MSG:Mode=AP:SSDI={w['ap']}:IP=192.168.0.1:MAC=30-ED-A0-DD-4F-09]\r\n"
         if w["switch50"]:  # il B1 vero: «No Wifi» a Wi-Fi spento, altrimenti lo stato del collegamento
             if w["s50"] != "2":
                 return "[MSG:No Wifi]\r\n"
@@ -568,6 +582,8 @@ class SimSerial:
         time.sleep(w["delay"])
         if w["kind"] == "thmg":
             return self._wifi_connect_thmg(w, say)
+        if w["kind"] == "ray5":
+            return self._wifi_connect_ray5(w, say)
         if w["switch50"]:
             return self._wifi_boot_50(w, say)
         if w["silent"] and not w["keeps_mode"]:  # scheda che al riavvio torna sempre alla sua rete
@@ -630,6 +646,22 @@ class SimSerial:
             w["s50"] = "0"
             self.settings[50] = "0"
         say("[MSG:WiFi Off]")
+
+    def _wifi_connect_ray5(self, w, say):
+        """Longer Ray5 Mini (rapporto 0A95): prima la rete propria e i servizi, poi prova anche la rete di casa."""
+        w["ip"] = "0.0.0.0"
+        say(f"[MSG:Local access point {w['ap']} started, 192.168.0.1]")
+        say("[MSG:HTTP Started]")
+        say(f"[MSG:TELNET Started {w['telnet']}]")
+        if w["mode"] != "STA" or not w["ssid"]:
+            return
+        say("[MSG:Client Started]")
+        say(f"[MSG:Connecting {w['ssid']}]")
+        time.sleep(w["delay"] * 4)  # sul vero 1,5 secondi
+        if w["ssid"] in w["nets"] and w["nets"][w["ssid"]] == w["password"]:
+            w["ip"] = w["join_ip"]
+            say(f"[MSG:Connected with {w['ip']}]")
+            say("[MSG:SSDP Started]")
 
     def _wifi_connect_thmg(self, w, say):
         """Mecpow: all'accensione conta solo «$wifi». 0 = rete propria subito, senza provare; 1 = rete di casa, senza
@@ -704,7 +736,7 @@ class SimSerial:
         m = re.match(r"^\[ESP(\d+)\](.*)$", s, re.I)
         if m:
             num, arg = m.group(1), m.group(2)
-            if kind not in ("lgt", "mks", "grbl_esp32", "thmg"):
+            if kind not in ("lgt", "mks", "grbl_esp32", "thmg", "ray5"):
                 return rej()
             if num == "110":
                 if not arg:
@@ -717,7 +749,7 @@ class SimSerial:
                     w["mode"] = arg.upper()
                 return ok()
             if num == "111":
-                self._emit(w["ip"] + "\r\n")
+                self._emit(("192.168.0.1" if kind == "ray5" else w["ip"]) + "\r\n")
                 return ok()
             if num in ("100", "101"):
                 if kind == "lgt":
@@ -735,6 +767,8 @@ class SimSerial:
                 return True
             return rej()
         m = re.match(r"^\$(5[0-4])=(.*)$", s)
+        if m and kind == "ray5":
+            return rej(3)  # sul vero «error: Invalid $ statement»
         if m and kind in ("lgt", "mks", "numeric"):
             n, v = int(m.group(1)), m.group(2)
             self.settings[n] = v

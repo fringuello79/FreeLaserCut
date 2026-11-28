@@ -530,7 +530,7 @@ d.port.setValue(8080)
 d._outcome_no_port("127.0.0.1")
 body = re.sub(r"<[^>]+>", "", d.body.text())
 check("…anche quando la porta scelta è la 8080 (prima usciva «né sulla 8080 né sulle porte 8080 e 23»)",
-      "(8080 · 23)" in body and body.count("8080") == 1, body[:200])
+      "(8080 · 23 · 8847)" in body and body.count("8080") == 1, body[:200])  # 0.23.6: anche la 8847 (Ray5 Mini)
 d.close()
 ctl.disconnect_port()
 

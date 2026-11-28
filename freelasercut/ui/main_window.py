@@ -138,6 +138,7 @@ class MainWindow(QMainWindow):
     def __init__(self):
         super().__init__()
         self.qs = migrate_qsettings()
+        self._camera_default_first_install()
         self._load_layer_defaults()  # 0.23.4: livelli di partenza dei progetti nuovi (prima di creare il documento)
         try:  # 0.22.1: punti per pollice degli SVG senza unità (0 = li capisce da solo)
             io_formats.SVG_PPI = int(self.qs.value("svg_ppi", 0) or 0)
@@ -274,6 +275,11 @@ class MainWindow(QMainWindow):
             self.acts["fav_bar"].setVisible(False)  # 0.20.7: il Banco non ha la barra in alto
         else:
             self._build_classic_palette()
+        # 0.23.6 (in prova): Lucio, l'assistente che risponde alle domande. Solo con l'interfaccia in italiano; si spegne
+        # da Impostazioni → Assistente Lucio. Il motore si carica alla prima domanda
+        from . import lucio_ui
+
+        self.lucio = lucio_ui.installa(self)
         self.update_rotary_state()
         from . import cmd_labels
 
@@ -445,8 +451,8 @@ class MainWindow(QMainWindow):
             "dist_v": A(tr("Distribuisci spazi verticali"), lambda: self._arrange("distribute", "v", "gap"), None, "dist_v"),
             "dist_hc": A(tr("Distribuisci centri orizzontali"), lambda: self._arrange("distribute", "h", "center")),
             "dist_vc": A(tr("Distribuisci centri verticali"), lambda: self._arrange("distribute", "v", "center")),
-            "same_w": A(tr("Stessa larghezza dell'ultima selezionata"), lambda: e.same_size("w")),
-            "same_h": A(tr("Stessa altezza dell'ultima selezionata"), lambda: e.same_size("h")),
+            "same_w": A(tr("Stessa larghezza della prima selezionata"), lambda: e.same_size("w")),
+            "same_h": A(tr("Stessa altezza della prima selezionata"), lambda: e.same_size("h")),
             "distance": A(tr("Distanza esatta…"), self.distance_dialog, None, None,
                           tr("Mette un oggetto a una distanza precisa da un altro: spazio fra i bordi, fra i centri o fra "
                              "i bordi scelti")),
@@ -524,6 +530,9 @@ class MainWindow(QMainWindow):
             "study_machine": A(tr("Studia la macchina (in prova)…"), self.study_machine_dialog, None, None,
                                tr("Prove guidate su una K40 (scheda M2 Nano) o su un laser con scheda Ruida: dati "
                                   "veri per insegnare a FreeLaserCut a usarle, a laser sempre spento")),
+            # 0.23.6: registra il traffico USB dell'incisore con qualsiasi programma (in prova)
+            "usb_recorder": A(tr("Registratore USB dell'incisore (in prova)…"), self.usb_recorder_dialog, None, None,
+                              tr("Registra che cosa passa sul cavo USB fra il PC e l'incisore, per l'assistenza")),
             "print_cut": A(tr("Stampa e taglia…"), self.print_cut_dialog, None, "frame",
                            tr("Taglia attorno a qualcosa di già stampato: due crocette stampate con il disegno dicono "
                               "al laser dove sta il foglio")),
@@ -1102,7 +1111,7 @@ class MainWindow(QMainWindow):
 
     # 0.19.2: gli strumenti che non sono «attrezzi da disegno», nell'ordine del menu Strumenti. Lo stesso elenco fa il
     # menu del pulsante «Strumenti» nella barra di sinistra (MakerHub ha il suo pulsante, subito sotto)
-    TOOLS_MENU = ("exact_shape", "code", "text_path", "puzzle", "sculpt", "relief", "cook", "study_machine", "print_cut", "-", "variables",
+    TOOLS_MENU = ("exact_shape", "code", "text_path", "puzzle", "sculpt", "relief", "cook", "study_machine", "usb_recorder", "print_cut", "-", "variables",
                   "photo", "trace")
 
     # i comandi della barra in alto, sempre lì (0.20.7: dopo di loro vengono quelli scelti da chi usa il programma)
@@ -3568,6 +3577,7 @@ class MainWindow(QMainWindow):
         self.acts["relief"].setVisible(admin.unlocked(self.qs))
         self.acts["cook"].setVisible(admin.unlocked(self.qs))  # 0.20.7: Free Laser Cook, in prova
         self.acts["study_machine"].setVisible(admin.unlocked(self.qs))  # 0.22.3: Studia la macchina, in prova
+        self.acts["usb_recorder"].setVisible(admin.unlocked(self.qs))  # 0.23.6: registratore USB, in prova
         # 0.23.0: distanze fisse, in prova. Senza codice non si creano, ma quelle di un progetto aperto guidano e si
         # vedono lo stesso (si possono anche cambiare o togliere dal tasto destro sulla quota)
         for k in ("ties_clear", "ties_show"):
@@ -3681,6 +3691,26 @@ class MainWindow(QMainWindow):
         dlg.action.connect(lambda kind, job: self._test_job_action(kind, job, "free-laser-cook"))
         dlg.destroyed.connect(lambda *_: setattr(self, "_cook_dlg", None))
         self._cook_dlg = dlg
+        dlg.show()
+        return dlg
+
+    def usb_recorder_dialog(self, *_):
+        """Strumenti → Registratore USB dell'incisore (0.23.6, solo con le funzioni in prova sbloccate)."""
+        from .. import admin
+
+        if not admin.unlocked(self.qs):
+            return None
+        if getattr(self, "_usbrec_dlg", None) is not None:
+            self._usbrec_dlg.raise_()
+            self._usbrec_dlg.activateWindow()
+            return self._usbrec_dlg
+        from .dialogs_usbrec import UsbRecorderDialog
+
+        dlg = UsbRecorderDialog(self)
+        dlg.setModal(False)
+        dlg.setAttribute(Qt.WA_DeleteOnClose)
+        dlg.destroyed.connect(lambda *_: setattr(self, "_usbrec_dlg", None))
+        self._usbrec_dlg = dlg
         dlg.show()
         return dlg
 
@@ -5661,6 +5691,29 @@ class MainWindow(QMainWindow):
 
         ClaudeDialog(self.remote.port if self.remote else None, self).exec()
 
+    @staticmethod
+    def _real_screen():
+        return QGuiApplication.platformName() not in ("offscreen", "minimal")
+
+    def _camera_default_first_install(self):
+        """0.23.6 (Ale, dopo la domanda di Schivo): su un PC dove FreeLaserCut non è mai stato usato si parte con
+        «Nessuna telecamera», così all'avvio non si accende la webcam del PC; chi ha una camera sul piano o sulla
+        testa la sceglie con ⟳. Chi lo usava già (avviso di sicurezza già letto, configurazione guidata già proposta
+        o una camera già scelta) non cambia niente."""
+        from ..profile import FIRST_RUN_FLAG
+
+        qs = self.qs
+        # le stesse condizioni dell'avviso di sicurezza del primo avvio: mai nelle prove automatiche (senza schermo),
+        # che partono sempre da una cartella vuota e la ricerca delle camere la devono trovare com'era
+        if os.environ.get("FLC_NO_FIRST_RUN") or os.path.exists(os.path.join(config_dir(), FIRST_RUN_FLAG)) \
+                or not self._real_screen():
+            return
+        if any(qs.value(k) not in (None, "") for k in ("camera_choice", "head_camera_choice", "setup_wizard_offered",
+                                                         "setup_wizard_done")):
+            return
+        qs.setValue("camera_choice", "none")
+        qs.setValue("camera_none_default", True)  # per la scritta nel pannello: non è una scelta della persona
+
     def _first_run_notice(self):
         """Una volta sola, su un PC nuovo: le regole di base per usare un laser in sicurezza."""
         from ..profile import FIRST_RUN_FLAG
@@ -6224,9 +6277,11 @@ def main(app=None, splash=None):
         listener.attach(win)
     open_paths(win, sys.argv[1:])
     try:  # 0.18.8: se la finestra si pianta, il registro dice dov'era ferma
-        from ..app import start_hang_watch
+        from ..app import _HANG, start_hang_watch
 
         start_hang_watch(app)
+        # 0.23.6: le fermate della finestra finiscono sulla linea del tempo della scatola nera dell'invio
+        _HANG["on_slow"] = lambda d: win.ctl.box.mark("finestra_ferma_ms", int(d * 1000))
     except Exception:  # noqa: BLE001 — è solo un aiuto per l'assistenza
         pass
     code = app.exec()

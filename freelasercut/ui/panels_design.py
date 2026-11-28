@@ -728,6 +728,15 @@ class CutSettingsDialog(QDialog):
         for wdg in (self.perf_cut, self.perf_gap):
             wdg.setEnabled(cs.perforate)
             self.perf_on.toggled.connect(wdg.setEnabled)
+        # 0.23.6 (Costanzo): con più passate, una forma per volta
+        self.passes_each = QCheckBox(tr("Tutte le passate su una forma, poi la successiva"))
+        self.passes_each.setToolTip(tr("Con più passate: il laser finisce una forma (tutte le passate) prima di andare "
+                                       "alla successiva, senza giri a vuoto; così si vede subito dalla prima forma se "
+                                       "il taglio passa. Senza la spunta fa un giro intero di tutte le forme per ogni "
+                                       "passata, e il materiale ha il tempo di raffreddarsi. Non vale se lo Z scende a "
+                                       "ogni passata"))
+        self.passes_each.setChecked(getattr(cs, "passes_each", False))
+        lf.addRow("", self.passes_each)
         # 0.21.0 (rapporto H): lo Z scende fra una passata e l'altra (tagli spessi), solo con lo Z motorizzato
         self.z_step = _spin(0, 5, getattr(cs, "z_step", 0.0), 2, 0.1, " mm")
         self.z_step.setSpecialValueText(tr("fermo"))
@@ -918,6 +927,7 @@ class CutSettingsDialog(QDialog):
                     tabs=self.tabs_on.isChecked(), tab_size=self.tab_size.value(), tab_count=self.tab_count.value(),
                     perforate=self.perf_on.isChecked(), perf_cut=self.perf_cut.value(), perf_gap=self.perf_gap.value(),
                     ramp=self.ramp_on.isChecked(), ramp_len=self.ramp_len.value(), z_step=self.z_step.value(),
+                    passes_each=self.passes_each.isChecked(),
                     interval=self.interval.value(), angle=self.angle.value(), crosshatch=self.cross.isChecked(),
                     bidirectional=(self.bidir_i if img else self.bidir).isChecked(),
                     overscan=(self.overscan_i if img else self.overscan).value(),

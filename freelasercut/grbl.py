@@ -24,6 +24,7 @@ except ImportError:  # pragma: no cover
     list_ports = None
 
 from .grbl_codes import ALARMS, ERRORS, bad_travel
+from .blackbox import BlackBox
 from .job_clock import JobClock, cumulative_from_preview
 from .sim import SimSerial
 from . import netport
@@ -280,6 +281,9 @@ class GrblController(QObject):
         self.stale_check_exit = False  # sto facendo uscire la scheda da un check mode rimasto acceso
         self.trusted_buffer = False  # scheda nota: uso tutto il buffer dichiarato in [OPT]
         self.check_stalled = False  # l'ultima verifica non ha ricevuto tutte le risposte
+        # 0.23.6: scatola nera dell'invio (tempi veri di ogni riga e risposta dell'ultimo lavoro, vedi blackbox.py)
+        self.box = BlackBox()
+        self.job_finished.connect(lambda ok, _m: self.box.end(ok))
         self.lost_replies = 0  # 0.18.4: risposte «ok» mai arrivate alla fine dell'ultima verifica o dell'ultimo lavoro
         self.no_g55 = False  # la scheda ha rifiutato G55 (error:20, o un altro errore su quella riga)
         self._check_end_t = 0.0
@@ -372,12 +376,22 @@ class GrblController(QObject):
         errors = []
         for link in links:
             try:
-                return K40Serial(link, scheda=self.k40_board, diario=diario, scala_tempo=self.k40_time_scale)
+                ser = K40Serial(link, scheda=self.k40_board, diario=diario, scala_tempo=self.k40_time_scale)
+                ser.scatola = self.box  # 0.23.6: entrate, uscite e chiusure del ponte sulla linea del tempo
+                return ser
             except Exception as ex:  # noqa: BLE001
                 errors.append(f"{getattr(link, 'nome', type(link).__name__)}: {ex}")
         why = lihuiyu.MOTIVI.get(lihuiyu.perche_nessun_collegamento(), "")
         raise RuntimeError(tr("nessun collegamento con la K40") + (f" ({'; '.join(errors)})" if errors else "")
                            + (f" — {why}" if why else ""))
+
+    def _box_port(self):
+        """Che tipo di collegamento è, per la scatola nera (mai indirizzi o nomi della rete)."""
+        if self.port == SIM_PORT:
+            return "simulatore"
+        if self.port == K40_PORT:
+            return "K40"
+        return "rete" if netport.is_net(self.port or "") else "seriale"
 
     def virtual_port(self):
         """Porta che non è un cavo seriale: simulatore, rete o K40 (niente riavvii dalla porta, copie, velocità)."""
@@ -536,6 +550,8 @@ class GrblController(QObject):
             for cmd in to_send:
                 cmd.t = now
                 self._write_raw((cmd.line + "\n").encode())
+                if cmd.tag == "job":
+                    self.box.sent(cmd.data, cmd.length, len(self._inflight), used)
                 # 0.19.5: i pezzetti del joystick non riempiono la console. 0.23.2 (Evoluzione2, rapporto 5831): nemmeno
                 # le righe della verifica: con una foto da 27 000 righe la finestra restava ferma due volte per 29 s
                 if cmd.tag not in ("job", "joy", "check"):
@@ -566,6 +582,7 @@ class GrblController(QObject):
         self.send_line("$X")
 
     def soft_reset(self):
+        self.box.mark("reset")
         self.reset_count += 1
         self.realtime(0x18)
         self._clear_queues()
@@ -584,12 +601,14 @@ class GrblController(QObject):
             self.job_finished.emit(False, "Lavoro interrotto (reset)")
 
     def feed_hold(self):
+        self.box.mark("pausa")
         self.realtime(b"!")
 
     def resume(self):
         if self.user_paused:  # 0.20.2: «Riprendi» della barra durante una pausa fra i livelli
             self.resume_user_pause()
             return
+        self.box.mark("ripresa")
         self.realtime(b"~")
 
     def jog(self, dx=0.0, dy=0.0, feed=3000, tag=None):
@@ -738,6 +757,8 @@ class GrblController(QObject):
         self._g55_told = False
         self.last_reply = time.time()  # 0.18.4: il silenzio si conta da qui (risposte perse alla fine del lavoro)
         self.user_paused = False
+        self.box.start(len(clean), self.window()[0], porta=self._box_port(), buffer=self.rx_buffer,
+                       buffer_grande=self.trusted_buffer, baud=self.baud if not self.virtual_port() else 0)
         msgs = _pause_messages(lines)
         with self._lock:
             for i, line in enumerate(clean):
@@ -784,6 +805,7 @@ class GrblController(QObject):
         self.job_acked = int(i) + 1
         self._job_done += 1
         self.job_progress.emit(self._job_done, self._job_total)
+        self.box.mark("pausa_persona")
         self.user_pause.emit(msg)
         return True
 
@@ -793,6 +815,7 @@ class GrblController(QObject):
             return False
         self.user_paused = False
         self.user_pause_msg = ""
+        self.box.mark("ripresa_persona")
         self.user_resumed.emit()
         self._pump()
         self._maybe_user_pause()  # due pause di fila
@@ -1240,6 +1263,8 @@ class GrblController(QObject):
                     and time.time() - self._check_end_t > 3.0):  # subito dopo una verifica il report può essere vecchio
                 self.exit_stale_check()
             self.status_time = time.time()
+            if self._job_active:
+                self.box.status(st["state"], st.get("buffer"), bool(self._pending or self._inflight))
             if self._check_space and st["state"] == "Idle" and "MPos" in st:
                 # dopo l'homing: GRBL classico mette la macchina in coordinate negative (0 = fondo corsa)
                 self._check_space = False
@@ -1269,6 +1294,8 @@ class GrblController(QObject):
             self.last_reply = time.time()
             with self._lock:
                 head = self._inflight.popleft() if self._inflight else None
+            if head is not None and head.tag == "job":
+                self.box.acked(head.data, is_ok, len(self._inflight))
             if head is not None and head.tag not in ("job", "check") and (head.tag != "joy" or not is_ok):
                 self.line_received.emit(line)  # 0.23.2: gli «ok» della verifica come quelli del lavoro: non uno per uno
             if is_err:

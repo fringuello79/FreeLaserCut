@@ -203,6 +203,9 @@ class CommLog(QObject):
             path = os.path.join(d, f"comunicazione-{time.strftime('%Y%m%d-%H%M%S')}-{reason}.log")
             with open(path, "w", encoding="utf-8") as fh:
                 fh.write(self.text())
+                box = getattr(self.ctl, "box", None)  # 0.23.6: i numeri veri dell'invio di quel lavoro
+                if box is not None and box.has_data():
+                    fh.write("\n" + box.text())
             self.saved.append(path)
             files = sorted(f for f in os.listdir(d) if f.startswith("comunicazione-"))
             for old in files[:-KEEP_FILES]:
@@ -592,6 +595,14 @@ def make_report(path, win=None, comm=None, extra=None, user=None, screenshot=Non
                     mask_settings(comm.settings).items(), key=lambda kv: (len(str(kv[0])), str(kv[0]))))
                 z.writestr("impostazioni-grbl.txt", sanitize(txt + "\n"))
                 names.append("impostazioni-grbl.txt")
+        box = getattr(getattr(win, "ctl", None), "box", None)  # 0.23.6: scatola nera dell'ultimo lavoro
+        try:
+            if box is not None and box.has_data():
+                z.writestr("scatola-nera.txt", box.text())
+                z.writestr("scatola-nera-eventi.csv", box.csv())
+                names += ["scatola-nera.txt", "scatola-nera-eventi.csv"]
+        except Exception:  # noqa: BLE001
+            ignored("rapporto: scatola nera dell'invio")
         for fn in ("flc.log", "flc_crash.log", IGNORED_LOG):
             fp = os.path.join(cfg, fn)
             if os.path.exists(fp):

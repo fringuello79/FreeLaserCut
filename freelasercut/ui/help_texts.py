@@ -28,6 +28,10 @@ DITHER_HELP = [
 ]
 
 _NODES = tr("Con lo strumento Nodi e dei nodi scelti vale per i nodi (servono almeno due).")
+_FIRST = tr("La forma che selezioni per prima resta ferma e le altre si allineano a lei (clic sulla prima, Maiusc+clic "
+            "sulle altre). Una forma bloccata resta ferma comunque. Se le prendi tutte insieme con un riquadro, si "
+            "allineano all'ingombro di tutta la selezione.")
+_AL = " " + _FIRST + " " + _NODES  # 0.23.6: in coda alle schede di Allinea
 _NODES_D = tr("Con lo strumento Nodi e almeno tre nodi scelti: distanze uguali fra il primo e l'ultimo, che restano "
               "fermi.")
 
@@ -175,16 +179,15 @@ HELP = {
     "rot_cw": ("Ruota 90° orario", tr("Ruota la selezione di 90° in senso orario."), None),
     "rot_ccw": ("Ruota 90° antiorario", tr("Ruota la selezione di 90° in senso antiorario."), None),
     "align_left": (tr("Allinea a sinistra"), tr("Porta i bordi sinistri sul bordo più a sinistra della selezione (o su "
-                   "quello della forma bloccata).") + " " + _NODES, None),
-    "align_right": (tr("Allinea a destra"), tr("Porta i bordi destri sul bordo più a destra della selezione.") + " " +
-                    _NODES, None),
-    "align_top": (tr("Allinea in alto"), tr("Porta i bordi superiori sul bordo più alto della selezione.") + " " + _NODES,
-                  None),
-    "align_bottom": (tr("Allinea in basso"), tr("Porta i bordi inferiori sul bordo più basso della selezione.") + " " +
-                     _NODES, None),
-    "align_hcenter": (tr("Centra in orizzontale"), tr("Allinea i centri sulla stessa verticale.") + " " + _NODES, None),
-    "align_vcenter": (tr("Centra in verticale"), tr("Allinea i centri sulla stessa orizzontale.") + " " + _NODES, None),
-    "align_center": (tr("Centra i centri"), tr("Sovrappone i centri delle forme selezionate.") + " " + _NODES, None),
+                                                "quello della forma bloccata).") + _AL, None),
+    "align_right": (tr("Allinea a destra"), tr("Porta i bordi destri sul bordo più a destra della selezione.") + _AL,
+                    None),
+    "align_top": (tr("Allinea in alto"), tr("Porta i bordi superiori sul bordo più alto della selezione.") + _AL, None),
+    "align_bottom": (tr("Allinea in basso"), tr("Porta i bordi inferiori sul bordo più basso della selezione.") + _AL,
+                     None),
+    "align_hcenter": (tr("Centra in orizzontale"), tr("Allinea i centri sulla stessa verticale.") + _AL, None),
+    "align_vcenter": (tr("Centra in verticale"), tr("Allinea i centri sulla stessa orizzontale.") + _AL, None),
+    "align_center": (tr("Centra i centri"), tr("Sovrappone i centri delle forme selezionate.") + _AL, None),
     "dist_h": (tr("Distribuisci in orizzontale"), tr("Spazi uguali fra le forme, da sinistra a destra.") + " " + _NODES_D,
                None),
     "dist_v": (tr("Distribuisci in verticale"), tr("Spazi uguali fra le forme, dal basso in alto.") + " " + _NODES_D,
@@ -192,8 +195,15 @@ HELP = {
     "dist_hc": (tr("Distribuisci centri orizzontali"), tr("Centri a distanza uguale in orizzontale.") + " " + _NODES_D,
                 None),
     "dist_vc": (tr("Distribuisci centri verticali"), tr("Centri a distanza uguale in verticale.") + " " + _NODES_D, None),
-    "same_w": (tr("Stessa larghezza"), tr("Dà a tutte la larghezza dell'ultima forma selezionata."), None),
-    "same_h": (tr("Stessa altezza"), tr("Dà a tutte l'altezza dell'ultima forma selezionata."), None),
+    "lucio": (tr("Chiedi a Lucio"), tr(
+        "Lucio è l'assistente di FreeLaserCut, ancora in prova: scrivi una domanda con parole tue («come metto il taglio "
+        "per ultimo?») e lui cerca fra le risposte già scritte e controllate. Se la trova te la dice e, con «Mostrami», "
+        "apre il menu giusto e ti indica il comando; se non è sicuro ti propone due o tre risposte; se non la sa lo dice, "
+        "senza inventare. Mentre il laser lavora non apre menu. Una domanda rimasta senza risposta la puoi mandare, "
+        "anonima e solo se vuoi, a chi sviluppa il programma: prima vedi il testo esatto che parte. Si spegne da "
+        "Impostazioni → Assistente Lucio. Per ora c'è solo in italiano."), None),
+    "same_w": (tr("Stessa larghezza"), tr("Dà a tutte la larghezza della prima forma selezionata (clic sulla prima, Maiusc+clic sulle altre)."), None),
+    "same_h": (tr("Stessa altezza"), tr("Dà a tutte l'altezza della prima forma selezionata (clic sulla prima, Maiusc+clic sulle altre)."), None),
     "distance": (tr("Distanza esatta"), tr(
         "Con due oggetti selezionati, mette quello da spostare a una distanza scritta in mm da quello che resta fermo, "
         "in orizzontale o in verticale: spazio vuoto fra i due, distanza fra i centri o fra due bordi scelti. Si vede "
@@ -390,6 +400,14 @@ HELP = {
         "tavoletta di legno massello, il giro che lo profuma di fumo. Le ricette si salvano, si esportano e si "
         "importano. Prima di accendere si spuntano le accortezze; quando è cotto lo dice il termometro a sonda."),
              None),
+    # 0.23.6: stesso testo della finestra (già tradotto)
+    "usb_recorder": (tr("Registratore USB dell'incisore (in prova)"), tr(
+        "Registra che cosa passa sul cavo USB fra il PC e l'incisore, con i tempi, mentre lavora un programma "
+        "qualsiasi. Per confrontare due programmi: registra lo stesso lavoro una volta con ognuno, con due nomi "
+        "diversi. Se il lavoro lo manda un altro programma, prima scollega l'incisore da FreeLaserCut.\n\n"
+        "Durante la registrazione Windows chiede il permesso una volta per ogni radice USB. Alla fine si tengono "
+        "solo i pacchetti dell'incisore: quelli di tastiera, mouse e altri apparecchi vengono buttati subito e i "
+        "file di lavoro cancellati."), None),
     "study_machine": (tr("Studia la macchina (in prova)"), tr(
         "Prove guidate su una K40 con la scheda M2 Nano o su un laser con la scheda Ruida, per insegnare a "
         "FreeLaserCut a usarle. Il laser non si accende mai: le prove leggono lo stato e la memoria della scheda e, "

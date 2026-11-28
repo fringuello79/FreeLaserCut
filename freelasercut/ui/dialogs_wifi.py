@@ -136,6 +136,7 @@ def router_guide():
 END_STATES = ("creality", "ok", "failed", "not_tried", "not_found", "unknown", "no_port", "other_subnet", "find_none", "mute", "serial_lost",
               "E2_fail", "off_done")
 NOT_TRIED_S = 5.0  # la rete propria ripartita entro tanti secondi dal riavvio, senza «Connecting»: non ha provato
+OWN_GRACE_S = 3.0  # 0.23.6: dopo la rete propria aspetto ancora tanto un «Connecting…» (schede con le due reti insieme)
 
 
 class WifiWizard(QDialog):
@@ -388,7 +389,16 @@ class WifiWizard(QDialog):
             self.switch = None
 
             def ask_ip(*_):
-                self.talk.ask("[ESP111]", lambda ok2, l2: g == self._gen and self._probed(wifi_setup.find_ip(" ".join(l2))))
+                # 0.23.6 (Longer Ray5 Mini, rapporto 0A95): «[ESP111]» dice sempre l'indirizzo della rete propria
+                # (192.168.0.1), anche quando la scheda è nella rete di casa; quello giusto è in $I («Mode=STA:…»)
+                def got_ip(ok2, l2):
+                    if g != self._gen:
+                        return
+                    sta = wifi_setup.sta_ip(self.info())
+                    if sta:
+                        self.mode = "STA"
+                    self._probed(sta or wifi_setup.find_ip(" ".join(l2)))
+                self.talk.ask("[ESP111]", got_ip)
             if wifi_setup.has_wifi_switch(self.info()):  # 0.19.1: schede con l'interruttore «$wifi» (Mecpow)
                 def got_switch(ok2, l2):
                     if g != self._gen:
@@ -494,7 +504,7 @@ class WifiWizard(QDialog):
     # ================================================================== caso B: USB, scheda con il Wi-Fi
     def _case_b(self):
         g = self._set("B")
-        st = wifi_setup.board_state(self.mode, self.ip)
+        st = wifi_setup.board_state(self.mode, self.ip, wifi_setup.ap_ip(self.info()))
         self.board_wifi = st
         self.pc_ip = self.sys.local_ip()
         text = {"off": tr("Il Wi-Fi della scheda è <b>spento</b>."),
@@ -829,6 +839,8 @@ class WifiWizard(QDialog):
         self._lost_at = None
         self._msg = None
         self._tried = False  # la scheda ha detto che sta provando a collegarsi («Connecting…»)?
+        self._own_ip = wifi_setup.ap_ip(self.info())  # 0.23.6: l'indirizzo della rete propria, se la scheda l'ha detto
+        self._own_wait = False  # 0.23.6: sto aspettando un «Connecting…» dopo la rete propria?
         self._radio_sent = False
         self._port_back = self.ctl.port
         self._page(tr("La scheda si sta collegando a «{0}»…", self.ssid_sent),
@@ -907,15 +919,24 @@ class WifiWizard(QDialog):
             self._tick.stop()
             self._outcome_failed(off=wifi_setup.fails_to_off(line))
         elif m[0] == "own":
-            self._tick.stop()
+            if m[1] and not m[1].startswith("192.168.4."):
+                self._own_ip = m[1]  # 0.23.6: la Ray5 Mini fa la sua rete a 192.168.0.1
             # 0.19.1: rete propria ripartita subito, senza nessun tentativo: non è la password, è la scheda che non
             # ha tenuto «rete di casa». Dirlo, invece di far cercare all'utente un errore che non c'è
             if not self._tried and time.time() - self._t0 < NOT_TRIED_S:
-                if self._silent_sta():
-                    return self._check_mode_after_own()
-                self._outcome_not_tried()
-            else:
-                self._outcome_failed()
+                # 0.23.6 (rapporto 0A95, Longer Ray5 Mini): alcune schede accendono PRIMA la loro rete e subito dopo
+                # provano anche quella di casa, tenendole tutte e due («Connecting…» 30 ms dopo, «Connected with…»
+                # 1,5 s dopo). Prima di dire «non ha provato» aspetto ancora un attimo
+                if not self._own_wait:
+                    self._own_wait = True
+                    g = self._gen
+                    QTimer.singleShot(int(OWN_GRACE_S * 1000),
+                                      lambda: g == self._gen and self.state == "wait" and self._own_after_grace())
+                return
+            if self._own_wait:
+                return  # la rete propria detta di nuovo mentre aspetto: decide _own_after_grace
+            self._tick.stop()
+            self._outcome_failed()
         elif m[0] == "services":
             # 0.19.1: servizi di rete partiti senza rete propria: la scheda è in una rete ma non dice l'indirizzo
             # (Mecpow). Glielo chiedo subito, senza aspettare 30 secondi. Se sta ancora partendo, riprovo al giro dopo
@@ -923,6 +944,17 @@ class WifiWizard(QDialog):
                 self.port.setValue(int(m[1]))
             g = self._gen
             QTimer.singleShot(1000, lambda: g == self._gen and self.state == "wait" and self._ask_ip_now(g))
+
+    def _own_after_grace(self):
+        """0.23.6: la rete propria è ripartita subito dopo il riavvio e sono passati OWN_GRACE_S secondi."""
+        if self._tried:
+            # dopo la rete propria ha detto «Connecting…»: tiene le due reti insieme e sta provando quella di casa.
+            # Continuo ad aspettare «Connected with…» (o il tempo massimo, come sempre)
+            return
+        self._tick.stop()
+        if self._silent_sta():
+            return self._check_mode_after_own()
+        self._outcome_not_tried()
 
     def _silent_sta(self):
         """0.20.5: è una scheda Makerbase (MKS DLC32, anche dentro Acmer, Mecpow…) senza interruttore «$wifi»? Nel
@@ -959,7 +991,8 @@ class WifiWizard(QDialog):
 
         def got(ok, lines):
             ip = wifi_setup.find_ip(" ".join(lines)) if ok else None
-            if g == self._gen and self.state == "wait" and ip and ip != "0.0.0.0" and not ip.startswith("192.168.4."):
+            if g == self._gen and self.state == "wait" and ip and ip != "0.0.0.0" and not ip.startswith("192.168.4.") \
+                    and ip != self._own_ip:  # 0.23.6: la Ray5 Mini a «[ESP111]» dice la sua rete (192.168.0.1)
                 self._tick.stop()
                 self._connected(ip)
         self.talk.ask("[ESP111]", got)
@@ -1007,7 +1040,7 @@ class WifiWizard(QDialog):
         self._after_silence(None)
 
     def _after_silence(self, ip):
-        if ip and ip.startswith("192.168.4."):
+        if ip and (ip.startswith("192.168.4.") or ip == getattr(self, "_own_ip", None)):
             return self._outcome_failed()
         if ip and ip != "0.0.0.0":
             return self._connected(ip)
@@ -1182,11 +1215,14 @@ class WifiWizard(QDialog):
         self._tick.start()
 
         skip = [netport.parse_address(self.ctl.port)] if self.ctl.connected and netport.is_net(self.ctl.port) else []
+        port = self.port.value()
 
         def work():
             ip = self.sys.local_ip()
-            self.worked.emit(g, "found", (ip, wifi_setup.find_lasers(wifi_setup.subnet_hosts(ip), max_s=FIND_S,
-                                                                     skip=skip)))
+            # 0.23.6: anche la porta scritta nella finestra, oltre a quelle conosciute
+            ports = list(dict.fromkeys([port, *wifi_setup.PORTS]))
+            self.worked.emit(g, "found", (ip, wifi_setup.find_lasers(wifi_setup.subnet_hosts(ip), ports=ports,
+                                                                     max_s=FIND_S, skip=skip)))
         bg.run(work, self)
 
     def _found(self, ip, found):

@@ -532,6 +532,12 @@ def _hang_step(late, now=None, fh=None):
         d = _HANG["slow_late"]
         _HANG["slow_n"] += 1
         _HANG["slow_sum"] += d
+        cb = _HANG.get("on_slow")  # 0.23.6: la scatola nera dell'invio segna quando la finestra è rimasta ferma
+        if cb is not None:
+            try:
+                cb(d)
+            except Exception:  # noqa: BLE001
+                pass
         _HANG["slow_max"] = max(_HANG["slow_max"], d)
         if fh is not None and _HANG["slow_logged"] < SLOW_MAX and d < HANG_S:
             _HANG["slow_logged"] += 1

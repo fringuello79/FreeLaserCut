@@ -1,0 +1,869 @@
+# FreeLaserCut — © 2026 fringuello79 — GPL-3.0-or-later
+"""Lucio (0.23.6, in prova): l'assistente che risponde alle domande dentro il programma.
+
+Idea di Ale (28/11/2026): un personaggio, la testa laser del logo con monocolo e papillon, che trova la risposta in
+fretta, con un po' di ironia all'inglese, e che vola a mostrare il comando. Regole:
+- solo con l'interfaccia in italiano (le risposte per ora sono scritte in italiano);
+- si può spegnere: Impostazioni → Assistente Lucio → Acceso / Senza voli / Spento. Spento = niente pulsante e il
+  motore non viene nemmeno caricato;
+- non inventa: sceglie fra risposte scritte e controllate (lucio/motore.py); se non è sicuro propone, se non sa lo dice;
+- mentre il laser lavora non vola e non apre menu: risponde solo a parole;
+- una domanda parte verso chi sviluppa solo se la persona lo chiede, ogni volta, dopo aver visto il testo esatto
+  (ripulito da email, telefoni, percorsi…). Niente file, foto, progetti, nome del PC.
+Le frasi di Lucio non passano da tr(): è il suo archivio in italiano. Passano da tr() le voci di menu e la guida.
+"""
+import math
+import os
+import threading
+
+from PySide6.QtCore import QEasingCurve, QEvent, QObject, QPoint, QPointF, QRect, QSize, Qt, QTimer, QVariantAnimation, Signal
+from PySide6.QtGui import QAction, QActionGroup, QColor, QGuiApplication, QIcon, QPainter, QPen, QPixmap, QRadialGradient
+from PySide6.QtWidgets import (QCheckBox, QDialog, QDialogButtonBox, QFrame, QHBoxLayout, QLabel, QLineEdit, QMenu,
+                               QPlainTextEdit, QPushButton, QScrollArea, QToolButton, QVBoxLayout, QWidget)
+
+from .. import __version__, i18n, support
+from ..i18n import tr
+from . import style
+
+MODI = ("on", "noflight", "off")
+CHIAVE_MODO, CHIAVE_INVIO = "lucio_mode", "lucio_send_off"
+POSE_DIR = os.path.join(style.ASSETS, "lucio")
+ARANCIO = "#FF7A1A"
+TOOL_LAYER = 30
+PANNELLO_QSS = """
+QFrame#lucioPanel { background: palette(window); border: 1px solid %(a)s; border-radius: 10px; }
+QPushButton#lucioScelta { text-align: left; padding: 5px 9px; }
+QLabel#lucioProva { color: %(a)s; font-weight: 600; }
+""" % {"a": ARANCIO}
+
+
+def disponibile():
+    return i18n.language() == "it"
+
+
+def modo(qs):
+    v = str(qs.value(CHIAVE_MODO, "on") or "on")
+    return v if v in MODI else "on"
+
+
+def posa(nome, lato=96):
+    """L'immagine di una posa, alla grandezza chiesta (None se il file manca: Lucio funziona lo stesso, senza faccia)."""
+    p = os.path.join(POSE_DIR, nome + ".png")
+    if not os.path.exists(p):
+        return None
+    pm = QPixmap(p)
+    return pm.scaled(lato, lato, Qt.KeepAspectRatio, Qt.SmoothTransformation) if not pm.isNull() else None
+
+
+def faccia(lato=22):
+    """La testa di Lucio (monocolo e papillon), ritagliata dalla posa «fermo»: riempie il pulsante, così si riconosce
+    anche piccola. Se la figura manca, l'icona disegnata."""
+    pm = QPixmap(os.path.join(POSE_DIR, "fermo.png"))
+    if pm.isNull():
+        return QIcon(os.path.join(style.ASSETS, "icons", "lucio.svg"))
+    k = pm.width() / 192.0
+    testa = pm.copy(QRect(int(30 * k), int(2 * k), int(132 * k), int(120 * k)))
+    return QIcon(testa.scaled(lato * 3, lato * 3, Qt.KeepAspectRatio, Qt.SmoothTransformation))
+
+
+BOTTONE_QSS = """
+QToolButton#lucioButton { border: 1px solid %(a)s; border-radius: 6px; padding: 0px 7px 0px 3px; font-weight: 600; }
+QToolButton#lucioButton:hover { background: rgba(255, 122, 26, 60); }
+""" % {"a": ARANCIO}
+
+
+# ---------------------------------------------------------------- quello che Lucio legge dal programma
+def percorsi_menu(win):
+    """{id(azione): [menu, sottomenu…, azione]} e il testo «Disponi → Allinea → Centra i centri»."""
+    out = {}
+
+    def giro(menu, via, nomi):
+        for a in menu.actions():
+            if a.isSeparator():
+                continue
+            t = a.text().replace("&", "").split("\t")[0]
+            if a.menu():
+                giro(a.menu(), via + [a], nomi + [t])
+            elif id(a) not in out:
+                out[id(a)] = (via + [a], nomi + [t])
+
+    for top in win.menuBar().actions():
+        if top.menu():
+            giro(top.menu(), [top], [top.text().replace("&", "")])
+    return out
+
+
+def _dove(nomi):
+    return " → ".join(n if i == 0 else "«{0}»".format(n) for i, n in enumerate(nomi))
+
+
+def catalogo(win):
+    """Una voce per ogni comando e per ogni scheda della guida, con il posto dove sta adesso nel programma."""
+    from .help_texts import HELP
+
+    menu = percorsi_menu(win)
+    voci, viste = [], set()
+    azioni = dict(win.acts)
+    azioni.update({"tool:" + k: a for k, a in getattr(win, "tool_actions", {}).items()})
+    for k, a in azioni.items():
+        testo = a.text().replace("&", "").split("\t")[0]
+        h = HELP.get(k)
+        via = menu.get(id(a))
+        if k.startswith("tool:"):
+            dove = "barra degli strumenti da disegno → «{0}»".format(testo)
+        elif k.startswith("node_"):
+            dove = "strumento «Modifica nodi», tasto destro su un nodo → «{0}»".format(testo)
+        elif via:
+            dove = _dove(via[1])
+        else:
+            dove = ""
+        voci.append(dict(chiave=k, titolo=testo, dove=dove, tasti=a.shortcut().toString(),
+                         testo=(h[1] if h else "") or a.statusTip() or a.toolTip()))
+        viste.add(k)
+    for k, h in HELP.items():
+        if k not in viste and isinstance(h, tuple) and len(h) >= 2 and isinstance(h[1], str):
+            voci.append(dict(chiave=k, titolo=str(h[0]), dove="", tasti="", testo=h[1]))
+    return voci
+
+
+def stato(win):
+    """Quello che serve a «guardo io» (motore.controlla). Solo conteggi e nomi dei livelli: niente del disegno."""
+    doc, ctl, prof = win.editor.doc, win.ctl, win.profile
+    usati, fuori = set(), False
+    for s in doc.shapes:
+        b = s.bounds()
+        if b.left() < -0.01 or b.top() < -0.01 or b.right() > prof.bed_x + 0.01 or b.bottom() > prof.bed_y + 0.01:
+            fuori = True
+        for leaf, _ in s.leaves():
+            if leaf.layer != TOOL_LAYER and not leaf.hidden:
+                usati.add(leaf.layer)
+    livelli = []
+    for i in sorted(usati):
+        cs = doc.layer(i)
+        livelli.append(dict(nome=cs.label(), forme=True, incidi=bool(cs.output), potenza=float(cs.power_max)))
+    return dict(collegato=bool(ctl.connected), lavoro=bool(ctl.job_active or getattr(ctl, "checking", False)),
+                livelli=livelli, fuori_piano=fuori)
+
+
+# ---------------------------------------------------------------- il volo e l'anello
+def _sopra_tutto(w):
+    w.setWindowFlags(Qt.ToolTip | Qt.FramelessWindowHint | Qt.WindowStaysOnTopHint | Qt.WindowTransparentForInput
+                     | Qt.NoDropShadowWindowHint)
+    w.setAttribute(Qt.WA_TranslucentBackground)
+    w.setAttribute(Qt.WA_ShowWithoutActivating)
+    w.setAttribute(Qt.WA_TransparentForMouseEvents)
+    w.setFocusPolicy(Qt.NoFocus)
+
+
+class Anello(QWidget):
+    """Un contorno arancione che pulsa attorno al comando indicato. Non prende mai il mouse."""
+
+    def __init__(self):
+        super().__init__(None)
+        _sopra_tutto(self)
+        self._t = 0
+        self._timer = QTimer(self)
+        self._timer.setInterval(60)
+        self._timer.timeout.connect(self._tick)
+
+    def mostra(self, rect_globale, ms=6000):
+        self.setGeometry(rect_globale.adjusted(-5, -5, 5, 5))
+        self._t = 0
+        self.show()
+        self.raise_()
+        self._timer.start()
+        QTimer.singleShot(ms, self.hide)
+
+    def hideEvent(self, e):
+        self._timer.stop()
+        super().hideEvent(e)
+
+    def _tick(self):
+        self._t += 1
+        self.update()
+
+    def paintEvent(self, _e):
+        p = QPainter(self)
+        p.setRenderHint(QPainter.Antialiasing)
+        c = QColor(ARANCIO)
+        c.setAlpha(int(150 + 100 * math.sin(self._t / 3.0)))
+        p.setPen(QPen(c, 3))
+        p.drawRoundedRect(self.rect().adjusted(2, 2, -2, -2), 6, 6)
+
+
+class Volo(QWidget):
+    """Lucio che vola: una finestrella trasparente sopra tutto, spinta dal getto blu dell'ugello."""
+    arrivato = Signal()
+    LATO = 84
+
+    def __init__(self):
+        super().__init__(None)
+        _sopra_tutto(self)
+        self.resize(self.LATO, self.LATO + 22)
+        self._pm, self._getto, self._t = None, False, 0
+        self._da, self._a, self._c = QPointF(), QPointF(), QPointF()
+        self.anim = QVariantAnimation(self)
+        self.anim.setStartValue(0.0)
+        self.anim.setEndValue(1.0)
+        self.anim.setEasingCurve(QEasingCurve.InOutCubic)
+        self.anim.valueChanged.connect(self._passo)
+        self.anim.finished.connect(self._fine)
+        self._bob = QTimer(self)
+        self._bob.setInterval(50)
+        self._bob.timeout.connect(self._ondeggia)
+        self._posa_fine, self._nascondi = "fermo", False
+
+    def _metti(self, nome):
+        self._pm = posa(nome, self.LATO)
+        self.update()
+
+    def vola(self, da, a, posa_fine="fermo", nascondi=False):
+        """da, a: punti globali (centro di Lucio). Curva morbida, più alta se il tragitto è lungo."""
+        self._da, self._a = QPointF(da), QPointF(a)
+        d = math.hypot(a.x() - da.x(), a.y() - da.y())
+        self._c = QPointF((da.x() + a.x()) / 2, min(da.y(), a.y()) - min(160.0, d * 0.25))
+        self._posa_fine, self._nascondi = posa_fine, nascondi
+        self._getto = True
+        self._metti("volo_sx" if a.x() < da.x() - 20 else "volo_dx" if a.x() > da.x() + 20 else "volo_su")
+        self.anim.stop()
+        self.anim.setDuration(int(max(500, min(1400, 350 + d * 0.9))))
+        self._passo(0.0)
+        self.show()
+        self.raise_()
+        self._bob.start()
+        self.anim.start()
+
+    def _passo(self, t):
+        t = float(t)
+        u = 1 - t
+        x = u * u * self._da.x() + 2 * u * t * self._c.x() + t * t * self._a.x()
+        y = u * u * self._da.y() + 2 * u * t * self._c.y() + t * t * self._a.y()
+        self.move(int(x - self.width() / 2), int(y - self.LATO / 2))
+
+    def _fine(self):
+        self._getto = not self._nascondi
+        self._metti(self._posa_fine)
+        if self._nascondi:
+            self._bob.stop()
+            self.hide()
+        self.arrivato.emit()
+
+    def _ondeggia(self):
+        self._t += 1
+        if self.anim.state() != QVariantAnimation.Running:  # fermo in aria: su e giù di poco
+            self.move(self.x(), int(self._a.y() - self.LATO / 2 + 3 * math.sin(self._t / 4.0)))
+        self.update()
+
+    def ferma(self):
+        self.anim.stop()
+        self._bob.stop()
+        self.hide()
+
+    def paintEvent(self, _e):
+        p = QPainter(self)
+        p.setRenderHint(QPainter.Antialiasing)
+        p.setRenderHint(QPainter.SmoothPixmapTransform)
+        if self._getto:  # il getto blu sotto l'ugello, che tremola
+            h = 16 + 5 * math.sin(self._t * 1.3)
+            cx, cy = self.width() / 2, self.LATO - 6
+            g = QRadialGradient(QPointF(cx, cy + h / 2), h)
+            g.setColorAt(0, QColor(255, 255, 255, 230))
+            g.setColorAt(0.35, QColor(120, 205, 255, 200))
+            g.setColorAt(1, QColor(30, 144, 255, 0))
+            p.setPen(Qt.NoPen)
+            p.setBrush(g)
+            p.drawEllipse(QPointF(cx, cy + h / 2), 7, h)
+        if self._pm is not None:
+            p.drawPixmap(int((self.width() - self._pm.width()) / 2), 0, self._pm)
+
+
+# ---------------------------------------------------------------- la finestrella delle domande
+class Pannello(QFrame):
+    """Il fumetto di Lucio: figlio della finestra principale, in basso a destra sopra la barra di stato."""
+    chiesto = Signal(str)
+
+    def __init__(self, win):
+        super().__init__(win)
+        self.setObjectName("lucioPanel")
+        self.setStyleSheet(PANNELLO_QSS)
+        self.setFixedWidth(430)
+        self.hide()
+        v = QVBoxLayout(self)
+        v.setContentsMargins(10, 8, 10, 10)
+        testa = QHBoxLayout()
+        self.faccia = QLabel()
+        self.faccia.setFixedSize(84, 84)
+        self.faccia.setAlignment(Qt.AlignCenter)
+        testa.addWidget(self.faccia, 0, Qt.AlignTop)
+        col = QVBoxLayout()
+        riga = QHBoxLayout()
+        nome = QLabel("<b>Lucio</b>")
+        prova = QLabel("IN PROVA")
+        prova.setObjectName("lucioProva")
+        prova.setFont(style.ui_font(7.5))  # le grandezze dei caratteri passano da qui, così seguono la scelta della persona
+        chiudi = QToolButton()
+        chiudi.setText("✕")
+        chiudi.setAutoRaise(True)
+        chiudi.setToolTip("Chiudi (Esc)")
+        chiudi.clicked.connect(self.hide)
+        riga.addWidget(nome)
+        riga.addWidget(prova)
+        riga.addStretch(1)
+        riga.addWidget(chiudi)
+        col.addLayout(riga)
+        self.fumetto = QLabel()
+        self.fumetto.setObjectName("lucioBubble")
+        self.fumetto.setWordWrap(True)
+        self.fumetto.setTextFormat(Qt.RichText)
+        self.fumetto.setTextInteractionFlags(Qt.TextSelectableByMouse)
+        self.fumetto.setAlignment(Qt.AlignTop | Qt.AlignLeft)
+        area = QScrollArea()
+        area.setWidgetResizable(True)
+        area.setFrameShape(QFrame.NoFrame)
+        area.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
+        area.setWidget(self.fumetto)
+        area.setFixedHeight(84)
+        self.area = area
+        col.addWidget(area)
+        testa.addLayout(col, 1)
+        v.addLayout(testa)
+        self.tasti = QVBoxLayout()   # proposte, «Mostrami», «Ti è stata utile?»
+        self.tasti.setSpacing(4)
+        v.addLayout(self.tasti)
+        sotto = QHBoxLayout()
+        self.campo = QLineEdit()
+        self.campo.setPlaceholderText("Scrivi la tua domanda, con parole tue…")
+        self.campo.setMaxLength(400)
+        self.campo.returnPressed.connect(self._chiedi)
+        self.b_chiedi = QPushButton("Chiedi")
+        self.b_chiedi.clicked.connect(self._chiedi)
+        sotto.addWidget(self.campo, 1)
+        sotto.addWidget(self.b_chiedi)
+        v.addLayout(sotto)
+        self.campo.installEventFilter(self)
+
+    def eventFilter(self, o, e):
+        if o is self.campo and e.type() in (QEvent.KeyPress, QEvent.ShortcutOverride) and e.key() == Qt.Key_Escape:
+            if e.type() == QEvent.KeyPress:
+                self.hide()
+            e.accept()
+            return True
+        return super().eventFilter(o, e)
+
+    def _chiedi(self):
+        t = self.campo.text().strip()
+        if t:
+            self.campo.clear()
+            self.chiesto.emit(t)
+
+    def di(self, html, faccia="fermo"):
+        self.fumetto.setText(html)
+        pm = posa(faccia, 84)
+        if pm is not None:
+            self.faccia.setPixmap(pm)
+        larg = self.width() - 84 - 20 - 6 - 18  # pannello − faccia − margini − spazio − barra di scorrimento
+        self.area.setFixedHeight(int(min(250, max(84, self.fumetto.heightForWidth(larg) + 6))))
+        self.area.verticalScrollBar().setValue(0)
+
+    def togli_tasti(self):
+        def svuota(lay):
+            while lay.count():
+                it = lay.takeAt(0)
+                w = it.widget()
+                if w is not None:  # nascosto subito: deleteLater da solo lo lascerebbe in vista fino al prossimo giro
+                    w.hide()
+                    w.setParent(None)
+                    w.deleteLater()
+                elif it.layout() is not None:
+                    svuota(it.layout())
+                    it.layout().deleteLater()
+
+        svuota(self.tasti)
+
+    def tasto(self, testo, slot, scelta=True):
+        b = QPushButton(testo)
+        if scelta:
+            b.setObjectName("lucioScelta")
+        b.setCursor(Qt.PointingHandCursor)
+        b.clicked.connect(slot)
+        self.tasti.addWidget(b)
+        b.show()  # subito: un figlio aggiunto dopo si mostra solo al giro dopo, e intanto l'altezza verrebbe sbagliata
+        return b
+
+    def riga_tasti(self, coppie):
+        h = QHBoxLayout()
+        out = []
+        for testo, slot in coppie:
+            if slot is None:
+                h.addWidget(QLabel(testo))
+                continue
+            b = QPushButton(testo)
+            b.setCursor(Qt.PointingHandCursor)
+            b.clicked.connect(slot)
+            h.addWidget(b)
+            out.append(b)
+        h.addStretch(1)
+        self.tasti.addLayout(h)
+        for i in range(h.count()):
+            if h.itemAt(i).widget() is not None:
+                h.itemAt(i).widget().show()
+        return out
+
+    def piazza(self):
+        w = self.parentWidget()
+        lay = self.layout()
+        lay.invalidate()
+        lay.activate()
+        self.setFixedHeight(lay.sizeHint().height())
+        sb = w.statusBar().height() if w.statusBar().isVisible() else 0
+        self.move(max(4, w.width() - self.width() - 10), max(4, w.height() - sb - self.height() - 8))
+        self.raise_()
+
+
+class InvioDialog(QDialog):
+    """Prima di mandare: il testo esatto che parte, ripulito e modificabile, e cosa lo accompagna."""
+
+    def __init__(self, parent, pacco):
+        super().__init__(parent)
+        self.setWindowTitle("Mandare la domanda a chi sviluppa FreeLaserCut?")
+        self.setMinimumWidth(460)
+        v = QVBoxLayout(self)
+        v.addWidget(self._riga("La domanda parte <b>anonima</b>: nessun nome, nessun indirizzo, nessun file. Serve a "
+                               "insegnare a Lucio le risposte che ancora non sa. Non potremo risponderti di persona."))
+        v.addWidget(QLabel("Questo è il testo che parte (lo puoi correggere):"))
+        self.testo = QPlainTextEdit(pacco["domanda"])
+        self.testo.setFixedHeight(90)
+        v.addWidget(self.testo)
+        extra = "Insieme partono solo: lingua (italiano), versione {0}, interfaccia {1}".format(
+            pacco["versione"], pacco["interfaccia"])
+        if pacco["proposte"]:
+            extra += ", le risposte che Lucio aveva proposto ({0})".format(", ".join(pacco["proposte"]))
+        if pacco["scelta"]:
+            extra += ", quella che hai scelto ({0})".format(pacco["scelta"])
+        v.addWidget(self._riga(extra + ".<br>Non scrivere nomi di persone, indirizzi o numeri di telefono."))
+        info = QLabel("<a href='{0}#lucio'>Informativa sulla privacy</a>".format(support.PRIVACY_URL))
+        info.setOpenExternalLinks(True)
+        v.addWidget(info)
+        self.mai = QCheckBox("Non propormelo più")
+        v.addWidget(self.mai)
+        bb = QDialogButtonBox()
+        bb.addButton("Manda", QDialogButtonBox.AcceptRole)
+        bb.addButton("Non mandare", QDialogButtonBox.RejectRole)
+        bb.accepted.connect(self.accept)
+        bb.rejected.connect(self.reject)
+        v.addWidget(bb)
+
+    @staticmethod
+    def _riga(html):
+        lab = QLabel(html)
+        lab.setWordWrap(True)
+        return lab
+
+
+# ---------------------------------------------------------------- Lucio
+class LucioUI(QObject):
+    inviato = Signal(bool, str)
+
+    def __init__(self, win):
+        super().__init__(win)
+        self.win = win
+        self.motore = None       # si costruisce alla prima domanda (0,3 s): chi non lo usa non lo paga
+        self.pannello = None
+        self.volo = None
+        self.anello = None
+        self.bottone = None
+        self._ultima = None      # (domanda, esito, [id proposte])
+        self._menu_aperti = []
+        self.inviato.connect(self._inviato)
+        self.azione = QAction(tr("Chiedi a Lucio (in prova)…"), win)
+        self.azione.setShortcut("Ctrl+F1")
+        self.azione.setStatusTip(tr("Scrivi una domanda con parole tue: Lucio cerca la risposta e ti mostra il comando"))
+        self.azione.setIcon(QIcon(os.path.join(style.ASSETS, "icons", "lucio.svg")))
+        self.azione.triggered.connect(self.apri)
+        self.azione.help_key = "lucio"
+        win.acts["lucio"] = self.azione
+        win.addAction(self.azione)
+        self._menu()
+        self.applica_modo()
+
+    # ---- impostazioni
+    def _menu(self):
+        w = self.win
+        m = QMenu(tr("Assistente Lucio (in prova)"), w)
+        self.m_modo = m
+        m.addAction(self.azione)
+        m.addSeparator()
+        grp = QActionGroup(self)
+        grp.setExclusive(True)
+        self.a_modo = {}
+        for k, nome in (("on", tr("Acceso")), ("noflight", tr("Senza voli")), ("off", tr("Spento"))):
+            a = QAction(nome, w)
+            a.setCheckable(True)
+            a.triggered.connect(lambda _c=False, k=k: self.imposta_modo(k))
+            grp.addAction(a)
+            m.addAction(a)
+            w.addAction(a)  # ogni comando dei menu resta agganciato alla finestra (vale anche col menu nascosto del Banco)
+            self.a_modo[k] = a
+        if getattr(w, "m_settings", None) is not None:
+            w.m_settings.addMenu(m)
+        if getattr(w, "m_help", None) is not None:
+            voci = w.m_help.actions()  # seconda voce: la prima resta «Cerca un comando…»
+            w.m_help.insertAction(voci[1] if len(voci) > 1 else None, self.azione)
+
+    def modo(self):
+        return modo(self.win.qs)
+
+    def imposta_modo(self, k):
+        self.win.qs.setValue(CHIAVE_MODO, k if k in MODI else "on")
+        self.applica_modo()
+
+    def applica_modo(self):
+        k = self.modo()
+        self.a_modo[k].setChecked(True)
+        acceso = k != "off"
+        self.azione.setEnabled(acceso)
+        self.azione.setVisible(acceso)
+        if acceso and self.bottone is None:
+            banco = getattr(self.win, "banco", None)
+            b = QToolButton()
+            b.setObjectName("bcChip" if banco is not None else "lucioButton")
+            # 0.23.6 (Ale, 28/11 sera: «l'icona in basso non si vede quasi per niente»): la faccia di Lucio grande
+            # quanto il pulsante, con il nome accanto e il bordo arancione
+            b.setIcon(faccia())
+            b.setText("Lucio")
+            b.setToolButtonStyle(Qt.ToolButtonTextBesideIcon)
+            b.setCursor(Qt.PointingHandCursor)
+            b.setToolTip(tr("Chiedi a Lucio (in prova)…") + "  (Ctrl+F1)")
+            b.setProperty("help_key", "lucio")
+            b.clicked.connect(self.apri)
+            b.setContextMenuPolicy(Qt.CustomContextMenu)
+            b.customContextMenuRequested.connect(lambda p: self.m_modo.popup(b.mapToGlobal(p)))
+            cerca = getattr(banco, "search", None)
+            lay = cerca.parentWidget().layout() if cerca is not None and cerca.parentWidget() is not None else None
+            if banco is None:
+                # alto quanto la casella «Cerca un comando»: la barra di stato non deve crescere di un pixel
+                alto = int(getattr(getattr(self.win, "cmd_palette", None), "_height", 0) or 22)
+                b.setStyleSheet(BOTTONE_QSS)
+                b.setIconSize(QSize(alto - 2, alto - 2))
+                b.setFixedHeight(alto)
+                self.win.statusBar().insertPermanentWidget(4, b)  # subito dopo «Cerca un comando», che resta al posto 3
+            elif lay is not None and lay.indexOf(cerca) >= 0:
+                b.setIconSize(QSize(26, 26))
+                lay.insertWidget(lay.indexOf(cerca) + 1, b)        # Banco: accanto a «Cosa vuoi fare?»
+            else:
+                b.deleteLater()
+                b = None
+            self.bottone = b
+        if self.bottone is not None:
+            self.bottone.setVisible(acceso)
+        if not acceso:
+            self.chiudi()
+
+    # ---- apertura
+    def chiudi(self):
+        if self.pannello is not None:
+            self.pannello.hide()
+        self._atterra(subito=True)
+
+    def apri(self, *_):
+        if self.modo() == "off":
+            return
+        if self.pannello is None:
+            self.pannello = Pannello(self.win)
+            self.pannello.chiesto.connect(self.chiedi)
+            self.win.installEventFilter(self)
+            self._saluto()
+        self.pannello.piazza()
+        self.pannello.show()
+        self.pannello.raise_()
+        self.pannello.campo.setFocus(Qt.ShortcutFocusReason)
+
+    def eventFilter(self, o, e):
+        if o is self.win and e.type() == QEvent.Resize and self.pannello is not None and self.pannello.isVisible():
+            QTimer.singleShot(0, self.pannello.piazza)
+        return super().eventFilter(o, e)
+
+    def _saluto(self):
+        self.pannello.togli_tasti()
+        self.pannello.di("Buongiorno. Sono Lucio, testa laser a riposo e assistente in prova.<br>Chiedimi come si fa "
+                         "qualcosa, con parole tue: se la so te la mostro, se non la so te lo dico.", "saluta")
+
+    def _pronto(self):
+        if self.motore is None:
+            from ..lucio import motore
+            self._m = motore
+            self.motore = motore.Lucio(catalogo(self.win))
+        return self.motore
+
+    # ---- domanda e risposta
+    def _bersaglio(self, scheda):
+        """La chiave del comando da mostrare per questa scheda, se ce n'è uno che esiste adesso."""
+        cand = [scheda["mostra"]] if scheda.get("mostra") else [r[2:] for r in scheda.get("refs", ()) if r[:2] in ("A:", "H:")]
+        for k in cand:
+            if k in self.win.acts or (k.startswith("tool:") and k[5:] in getattr(self.win, "tool_actions", {})) \
+                    or self._widget_guida(k) is not None:
+                return k
+        return None
+
+    def _html_scheda(self, scheda):
+        txt = scheda["risposta"]
+        if scheda.get("controlla"):
+            causa = self._m.controlla(stato(self.win))
+            if causa:
+                txt = "<b>Ho dato un'occhiata io:</b> {0}<br><br><span style='color:gray'>Se non basta:</span> {1}".format(
+                    _esc(causa), _esc(txt))
+                return "<b>{0}</b><br>{1}".format(_esc(scheda["titolo"]), txt)
+        return "<b>{0}</b><br>{1}".format(_esc(scheda["titolo"]), _esc(txt))
+
+    def chiedi(self, domanda):
+        m = self._pronto()
+        esito, schede = m.rispondi(domanda)
+        self._ultima = (domanda, esito, [s["titolo"] for s in schede])
+        self._mostra_esito(domanda, esito, schede)
+        return esito, [s["id"] for s in schede]
+
+    def _mostra_esito(self, domanda, esito, schede):
+        p = self.pannello
+        if p is None:
+            self.apri()
+            p = self.pannello
+        p.togli_tasti()
+        ap = self._m.apertura(domanda, esito)
+        capo = "<i>{0}</i><br><br>".format(_esc(ap)) if ap else ""
+        if esito == "risposta":
+            p.di(capo + "<br><br>".join(self._html_scheda(s) for s in schede), "evviva" if len(schede) == 1 else "fermo")
+            for s in schede:
+                k = self._bersaglio(s)
+                if k:
+                    nome = s["titolo"] if len(schede) > 1 else ""
+                    p.tasto("👉 Mostrami" + (" «{0}»".format(nome) if nome else ""), lambda _c=False, k=k: self.mostra(k),
+                            scelta=False)
+            p.riga_tasti([("Ti è stata utile?", None), ("Sì", lambda: self._utile(True, schede)),
+                          ("No", lambda: self._utile(False, schede))])
+        elif esito == "chiedi":
+            p.di(capo, "fermo")
+            for s in schede:
+                p.tasto(s["titolo"], lambda _c=False, s=s: self._scelta(domanda, s))
+            p.tasto("Nessuna di queste", lambda: self._nessuna(domanda), scelta=False)
+        else:
+            p.di(capo + "Prova a dirlo con altre parole, oppure usa «Cerca un comando» (Ctrl+F).", "non_so")
+            self._offri_invio(domanda)
+        p.piazza()
+        p.campo.setFocus()
+
+    def _scelta(self, domanda, scheda):
+        self._ultima = (domanda, "chiedi", self._ultima[2] if self._ultima else [], scheda["titolo"])
+        self._mostra_esito(domanda, "risposta", [scheda])
+
+    def _nessuna(self, domanda):
+        p = self.pannello
+        p.togli_tasti()
+        p.di("Allora questa mi manca. Riprova con altre parole, oppure usa «Cerca un comando» (Ctrl+F).", "non_so")
+        self._offri_invio(domanda)
+        p.piazza()
+
+    def _utile(self, si, schede):
+        p = self.pannello
+        domanda = self._ultima[0] if self._ultima else ""
+        p.togli_tasti()
+        if si:
+            p.di(p.fumetto.text() + "<br><br><i>Lieto di essere stato utile.</i>", "evviva")
+            for s in schede[:1]:
+                k = self._bersaglio(s)
+                if k:
+                    p.tasto("👉 Mostrami", lambda _c=False, k=k: self.mostra(k), scelta=False)
+        else:
+            p.di("Mi spiace, non era quella. Riprova con altre parole, oppure usa «Cerca un comando» (Ctrl+F).", "non_so")
+            self._offri_invio(domanda, utile=False, scelta=schede[0]["titolo"] if schede else "")
+        p.piazza()
+
+    # ---- domanda anonima
+    def _offri_invio(self, domanda, utile=None, scelta=""):
+        if self.win.qs.value(CHIAVE_INVIO, False) in (True, "true", "1", 1):
+            return
+        self.pannello.tasto("✉ Manda la domanda a chi sviluppa (anonima)…",
+                            lambda: self.manda(domanda, utile=utile, scelta=scelta), scelta=False)
+
+    def manda(self, domanda, utile=None, scelta=""):
+        m = self._pronto() and self._m
+        proposte = self._ultima[2] if self._ultima and self._ultima[0] == domanda else []
+        if not scelta and self._ultima and len(self._ultima) > 3:
+            scelta = self._ultima[3]
+        pacco = m.pacchetto(domanda, __version__, "Banco" if getattr(self.win, "banco", None) else "Classica",
+                            proposte, scelta, utile)
+        dlg = InvioDialog(self.win, pacco)
+        ok = dlg.exec() == QDialog.Accepted
+        if dlg.mai.isChecked():
+            self.win.qs.setValue(CHIAVE_INVIO, True)
+        if not ok:
+            return False
+        pacco["domanda"] = m.pulisci(dlg.testo.toPlainText())  # ripulita di nuovo: può averci scritto altro
+        if not pacco["domanda"]:
+            return False
+        self.pannello.togli_tasti()
+        self.pannello.di("Spedisco…", "volo_su")
+        threading.Thread(target=self._spedisci, args=(pacco,), daemon=True).start()
+        return True
+
+    def _spedisci(self, pacco):
+        ok, info = spedisci(pacco)
+        self.inviato.emit(ok, info)
+
+    def _inviato(self, ok, info):
+        if self.pannello is None:
+            return
+        if ok:
+            self.pannello.di("Spedita, grazie. Alla prossima versione proverò a saperla.", "evviva")
+        else:
+            self.pannello.di("Non sono riuscito a spedirla ({0}). Nessun dato è partito.".format(_esc(info)), "non_so")
+        self.pannello.piazza()
+
+    # ---- mostrami
+    def _widget_guida(self, chiave):
+        for w in self.win.findChildren(QWidget):
+            if w.property("help_key") == chiave and w.isVisible() and w.width() > 4:
+                return w
+        return None
+
+    def mostra(self, chiave):
+        """Porta la persona al comando: apre il menu e lo evidenzia, e se i voli sono accesi Lucio ci vola.
+        -> "lavoro" (non fa niente), "menu", "barra", "campo", "cerca"."""
+        w = self.win
+        if w.ctl.job_active or getattr(w.ctl, "checking", False):
+            self.pannello.di(self.pannello.fumetto.text() + "<br><br><i>Mentre il laser lavora non apro menu e non "
+                             "svolazzo: te lo mostro appena ha finito.</i>", "fermo")
+            self.pannello.piazza()
+            return "lavoro"
+        self._atterra(subito=True)
+        if chiave.startswith("tool:"):
+            a = w.tool_actions.get(chiave[5:])
+            bar = getattr(w, "tools_bar", None)
+            wd = bar.widgetForAction(a) if (a is not None and bar is not None) else None
+            if wd is not None and wd.isVisible():
+                self._indica(QRect(wd.mapToGlobal(QPoint(0, 0)), wd.size()))
+                return "barra"
+        a = w.acts.get(chiave)
+        mb = w.menuBar()
+        via = percorsi_menu(w).get(id(a)) if a is not None else None
+        if via and mb.isVisible() and not mb.isNativeMenuBar():
+            self._apri_menu(via[0])
+            return "menu"
+        wd = self._widget_guida(chiave)
+        if wd is not None:
+            self._indica(QRect(wd.mapToGlobal(QPoint(0, 0)), wd.size()))
+            return "campo"
+        # niente menu da aprire (Banco, Mac): la ricerca dei comandi con il nome già scritto
+        nome = a.text().replace("&", "").split("\t")[0].rstrip("…") if a is not None else ""
+        pal = getattr(getattr(w, "banco", None), "palette", None) or getattr(w, "cmd_palette", None)
+        if pal is not None and nome:
+            self.pannello.hide()
+            pal.open()
+            pal.edit.setText(nome)
+            return "cerca"
+        return "niente"
+
+    def _apri_menu(self, via):
+        """via: [azione del menu in alto, sottomenu…, azione]. Un passo per volta, per dare tempo ai menu di aprirsi."""
+        mb = self.win.menuBar()
+        self._menu_aperti = []
+        mb.setActiveAction(via[0])
+        menu = via[0].menu()
+        self._menu_aperti.append(menu)
+
+        def passo(i, menu):
+            a = via[i]
+            menu.setActiveAction(a)
+            if a.menu() is not None and i < len(via) - 1:
+                r = menu.actionGeometry(a)
+                a.menu().popup(menu.mapToGlobal(r.topRight()))
+                self._menu_aperti.append(a.menu())
+                QTimer.singleShot(60, lambda: passo(i + 1, a.menu()))
+            else:
+                r = menu.actionGeometry(a)
+                self._indica(QRect(menu.mapToGlobal(r.topLeft()), r.size()), menu)
+
+        QTimer.singleShot(80, lambda: passo(1, menu))
+
+    def _indica(self, rect, menu=None):
+        if self.anello is None:
+            self.anello = Anello()
+        self.anello.mostra(rect)
+        if menu is not None:
+            try:
+                menu.aboutToHide.connect(self._menu_chiuso, Qt.UniqueConnection)
+            except (RuntimeError, TypeError):
+                pass
+        if self.modo() != "on" or QGuiApplication.platformName().startswith("wayland") or posa("fermo") is None:
+            return
+        if self.volo is None:
+            self.volo = Volo()
+        da = self._casa()
+        scr = QGuiApplication.screenAt(rect.center()) or QGuiApplication.primaryScreen()
+        g = scr.availableGeometry()
+        a_sinistra = rect.left() - Volo.LATO / 2 - 6 > g.left()  # Lucio a sinistra del comando, lo indica a destra
+        x = rect.left() - Volo.LATO / 2 - 6 if a_sinistra else rect.right() + Volo.LATO / 2 + 6
+        self.volo.vola(da, QPointF(x, rect.center().y() - 6), "indica_dx" if a_sinistra else "indica_sx")
+        QTimer.singleShot(6500, self._atterra)
+
+    def _casa(self):
+        w = self.win
+        if self.bottone is not None and self.bottone.isVisible():
+            return QPointF(self.bottone.mapToGlobal(self.bottone.rect().center()))
+        if self.pannello is not None and self.pannello.isVisible():
+            return QPointF(self.pannello.mapToGlobal(self.pannello.faccia.geometry().center()))
+        return QPointF(w.mapToGlobal(QPoint(w.width() - 60, w.height() - 40)))
+
+    def _menu_chiuso(self):
+        if self.anello is not None:
+            self.anello.hide()
+        self._atterra()
+
+    def _atterra(self, subito=False):
+        if self.anello is not None and subito:
+            self.anello.hide()
+        v = self.volo
+        if v is None or not v.isVisible():
+            return
+        if subito:
+            v.ferma()
+        elif v.anim.state() != QVariantAnimation.Running:
+            v.vola(QPointF(v.geometry().center()), self._casa(), "fermo", nascondi=True)
+
+
+def _esc(t):
+    return str(t).replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;").replace("\n", "<br>")
+
+
+def spedisci(pacco, send=None):
+    """Manda la domanda con lo stesso ricevitore dei rapporti: uno zip con dentro solo domanda.json.
+    -> (True, codice) | (False, motivo)."""
+    import json
+    import tempfile
+    import zipfile
+
+    from .. import diag, support
+
+    codice = "LUCIO-" + diag.new_code().split("-", 1)[-1]
+    tmp = tempfile.NamedTemporaryFile(suffix=".zip", delete=False)
+    tmp.close()
+    try:
+        with zipfile.ZipFile(tmp.name, "w", zipfile.ZIP_DEFLATED) as z:
+            z.writestr("domanda.json", json.dumps(pacco, ensure_ascii=False, indent=1))
+        utente = {"oggetto": "Domanda a Lucio", "facevi": pacco["domanda"], "aspettavi": "", "successo": "",
+                  "frequenza": ""}
+        return (send or support.send)(tmp.name, codice, user=utente, contact="",
+                                      summary=json.dumps(pacco, ensure_ascii=False))
+    except Exception as exc:  # noqa: BLE001
+        return False, str(exc)
+    finally:
+        try:
+            os.unlink(tmp.name)
+        except OSError:
+            pass
+
+
+def installa(win):
+    """Chiamata dalla finestra principale. Niente Lucio se la lingua non è l'italiano."""
+    if not disponibile():
+        return None
+    return LucioUI(win)

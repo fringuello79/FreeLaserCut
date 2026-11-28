@@ -120,6 +120,7 @@ class K40Serial:
         self.k = float(scala_tempo)  # le prove automatiche accorciano le attese della scheda
         self.q = float(quiete)  # …e, a parte, i tempi di silenzio dopo cui il ponte chiude da solo
         self.registro = [] if registra else None  # prove: i comandi mandati alla scheda, pezzo per pezzo
+        self.scatola = None  # 0.23.6: scatola nera del controllore (blackbox.BlackBox), se c'è
         self.piano = piano
         self.is_open = True
         self._cv = threading.Condition()  # (lucchetto rientrante) stato, code e traduttore si toccano solo con questo
@@ -293,7 +294,19 @@ class K40Serial:
             g = self.t.offset if self.t is not None else tuple(self._g54)
         return f"<{st}|MPos:{x:.3f},{y:.3f},0.000|FS:0,0|WCO:{g[0]:.3f},{g[1]:.3f},0.000>\r\n"
 
+    def _nota(self, cosa, valore=0, altro=0):
+        """0.23.6: un fatto del ponte sulla linea del tempo della scatola nera (solo a lavoro in corso)."""
+        sc = self.scatola
+        if sc is not None:
+            try:
+                sc.mark("k40_" + cosa, valore, altro)
+            except Exception:  # noqa: BLE001 — come il diario: un aiuto, non deve fermare niente
+                pass
+
     def _diario(self, cosa, **dati):
+        if not cosa.startswith("raster_"):  # quelle le segna _esegui, anche oltre il tetto del diario
+            s = dati.get("s")
+            self._nota(cosa, int(s * 1000) if isinstance(s, (int, float)) else 0)
         if self.diario is not None:
             try:
                 self.diario.scrivi("ponte", cosa=cosa, **dati)
@@ -435,6 +448,8 @@ class K40Serial:
             if quiete < (1.0 if acceso else 0.5) * self.q:
                 return
             sospesi = t.sospesi()
+            # 0.23.6: il ponte chiude il lavoro perché non arrivano righe (prima si vedeva solo a laser acceso)
+            self._nota("chiuso_silenzio_ms", int(quiete * 1000), 1 if acceso else 0)
             t.chiudi()
             self._coda.extend(t.pronti())
             self._cv.notify_all()
@@ -491,6 +506,7 @@ class K40Serial:
             self._diario("riga_rifiutata", codice=codice)
             return self._err(codice)
         for cosa, dati in raster:  # 0.23.2: entrate e uscite dal modo raster delle foto
+            self._nota("raster_" + cosa, int(dati.get("righe_tenute", 0) or 0))  # 0.23.6: tutte, senza tetto
             if self._raster_scritti < 40:
                 self._raster_scritti += 1
                 self._diario("raster_" + cosa, **dati)
