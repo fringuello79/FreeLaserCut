@@ -8,7 +8,7 @@ Ogni scheda: id, titolo, risposta, refs, domande.
 - domande: i modi diversi di chiedere la stessa cosa, con le parole di chi usa il programma.
 - controlla=True: prima di rispondere Lucio guarda lo stato del programma (motore.controlla).
 DOMANDE_COMANDI: per ogni comando o voce della guida, le domande di chi non sa ancora come si chiama.
-Le risposte non passano da tr(): Lucio per ora parla solo italiano e compare solo con l'interfaccia in italiano.
+Le risposte non passano da tr(): ogni lingua di Lucio ha il suo archivio (questo è l'italiano; schede_en l'inglese).
 """
 
 SCHEDE = [{'id': 'livello_spento',
@@ -356,8 +356,8 @@ SCHEDE = [{'id': 'livello_spento',
   'titolo': "La mia macchina non è nell'elenco",
   'risposta': 'Collega il laser e usa Laser → «Riconosci la macchina…»: legge la scheda e prepara il profilo; poi la '
               "configurazione guidata chiede l'angolo dello 0 e fa la prova delle frecce. Se il modello manca "
-              'davvero, mandaci un rapporto (Aiuto → Invia un rapporto) con il nome: lo aggiungiamo.',
-  'refs': ['H:identify', 'H:setup_wizard', 'H:send_report'],
+              'davvero, dicci il nome con Aiuto → «Chiedi di aggiungere il tuo laser…»: lo aggiungiamo.',
+  'refs': ['H:identify', 'H:setup_wizard', 'A:request_laser'],
   'domande': ['la mia macchina non è in elenco',
               'non trovo il mio laser nella lista',
               'manca il mio modello',

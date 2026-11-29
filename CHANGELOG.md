@@ -1,5 +1,9 @@
 # Novità di FreeLaserCut
 
+## 0.23.8 — 29/11/2026
+- **Lucio parla anche inglese (in prova).** Con il programma in inglese (*Impostazioni → Lingua → English*) il pulsante di Lucio c'è e risponde in inglese: le stesse risposte dell'italiano, riscritte con i nomi che i comandi hanno in inglese, e *Show me* che apre il menu e indica il comando. Capisce sia la grafia britannica sia quella americana. Nelle altre lingue arriverà più avanti.
+- **Lucio, «La mia macchina non è nell'elenco»:** la risposta ora indica *Aiuto → Chiedi di aggiungere il tuo laser…*.
+
 ## 0.23.7 — 29/11/2026
 - **Lucio, l'assistente (in prova, per ora solo in italiano).** C'è dalla 0.23.6: in basso, accanto a «Cerca un comando», il pulsante con la sua faccia (o Ctrl+F1). Scrivi una domanda con parole tue («come metto il taglio per ultimo?», «perché non incide?»): Lucio cerca fra le risposte già scritte e controllate e con *Mostrami* apre il menu giusto e vola a indicarti il comando. Non usa Internet e non inventa; si spegne da *Impostazioni → Assistente Lucio*. In questa versione: con *Mostrami* esce dalla sua immagine nel pannello (che resta vuota finché è in giro) e alla fine ci ritorna; a chi chiede del cerchio indica lo strumento «Ellisse e cerchio» (prima rispondeva con la Serie circolare) e sa anche di ovali e linee; nel Banco *Mostrami* indica anche i pulsanti degli strumenti di disegno.
 - **Un lavoro che esce dall'area di lavoro non si avvia, in tutte le lingue.** Prima il blocco funzionava solo con il programma in italiano.

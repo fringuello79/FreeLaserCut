@@ -1,6 +1,6 @@
 # FreeLaserCut — © 2026 fringuello79 — GPL-3.0-or-later
 """Versione 0.23.6 (idea di Ale, 28/11/2026): Lucio, l'assistente che risponde alle domande dentro il programma.
-In prova, solo con l'interfaccia in italiano; si spegne da Impostazioni → Assistente Lucio.
+In prova, con l'interfaccia in italiano (dalla 0.23.8 anche in inglese: test_v238_lucio_inglese); si spegne da Impostazioni → Assistente Lucio.
 
 Prove: (A) l'archivio delle risposte parla del programma com'è adesso: ogni comando, scheda della guida e scritta
 citata esiste davvero; chiesto per nome, ogni comando viene trovato; (B) domande scritte come le scriverebbe una
@@ -496,7 +496,7 @@ chiudi(w)
 
 # ------------------------------------------------------------------ F. in un'altra lingua non c'è
 print("F. In un'altra lingua Lucio non c'è")
-for lingua in ("en", "de"):
+for lingua in ("es", "de"):  # 0.23.8: in inglese Lucio c'è (test_v238_lucio_inglese)
     i18n.set_language(lingua)
     w = avvia()
     voci_menu = [a.text() for mnu in (w.m_help, w.m_settings) for a in mnu.actions()]
@@ -539,9 +539,9 @@ check("H3 rimessa a posto, l'email non c'è più", "mario.rossi" not in motore.p
 chiudi(w)
 vero_disp = lucio_ui.disponibile
 lucio_ui.disponibile = lambda: True
-i18n.set_language("en")
+i18n.set_language("de")
 w = avvia()
-check("H4 senza il controllo della lingua Lucio comparirebbe in inglese: la prova F1 lo vedrebbe", w.lucio is not None)
+check("H4 senza il controllo della lingua Lucio comparirebbe in tedesco: la prova F1 lo vedrebbe", w.lucio is not None)
 chiudi(w)
 lucio_ui.disponibile = vero_disp
 i18n.set_language("it")

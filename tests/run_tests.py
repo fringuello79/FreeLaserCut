@@ -748,10 +748,13 @@ if __name__ == "__main__":
     run_suite("test_v237_lucio_cerchio.py", "Lucio e il cerchio, nell'interfaccia Banco", "banco")
     run_suite("test_v237_rilevatore.py", "Rilevatore in testa, prova e taratura dentro FreeLaserCut (in prova, sotto password): scheda e camera finte con le foto in ritardo, taratura in due passi, consiglio sull'altezza della testa e spessore, linea girata rifiutata, telecamere di FreeLaserCut chiuse e riaperte, rapporto senza porte, traduzioni, difetti rimessi apposta")
     run_suite("test_v237_rilevatore.py", "Rilevatore in testa, nell'interfaccia Banco", "banco")
+    # 0.23.8
     run_suite("test_v238_invio_ridisegno.py", "Il ridisegno del piano non ferma l'invio (Evoluzione2, foto Stella): niente paintEvent in Python sul piano, lavoro a tratti corti al simulatore con la finestra aperta, anteprima riusata come immagine mentre la testa si muove, misura dei disegni, meccanismo in piccolo")
     run_suite("test_v238_invio_ridisegno.py", "Il ridisegno del piano non ferma l'invio, nell'interfaccia Banco", "banco")
     run_suite("test_v238_gdrive.py", "Google Drive (in prova, sotto password): aprire e salvare i file sul Drive della persona con un Google finto; nomi dei file ostili, client, collegamento dal browser con ascolto locale, vita delle chiavi, elenco, scaricare, salvare e aggiornare, cartelle scelte e collegate, «Salva» che aggiorna il file sul Drive, risposte ostili e rinvii, finestre, che cosa resta sul disco e nel rapporto, informativa privacy")
     run_suite("test_v238_gdrive.py", "Google Drive, nell'interfaccia Banco", "banco")
+    run_suite("test_v238_lucio_inglese.py", "Lucio in inglese (Ale): stesse schede dell'italiano con i nomi veri dei comandi in inglese; con l'interfaccia in inglese Lucio c'è, trova i comandi per nome, risponde a domande scritte con parole proprie, dice «non lo so» alle parole a caso; pannello, Show me e domanda anonima in inglese; nessuna frase senza traduzione; l'italiano com'era, nelle altre lingue niente Lucio; guasti messi apposta")
+    run_suite("test_v238_lucio_inglese.py", "Lucio in inglese, nell'interfaccia Banco", "banco")
     if "--camera" in sys.argv:
         print("Camera AutoCam (circa 6 minuti)");  test_camera()
     flush()

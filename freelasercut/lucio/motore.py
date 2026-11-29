@@ -1,6 +1,10 @@
 # FreeLaserCut — © 2026 fringuello79 — GPL-3.0-or-later
 """Lucio, il motore (0.23.6, in prova). Nessuna parte di questo modulo usa Qt.
 
+0.23.8: Lucio parla anche inglese. Ogni lingua è un archivio (schede_it, schede_en) con le sue risposte, i suoi modi
+di chiedere, le parole vuote, i sinonimi, il modo di ridurre le parole alla radice e le frasi di contorno: la classe
+Lingua li tiene insieme. Senza indicazione vale l'italiano, che resta identico a prima.
+
 Lucio non inventa: sceglie fra risposte già scritte. Due archivi:
 - A, le schede scritte a mano (schede_it.SCHEDE);
 - B, una scheda per ogni comando e voce della guida, costruita dal programma vero (percorso nel menu, scorciatoia,
@@ -42,28 +46,57 @@ def _radice(w):
     return w
 
 
-def parole(s):
+class Lingua:
+    """Tutto quello che cambia da una lingua all'altra. mod è l'archivio (schede_it, schede_en…): SCHEDE,
+    DOMANDE_COMANDI, SINONIMI, PAROLE_VUOTE e, per le lingue diverse dall'italiano, radice(), SPLIT, SEGUITO, SFOGO,
+    le APERTURE, MODELLI e FRASI (frase italiana del programma → frase nella lingua)."""
+
+    def __init__(self, codice, mod, base=None):
+        def v(nome, predefinito=None):
+            if hasattr(mod, nome):
+                return getattr(mod, nome)
+            return getattr(base, nome.lower()) if base is not None else predefinito
+
+        self.codice, self.mod = codice, mod
+        self.schede, self.domande_comandi = mod.SCHEDE, mod.DOMANDE_COMANDI
+        self.sinonimi, self.vuote = mod.SINONIMI, set(mod.PAROLE_VUOTE)
+        self.radice = getattr(mod, "radice", None) or (base.radice if base is not None else _radice)
+        self.split, self.seguito, self.sfogo = v("SPLIT"), v("SEGUITO"), v("SFOGO")
+        self.aperture, self.aperture_sfogo = v("APERTURE"), v("APERTURE_SFOGO")
+        self.aperture_non_so, self.aperture_forse = v("APERTURE_NON_SO"), v("APERTURE_FORSE")
+        self.modelli = v("MODELLI")
+        self.frasi = getattr(mod, "FRASI", {})
+
+    def f(self, testo):
+        """La frase nella lingua (in italiano è lei stessa)."""
+        return self.frasi.get(testo, testo)
+
+
+def parole(s, L=None):
+    L = L or IT
     out = []
     for w in _norm(s).split():
         w = re.sub(r"(.)\1{2,}", r"\1", w)  # «joystickkkk», «serveeeee»
-        for x in schede_it.SINONIMI.get(w, w).split():
-            if x and x not in _VUOTE and len(x) > 1:
-                out.append("w:" + _radice(x))
+        for x in L.sinonimi.get(w, w).split():
+            if x and x not in L.vuote and len(x) > 1:
+                out.append("w:" + L.radice(x))
     return out
 
 
-def _tratti(s):
-    t = " " + " ".join(re.sub(r"(.)\1{2,}", r"\1", w) for w in _norm(s).split() if w not in _VUOTE) + " "
-    return parole(s) * 2 + ["c:" + t[i:i + n] for n in (3, 4, 5) for i in range(len(t) - n + 1)]
+def _tratti(s, L=None):
+    L = L or IT
+    t = " " + " ".join(re.sub(r"(.)\1{2,}", r"\1", w) for w in _norm(s).split() if w not in L.vuote) + " "
+    return parole(s, L) * 2 + ["c:" + t[i:i + n] for n in (3, 4, 5) for i in range(len(t) - n + 1)]
 
 
 class Indice:
     """Le schede e i loro modi di chiedere, pronti per il confronto."""
 
-    def __init__(self, schede):
+    def __init__(self, schede, L=None):
         self.schede = schede
+        self.L = L = L or IT
         righe = [(i, q) for i, s in enumerate(schede) for q in list(s["domande"]) + [s["titolo"]]]
-        docs = [_tratti(q) for _, q in righe]
+        docs = [_tratti(q, L) for _, q in righe]
         conta = {}
         for d in docs:
             for t in set(d):
@@ -74,12 +107,12 @@ class Indice:
         self.M = np.vstack([self._vec(d) for d in docs]) if docs else np.zeros((0, len(self.voc)), dtype=np.float32)
         self.chi = np.array([i for i, _ in righe], dtype=np.int64)
         # le parole di ogni scheda (domande, titolo e risposta): servono a capire se la domanda parla d'altro
-        self.radici = [set(parole(" ".join(list(s["domande"]) + [s["titolo"], s["risposta"]]))) for s in schede]
+        self.radici = [set(parole(" ".join(list(s["domande"]) + [s["titolo"], s["risposta"]]), L)) for s in schede]
 
     def copertura(self, testo, indici):
         """Quanta parte delle parole della domanda si ritrova nelle schede scelte (0–1). «Come si incide sulla luna?»
         somiglia a «Incidi», ma «luna» non c'è da nessuna parte: copertura bassa, niente risposta sicura."""
-        ws = set(parole(testo))
+        ws = set(parole(testo, self.L))
         if len(ws) < 2:
             return 1.0
         voc = set().union(*[self.radici[i] for i in indici]) if indici else set()
@@ -103,13 +136,13 @@ class Indice:
     def punteggi(self, testo):
         best = np.zeros(len(self.schede), dtype=np.float32)
         if len(self.chi):
-            np.maximum.at(best, self.chi, self.M @ self._vec(_tratti(testo)))
+            np.maximum.at(best, self.chi, self.M @ self._vec(_tratti(testo, self.L)))
         return best
 
     def rispondi(self, testo):
         """-> ("risposta", [indici]) | ("chiedi", [indici]) | ("non_so", []) guardando solo questo archivio."""
         trovati = []
-        for p in [p for p in _SPLIT.split(testo) if p and len(parole(p)) >= 2] or [testo]:
+        for p in [p for p in self.L.split.split(testo) if p and len(parole(p, self.L)) >= 2] or [testo]:
             sc = self.punteggi(p)
             o = int(np.argmax(sc)) if len(sc) else -1
             if o >= 0 and sc[o] >= SICURA and o not in trovati:
@@ -127,8 +160,9 @@ class Indice:
         return "risposta", [int(o[0])]
 
 
-def schede_comandi(catalogo):
+def schede_comandi(catalogo, L=None):
     """catalogo: [{chiave, titolo, dove, tasti, testo}] letto dal programma (lucio_ui.catalogo). -> schede dell'archivio B."""
+    L = L or IT
     out = []
     for c in catalogo:
         et = c["titolo"].rstrip("…").strip()
@@ -136,22 +170,23 @@ def schede_comandi(catalogo):
             continue
         dove = c.get("dove") or ""
         if dove and c.get("tasti"):
-            dove += " (tasto {0})".format(c["tasti"])
-        risposta = ("Dove: {0}. ".format(dove) if dove else "") + (c.get("testo") or "")
+            dove += L.f(" (tasto {0})").format(c["tasti"])
+        risposta = (L.f("Dove: {0}. ").format(dove) if dove else "") + (c.get("testo") or "")
         if not risposta.strip():
             continue
         out.append(dict(id="cmd:" + c["chiave"], titolo=et, risposta=risposta.strip(), refs=[], mostra=c["chiave"],
-                        domande=list(schede_it.DOMANDE_COMANDI.get(c["chiave"], []))
-                        + [et, "dove trovo " + et, "come si usa " + et, "a cosa serve " + et]))
+                        domande=list(L.domande_comandi.get(c["chiave"], []))
+                        + [et] + [m.format(et) for m in L.modelli]))
     return out
 
 
 class Lucio:
     """Le due raccolte insieme, più le domande di seguito. rispondi() -> (esito, [schede])."""
 
-    def __init__(self, catalogo=()):
-        self.a = Indice(schede_it.SCHEDE)
-        self.b = Indice(schede_comandi(catalogo))
+    def __init__(self, catalogo=(), lingua="it"):
+        self.L = L = _archivio(lingua)
+        self.a = Indice(L.schede, L)
+        self.b = Indice(schede_comandi(catalogo, L), L)
         self.prima = None
         self._voc = None
 
@@ -195,7 +230,7 @@ class Lucio:
         if self._voc is None:
             self._voc = set().union(*self.a.radici, *self.b.radici)
             self._voc_lunghe = [v[2:] for v in self._voc if len(v) >= 6]
-        return [w for w in set(parole(q)) if len(w) >= 6 and w not in self._voc
+        return [w for w in set(parole(q, self.L)) if len(w) >= 6 and w not in self._voc
                 and not difflib.get_close_matches(w[2:], self._voc_lunghe, n=1, cutoff=0.8)]
 
     def _coperta(self, q, schede):
@@ -205,12 +240,24 @@ class Lucio:
                 return ind.copertura(q, idx)
         return 1.0
 
+    def _tutte_sconosciute(self, q):
+        """Nessuna parola della domanda compare nell'archivio, nemmeno con un errore di battitura: parole a caso.
+        (0.23.8: in inglese i pezzetti di parola somigliano più spesso a qualcosa: «frobnicate» ↔ «duplicate».)"""
+        ws = set(parole(q, self.L))
+        if not ws:
+            return False
+        self._sconosciute("")  # prepara il vocabolario
+        return not any(w in self._voc or (len(w) >= 6 and difflib.get_close_matches(w[2:], self._voc_lunghe, n=1,
+                                                                                   cutoff=0.8)) for w in ws)
+
     def _uno(self, q):
+        if self._tutte_sconosciute(q):
+            return "non_so", []
         esito, schede = self._scegli(q)
         if esito == "risposta":
             # due freni contro la risposta sicura ma sbagliata: troppe parole che la scheda non conosce, oppure una
             # domanda corta con una parola che non c'è in tutto l'archivio («come si incide sulla luna?»)
-            corta = len(set(parole(q))) <= 4
+            corta = len(set(parole(q, self.L))) <= 4
             if self._coperta(q, schede) < COPERTURA or (corta and self._sconosciute(q)):
                 return "chiedi", self._proposte(q, schede)
         return esito, schede
@@ -220,7 +267,7 @@ class Lucio:
         if not q:
             return "non_so", []
         esito, schede = self._uno(q)
-        if esito != "risposta" and self.prima and len(parole(q)) <= 6 and _SEGUITO.search(q):
+        if esito != "risposta" and self.prima and len(parole(q, self.L)) <= 6 and self.L.seguito.search(q):
             e2, s2 = self._uno(self.prima + " " + q)
             if e2 == "risposta":
                 esito, schede = e2, s2
@@ -250,37 +297,64 @@ APERTURE_FORSE = ("Non sono sicuro di aver capito. Forse cerchi una di queste:",
                   "Ho qualche idea, ma preferisco chiedere. Intendevi:")
 
 
-def sfogo(t):
+class _Italiano:
+    """L'italiano non ha frasi da tradurre: le sue costanti stanno in questo modulo, come dalla 0.23.6."""
+    SCHEDE, DOMANDE_COMANDI = schede_it.SCHEDE, schede_it.DOMANDE_COMANDI
+    SINONIMI, PAROLE_VUOTE = schede_it.SINONIMI, schede_it.PAROLE_VUOTE
+    SPLIT, SEGUITO, SFOGO = _SPLIT, _SEGUITO, _SFOGO
+    APERTURE, APERTURE_SFOGO, APERTURE_NON_SO, APERTURE_FORSE = APERTURE, APERTURE_SFOGO, APERTURE_NON_SO, APERTURE_FORSE
+    MODELLI = ("dove trovo {0}", "come si usa {0}", "a cosa serve {0}")
+
+
+IT = Lingua("it", _Italiano)
+LINGUE = ("it", "en")  # le lingue che Lucio parla
+_LINGUE = {"it": IT}
+
+
+def lingua(codice):
+    """L'archivio della lingua chiesta (caricato alla prima richiesta); una lingua che Lucio non parla → italiano."""
+    if codice not in _LINGUE and codice in LINGUE:
+        import importlib
+        _LINGUE[codice] = Lingua(codice, importlib.import_module(".schede_" + codice, __package__))
+    return _LINGUE.get(codice, IT)
+
+
+_archivio = lingua  # Lucio(lingua=…) usa lo stesso nome per il suo argomento
+
+
+def sfogo(t, L=None):
     lettere = sum(c.isalpha() for c in t)
-    return bool(_SFOGO.search(t) or re.search(r"[!?]{3,}", t) or re.search(r"([a-z])\1{3,}", t, re.I)
+    return bool((L or IT).sfogo.search(t) or re.search(r"[!?]{3,}", t) or re.search(r"([a-z])\1{3,}", t, re.I)
                 or (lettere > 12 and sum(c.isupper() for c in t) > 0.6 * lettere))
 
 
-def apertura(domanda, esito):
+def apertura(domanda, esito, L=None):
     """Una riga prima della risposta. Sempre la stessa per la stessa domanda (niente dadi: le prove la ritrovano)."""
-    lista = {"non_so": APERTURE_NON_SO, "chiedi": APERTURE_FORSE}.get(esito) or \
-        (APERTURE_SFOGO if sfogo(domanda) else APERTURE)
+    L = L or IT
+    lista = {"non_so": L.aperture_non_so, "chiedi": L.aperture_forse}.get(esito) or \
+        (L.aperture_sfogo if sfogo(domanda, L) else L.aperture)
     return lista[zlib.crc32(domanda.encode("utf-8")) % len(lista)]
 
 
 # ---------------------------------------------------------------- «guardo io»: lo stato del programma
-def controlla(stato):
+def controlla(stato, L=None):
     """stato: {collegato, lavoro, livelli: [{nome, forme, incidi, potenza}], fuori_piano}. -> la prima causa trovata
     per cui «non incide», in parole semplici, oppure None."""
+    f = (L or IT).f
     if not stato.get("collegato"):
-        return "il laser non è collegato. Scheda Laser → «Collega»."
+        return f("il laser non è collegato. Scheda Laser → «Collega».")
     attivi = [liv for liv in stato.get("livelli", []) if liv["forme"] and liv["incidi"]]
     if not attivi:
         spenti = [liv["nome"] for liv in stato.get("livelli", []) if liv["forme"] and not liv["incidi"]]
         if spenti:
-            return "le forme stanno su {0}, che ha «Incidi» spento. Rimetti la spunta nella tabella dei Livelli.".format(
+            return f("le forme stanno su {0}, che ha «Incidi» spento. Rimetti la spunta nella tabella dei Livelli.").format(
                 ", ".join(spenti))
-        return "sul piano non c'è niente da incidere."
+        return f("sul piano non c'è niente da incidere.")
     zero = [liv["nome"] for liv in attivi if liv["potenza"] <= 0]
     if len(zero) == len(attivi):
-        return "la potenza di {0} è a 0 %. Un laser molto zen, ma così non incide: alza la potenza.".format(", ".join(zero))
+        return f("la potenza di {0} è a 0 %. Un laser molto zen, ma così non incide: alza la potenza.").format(", ".join(zero))
     if stato.get("fuori_piano"):
-        return "ci sono forme fuori dal piano: spostale dentro, oppure usa «Solo gli oggetti selezionati»."
+        return f("ci sono forme fuori dal piano: spostale dentro, oppure usa «Solo gli oggetti selezionati».")
     return None
 
 
@@ -306,8 +380,8 @@ def pulisci(testo):
     return testo.strip()[:MAX_DOMANDA]
 
 
-def pacchetto(domanda, versione, interfaccia, proposte=(), scelta="", utile=None):
+def pacchetto(domanda, versione, interfaccia, proposte=(), scelta="", utile=None, lingua="it"):
     """Tutto quello che parte, e nient'altro: niente macchina, file, foto, progetti, nome del PC, porte."""
-    return {"tipo": "domanda-assistente", "domanda": pulisci(domanda), "lingua": "it", "versione": versione,
+    return {"tipo": "domanda-assistente", "domanda": pulisci(domanda), "lingua": str(lingua), "versione": versione,
             "interfaccia": interfaccia, "proposte": [str(p) for p in proposte][:3], "scelta": str(scelta or ""),
             "utile": utile}

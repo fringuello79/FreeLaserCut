@@ -3,7 +3,7 @@
 
 Idea di Ale (28/11/2026): un personaggio, la testa laser del logo con monocolo e papillon, che trova la risposta in
 fretta, con un po' di ironia all'inglese, e che vola a mostrare il comando. Regole:
-- solo con l'interfaccia in italiano (le risposte per ora sono scritte in italiano);
+- solo con l'interfaccia in italiano o in inglese (le lingue in cui sono scritte le risposte: lucio/schede_*.py);
 - si può spegnere: Impostazioni → Assistente Lucio → Acceso / Senza voli / Spento. Spento = niente pulsante e il
   motore non viene nemmeno caricato;
 - non inventa: sceglie fra risposte scritte e controllate (lucio/motore.py); se non è sicuro propone, se non sa lo dice;
@@ -37,8 +37,19 @@ QLabel#lucioProva { color: %(a)s; font-weight: 600; }
 """ % {"a": ARANCIO}
 
 
+LINGUE = ("it", "en")  # le lingue in cui Lucio risponde (motore.LINGUE)
+
+
 def disponibile():
-    return i18n.language() == "it"
+    return i18n.language() in LINGUE
+
+
+def _f(testo):
+    """Una frase di Lucio nella lingua dell'interfaccia (in italiano è lei stessa)."""
+    if i18n.language() == "it":
+        return testo
+    from ..lucio import motore
+    return motore.lingua(i18n.language()).f(testo)
 
 
 def modo(qs):
@@ -110,9 +121,9 @@ def catalogo(win):
         h = HELP.get(k)
         via = menu.get(id(a))
         if k.startswith("tool:"):
-            dove = "barra degli strumenti da disegno → «{0}»".format(testo)
+            dove = _f("barra degli strumenti da disegno → «{0}»").format(testo)
         elif k.startswith("node_"):
-            dove = "strumento «Modifica nodi», tasto destro su un nodo → «{0}»".format(testo)
+            dove = _f("strumento «Modifica nodi», tasto destro su un nodo → «{0}»").format(testo)
         elif via:
             dove = _dove(via[1])
         else:
@@ -298,13 +309,13 @@ class Pannello(QFrame):
         col = QVBoxLayout()
         riga = QHBoxLayout()
         nome = QLabel("<b>Lucio</b>")
-        prova = QLabel("IN PROVA")
+        prova = QLabel(_f("IN PROVA"))
         prova.setObjectName("lucioProva")
         prova.setFont(style.ui_font(7.5))  # le grandezze dei caratteri passano da qui, così seguono la scelta della persona
         chiudi = QToolButton()
         chiudi.setText("✕")
         chiudi.setAutoRaise(True)
-        chiudi.setToolTip("Chiudi (Esc)")
+        chiudi.setToolTip(_f("Chiudi (Esc)"))
         chiudi.clicked.connect(self.hide)
         riga.addWidget(nome)
         riga.addWidget(prova)
@@ -332,10 +343,10 @@ class Pannello(QFrame):
         v.addLayout(self.tasti)
         sotto = QHBoxLayout()
         self.campo = QLineEdit()
-        self.campo.setPlaceholderText("Scrivi la tua domanda, con parole tue…")
+        self.campo.setPlaceholderText(_f("Scrivi la tua domanda, con parole tue…"))
         self.campo.setMaxLength(400)
         self.campo.returnPressed.connect(self._chiedi)
-        self.b_chiedi = QPushButton("Chiedi")
+        self.b_chiedi = QPushButton(_f("Chiedi"))
         self.b_chiedi.clicked.connect(self._chiedi)
         sotto.addWidget(self.campo, 1)
         sotto.addWidget(self.b_chiedi)
@@ -434,30 +445,30 @@ class InvioDialog(QDialog):
 
     def __init__(self, parent, pacco):
         super().__init__(parent)
-        self.setWindowTitle("Mandare la domanda a chi sviluppa FreeLaserCut?")
+        self.setWindowTitle(_f("Mandare la domanda a chi sviluppa FreeLaserCut?"))
         self.setMinimumWidth(460)
         v = QVBoxLayout(self)
-        v.addWidget(self._riga("La domanda parte <b>anonima</b>: nessun nome, nessun indirizzo, nessun file. Serve a "
-                               "insegnare a Lucio le risposte che ancora non sa. Non potremo risponderti di persona."))
-        v.addWidget(QLabel("Questo è il testo che parte (lo puoi correggere):"))
+        v.addWidget(self._riga(_f("La domanda parte <b>anonima</b>: nessun nome, nessun indirizzo, nessun file. Serve a "
+                               "insegnare a Lucio le risposte che ancora non sa. Non potremo risponderti di persona.")))
+        v.addWidget(QLabel(_f("Questo è il testo che parte (lo puoi correggere):")))
         self.testo = QPlainTextEdit(pacco["domanda"])
         self.testo.setFixedHeight(90)
         v.addWidget(self.testo)
-        extra = "Insieme partono solo: lingua (italiano), versione {0}, interfaccia {1}".format(
+        extra = _f("Insieme partono solo: lingua (italiano), versione {0}, interfaccia {1}").format(
             pacco["versione"], pacco["interfaccia"])
         if pacco["proposte"]:
-            extra += ", le risposte che Lucio aveva proposto ({0})".format(", ".join(pacco["proposte"]))
+            extra += _f(", le risposte che Lucio aveva proposto ({0})").format(", ".join(pacco["proposte"]))
         if pacco["scelta"]:
-            extra += ", quella che hai scelto ({0})".format(pacco["scelta"])
-        v.addWidget(self._riga(extra + ".<br>Non scrivere nomi di persone, indirizzi o numeri di telefono."))
-        info = QLabel("<a href='{0}#lucio'>Informativa sulla privacy</a>".format(support.PRIVACY_URL))
+            extra += _f(", quella che hai scelto ({0})").format(pacco["scelta"])
+        v.addWidget(self._riga(extra + _f(".<br>Non scrivere nomi di persone, indirizzi o numeri di telefono.")))
+        info = QLabel(_f("<a href='{0}#lucio'>Informativa sulla privacy</a>").format(support.PRIVACY_URL))
         info.setOpenExternalLinks(True)
         v.addWidget(info)
-        self.mai = QCheckBox("Non propormelo più")
+        self.mai = QCheckBox(_f("Non propormelo più"))
         v.addWidget(self.mai)
         bb = QDialogButtonBox()
-        bb.addButton("Manda", QDialogButtonBox.AcceptRole)
-        bb.addButton("Non mandare", QDialogButtonBox.RejectRole)
+        bb.addButton(_f("Manda"), QDialogButtonBox.AcceptRole)
+        bb.addButton(_f("Non mandare"), QDialogButtonBox.RejectRole)
         bb.accepted.connect(self.accept)
         bb.rejected.connect(self.reject)
         v.addWidget(bb)
@@ -594,14 +605,14 @@ class LucioUI(QObject):
 
     def _saluto(self):
         self.pannello.togli_tasti()
-        self.pannello.di("Buongiorno. Sono Lucio, testa laser a riposo e assistente in prova.<br>Chiedimi come si fa "
-                         "qualcosa, con parole tue: se la so te la mostro, se non la so te lo dico.", "saluta")
+        self.pannello.di(_f("Buongiorno. Sono Lucio, testa laser a riposo e assistente in prova.<br>Chiedimi come si fa "
+                         "qualcosa, con parole tue: se la so te la mostro, se non la so te lo dico."), "saluta")
 
     def _pronto(self):
         if self.motore is None:
             from ..lucio import motore
             self._m = motore
-            self.motore = motore.Lucio(catalogo(self.win))
+            self.motore = motore.Lucio(catalogo(self.win), lingua=i18n.language())
         return self.motore
 
     # ---- domanda e risposta
@@ -617,9 +628,9 @@ class LucioUI(QObject):
     def _html_scheda(self, scheda):
         txt = scheda["risposta"]
         if scheda.get("controlla"):
-            causa = self._m.controlla(stato(self.win))
+            causa = self._m.controlla(stato(self.win), self.motore.L)
             if causa:
-                txt = "<b>Ho dato un'occhiata io:</b> {0}<br><br><span style='color:gray'>Se non basta:</span> {1}".format(
+                txt = _f("<b>Ho dato un'occhiata io:</b> {0}<br><br><span style='color:gray'>Se non basta:</span> {1}").format(
                     _esc(causa), _esc(txt))
                 return "<b>{0}</b><br>{1}".format(_esc(scheda["titolo"]), txt)
         return "<b>{0}</b><br>{1}".format(_esc(scheda["titolo"]), _esc(txt))
@@ -637,7 +648,7 @@ class LucioUI(QObject):
             self.apri()
             p = self.pannello
         p.togli_tasti()
-        ap = self._m.apertura(domanda, esito)
+        ap = self._m.apertura(domanda, esito, self.motore.L)
         capo = "<i>{0}</i><br><br>".format(_esc(ap)) if ap else ""
         if esito == "risposta":
             p.di(capo + "<br><br>".join(self._html_scheda(s) for s in schede), "evviva" if len(schede) == 1 else "fermo")
@@ -645,17 +656,17 @@ class LucioUI(QObject):
                 k = self._bersaglio(s)
                 if k:
                     nome = s["titolo"] if len(schede) > 1 else ""
-                    p.tasto("👉 Mostrami" + (" «{0}»".format(nome) if nome else ""), lambda _c=False, k=k: self.mostra(k),
+                    p.tasto(_f("👉 Mostrami") + (" «{0}»".format(nome) if nome else ""), lambda _c=False, k=k: self.mostra(k),
                             scelta=False)
-            p.riga_tasti([("Ti è stata utile?", None), ("Sì", lambda: self._utile(True, schede)),
+            p.riga_tasti([(_f("Ti è stata utile?"), None), (_f("Sì"), lambda: self._utile(True, schede)),
                           ("No", lambda: self._utile(False, schede))])
         elif esito == "chiedi":
             p.di(capo, "fermo")
             for s in schede:
                 p.tasto(s["titolo"], lambda _c=False, s=s: self._scelta(domanda, s))
-            p.tasto("Nessuna di queste", lambda: self._nessuna(domanda), scelta=False)
+            p.tasto(_f("Nessuna di queste"), lambda: self._nessuna(domanda), scelta=False)
         else:
-            p.di(capo + "Prova a dirlo con altre parole, oppure usa «Cerca un comando» (Ctrl+F).", "non_so")
+            p.di(capo + _f("Prova a dirlo con altre parole, oppure usa «Cerca un comando» (Ctrl+F)."), "non_so")
             self._offri_invio(domanda)
         p.piazza()
         p.campo.setFocus()
@@ -667,7 +678,7 @@ class LucioUI(QObject):
     def _nessuna(self, domanda):
         p = self.pannello
         p.togli_tasti()
-        p.di("Allora questa mi manca. Riprova con altre parole, oppure usa «Cerca un comando» (Ctrl+F).", "non_so")
+        p.di(_f("Allora questa mi manca. Riprova con altre parole, oppure usa «Cerca un comando» (Ctrl+F)."), "non_so")
         self._offri_invio(domanda)
         p.piazza()
 
@@ -676,13 +687,13 @@ class LucioUI(QObject):
         domanda = self._ultima[0] if self._ultima else ""
         p.togli_tasti()
         if si:
-            p.di(p.fumetto.text() + "<br><br><i>Lieto di essere stato utile.</i>", "evviva")
+            p.di(p.fumetto.text() + _f("<br><br><i>Lieto di essere stato utile.</i>"), "evviva")
             for s in schede[:1]:
                 k = self._bersaglio(s)
                 if k:
-                    p.tasto("👉 Mostrami", lambda _c=False, k=k: self.mostra(k), scelta=False)
+                    p.tasto(_f("👉 Mostrami"), lambda _c=False, k=k: self.mostra(k), scelta=False)
         else:
-            p.di("Mi spiace, non era quella. Riprova con altre parole, oppure usa «Cerca un comando» (Ctrl+F).", "non_so")
+            p.di(_f("Mi spiace, non era quella. Riprova con altre parole, oppure usa «Cerca un comando» (Ctrl+F)."), "non_so")
             self._offri_invio(domanda, utile=False, scelta=schede[0]["titolo"] if schede else "")
         p.piazza()
 
@@ -690,7 +701,7 @@ class LucioUI(QObject):
     def _offri_invio(self, domanda, utile=None, scelta=""):
         if self.win.qs.value(CHIAVE_INVIO, False) in (True, "true", "1", 1):
             return
-        self.pannello.tasto("✉ Manda la domanda a chi sviluppa (anonima)…",
+        self.pannello.tasto(_f("✉ Manda la domanda a chi sviluppa (anonima)…"),
                             lambda: self.manda(domanda, utile=utile, scelta=scelta), scelta=False)
 
     def manda(self, domanda, utile=None, scelta=""):
@@ -699,7 +710,7 @@ class LucioUI(QObject):
         if not scelta and self._ultima and len(self._ultima) > 3:
             scelta = self._ultima[3]
         pacco = m.pacchetto(domanda, __version__, "Banco" if getattr(self.win, "banco", None) else "Classica",
-                            proposte, scelta, utile)
+                            proposte, scelta, utile, lingua=i18n.language())
         dlg = InvioDialog(self.win, pacco)
         ok = dlg.exec() == QDialog.Accepted
         if dlg.mai.isChecked():
@@ -710,7 +721,7 @@ class LucioUI(QObject):
         if not pacco["domanda"]:
             return False
         self.pannello.togli_tasti()
-        self.pannello.di("Spedisco…", "volo_su")
+        self.pannello.di(_f("Spedisco…"), "volo_su")
         threading.Thread(target=self._spedisci, args=(pacco,), daemon=True).start()
         return True
 
@@ -722,9 +733,9 @@ class LucioUI(QObject):
         if self.pannello is None:
             return
         if ok:
-            self.pannello.di("Spedita, grazie. Alla prossima versione proverò a saperla.", "evviva")
+            self.pannello.di(_f("Spedita, grazie. Alla prossima versione proverò a saperla."), "evviva")
         else:
-            self.pannello.di("Non sono riuscito a spedirla ({0}). Nessun dato è partito.".format(_esc(info)), "non_so")
+            self.pannello.di(_f("Non sono riuscito a spedirla ({0}). Nessun dato è partito.").format(_esc(info)), "non_so")
         self.pannello.piazza()
 
     # ---- mostrami
@@ -739,8 +750,8 @@ class LucioUI(QObject):
         -> "lavoro" (non fa niente), "menu", "barra", "campo", "cerca"."""
         w = self.win
         if w.ctl.job_active or getattr(w.ctl, "checking", False):
-            self.pannello.di(self.pannello.fumetto.text() + "<br><br><i>Mentre il laser lavora non apro menu e non "
-                             "svolazzo: te lo mostro appena ha finito.</i>", "fermo")
+            self.pannello.di(self.pannello.fumetto.text() + _f("<br><br><i>Mentre il laser lavora non apro menu e non "
+                             "svolazzo: te lo mostro appena ha finito.</i>"), "fermo")
             self.pannello.piazza()
             return "lavoro"
         self._atterra(subito=True)
@@ -891,7 +902,7 @@ def spedisci(pacco, send=None):
 
 
 def installa(win):
-    """Chiamata dalla finestra principale. Niente Lucio se la lingua non è l'italiano."""
+    """Chiamata dalla finestra principale. Niente Lucio se non parla la lingua dell'interfaccia (LINGUE)."""
     if not disponibile():
         return None
     return LucioUI(win)

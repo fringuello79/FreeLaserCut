@@ -275,7 +275,7 @@ class MainWindow(QMainWindow):
             self.acts["fav_bar"].setVisible(False)  # 0.20.7: il Banco non ha la barra in alto
         else:
             self._build_classic_palette()
-        # 0.23.6 (in prova): Lucio, l'assistente che risponde alle domande. Solo con l'interfaccia in italiano; si spegne
+        # 0.23.6 (in prova): Lucio, l'assistente che risponde alle domande. Solo in italiano e (0.23.8) in inglese; si spegne
         # da Impostazioni → Assistente Lucio. Il motore si carica alla prima domanda
         from . import lucio_ui
 

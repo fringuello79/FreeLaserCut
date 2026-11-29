@@ -1,0 +1,953 @@
+# FreeLaserCut — © 2026 fringuello79 — GPL-3.0-or-later
+"""Archivio di Lucio in inglese (0.23.8, in prova): le stesse schede di schede_it, riscritte in inglese.
+
+Regole di questo archivio:
+- stessi id di schede_it, una scheda inglese per ogni scheda italiana; refs e «controlla» si prendono dalla scheda
+  italiana (dicono su che cosa si appoggia la risposta nel programma: non dipendono dalla lingua);
+- nelle risposte i nomi fra «…» sono i nomi veri dei comandi con il programma in inglese (i valori di locale/en.json):
+  una prova lo controlla, così se una traduzione dell'interfaccia cambia la scheda va rivista;
+- le domande non sono traduzioni parola per parola: sono i modi in cui chiede chi scrive in inglese;
+- inglese britannico nelle risposte (colour, centre); le domande reggono anche la grafia americana (SINONIMI).
+In più rispetto a schede_it, quello che al motore serve per una lingua nuova: radice(), SPLIT, SEGUITO, SFOGO, le
+APERTURE, MODELLI e FRASI (le frasi di contorno di Lucio: frase italiana del programma → frase inglese).
+"""
+import re
+
+from . import schede_it
+
+LINGUA = "en"
+
+
+def _s(ident, titolo, risposta, domande):
+    return {"id": ident, "titolo": titolo, "risposta": risposta, "domande": domande}
+
+
+SCHEDE = [
+    _s("livello_spento", "Leaving a layer out of the job",
+       "In the Layers table, untick the «Output» column: the layer stays in the project but is neither engraved nor "
+       "shown in the preview. The «Visible» column, on the other hand, only hides the shapes on the canvas, without "
+       "changing what gets engraved.",
+       ["how do I turn off a layer", "exclude a layer from the job", "I don't want a layer to be engraved",
+        "disable a layer without deleting it", "how do I skip a colour", "disable a single layer",
+        "don't engrave the red layer", "remove a layer from the job", "leave one colour out of the engraving",
+        "switch a layer off", "engrave only one layer", "hide a layer", "layer not to be engraved", "skip a layer"]),
+    _s("ordine_livelli", "Layer order (cuts last)",
+       "Layers are processed in table order, top to bottom. Select a layer and move it with «Move up» or «Move down». "
+       "The cut normally goes last, otherwise the parts drop out before they are engraved: the «Cuts last» button does "
+       "it for you. «Bring to front», by contrast, only changes the drawing on the canvas, not the cutting order.",
+       ["how do I put the cut layer last", "layer order", "the laser cuts before engraving",
+        "change the order of the layers", "engrave first then cut", "the piece falls before the engraving is finished",
+        "move a layer up", "which layer runs first", "how do I decide what the laser does first",
+        "change the processing sequence", "the cut must be the last thing", "cut after engraving"]),
+    _s("fuori_piano", "Shapes outside the bed: the job won't start or the frame is as big as the bed",
+       "The job includes everything on the layers set to output, shapes outside the bed included: that is why it won't "
+       "start and the frame becomes as big as the bed. You can: tick «Selected objects only» in the Laser tab and "
+       "select what you want to engrave; or move the test shapes to a layer with «Output» unticked; or use «Crop to "
+       "bed» to remove the parts that stick out.",
+       ["with shapes outside the work area the laser won't start", "the frame goes round the whole bed not the shape",
+        "it tells me to change origin when I have objects outside", "engrave only part of the design",
+        "I want to engrave only the selected object", "the frame is bigger than the design",
+        "I have test pieces off the bed and it won't start", "the job goes outside the bed", "frame wrong, too big",
+        "run only the selection", "how do I engrave just one shape", "the frame doesn't follow the shape",
+        "engrave anyway with objects off the bed", "objects outside the bed", "it won't engrave if I have things outside",
+        "job out of bounds"]),
+    _s("partenza", "Starting from where I put the head",
+       "In the Laser tab, under «Positioning» → «Start from»: «Absolute coords» (the default) puts the job where it sits "
+       "on the bed on screen; «Current laser head position» starts it from where you moved the head, with the 9 dots to "
+       "choose which point of the design goes under the head; with «User origin» you use a fixed point saved with the "
+       "origin button («Clear origin» deletes it). Then «Frame» to check, and Start. The laser must be connected.",
+       ["the job always starts from zero", "how do I start the laser from the head position", "start point of the job",
+        "the head goes to the point but then starts from 0", "set the work origin", "user origin", "current position",
+        "how do I set zero where I want", "engrave where I put the laser", "start from the corner of the piece",
+        "how does user origin work", "the design doesn't go where I put the head", "centre the laser on a point",
+        "engrave exactly on a spot on the piece", "start from where I say", "start from current position"]),
+    _s("barra_strumenti", "The toolbar has disappeared",
+       "If the toolbar beside the bed has been hidden: right-click a toolbar at the top and tick «Tools», or View → "
+       "«Reset panel layout». After that it stays put.",
+       ["I can't see the toolbar any more", "the bar on the left has gone", "how do I get the tools back",
+        "I closed a panel and can't find it", "put the panels back as before", "the toolbar is missing",
+        "the panels have disappeared", "reset the window", "lost toolbar", "restore the layout",
+        "I can't see a command any more", "a button has gone, how do I get it back"]),
+    _s("esporta", "Exporting to SVG or DXF",
+       "File → «Export SVG…» or, from 0.23.5, «Export DXF…» (one DXF layer per layer, millimetres, exact curves). Not "
+       "DWG: it is a closed format, but CAD programs open DXF. The whole project is saved with File → Save.",
+       ["can I export to dxf", "save as svg", "export to dwg", "open the drawing in autocad",
+        "pass the drawing to another program", "export the drawing", "save in a cad format", "export dxf",
+        "export my design"]),
+    _s("aria", "Air assist won't come on",
+       "Air is switched on per layer («Air» column of the Layers table). The right command (M8, M7 or none) depends on "
+       "the board: you try it and choose it in the guided machine setup (Settings). Makerbase DLC32 boards often need "
+       "M7.",
+       ["air assist doesn't come on", "the air doesn't start", "how do I turn on the compressor", "m7 or m8",
+        "m7 m8 selector for the air", "the air only works by hand", "air assist not working",
+        "the air pump doesn't run", "how do I switch the air on while cutting", "enable air assist"]),
+    _s("direzione_scansione", "Engraving direction (angle, back and forth)",
+       "In the layer editor («All settings»): «Scan angle» (0° horizontal, 90° vertical, 45° diagonal), "
+       "«Bidirectional» to engrave in both directions, «Crosshatch (second pass at +90°)» for a second pass at right "
+       "angles. If the edges come out like a comb when engraving back and forth, there is «Bidirectional scan "
+       "correction».",
+       ["engraving direction", "engrave vertically instead of horizontally", "scan angle", "engrave diagonally",
+        "the laser engraves from right to left", "change the direction of the lines", "what does bidirectional mean",
+        "engraving back and forth", "comb edges in the engraving", "staggered lines in the fill",
+        "blurred text going back and forth", "jagged edges on fill"]),
+    _s("mezzetinte", "Halftone and its cell",
+       "With the «Halftone» method the photo becomes a grid of dots that grow with the dark areas, as in newspapers. "
+       "«Halftone: cell» is the distance between the dots of the grid, in mm: smaller = more detail (on wood usually "
+       "0.5–1 mm).",
+       ["what does halftone cell mean", "how does halftone work", "newspaper effect on a photo",
+        "what is the halftone cell", "photo with big and small dots"]),
+    _s("altri_piani", "I can see the objects of the other plates",
+       "The grey objects belong to the other work plates, shown for reference: they cannot be selected and are not "
+       "engraved with this plate. Hide them by unticking «Show the other plates» (View menu, or the button next to the "
+       "plate tabs).",
+       ["I still see the drawings of the first plate", "shapes from the other plate are showing", "plate transparency",
+        "grey objects under the drawing", "hide the other work plates", "the inactive plate is still visible",
+        "grey shapes I can't select"]),
+    _s("baud", "Port speed (baud)",
+       "You don't usually need to touch it: GRBL boards use 115200 and «Detect machine» finds the right speed by "
+       "itself. If needed, Laser → «Serial port speed». A USB port can be used by one program at a time: close the "
+       "others.",
+       ["where do I set the baud rate", "I can't find the baud settings", "serial speed",
+        "I can't connect the machine", "the port is busy", "115200", "the laser won't connect over usb",
+        "the laser doesn't connect", "com port in use"]),
+    _s("unisci_nodi", "Joining two lines or two nodes",
+       "«Edit nodes» tool (N): select the two endpoints and press J («Join nodes», merges them into one point) or "
+       "Shift+J («Connect nodes», a straight segment between the two). For many segments that already touch there is "
+       "Edit → «Join endpoints».",
+       ["how do I join two lines", "join two nodes", "join nodes", "connect two ends", "close an open line",
+        "the two lines stay separate", "merge two points", "join two paths", "join segments"]),
+    _s("spezza", "Splitting or cutting a line at a point",
+       "«Edit nodes» tool, right-click a node → «Split here» (B): a closed path opens there, an open one becomes two "
+       "pieces. On a segment: «Remove the segment». Then «Ungroup» splits the pieces into objects.",
+       ["how do I cut a line in two", "split a path", "break a closed path", "open a closed shape",
+        "delete a piece of a line", "split a path into two pieces"]),
+    _s("forbici", "Trim: removing the leftovers between crossings",
+       "«Trim» tool (X): as you move over a line, the section between the two nearest crossings turns red; one click "
+       "removes it.",
+       ["scissors tool", "remove the bits of line between intersections", "trim lines", "cut off the excess",
+        "delete the segments that stick out", "cut small segments at intersections", "trim"]),
+    _s("fessure", "Slots of finger joints",
+       "The notches are part of the outline of the piece: they are not separate objects, which is why «Ungroup» says "
+       "there is nothing to separate. To change them: «Change slot width…» (only the slots of the size you give) or "
+       "«Fit the joints to the thickness…» when you change material.",
+       ["edit the joints", "change the slot width", "separate the slots of the joints", "joints for thicker plywood",
+        "the tabs don't fit", "widen the slots", "fit the box to the thickness", "nothing to separate on the joints",
+        "finger joints too tight"]),
+    _s("distanza", "Keeping two objects at the same distance",
+       "Select the two objects and use Arrange → «Exact distance…»: type the mm and the one to move goes to that "
+       "distance from the other, horizontally or vertically; the distance stays fixed even when you move the reference "
+       "(the dimensions show with «Fixed distances», double-click to change them). For equal gaps between several "
+       "objects: «Distribute».",
+       ["how do I keep two objects the same distance apart", "fixed distance between two shapes",
+        "put two pieces 5 mm apart", "space objects by an exact amount", "equal gaps between objects",
+        "dimension between two objects", "keep the distance when I move", "align at an exact distance",
+        "distribute objects", "spacing between shapes"]),
+    _s("allinea", "Aligning and centring",
+       "Arrange → Align: «Align left», «Align right», «Align top», «Align bottom», «Center horizontally», «Center "
+       "vertically», «Align centers». The shape you select first stays still and the others line up with it: click the "
+       "first, Shift+click the others. If you take them all with a selection box they align to the bounding box of all "
+       "of them. «Centre on the bed» (next to the X, Y numbers) takes the selection to the centre of the bed.",
+       ["align two objects", "centre the design on the bed", "put it in the middle", "align left",
+        "centre text on a circle", "centre one object on another", "centre two objects horizontally",
+        "align vertically", "put one above the other centred", "centre in the middle",
+        "which object stays still when I align", "centre an object on another without moving the first",
+        "centring moves both objects", "align two shapes keeping one still", "align to the first selected shape",
+        "how do I choose the reference shape for aligning", "align to a locked shape", "center objects"]),
+    _s("foto_betulla", "A realistic photo on wood (birch)",
+       "Use «Prepare photo…»: choose the image method (for wood usually a dither such as Jarvis or Stucki, or halftone), "
+       "adjust contrast and brightness while looking at the real dots next to the original. Then run a «Material test» "
+       "on your wood: with «Read the test photo…» FreeLaserCut learns how it responds (Learned materials). Line interval "
+       "close to the spot size (0.08–0.1 mm on diodes), pale smooth wood.",
+       ["how do I make a photo look realistic on birch", "engrave a photo on wood",
+        "the photo comes out dark and muddy", "photo too burnt", "settings for a photo", "how do I engrave a portrait",
+        "photo on plywood", "photo with little contrast", "which dithering for wood", "photo engraving"]),
+    _s("taglio_spesso", "Cutting thicknesses that don't go through in one pass",
+       "A 10 W diode often won't cut 3–4 mm plywood in one pass. Increase the layer's «Passes» (2–4) rather than "
+       "slowing down too much, keep the air on, focus on the surface or just below it, and find the values with the "
+       "«Material test» (in line mode too). The «Material library» gives a starting point based on your laser's optical "
+       "power. To see straight away whether the cut goes through, the layer's Line tab has «All passes on one shape, "
+       "then the next».",
+       ["my 10 w laser can't do it in one pass", "it doesn't cut plywood", "how do I set the cutting depth",
+        "how many passes to cut 4 mm", "the cut doesn't go through", "I can't cut 5 mm wood",
+        "speed and power for cutting", "cutting parameters", "cut plywood", "incomplete cut",
+        "not cutting all the way through"]),
+    _s("png_trasparente", "PNG with a transparent background",
+       "From 0.22.3 the transparent areas of a PNG are not engraved. If you see a white background, update "
+       "FreeLaserCut (Help → «Check for updates…»).",
+       ["png with white background", "the png isn't transparent", "it engraves the image background too",
+        "remove the background", "transparent png"]),
+    _s("specchio", "Image the wrong way round / mirroring",
+       "Arrange → «Mirror horizontally» or «Mirror vertically», or rotate it by 90°. It is also what you need to "
+       "engrave the back of glass or acrylic. If an image comes in flipped on its own, update and send us a report.",
+       ["the image is backwards", "mirror the design", "mirror", "flip", "it imported it upside down",
+        "rotate by 90 degrees", "reverse the text", "flip horizontally"]),
+    _s("pcb", "Printed circuit boards",
+       "File → «Import…» reads Gerber files: you can choose the negative (to remove the paint where the copper is to "
+       "be etched away) and the mirror for the bottom side. Typical method: painted board, the laser removes the "
+       "paint, then ferric chloride.",
+       ["make a printed circuit board", "engrave a pcb", "gerber", "pcb with the laser", "copper clad board"]),
+    _s("macchina_elenco", "My machine is not in the list",
+       "Connect the laser and use Laser → «Detect machine…»: it reads the board and prepares the profile; then the "
+       "guided setup asks for the corner of the 0 and runs the arrow test. If the model really is missing, tell us "
+       "its name with Help → «Ask us to add your laser…»: we will add it.",
+       ["my machine is not in the list", "I can't find my laser in the list", "my model is missing",
+        "could you add my laser", "can I use another model's profile", "laser not recognised",
+        "how do I set up a new machine", "laser profile", "is my machine supported", "is my model among the lasers"]),
+    _s("sistema_proprio", "Machines with a system of their own (not GRBL)",
+       "Some machines use a system of their own, different from GRBL commands, and for now FreeLaserCut does not "
+       "drive them: they do not appear among the lasers to choose from. You can prepare the design in FreeLaserCut, "
+       "save it as SVG and open it with the machine's own program.",
+       ["my machine doesn't appear among the lasers", "my machine uses its own system",
+        "does it work with a machine that isn't grbl", "my machine has its own software",
+        "I can't find my machine in the list", "proprietary controller"]),
+    _s("galvo", "Galvo, fibre or CO2 lasers with non-GRBL boards",
+       "FreeLaserCut drives GRBL boards (diodes and many CO2 machines with GRBL boards), plus the K40 with the M2 "
+       "Nano board. Galvo markers (fibre) and Ruida boards are not supported for running jobs yet.",
+       ["does it work with a fibre laser", "galvo", "laser marker", "co2 laser ruida", "30w fiber laser",
+        "smoothieware", "does it support co2 lasers"]),
+    _s("calibra_camera", "Camera calibration can't see the dot",
+       "It is nearly always the light: switch a light on over the bed, put down a pale, flat piece of cardboard and "
+       "choose «Automatic» or «Engraved cardboard target only» rather than the dot alone. The dot must be inside the "
+       "picture. If the image is skewed after calibration, do it again and send us a report straight afterwards.",
+       ["I can't calibrate the camera", "the camera doesn't see the dot", "the dot is not accepted",
+        "calibration succeeded but the image is oval", "camera calibration", "camera image distorted",
+        "the camera won't calibrate", "I can't set up the camera"]),
+    _s("wifi", "Connecting the laser over Wi-Fi",
+       "Settings → «Laser Wi-Fi connection…». You need a board with built-in Wi-Fi (ESP32), a 2.4 GHz network and the "
+       "PC on the same network. For long jobs the USB cable is safer: Wi-Fi can drop data. Some lasers (Falcon A1 Pro, "
+       "A1C, T1) use a system of their own over Wi-Fi and need the cable.",
+       ["connect the laser over wifi", "it won't connect to wifi", "the wifi drops during the job",
+        "the board accepted the password but doesn't connect", "without a usb cable", "wireless",
+        "the laser's network"]),
+    _s("homing", "Homing to the wrong corner / axes reversed",
+       "Settings → «Guided machine setup…»: choose the corner where your machine's 0 is (where the head goes when "
+       "homing) and run the arrow test. Do not invert the axes if the head is already against the limit switch: "
+       "homing first, then the opposite arrow.",
+       ["homing to the wrong corner", "the head goes down instead of up", "it asks me to invert the axes",
+        "the original homing is top left", "wrong homing", "set the homing corner", "inverted axes",
+        "the arrows go the wrong way"]),
+    _s("verifica", "The check before starting fails",
+       "Untick «Check the G-code with the board before starting» in the Laser tab: some boards handle it badly. "
+       "Update FreeLaserCut; if it carries on, send us a report.",
+       ["the check fails", "the board stopped responding during the check", "check stuck",
+        "the job doesn't start after the check", "the board's check mode", "verify and start stops",
+        "verification failed"]),
+    _s("lento", "The program is slow or jerky",
+       "Update to the latest version. With big jobs switch off View → «Engraving trail on the bed»; close the camera "
+       "view if you don't need it. If it stays slow, send us a report (Help → «Send a report to support…»): it "
+       "contains the measurements we need.",
+       ["the program is slow", "everything is sluggish", "it stutters while I work", "the program freezes",
+        "it slows down while engraving", "freeze", "not responding", "laggy"]),
+    _s("aggiornare", "Updating FreeLaserCut",
+       "Help → «Check for updates…»: it downloads and installs the new version, then the program reopens by itself. "
+       "You can also leave the once-a-day check on.",
+       ["how do I update", "new version", "update", "download the latest version", "which version do I have"]),
+    _s("rapporto", "Sending a report",
+       "Help → «Send a report to support…»: you say what happened and FreeLaserCut adds the technical information (no "
+       "projects, no photos). You can read it before sending.",
+       ["how do I report a problem", "send a report", "contact support", "there's an error, what do I do",
+        "report a bug"]),
+    _s("installazione", "It won't install on Windows",
+       "On Windows 11, Smart App Control can block unsigned programs: install FreeLaserCut from the Microsoft Store. "
+       "On a very old Windows 10 (never updated) the program won't start: update Windows.",
+       ["it won't install", "windows blocks the installation", "it doesn't start on windows 10",
+        "the installation fails", "smart app control"]),
+    _s("rotativo", "Rotary for glasses and cylinders",
+       "Laser → «Rotary (glasses, cylinders)…»: choose the type (rollers or chuck), the diameter and run «Test: one "
+       "turn». It works either in place of the Y axis or on the Z axis.",
+       ["how do I use the rotary", "engrave a glass", "rotary", "engrave a water bottle", "cylinder", "chuck",
+        "tumbler"]),
+    _s("autofocus", "Z axis and autofocus",
+       "Laser → «Z axis and autofocus…», only with a motorised Z axis. With a probe wired to the board's Probe input, "
+       "autofocus lowers the head until it touches.",
+       ["autofocus", "z axis", "automatic focus", "touch probe", "autofocus doesn't work", "raise the head"]),
+    _s("stampa_taglia", "Print and cut (stickers, labels)",
+       "Tools → «Print and cut…»: FreeLaserCut adds two crosses and saves the PDF to print; then you take the head to "
+       "the crosses (arrows and Firefly) and it cuts around. No camera needed.",
+       ["print and cut", "cut around a sticker", "printed labels", "print and cut without a camera",
+        "registration marks"]),
+    _s("ritaglio_foto", "Clipping a photo with a shape",
+       "Select the photo and a closed shape on top of it (heart, star, text…) → «Clip the photo with the shape». «Cut "
+       "outline…» creates the cut along the edge; «Remove the clipping» brings the whole photo back.",
+       ["crop a photo into a heart shape", "photo inside a star", "crop the photo", "mask on the photo",
+        "round photo", "cut the photo with a shape", "clip a photo"]),
+    _s("vettorizza", "Tracing an image",
+       "Select the image → «Trace image…» (also from a right-click on the photo): it becomes paths to cut or fill. "
+       "Afterwards, «Simplify paths…» removes the extra nodes.",
+       ["vectorise an image", "turn a drawing into lines", "from photo to vector", "trace",
+        "too many nodes after tracing", "edit the lines of a photo", "turn a photo into lines", "what is trace for",
+        "vectorize"]),
+    _s("salda", "Merging overlapping shapes (Weld)",
+       "Select the shapes and use «Weld»: they become a single outline, with no inner lines burnt twice. For two "
+       "shapes there are also Union, Difference, Intersection and Exclude.",
+       ["merge two overlapping shapes", "remove the inner lines", "weld the letters", "fuse shapes",
+        "subtract one shape from another", "difference between shapes", "punch a hole in a shape",
+        "combine two paths", "merge two shapes into one", "boolean"]),
+    _s("testo_curvo", "Curved text or text on a line",
+       "Select the text and a line or shape → Tools → «Text on path…»: the text follows the curve and stays editable.",
+       ["write in a circle", "curved text", "text on a path", "text in an arc", "text around a circle"]),
+    _s("testo_variabile", "Serial numbers, dates and CSV",
+       "In the text, write the placeholders in braces: {N} serial number, {N:3} with three digits, {DATA} the date, "
+       "{ANNO} the year, {ORA} the time, or the name of a CSV column. Tools → «Variable text…» for the starting number "
+       "and the file. They work in QR codes too.",
+       ["automatic numbering", "variable text", "serial numbers", "names from an excel file", "csv",
+        "engrave the date", "numbered tags"]),
+    _s("qr", "QR codes and barcodes",
+       "Tools → «QR code or barcode…»: QR, Code 128, EAN-13/8, UPC-A, Code 39, engraved as a fill.",
+       ["qr code", "make a qr code", "barcode", "bar code"]),
+    _s("nesting", "Arranging parts on the material (nesting)",
+       "Arrange → «Optimize space (nesting)…»: it arranges the parts with the least waste on the bed, on a rectangle "
+       "or on an offcut. «Merge common cut lines» cuts shared sides only once.",
+       ["nesting", "save material", "arrange the parts on the sheet", "use offcuts", "fit the parts on the panel",
+        "waste less space", "arrange objects automatically", "make everything fit on a piece of wood",
+        "I have a piece of wood left over", "organise the parts so they fit", "lay out the objects by itself"]),
+    _s("linee_comuni", "A shared side cut only once",
+       "Arrange → «Merge common cut lines»: when two parts touch along a side, that side is cut only once.",
+       ["cut the shared line only once", "two rectangles touching, it goes over twice", "double line",
+        "shared sides", "avoid burning the same line twice"]),
+    _s("serie", "Copies in a grid or a circle",
+       "Arrange → «Grid array…» (rows and columns, spacing, numbering) or «Circular array…»; «Copy along a path…» to "
+       "repeat a shape along a line.",
+       ["make lots of copies", "repeat an object in a grid", "copies in a circle", "array",
+        "duplicate in rows and columns"]),
+    _s("gcode", "Saving or sending a G-code",
+       "File → «Save G-code…» writes the job to a file to use later or on another machine; «Run a G-code file…» sends "
+       "a ready-made file to the machine, with a preview.",
+       ["save the gcode", "export the g-code", "use a gcode file", "send an nc file to the machine", "usb stick"]),
+    _s("lucciola", "A dot to see where the laser is (Firefly)",
+       "The Firefly switches the laser on at very low power so you can see where it points: button in the Laser tab, "
+       "or its keyboard shortcut. It switches off by itself.",
+       ["laser dot for aiming", "turn the laser on at minimum", "see where the laser points", "firefly", "test fire",
+        "turn on the laser's little light", "little light to see where it points", "laser pointer",
+        "see if it is aiming right", "faint dot for aiming", "positioning light"]),
+    _s("pausa_stop", "Pause, stop and resume",
+       "«Pause / resume» stops the head and starts it again from the same point; «Stop» interrupts the job and "
+       "switches the laser off. If a job was interrupted (power, cable), FreeLaserCut offers to resume it from where "
+       "it stopped, after homing.",
+       ["pause the job", "stop the laser", "resume an interrupted job", "the power went off", "emergency stop"]),
+    _s("anteprima", "Preview and estimated time",
+       "Laser → «Preview…»: it simulates the job with the estimated time and the result on the material. With big "
+       "jobs «Show travel moves» is switched on by hand.",
+       ["how long does it take", "job preview", "simulation", "estimated time", "see how it will come out"]),
+    _s("test_materiale", "Finding the right power and speed",
+       "Laser → «Material test…» engraves a power × speed grid with labels; pick the best square. The «Material "
+       "library…» gives starting values, adapted to your laser's optical power.",
+       ["what power do I use", "which speed for wood", "material test", "settings for leather", "material library",
+        "values for mdf", "settings for acrylic", "explain the material test", "understand the material test",
+        "material thickness"]),
+    _s("potenza_ottica", "Laser power (watts) and the machine's name",
+       "The real watts go in «Your laser's optical power» (in the material library and in the profile): they are used "
+       "to estimate the values. The profile name is the laser's name; with several lasers you choose from «Laser in "
+       "use».",
+       ["where do I put the laser's watts", "give the laser a name", "I have two lasers", "change laser",
+        "power of my diode"]),
+    _s("note", "Project notes",
+       "From 0.23.5, the «Notes» tab at the bottom right of the bed opens a sheet for notes about the project. Before "
+       "that: a text on a layer with «Output» unticked, or the layer's name.",
+       ["add a note to the project", "notes on the project", "write a note", "reminder in the file", "insert notes",
+        "where do I write notes"]),
+    _s("lingua", "Changing language",
+       "Settings → «Language»: Italian, English, Spanish, French, Portuguese, German. It takes effect at the next "
+       "start.",
+       ["change language", "switch to italian", "language", "program in spanish"]),
+    _s("aiuto", "Finding out what a command does",
+       "Help → «What's this?»: moving the mouse over a command you read what it does (clicks do nothing; Esc to "
+       "leave). «Search a command» (Ctrl+F) finds a command when you type a word. The Help menu also has the video "
+       "tutorials.",
+       ["where do I find a command", "what does this button do", "tutorial", "program guide", "look for a feature",
+        "clicks don't work"]),
+    _s("k40", "K40 with the M2 Nano board",
+       "Laser → «Connect a K40 (M2 Nano board)…», with the USB cable, without changing the board. On the K40 the "
+       "power is set with the knob on the machine. It is still in testing: if something is wrong, send us a report.",
+       ["k40", "m2 nano", "connect the k40", "constant power on the k40", "the k40 is jerky"]),
+    _s("telefono", "Following the job from your phone",
+       "Laser → «Phone control…»: with the phone on the same Wi-Fi you open the page (QR code) with progress, camera, "
+       "pause and stop.",
+       ["control from the phone", "see the job on my mobile", "smartphone app", "remote control from the phone",
+        "control the laser from the phone with the webcam", "see the camera on my mobile", "connect the phone",
+        "how do I connect my phone"]),
+    _s("claude", "Connecting an AI (Claude)",
+       "Help/Tools → «Connect to Claude (MCP)…»: install the extension and you can ask in a chat to draw and prepare "
+       "jobs. The laser is always started by a person.",
+       ["artificial intelligence", "connect claude", "ask the ai to draw", "mcp"]),
+    _s("converti", "Convert to path",
+       "It turns texts, rectangles, ellipses and parametric shapes into paths you can edit node by node. The "
+       "parameters are lost (text, radius, font): do it last.",
+       ["convert to path", "edit the letters of a text", "turn text into curves", "what is convert for"]),
+    _s("cerchio", "Drawing a circle or an ellipse",
+       "«Ellipse and circle» tool in the toolbar (E key): drag on the bed and, holding Shift, you get a perfect "
+       "circle; with Ctrl it starts from the centre. For a circle with an exact diameter, type the same width and "
+       "height in the boxes at the top, or Tools → «Create shape with exact dimensions…».",
+       ["circle", "how do I make a circle", "how do you draw a circle", "make a circle", "draw a circle",
+        "where is the circle", "I need a circle", "perfect circle", "circle 50 mm in diameter", "make a round shape",
+        "ellipse", "draw an oval", "oval"]),
+    _s("misure", "Shapes with exact sizes",
+       "Type width and height in the boxes at the top (they accept sums: 120/3, *2, 5cm) or Tools → «Create shape "
+       "with exact dimensions…». The padlock keeps the proportions.",
+       ["draw a rectangle 50 by 30", "exact sizes", "resize to an exact size", "change the size in mm",
+        "keep the proportions", "scale something", "give a shape a size", "change the size", "enlarge to a size",
+        "make it smaller", "if I change one size the other changes too", "unlock the proportions",
+        "proportions padlock", "change only the width"]),
+    _s("raggio", "Rounded corners",
+       "Select a rectangle, polygon or star and type the «Corner radius» in the Properties; with «A radius for each "
+       "corner» you round them one by one. On a path: «Edit nodes» tool → «Round the corner…».",
+       ["round the corners", "corner radius", "round corners", "chamfer a corner",
+        "curve the side of a rectangle", "make a curved side", "round off a side", "fillet"]),
+    _s("blocca_gruppo", "Locking or grouping",
+       "«Group» joins the selection into a single object («Ungroup» undoes it); «Lock» stops you moving or editing by "
+       "mistake («Unlock» to go back).",
+       ["group", "lock an object", "I don't want to move it by mistake", "split a group"]),
+    _s("importa", "Importing files",
+       "File → «Import…» (or drag onto the canvas): SVG, DXF, images, .lbrn2 projects. «Import rotated by 90°» for "
+       "files drawn the other way round.",
+       ["import an svg", "open a dxf", "open a file from another laser program", "load an image", "drag a file"]),
+    _s("piano_ruotato", "A long bed shown horizontally",
+       "In the guided machine setup you can turn the bed by 90° (for example a 400 × 920 bed seen horizontally). "
+       "Files drawn the other way come in with «Import rotated by 90°».",
+       ["rotate the work bed", "see the bed horizontally", "400 by 920 bed", "rotated bed"]),
+    _s("schizzo", "Removing the background from a photo (subject)",
+       "In «Prepare photo…» untick «Find the subject automatically» and choose what to keep yourself with the «Keep» "
+       "brush.",
+       ["the subject selection doesn't work", "remove the background from a photo", "cut out the subject",
+        "keep only part of the photo"]),
+    _s("guardia", "Safety: flames",
+       "Laser → «Flame guard…» (off by default): with a camera looking at the bed, if it sees a flame it stops the "
+       "job. It is an extra help: the laser must never be left alone.",
+       ["if it catches fire", "flame while cutting", "fire safety", "fire alarm"]),
+    _s("backup", "Board settings changed",
+       "Laser → «Controller settings backups…»: FreeLaserCut saves the parameters ($$) by itself and from here you "
+       "put them back as they were.",
+       ["I messed up the board settings", "restore the grbl parameters", "backup of the $$",
+        "I changed a $ and it doesn't work any more"]),
+    _s("contorno", "Seeing where it will engrave (frame)",
+       "«Frame»: the head runs round the perimeter of the job with the laser off (or with the Firefly) before "
+       "starting.",
+       ["frame", "see where it engraves", "outline of the job", "perimeter before starting", "framing"]),
+    _s("homing_cosa", "Alarm or machine locked",
+       "Run «Homing»: the head goes to the limit switches and zeroes the position. «Unlock machine ($X)» clears the "
+       "alarm without homing, only if you know where the head is.",
+       ["machine in alarm", "alarm", "unlock the laser", "the head doesn't move",
+        "the arrows don't move the head"]),
+    _s("non_incide", "I press Start but it doesn't engrave / the laser doesn't fire",
+       "Check in this order: 1) the laser is connected (Laser tab, «Connect»); 2) the shapes are on a layer with "
+       "«Output» ticked and power not at 0; 3) try the Firefly: if you can't see the dot, the problem is on the "
+       "machine (laser module switched off, laser cable unplugged, protective cap on); 4) if the head moves but "
+       "leaves no mark, raise the power or slow down and check the focus. If still nothing: Help → «Send a report to "
+       "support…».",
+       ["I press start and it doesn't engrave", "it doesn't engrave", "the laser doesn't turn on",
+        "the head moves but doesn't burn", "the laser doesn't fire", "it doesn't mark the wood",
+        "the laser follows the path but engraves nothing", "when I send the job nothing happens",
+        "the laser is off during the job", "the beam doesn't start", "can you check why it doesn't engrave",
+        "why isn't it working", "it runs the whole job with no burn", "the laser emits no light"]),
+    _s("interfaccia", "Going back to the Classic screen (or to the Workbench)",
+       "Settings → «Interface» → «Classic (menus and panels)» or «Workbench (full-screen bed)». It takes effect at "
+       "the next start.",
+       ["I want the classic screen", "go back to the old interface", "the screen has changed",
+        "workbench interface", "remove the workbench", "put the menus back", "strange new screen",
+        "change interface", "I can't see the menus at the top any more", "classic mode"]),
+    _s("colori", "The colours at the bottom (layers)",
+       "Each colour in the bar at the bottom is a layer, with its own settings (power, speed, fill or line). Click a "
+       "colour: the selection moves to that layer, and so do new drawings. T1 is the guides layer, which is never "
+       "engraved.",
+       ["what are the colours at the bottom for", "what are the little coloured squares", "the colour bar",
+        "change the colour of a shape", "put some text on another layer", "what does T1 mean", "assign a colour",
+        "layer colours"]),
+    _s("movimento", "Moving the head: arrows, step and joystick",
+       "«Movement» panel: the arrows move the head by the chosen step (0.1–100 mm); the «Joystick» moves it "
+       "continuously while you hold and drag, further = faster. From the keyboard: the arrow keys, Alt+1…5 for the "
+       "step. You also find «Go to» and the saved positions there. The laser must be connected.",
+       ["how do I move the head", "where are the laser movements", "joystick", "how do I set up the joystick",
+        "move the laser by hand", "arrows to move the head", "jog", "arrow step", "move by a tenth",
+        "take the head to a point", "the head moves too far", "manual movement"]),
+    _s("scatola", "Making a box",
+       "FreeLaserCut has no box generator of its own. Tools → «MakerHub tools» opens Forma Lab (an outside service, "
+       "an account is needed): you design the box and send it to FreeLaserCut from there, and it lands on the bed. Or "
+       "you import a box as SVG or DXF. Then «Fit the joints to the thickness…» for your material.",
+       ["create a box", "make a box with finger joints", "box", "box generator", "interlocking box", "make me a box",
+        "jewellery box", "wooden crate"]),
+    _s("galleria", "The Gallery",
+       "File → «FreeLaserCut Gallery…» to see and download other people's projects; «Share to the Gallery» to publish "
+       "yours (the project notes are not published).",
+       ["where is the gallery", "project gallery", "share a project", "other users' projects", "publish my work",
+        "download ready-made projects"]),
+    _s("nomi_comandi", "Names under the icons",
+       "Settings (or Help) → «Help level» → «Beginner: names under the commands and explanations».",
+       ["put the names under the commands", "labels under the icons", "I don't understand what the icons are",
+        "button names", "beginner mode", "command labels"]),
+    _s("piani", "Adding a work plate",
+       "Edit → «Work plates» → «New work plate» (or «Duplicate plate» to start from a copy). Each plate is a job of "
+       "its own with the same machine and the same layers: while the laser engraves one, you prepare the next. The "
+       "objects of the other plates show in grey («Show the other plates» to hide them).",
+       ["how do I add a plate", "new work plate", "add another plate", "several work plates",
+        "create a second plate", "prepare the next job while it engraves", "duplicate the plate", "work plates"]),
+    _s("separa", "Ungroup and Break apart",
+       "Arrange → «Ungroup»: it undoes a group, and on a path made of several figures it gives one shape per figure "
+       "(holes stay with their outline). Edit → «Break apart»: it splits absolutely everything, holes included (a "
+       "letter O becomes two circles).",
+       ["where is the ungroup command", "separate", "split a group", "break a path apart", "separate the letters",
+        "detach the shapes", "ungroup does nothing", "split a shape into pieces"]),
+    _s("modo_linea", "Setting a layer to cut (or engrave) along the line",
+       "In the layer settings choose the «Line» mode: the laser follows the outline (a cut or an engraved line). "
+       "«Fill» instead fills the inside with lines, «Image» is for photos. To cut: high power, low speed and, if "
+       "needed, more «Passes»; you find the right values with the «Material test».",
+       ["how do I set it to cut a line", "cut along the outline", "line mode", "difference between line and fill",
+        "the laser fills instead of cutting", "I want to cut not engrave", "engrave only the outline",
+        "do just the edge", "layer mode", "set up the cut"]),
+    _s("tratteggio", "Dashed line",
+       "Yes, you can: in the layer settings («All settings»), Line tab, tick «Dashed line (perforation)» and choose "
+       "«Stroke on» and «Stroke off» in mm. It is for cardboard folds and for lines to tear by hand. If you only want "
+       "the part to stay attached to the sheet, right next to it there is «Tabs (the part stays attached to the "
+       "sheet)».",
+       ["dashed line", "make a broken line", "dotted line", "dashes", "cut in dashes", "leave some tabs",
+        "the piece falls out, I want it to stay attached", "cut in dashes to fold cardboard", "tear-off line",
+        "perforation"]),
+    _s("deforma", "Warp",
+       "Edit → «Warp»: «Perspective warp (4 points)» with four handles on the corners, to fit a design to a piece "
+       "that is crooked or seen at an angle; «Grid warp (16 points)» to bend it softly (flags, waves, curved "
+       "lettering). Enter or double-click applies, Esc cancels.",
+       ["how does warp work", "distort a design", "bend some text", "perspective",
+        "fit the design to a crooked piece", "flag effect", "distort", "skew an image", "when is warp useful"]),
+    _s("puzzle", "Making a jigsaw puzzle",
+       "Tools → «Photo puzzle…»: choose the photo (and, if you like, a closed shape as the outline), the size and the "
+       "number of pieces. FreeLaserCut draws the interlocking pieces, different every time, and prepares two layers: "
+       "the photo to engrave and the cuts in Line mode.",
+       ["how do I make a puzzle", "puzzle from a photo", "create a jigsaw", "puzzle pieces",
+        "heart-shaped puzzle"]),
+    _s("scultura", "3D sculpture and relief",
+       "Two ways, in Tools: «3D sculpture from a model…» takes an .stl or .obj file (or a built-in one) and slices it "
+       "into layers to glue, or into interlocking profiles; «3D relief on board (in testing)…» carves the board in "
+       "layers from a greyscale image or from a model seen from above, with a depth test first.",
+       ["make a 3d sculpture", "stl 3d model", "object in slices", "3d relief", "carve wood", "bas-relief",
+        "engrave deep in layers", "3d mode", "obj file"]),
+    _s("fallo_tu", "I give you the sizes, will you draw it?",
+       "For simple parts: Tools → «Create shape with exact dimensions…» (rectangle, circle, polygon or gallery "
+       "shape, with exact width, height and centre). To describe more complicated parts in words: Help → «Connect to "
+       "Claude (MCP)…» and ask in the chat; the laser is always started by a person.",
+       ["if I give you the sizes will you make it", "draw me two parts", "make me a shape with these sizes",
+        "can you draw it", "create a part for me", "make me a rectangle 10 by 20", "draw it for me"]),
+    _s("webcam_pc", "The PC's webcam switches on by itself",
+       "That is normal: at start-up and when you connect the laser FreeLaserCut looks for cameras (on the bed or on "
+       "the head), and the search briefly switches on the PC's webcam too. If you don't use cameras, in the Camera "
+       "panel choose «No camera»: it remembers and no longer switches it on. With ⟳ you look for it whenever you "
+       "want.",
+       ["the pc webcam turns on", "why does the webcam activate",
+        "the webcam light comes on when I open the program", "the program uses my webcam",
+        "turn off the computer's camera", "webcam privacy", "I don't want it to use the laptop camera"]),
+    _s("passate_forma", "With several passes it goes back to each shape one pass at a time",
+       "By default, with several passes, the laser goes round all the shapes of the layer for each pass. If you want "
+       "it to finish one shape (all the passes) before going to the next: layer settings («All settings»), Line tab, "
+       "tick «All passes on one shape, then the next». Holes still come before their outline.",
+       ["it does one pass on all the holes and then starts again",
+        "all the passes on one hole before moving to the next",
+        "the laser makes pointless rounds with several passes", "finish one piece before moving to the next",
+        "three passes in a row on the same hole", "order of the passes", "passes one shape at a time"]),
+    _s("stessa_misura", "Giving several objects the same width or height",
+       "Arrange → «Same width as the first selected» or «Same height as the first selected»: click the object with "
+       "the right size, Shift+click the others, then the command. The first one does not change.",
+       ["make two objects the same width", "same width", "same height", "same size as another object",
+        "copy the size from one shape to another", "make two rectangles the same height"]),
+]
+
+# refs e «controlla» sono quelli della scheda italiana con lo stesso id
+_IT = {s["id"]: s for s in schede_it.SCHEDE}
+for _x in SCHEDE:
+    _x["refs"] = list(_IT[_x["id"]]["refs"])
+    if _IT[_x["id"]].get("controlla"):
+        _x["controlla"] = True
+del _x
+
+DOMANDE_COMANDI = {
+    "new": ["how do I start a new project", "blank page", "clear everything and start again", "new file",
+            "open an empty project"],
+    "open": ["open a saved project", "reopen yesterday's work", "where are my projects", "open an flc file",
+             "load a project"],
+    "new_window": ["two projects at once", "open another window", "work on two files at the same time"],
+    "open_in_window": ["open a project in another window", "compare two projects side by side"],
+    "save": ["how do I save", "save the project", "I don't want to lose my work", "saving",
+             "I'm afraid of losing the drawing"],
+    "save_as": ["save under another name", "make a copy of the project", "save a different version", "save as"],
+    "gallery_share": ["publish my project", "share a job with others", "put my design in the gallery"],
+    "gallery_open": ["ready-made projects to download", "ideas to engrave", "where do I find free designs", "gallery",
+                     "other users' work"],
+    "import": ["how do I put a photo in the program", "load an image", "open an svg", "insert a logo", "open a dxf",
+               "add a drawing from a file", "open a pdf", "open a project made with another program", "add a jpg",
+               "import"],
+    "import_rot": ["the drawing comes in rotated", "import rotated", "the file is portrait but the bed is landscape"],
+    "export": ["save as svg", "export for inkscape", "pass the drawing to another program", "export the drawing"],
+    "export_dxf": ["save as dxf", "export for autocad", "dxf for cad", "export to dwg"],
+    "save_gcode": ["save the gcode", "put the job on a usb stick", "nc file", "export the g-code",
+                   "work without a pc"],
+    "run_file": ["I already have a gcode file, how do I send it", "run a gcode made with another program",
+                 "open an .nc file"],
+    "quit": ["close the program", "exit"],
+    "plate_new": ["add a plate", "second work sheet", "several jobs in the same project", "new plate"],
+    "plate_next": ["go to the next plate", "switch to the other plate"],
+    "plate_prev": ["go back to the previous plate"],
+    "plate_dup": ["copy a whole plate", "duplicate the plate with everything on it"],
+    "plate_rename": ["give the plate a name", "rename the plate"],
+    "plate_overview": ["see all the plates together", "overview of the plates"],
+    "plate_delete": ["delete a plate", "remove a plate I don't need"],
+    "plate_ghosts": ["I see the other plate's drawings in grey", "remove the transparency of the other plates",
+                     "grey shapes that can't be selected"],
+    "undo": ["go back", "undo the last thing", "I made a mistake, how do I go back", "ctrl z"],
+    "redo": ["redo what I undid", "repeat"],
+    "cut": ["cut and paste", "move to another project"],
+    "copy": ["copy a shape", "copy and paste"],
+    "paste": ["paste", "where does what I paste end up"],
+    "paste_in_place": ["paste in the same place", "paste without moving"],
+    "duplicate": ["make a copy of an object", "duplicate", "clone a shape", "make another one the same"],
+    "delete": ["delete an object", "remove a shape", "remove some text"],
+    "select_all": ["select everything", "pick all the objects"],
+    "invert_sel": ["select everything except this", "invert the selection"],
+    "sel_open": ["find the open lines", "shapes that aren't closed", "why doesn't it fill the shape"],
+    "sel_open_fill": ["the fill doesn't work on some shapes", "open shapes in the fill"],
+    "sel_contained": ["select the shapes inside too", "pick the holes together with the outline"],
+    "to_path": ["turn text into curves", "edit the letters one by one", "convert to path", "detach the letters"],
+    "deform4": ["put in perspective", "fit the design to a crooked piece"],
+    "deform16": ["bend some text", "flag effect", "soft warp"],
+    "slots": ["widen the slots", "the notches are too tight", "change the size of the slots"],
+    "slots_thick": ["fit the box to thicker wood", "I changed plywood thickness", "the joints don't fit"],
+    "trace": ["turn a photo into lines", "vectorise", "from image to a drawing to cut", "trace over an image",
+              "make the outline of a jpg logo"],
+    "photo": ["fix a photo before engraving it", "better-looking photo on wood", "photo contrast",
+              "prepare a portrait", "remove the background from the photo", "the photo comes out dark"],
+    "close_paths": ["close an open shape", "the line doesn't close", "close the paths"],
+    "join": ["join lots of segments", "the lines touch but are separate", "join the pieces of a dxf"],
+    "node_join": ["join two points", "merge two nodes"],
+    "node_break": ["split a line at a point", "open a closed shape", "cut the line here"],
+    "node_delete": ["remove a point", "delete a node"],
+    "node_corner": ["make a sharp corner", "corner point"],
+    "node_smooth": ["soften a corner", "smooth curve at a point"],
+    "node_fillet": ["round a corner of a path", "fillet two lines"],
+    "node_insert": ["add a point to the line", "insert a node"],
+    "node_mid": ["point in the middle of the line", "find the middle of a side"],
+    "node_straight": ["straighten a curve", "make a segment straight"],
+    "node_cut_seg": ["remove a piece of line", "delete a segment"],
+    "node_connect": ["connect two points with a line", "draw a line between two ends"],
+    "break": ["split into pieces", "detach the holes from the shape", "break apart"],
+    "reverse": ["change the cutting direction", "the laser cuts the wrong way round"],
+    "duplicates": ["double lines", "the laser goes over the same line twice", "remove the duplicates",
+                   "identical overlapping shapes"],
+    "offset": ["bigger outline around the shape", "border around some text", "enlarge a shape by a few mm",
+               "make a frame around it", "offset", "inner outline"],
+    "laser_here": ["take the laser to that point on the canvas"],
+    "simplify": ["too many nodes", "the drawing is heavy", "jagged lines", "simplify"],
+    "lock": ["lock an object", "I don't want to move it by mistake", "pin the background photo"],
+    "unlock": ["unlock an object", "I can't select a locked shape"],
+    "group": ["group", "keep several objects together", "move several shapes together"],
+    "ungroup": ["ungroup", "split a group", "separate the letters of some text"],
+    "weld": ["join letters that touch", "remove the inner lines", "weld", "fuse overlapping shapes"],
+    "union": ["unite two shapes", "sum of shapes"],
+    "difference": ["punch a hole in a shape with another", "subtract", "make a heart-shaped hole"],
+    "intersection": ["keep only the common part", "intersection"],
+    "xor": ["remove the overlapping part", "exclude"],
+    "crop_shape": ["cut a drawing with a shape", "keep only the part inside the circle"],
+    "crop_bed": ["remove what sticks out of the bed", "cut off what is outside the area"],
+    "photo_clip": ["heart-shaped photo", "crop a photo with a star", "round photo", "mask on the photo"],
+    "photo_unclip": ["bring back the whole photo", "remove the photo clipping"],
+    "photo_cut_outline": ["cut around the photo", "cut outline of the photo"],
+    "flip_h": ["mirror", "turn it round left to right", "flip", "mirrored text for glass"],
+    "flip_v": ["turn upside down", "mirror vertically"],
+    "rot_cw": ["rotate by 90 degrees", "turn the image"],
+    "rot_ccw": ["rotate the other way", "turn anticlockwise"],
+    "align_left": ["align left", "put in a column on the left"],
+    "align_right": ["align right"],
+    "align_top": ["align top", "put them all on the same row at the top"],
+    "align_bottom": ["align bottom", "rest everything on the same line"],
+    "align_hcenter": ["centre left to right", "centre some text under a drawing", "centre horizontally"],
+    "align_vcenter": ["centre top to bottom", "centre vertically"],
+    "align_center": ["put an object in the centre of another", "centre the text in the circle", "same centres"],
+    "dist_h": ["same distance between the objects horizontally", "space evenly", "distribute"],
+    "dist_v": ["same distance vertically", "evenly spaced rows"],
+    "same_w": ["same width", "make two shapes the same"],
+    "same_h": ["same height"],
+    "distance": ["put two objects 5 mm apart", "exact distance between two shapes", "keep the distance fixed"],
+    "ties_show": ["see the fixed distances", "dimensions between objects"],
+    "ties_clear": ["remove the fixed distances", "free the linked objects"],
+    "grid_array": ["lots of copies in rows and columns", "grid of key rings", "repeat 20 times", "array"],
+    "circ_array": ["copies in a circle", "arrange around a centre", "petals in a circle", "arrange in a circle"],
+    "along_path": ["repeat a shape along a line", "copies along a path"],
+    "nest": ["waste less material", "arrange the parts on the sheet", "use an offcut of wood", "nesting",
+             "make everything fit"],
+    "common_lines": ["cut the shared side only once", "touching parts cut twice"],
+    "front": ["bring on top", "put in front"],
+    "back": ["send behind", "put under the other shapes"],
+    "zoom_in": ["enlarge the view", "zoom"],
+    "zoom_out": ["shrink the view", "see more of the bed"],
+    "fit": ["see the whole bed", "I lost the drawing on the canvas", "back to the full view"],
+    "fit_sel": ["zoom on the selected object"],
+    "filled": ["see the shapes filled in", "filled preview"],
+    "grid": ["show the grid", "hide the grid"],
+    "snap_grid": ["snap to the grid", "the shape jumps in steps"],
+    "snap_obj": ["snap to the other objects", "magnet", "stick the shapes to each other"],
+    "light_bed": ["white bed", "light background"],
+    "dither_prev": ["see the dots of the photo", "how the engraved photo will look"],
+    "show_trail": ["see where it has already engraved", "laser trail"],
+    "guides_show": ["guide lines", "ruler"],
+    "guides_snap": ["snap to the guides"],
+    "guides_add": ["put a guide at an exact measurement"],
+    "guides_clear": ["remove the guides"],
+    "fav_bar": ["customise the bar", "put my favourite commands there", "add a button to the bar"],
+    "clear_mosaic": ["remove the camera photo from the bed", "remove the mosaic"],
+    "connect": ["connect the laser", "the laser doesn't connect", "connect the machine", "disconnect"],
+    "home": ["homing", "send the head home", "zero the position", "the head doesn't know where it is"],
+    "unlock_m": ["the machine is in alarm", "unlock the machine", "alarm", "alarm error"],
+    "kb_goto0": ["take the head back to the origin", "go back to zero"],
+    "kb_glow": ["turn on the dot", "little light for aiming", "see where the laser points"],
+    "kb_step_1": ["move by a tenth", "small arrow step"],
+    "frame": ["see where it will engrave", "run the perimeter first", "outline", "frame"],
+    "verify": ["check the job before starting", "verify the gcode"],
+    "start": ["start the job", "start the engraving", "how do I begin engraving", "start"],
+    "pause": ["pause", "stop for a moment and carry on"],
+    "stop": ["stop everything", "emergency stop", "stop the laser at once"],
+    "preview": ["preview", "how long does it take", "simulate the job", "estimated time",
+                "see the laser's path"],
+    "materials": ["values for wood", "what power do I use for plywood", "material library", "settings for leather",
+                  "parameters for acrylic", "speed for mdf"],
+    "material_test": ["test grid", "power and speed test", "find the right values", "material trial"],
+    "layers_as_default": ["save my layers for the next projects", "default layers"],
+    "layers_factory": ["put the factory layers back", "original layers"],
+    "learned": ["learned materials", "values the program has learned"],
+    "scan_offset": ["staggered edges in the engraving", "comb lines", "bidirectional correction"],
+    "phone": ["control from the phone", "see the job on my mobile"],
+    "board_backup": ["backup of the board", "restore the laser's settings"],
+    "fire_guard": ["fire safety", "stop if it catches fire", "flame alarm"],
+    "head_cam": ["see from the camera on the head", "camera on the laser head"],
+    "head_cam_setup": ["calibrate the camera", "set up the webcam", "the camera is not aligned",
+                       "install the camera"],
+    "rotary": ["engrave a glass", "rotary", "cylinder", "water bottle"],
+    "k40_connect": ["connect the k40", "m2 nano"],
+    "identify": ["the program doesn't recognise my laser", "detect the machine", "my machine is not in the list"],
+    "autofocus": ["automatic focus", "z axis", "autofocus"],
+    "serial_speed": ["baud rate", "port speed"],
+    "profile_export": ["save the machine profile", "pass the settings to a friend"],
+    "profile_import": ["load a machine profile", "import the laser's settings"],
+    "exact_shape": ["rectangle of an exact size", "50 mm circle", "shape with the right sizes"],
+    "code": ["qr code", "barcode", "qr code with my website"],
+    "relief": ["3d relief", "carve in layers", "bas-relief"],
+    "cook": ["free laser cook", "engrave on food", "laser for food"],
+    "study_machine": ["study the machine", "understand how my machine works"],
+    "print_cut": ["print and cut", "printed stickers to cut", "cut around a print"],
+    "makerhub_site": ["makerhub tools", "box generator", "forma lab"],
+    "makerhub_receive": ["receive designs from makerhub"],
+    "sculpt": ["3d sculpture", "stl file", "object in slices to glue"],
+    "puzzle": ["make a puzzle", "puzzle with a photo"],
+    "text_path": ["text in a circle", "curved text", "text on a line"],
+    "variables": ["number the tags", "names from excel", "sequential numbers", "automatic date"],
+    "youtube": ["video tutorial", "videos on youtube", "watch how it's done"],
+    "help_mode": ["what does this button do", "explanation of the commands"],
+    "shortcuts": ["keyboard shortcuts", "hot keys"],
+    "about": ["which version do I have", "information about the program"],
+    "thanks": ["thanks", "who helped"],
+    "send_report": ["report a problem", "send an error", "contact support"],
+    "rilevatore": ["calibrate the head detector", "the detector's red line", "head too high or too low"],
+    "request_laser": ["my laser is not in the list", "my engraver is missing from the models",
+                      "have a new laser added to the program"],
+    "updates": ["update the program", "new version", "is there an update"],
+    "help_beginner": ["beginner mode", "names under the icons"],
+    "help_expert": ["remove the help labels", "expert mode"],
+    "setup_wizard": ["set up the machine", "set up my laser the first time", "corner of the zero",
+                     "inverted axes"],
+    "wifi_wizard": ["connect the laser over wifi", "without a cable"],
+    "support": ["make a donation", "support the project"],
+    "claude": ["connect artificial intelligence", "claude"],
+    "prefs": ["preferences", "general settings", "change the units", "inches or millimetres"],
+    "tool:select": ["select an object", "move a shape", "the arrow for selecting"],
+    "tool:nodes": ["edit the points of a shape", "move the nodes", "change the shape of a line"],
+    "tool:trim": ["scissors", "remove the bits between the crossings", "cut off the overhanging lines"],
+    "tool:line": ["draw a line", "straight line", "curve", "draw a path", "how do I make a line", "rule a line"],
+    "tool:freehand": ["draw freehand", "scribble"],
+    "tool:rect": ["draw a rectangle", "square"],
+    "tool:ellipse": ["draw a circle", "ellipse", "round shape", "oval"],
+    "tool:polygon": ["hexagon", "polygon", "triangle"],
+    "tool:star": ["draw a star"],
+    "tool:special": ["heart", "arrow", "gear", "shield", "medal", "ready-made shapes"],
+    "tool:text": ["write some text", "add lettering", "change the typeface", "font", "write a name"],
+    "tool:measure": ["measure a distance", "tape measure", "how long is it"],
+    "tool:position": ["take the head where I click", "move the laser by clicking on the bed"],
+    "project_notes": ["project notes", "write notes"],
+    "laser_pick": ["I have two lasers", "change laser", "choose the machine"],
+    "palette": ["search for a command", "I can't find a command"],
+    "canvas": ["how do I move around the canvas", "zoom with the wheel", "move the view"],
+    "num:anchor": ["reference point", "which corner does it measure from"],
+    "num:x": ["x position", "move by 10 mm"],
+    "num:w": ["change the width", "give an exact size", "scale to a size"],
+    "num:lock": ["if I change the width the height changes too", "unlock the proportions", "padlock"],
+    "num:scale": ["enlarge by 50 per cent", "scale as a percentage"],
+    "num:radius": ["rounded corners", "corner radius"],
+    "num:corners": ["round just one corner"],
+    "num:rot": ["rotate by 45 degrees", "exact angle"],
+    "num:layer": ["change the colour of a shape", "move to another layer"],
+    "num:center": ["put in the centre of the bed", "centre on the bed"],
+    "layers:table": ["what are layers for", "what are the colours", "the layers"],
+    "layers:col:1": ["fill or line", "layer mode"],
+    "layers:col:2": ["laser speed", "faster or slower"],
+    "layers:col:3": ["laser power", "raise the power", "the laser is too weak"],
+    "layers:col:4": ["passes", "repeat the cut several times"],
+    "layers:col:5": ["don't engrave a layer", "switch a layer off"],
+    "layers:col:6": ["hide a layer"],
+    "layers:col:7": ["air assist", "turn the air on"],
+    "layers:up": ["change the order of the layers"],
+    "layers:select": ["select all the shapes of one colour"],
+    "layers:settings": ["advanced layer settings", "kerf", "overscan", "tabs"],
+    "layers:sort": ["cut last", "engrave first then cut"],
+    "cs:power_min": ["minimum power", "the whites of the photo get burnt"],
+    "cs:interval": ["line interval", "lines too far apart", "visible lines in the fill", "dpi"],
+    "cs:dither": ["image method", "dithering", "jarvis", "stucki", "how the greys are rendered"],
+}
+
+# parole diverse, stessa cosa: grafia americana, sinonimi d'uso, sigle
+SINONIMI = {
+    "3d": "sculpture", "stl": "sculpture",
+    "color": "colour", "colors": "colours", "colored": "coloured", "gray": "grey", "grayscale": "greyscale",
+    "center": "centre", "centers": "centres", "centered": "centred", "centering": "centring",
+    "fiber": "fibre", "millimeters": "millimetres", "organize": "organise", "customize": "customise",
+    "recognize": "recognise", "recognized": "recognised", "vectorize": "vectorise", "vectorizing": "vectorise",
+    "vectorising": "vectorise", "jewelry": "jewellery", "counterclockwise": "anticlockwise",
+    "burn": "engrave", "burns": "engrave", "burning": "engrave", "etch": "engrave", "etching": "engrave",
+    "etches": "engrave",
+    "picture": "photo", "pictures": "photo", "pic": "photo", "pics": "photo", "image": "photo", "images": "photo",
+    "jpg": "photo", "jpeg": "photo",
+    "pcb": "circuit", "cad": "dxf", "dwg": "dxf",
+    "cam": "camera", "webcam": "camera",
+    "compressor": "air", "assist": "air", "pump": "air",
+    "baud": "serial speed", "baudrate": "serial speed",
+    "wi": "wifi", "fi": "wifi", "wireless": "wifi", "wlan": "wifi",
+    "flc": "", "freelasercut": "", "laser": "", "program": "", "programme": "", "software": "", "app": "",
+    "pointer": "firefly", "home": "homing", "homed": "homing",
+    "flip": "mirror", "flipped": "mirror", "flipping": "mirror", "mirrored": "mirror",
+    "scale": "resize", "scaling": "resize", "rescale": "resize",
+    "distort": "warp", "distorted": "warp", "deform": "warp", "skew": "warp", "skewed": "warp",
+    "leftover": "offcut", "leftovers": "offcut", "scrap": "offcut", "scraps": "offcut", "remnant": "offcut",
+    "dotted": "dashed", "screen": "interface", "ui": "interface",
+    "combine": "join", "tumbler": "glass", "mug": "glass", "worktable": "bed", "workspace": "bed",
+}
+
+PAROLE_VUOTE = [
+    "a", "about", "add", "adding", "already", "also", "always", "am", "an", "and", "any", "are", "aren", "as",
+    "at", "be", "been", "blasted", "bloody", "but", "by", "can", "command", "commands", "could", "couldn", "crap", "damn", "damned", "darn", "did", "didn", "do", "does",
+    "doesn", "doing", "don", "done", "each", "every", "explain", "feature", "find", "finding", "for", "from",
+    "function", "get", "gets", "getting", "go", "goes", "going", "good", "got", "had", "has", "have", "having", "he",
+    "heck", "hell", "hello", "her", "here", "hey", "hi", "him", "his", "how", "i", "if", "in", "into", "is", "isn", "it", "its",
+    "just", "like", "ll", "make", "makes", "making", "made", "may", "me", "might", "mine", "more", "morning", "must",
+    "my", "need", "needs", "no", "not", "now", "of", "on", "one", "or", "our", "please", "possible", "put",
+    "putting", "re", "set", "sets", "she", "should", "shouldn", "so", "some", "something", "still", "tell", "than",
+    "thank", "thanks", "that", "the", "their", "them", "then", "there", "these", "they", "thing", "things", "this",
+    "those", "to", "too", "understand", "us", "use", "used", "useful", "using", "ve", "very", "want", "wants", "was",
+    "wasn", "way", "we", "were", "what", "when", "where", "which", "who", "why", "will", "with", "won", "work",
+    "working", "works", "would", "wouldn", "you", "your", "yours",
+]
+
+_SUFFISSI = ("ations", "ation", "ments", "ment", "ings", "ing", "ies", "ed", "es", "ly", "s", "e")
+
+
+def radice(w):
+    """La parola ridotta alla radice, alla buona: engraving, engraved, engraves, engrave → engrav; cutting → cut."""
+    for suf in _SUFFISSI:
+        if len(w) > len(suf) + 2 and w.endswith(suf):
+            if (suf == "s" and w.endswith(("ss", "us", "is"))) or (suf == "ed" and w.endswith("eed")):
+                return w  # glass, focus, axis; speed
+            w = w[: -len(suf)]
+            if suf == "ies":
+                return w + "y"  # copies → copy
+            if suf in ("ing", "ings", "ed") and len(w) >= 3 and w[-1] == w[-2] and w[-1] not in "aeiouls":
+                w = w[:-1]  # cutting → cut, stopped → stop
+            elif suf not in ("e", "s", "ly") and len(w) > 3 and w.endswith("e"):
+                w = w[:-1]
+            return w
+    return w
+
+
+SPLIT = re.compile(r"\?|;|\. |\bfurthermore\b|\bthen\b|\balso\b(?= how)| and (?=(?:how|put|then|also|can i|why|where))")
+# parole che rimandano alla domanda di prima («make it engrave anyway», «and for leather?»)
+SEGUITO = re.compile(r"\b(the same|same thing|do it|that one|this one|this|that|also|instead|still|anyway|"
+                     r"what about|and if|and for|and with|and how|and where)\b|^and\b", re.I)
+SFOGO = re.compile(r"\b(damn\w*|bloody|hell|crap\w*|shit\w*|f+u+c+k+\w*|wtf|bugger|blast|darn\w*|rubbish|"
+                   r"blasted|flipping)\b", re.I)
+
+# tono: ironia all'inglese, mai contro la persona
+APERTURE_SFOGO = (
+    "Deep breath. The wood isn't going anywhere, and neither am I.",
+    "I understand the frustration: I too would sometimes like to switch myself off and on again.",
+    "I shall keep a stiff upper lip. Here is what to do.",
+    "Rest assured, no lasers were harmed in the writing of this answer.",
+    "I noted the tone. I shall pretend I didn't, like a true gentleman.",
+    "The exclamation mark arrived loud and clear. To business.",
+    "Tell you what: you have a cup of tea, and I'll sort the problem out.",
+)
+APERTURE = ("", "", "", "An excellent question, if I may say so.", "Simple enough, once you know.", "Ah, a classic.")
+APERTURE_NON_SO = (
+    "Here I must raise the white flag: I have no sure answer and I'd rather not invent one.",
+    "I confess: I don't know this one. Better an honest \"I don't know\" than an invented menu.",
+    "My monocle doesn't reach that far. I don't know, and I won't guess.",
+)
+APERTURE_FORSE = ("I'm not sure I understood. Perhaps you are after one of these:",
+                  "I have a few ideas, but I'd rather ask. Did you mean:")
+
+MODELLI = ("where is {0}", "how do I use {0}", "what is {0} for")
+
+# le frasi di contorno: frase italiana del programma → frase inglese
+FRASI = {
+    # schede dei comandi (motore.schede_comandi, lucio_ui.catalogo)
+    "Dove: {0}. ": "Where: {0}. ",
+    " (tasto {0})": " (shortcut {0})",
+    "barra degli strumenti da disegno → «{0}»": "drawing toolbar → «{0}»",
+    "strumento «Modifica nodi», tasto destro su un nodo → «{0}»": "«Edit nodes» tool, right-click a node → «{0}»",
+    # «guardo io» (motore.controlla)
+    "il laser non è collegato. Scheda Laser → «Collega».": "the laser is not connected. Laser tab → «Connect».",
+    "le forme stanno su {0}, che ha «Incidi» spento. Rimetti la spunta nella tabella dei Livelli.":
+        "the shapes are on {0}, which has «Output» off. Tick it again in the Layers table.",
+    "sul piano non c'è niente da incidere.": "there is nothing to engrave on the bed.",
+    "la potenza di {0} è a 0 %. Un laser molto zen, ma così non incide: alza la potenza.":
+        "the power of {0} is at 0 %. A very zen laser, but it won't engrave like that: raise the power.",
+    "ci sono forme fuori dal piano: spostale dentro, oppure usa «Solo gli oggetti selezionati».":
+        "there are shapes outside the bed: move them inside, or use «Selected objects only».",
+    # pannello
+    "IN PROVA": "BETA",
+    "Chiudi (Esc)": "Close (Esc)",
+    "Scrivi la tua domanda, con parole tue…": "Type your question, in your own words…",
+    "Chiedi": "Ask",
+    "Buongiorno. Sono Lucio, testa laser a riposo e assistente in prova.<br>Chiedimi come si fa qualcosa, con parole "
+    "tue: se la so te la mostro, se non la so te lo dico.":
+        "Good day. I am Lucio, off-duty laser head and assistant in beta.<br>Ask me how to do something, in your own "
+        "words: if I know it I'll show you, if I don't I'll say so.",
+    "Allora questa mi manca. Riprova con altre parole, oppure usa «Cerca un comando» (Ctrl+F).":
+        "Then this one escapes me. Try again in other words, or use «Search a command» (Ctrl+F).",
+    "Mi spiace, non era quella. Riprova con altre parole, oppure usa «Cerca un comando» (Ctrl+F).":
+        "Sorry, that wasn't it. Try again in other words, or use «Search a command» (Ctrl+F).",
+    "Prova a dirlo con altre parole, oppure usa «Cerca un comando» (Ctrl+F).":
+        "Try saying it in other words, or use «Search a command» (Ctrl+F).",
+    "Nessuna di queste": "None of these",
+    "Ti è stata utile?": "Was that useful?",
+    "Sì": "Yes",
+    "👉 Mostrami": "👉 Show me",
+    "<br><br><i>Lieto di essere stato utile.</i>": "<br><br><i>Glad to have been of service.</i>",
+    "<br><br><i>Mentre il laser lavora non apro menu e non svolazzo: te lo mostro appena ha finito.</i>":
+        "<br><br><i>While the laser is working I don't open menus or flutter about: I'll show you as soon as it has "
+        "finished.</i>",
+    "<b>Ho dato un'occhiata io:</b> {0}<br><br><span style='color:gray'>Se non basta:</span> {1}":
+        "<b>I had a look myself:</b> {0}<br><br><span style='color:gray'>If that isn't enough:</span> {1}",
+    # domanda anonima
+    "✉ Manda la domanda a chi sviluppa (anonima)…": "✉ Send the question to the developers (anonymous)…",
+    "Mandare la domanda a chi sviluppa FreeLaserCut?": "Send the question to the FreeLaserCut developers?",
+    "La domanda parte <b>anonima</b>: nessun nome, nessun indirizzo, nessun file. Serve a insegnare a Lucio le "
+    "risposte che ancora non sa. Non potremo risponderti di persona.":
+        "The question is sent <b>anonymously</b>: no name, no address, no file. It is used to teach Lucio the answers "
+        "he doesn't know yet. We won't be able to reply to you personally.",
+    "Questo è il testo che parte (lo puoi correggere):": "This is the text that is sent (you can edit it):",
+    "Insieme partono solo: lingua (italiano), versione {0}, interfaccia {1}":
+        "Sent with it, and nothing else: language (English), version {0}, interface {1}",
+    ", le risposte che Lucio aveva proposto ({0})": ", the answers Lucio had offered ({0})",
+    ", quella che hai scelto ({0})": ", the one you chose ({0})",
+    ".<br>Non scrivere nomi di persone, indirizzi o numeri di telefono.":
+        ".<br>Do not write people's names, addresses or phone numbers.",
+    "<a href='{0}#lucio'>Informativa sulla privacy</a>": "<a href='{0}#lucio'>Privacy notice</a>",
+    "Non propormelo più": "Don't offer this again",
+    "Manda": "Send",
+    "Non mandare": "Don't send",
+    "Spedisco…": "Sending…",
+    "Spedita, grazie. Alla prossima versione proverò a saperla.":
+        "Sent, thank you. I shall try to know it by the next version.",
+    "Non sono riuscito a spedirla ({0}). Nessun dato è partito.":
+        "I couldn't send it ({0}). No data left your computer.",
+}
