@@ -341,10 +341,32 @@ print("--- risposte del servizio")
 finta.guasto = "non_json"
 check("risposta che non è JSON (pagina di un proxy): «risposta non valida»", codice(G.elenco) == "risposta")
 finta.guasto = "enorme"
+# 0.23.8: si misura dal lato del programma quanto legge. Prima si contava il servizio finto che trova la connessione
+# chiusa mentre scrive: su Windows il sistema tiene in sospeso quello che resta e il servizio non se ne accorge
+# (rosso solo sul giro di GitHub di Windows, dalla 0.23.6), anche se il programma aveva smesso di leggere.
+letti = []
+vera_apri = G._apri
+
+
+def apri_contata(req, timeout, locale):
+    r = vera_apri(req, timeout, locale)
+    vera_read = r.read
+
+    def read(n=-1):
+        b = vera_read(n)
+        letti.append(len(b))
+        return b
+    r.read = read
+    return r
+
+
+G._apri = apri_contata
 t0 = time.time()
 check("risposta enorme (40 MB): scartata…", codice(G.elenco) == "risposta")
+G._apri = vera_apri
 spin(lambda: finta.interrotte > 0, 3)
-check("…e letta solo fino al limite: il resto non viene nemmeno scaricato", finta.interrotte == 1 and time.time() - t0 < 8, finta.interrotte)
+check("…e letta solo fino al limite: il resto non viene nemmeno scaricato",
+      letti and sum(letti) <= G.MAX_JSON + 1 and time.time() - t0 < 8, (letti, finta.interrotte))
 finta.guasto = "errore_500"
 check("errore del servizio senza spiegazione: frase generica", codice(G.elenco) == "interno")
 finta.guasto = "elenco_ostile"
