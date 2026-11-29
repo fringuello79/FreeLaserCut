@@ -15,8 +15,8 @@ import uuid
 from PySide6.QtCore import QRectF
 from PySide6.QtGui import QPainterPath, QTransform
 
-from . import geom
-from .document import LAYER_COLORS, GroupShape, ImageShape, PathShape
+from . import geom, svg_gradient
+from .document import LAYER_COLORS, GroupShape, ImageShape, PathShape, default_layer
 from freelasercut.i18n import tr  # noqa: E402
 
 IMAGE_EXT = (".png", ".jpg", ".jpeg", ".bmp", ".tif", ".tiff", ".gif", ".webp")
@@ -130,7 +130,12 @@ def import_svg(path_or_bytes, doc):
     k = 25.4 / ppi  # px -> mm
     shapes = []
     grays = set()
-    for el in svg.elements():
+    elements = list(svg.elements())
+    # 0.23.8: riempimenti sfumati (core/svg_gradient). Solo se il file ha sfumature: senza, niente cambia
+    defs, plain, viewport = _svg_gradients(data, ppi, elements, doc)
+    filled = set()  # forme con un riempimento vero grigio o nero: coprono le sfumature e ne sono coperte
+    soft = {}  # fra quelle, i grigi mezzi trasparenti: sopra una sfumatura la lasciano vedere (svg_gradient._soften)
+    for n_el, el in enumerate(elements):
         if isinstance(el, se.Image):
             try:
                 el.load(os.path.dirname(path_or_bytes) if isinstance(path_or_bytes, str) else None)
@@ -170,12 +175,32 @@ def import_svg(path_or_bytes, doc):
         if qp.isEmpty():
             continue
         stroke, fill = _svg_color(el, "stroke"), _svg_color(el, "fill")
-        gray = _svg_fill_gray(el, fill, qp)
+        stop_alpha = 1.0
+        paint = svg_gradient.paint_of(el.values.get("fill"), defs) if defs else None
+        if paint is not None:  # 0.23.8: il riempimento è una sfumatura del file (la lettura la dava per nera)
+            pending = None
+            if paint[0] == "gradient":
+                pending = _svg_gradient_fill(el, plain[n_el], qp, paint[1], viewport)
+                fill = None
+            elif paint[0] == "solid" and paint[2] > 0:  # una tappa sola (i campioni di Inkscape): un colore pieno
+                fill, stop_alpha = paint[1], paint[2]
+            else:
+                fill = None
+            if pending is not None:
+                if stroke is not None:  # il contorno resta una linea, come per i riempimenti grigi
+                    line_layer = nearest_layer(stroke)
+                    shapes.append(PathShape(qp, layer=LINE_LAYER_FOR_BLACK if line_layer == FILL_LAYER else line_layer))
+                shapes.append(pending)
+                continue
+        gray = _svg_fill_gray(el, fill, qp, stop_alpha)
+        real_fill = gray is not None
         color = stroke or fill
         if gray is not None and gray == 0 and stroke is not None and nearest_layer(stroke) == FILL_LAYER:
             gray = None  # nero pieno con il contorno nero (un logo tutto nero): una forma sola su C00, come prima
         if gray is None:  # come prima: un colore solo (il contorno se c'è, se no il riempimento)
             shapes.append(PathShape(qp, layer=nearest_layer(color)))
+            if real_fill:
+                filled.add(id(shapes[-1]))
             continue
         # 0.20.7: riempimento grigio (o nero) di una figura chiusa, come in MeerK40t: il riempimento va sul livello
         # C00 (Riempimento) con il suo grigio, il contorno (se c'è) resta una linea sul livello del suo colore
@@ -187,7 +212,20 @@ def import_svg(path_or_bytes, doc):
         f = PathShape(qp, layer=FILL_LAYER)
         f.gray = gray
         shapes.append(f)
+        filled.add(id(f))
+        if defs and fill is not None and 0 < _svg_fill_opacity(el) * stop_alpha < 0.999:
+            soft[id(f)] = (0.299 * fill[0] + 0.587 * fill[1] + 0.114 * fill[2], _svg_fill_opacity(el) * stop_alpha)
         grays.add(gray)
+    if any(isinstance(s, svg_gradient.Fill) for s in shapes):
+        layer = _gradient_layer(doc, shapes)
+        # se C00 non è in Riempimento (scelta dell'utente) le sue forme non sono riempimenti: non coprono e non
+        # vengono coperte
+        shapes, made = svg_gradient.resolve(shapes, doc, k, layer,
+                                            filled if doc.layer(FILL_LAYER).mode == "fill" else (), soft)
+        if made:
+            said = tr("Sfumature dell'SVG importate come foto ritagliate sulla loro forma: livello {0}, in scala "
+                      "di grigi", doc.layer(layer).label())
+            LAST_NOTE = (LAST_NOTE + " · " + said) if note else said
     _gray_layer_setup(doc, grays)
     shapes = _normalize(shapes)
     return [GroupShape(shapes)] if len(shapes) > 1 else shapes
@@ -206,9 +244,10 @@ def _svg_color(el, attr):
     return None
 
 
-def _svg_fill_gray(el, fill, qp):
+def _svg_fill_gray(el, fill, qp, stop_alpha=1.0):
     """0.20.7: grigio (0 nero … 255 bianco) del riempimento di una figura chiusa, se il riempimento è grigio o nero.
     Trasparenza del riempimento e dell'oggetto schiariscono il grigio (come su un foglio bianco).
+    stop_alpha (0.23.8): opacità della tappa, quando il colore viene da una sfumatura con un colore solo.
     None = nessun riempimento da incidere a parte: figura aperta, riempimento colorato, o colore uguale a quello di
     un livello (un SVG esportato da FreeLaserCut o da un altro programma laser rientra come prima)."""
     if fill is None:
@@ -221,17 +260,100 @@ def _svg_fill_gray(el, fill, qp):
         return None
     if not any(p.closed for p in geom.flatten(qp, 0.1)):
         return None  # una linea aperta ha il riempimento nero di partenza dell'SVG: non è un riempimento vero
-    c = el.fill
-    a = getattr(c, "alpha", 255) / 255.0
-    try:
-        op = float(el.values.get("opacity", 1.0))
-    except (TypeError, ValueError):
-        op = 1.0
-    a *= min(1.0, max(0.0, op))
+    a = _svg_fill_opacity(el) * stop_alpha
     if a <= 0:
         return None
     lum = 0.299 * r + 0.587 * g + 0.114 * b
     return int(round(255.0 - (255.0 - lum) * a))
+
+
+def _svg_fill_opacity(el):
+    """Opacità del riempimento per quella dell'oggetto, 0..1."""
+    a = getattr(el.fill, "alpha", 255) / 255.0
+    try:
+        op = float(el.values.get("opacity", 1.0))
+    except (TypeError, ValueError):
+        op = 1.0
+    if not math.isfinite(op):
+        op = 1.0
+    return a * min(1.0, max(0.0, op))
+
+
+# ---- 0.23.8: riempimenti sfumati (Evoluzione2, 29/11/2026). I conti stanno in core/svg_gradient
+_TOOL_LAYER = 30  # il livello degli strumenti: i livelli di lavoro sono quelli prima
+
+
+def _svg_gradients(data, ppi, elements, doc):
+    """Le sfumature del file e, per ogni elemento, lo stesso elemento letto senza applicare le trasformazioni: serve
+    la sua trasformazione intera (le sfumature sono scritte nelle unità dell'elemento) e il suo riquadro di partenza.
+    -> (sfumature, elementi «lisci», (larghezza, altezza) della pagina nelle unità dell'utente); ({}, [], …) se il
+    file non ha sfumature o qualcosa non torna: allora tutto resta come prima."""
+    import svgelements as se
+
+    nothing = ({}, [], (0.0, 0.0))
+    if doc is None or not svg_gradient.may_have(data):
+        return nothing
+    defs = svg_gradient.read_defs(data)
+    if not defs:
+        return nothing
+    viewport = (0.0, 0.0)
+    if not any(isinstance(el, se.Shape) and (svg_gradient.paint_of(el.values.get("fill"), defs) or ("",))[0]
+               == "gradient" for el in elements):
+        return defs, [], viewport  # sfumature definite ma non usate come tali (o solo colori pieni): basta così
+    try:
+        plain_svg = se.SVG.parse(io.BytesIO(data), ppi=ppi, reify=False)
+        plain = list(plain_svg.elements())
+    except Exception:  # noqa: BLE001
+        return nothing
+    if len(plain) != len(elements) or any(type(a) is not type(b) for a, b in zip(plain, elements)):
+        return nothing  # le due letture devono dare gli stessi elementi nello stesso ordine
+    vb = getattr(plain_svg, "viewbox", None)
+    try:
+        viewport = (float(vb.width), float(vb.height))
+    except (AttributeError, TypeError, ValueError):
+        try:
+            viewport = (float(plain_svg.width), float(plain_svg.height))
+        except (AttributeError, TypeError, ValueError):
+            viewport = (0.0, 0.0)
+    return defs, plain, viewport
+
+
+def _svg_gradient_fill(el, plain_el, qp, gradient, viewport):
+    """Una figura chiusa con il riempimento sfumato → svg_gradient.Fill; None se non c'è niente da riempire (linea
+    aperta, riempimento trasparente, sfumatura che non disegna)."""
+    opacity = _svg_fill_opacity(el)
+    if opacity <= 0 or not any(p.closed for p in geom.flatten(qp, 0.1)):
+        return None
+    try:
+        m = plain_el.transform
+        ctm = [[m.a, m.c, m.e], [m.b, m.d, m.f], [0.0, 0.0, 1.0]]
+        bbox = plain_el.bbox(transformed=False)
+    except Exception:  # noqa: BLE001
+        return None
+    if bbox is None:
+        return None
+    return svg_gradient.make_fill(qp, gradient, ctm, bbox, viewport, opacity)
+
+
+def _gradient_layer(doc, shapes):
+    """Il livello delle sfumature: un livello libero, in Immagine e Scala di grigi. Velocità, potenze, passate, aria e
+    finezza sono quelle del livello dei riempimenti (C00), così un grigio pieno e lo stesso grigio dentro una
+    sfumatura ricevono la stessa energia. Come per le foto spostate su un livello libero (`keep_photos_apart`), il
+    livello parte dai valori di fabbrica. Se non c'è un livello libero: C00, e ci pensa `keep_photos_apart`."""
+    used = set(doc.used_layer_indices()) | {s.layer for s in shapes if not isinstance(s, svg_gradient.Fill)}
+    index = next((i for i in range(1, _TOOL_LAYER) if i not in used), None)
+    if index is None:
+        return FILL_LAYER
+    cs = default_layer(index)
+    cs.mode, cs.dither = "image", "grayscale"
+    src = doc.layer(FILL_LAYER)
+    if src.mode == "fill":
+        cs.speed, cs.power_max, cs.power_min, cs.passes, cs.air = \
+            src.speed, src.power_max, src.power_min, src.passes, src.air
+        if src.interval > 0:
+            cs.dpi = min(1000.0, max(50.0, round(25.4 / src.interval, 1)))
+    doc.layers[index] = cs
+    return index
 
 
 def _gray_layer_setup(doc, grays):

@@ -1,7 +1,7 @@
 # Prove automatiche di FreeLaserCut, per area
 
 Generato da `tests/run_tests.py` (non modificare a mano): ogni suite sta nell'area della sua descrizione.
-Suite: 359. Lancio completo: `python tests/run_tests.py`; una sola: `python tests/<file> [banco]`.
+Suite: 361. Lancio completo: `python tests/run_tests.py`; una sola: `python tests/<file> [banco]`.
 
 ## Wi-Fi, rete e telefono (27)
 
@@ -84,7 +84,7 @@ Suite: 359. Lancio completo: `python tests/run_tests.py`; una sola: `python test
 - `test_v236_materiali_lingue.py`: Libreria materiali nella lingua dell'interfaccia (PeterZ): nomi, note e operazione tradotti, dati in italiano, niente doppioni salvando, nome del livello
 - `test_v236_materiali_lingue.py` (Banco): Libreria materiali nella lingua dell'interfaccia, nell'interfaccia Banco
 
-## Foto e immagini (39)
+## Foto e immagini (40)
 
 - `test_v10.py`: Foto veloci, Prepara foto, foto in linee e riempimento, prova foto
 - `test_v102.py`: Anteprima che non copre la foto, zoom a punti veri in Prepara foto
@@ -107,6 +107,7 @@ Suite: 359. Lancio completo: `python tests/run_tests.py`; una sola: `python test
 - `test_v203_ritaglio.py` (Banco): Foto ritagliata a forma nell'interfaccia Banco
 - `test_v206_richieste.py`: Foto ritagliata con una forma: misure, maniglie, Allinea e aggancio del lavoro sulla sola parte che si vede, Contorno da tagliare; Prepara foto: forma sull'originale e riquadro del ritaglio che si sposta e si allarga; ingranaggio a evolvente con modulo, angolo di pressione, gioco, foro e alleggerimenti; precisazione dei ringraziamenti
 - `test_v206_richieste.py` (Banco): Foto ritagliata, Contorno da tagliare, Prepara foto, ingranaggio e ringraziamenti nell'interfaccia Banco
+- `test_v238_sfumature_svg.py`: Riempimenti sfumati degli SVG (Evoluzione2): una figura con la sfumatura lineare o radiale diventa una foto ritagliata sulla sua forma, in Scala di grigi; G-code confrontato punto per punto con lo stesso file disegnato da un altro programma; trasformazioni, tappe, trasparenze; chi sta sopra copre; livello con velocità e potenze dei riempimenti; file rovinati; guasti messi apposta
 - `test_v211_foto.py`: Prepara foto anche sulla foto ritagliata con una forma: menu in alto, tasto destro e pannello Proprietà
 - `test_v211_foto.py` (Banco): Prepara foto sulla foto ritagliata nell'interfaccia Banco
 - `test_v212_velocita.py`: Velocità costante a laser spento (riempimenti e immagini) e «Spostamenti a vuoto più lenti» (macchina): righe intere a velocità di lavoro senza G0, salti fra le forme e fra i livelli che restano, G-code identico alla 0.21.1 con le caselle spente, tetto alla velocità della scheda, Contorno, stima del tempo, file vecchi
@@ -304,7 +305,7 @@ Suite: 359. Lancio completo: `python tests/run_tests.py`; una sola: `python test
 - `test_v233_scala_percento.py`: Barra delle misure, casella della scala in percentuale: scala uniforme attorno al punto di riferimento, un passo di Annulla, di nuovo 100 % (anche con il cursore dentro), limiti, «150%» in L e A ma non negli altri campi, posto nella barra
 - `test_v235_salva_dxf.py`: Salvare il disegno in DXF (Modesto): forme in polilinee e spline esatte, un layer per livello con il suo colore, millimetri e coordinate del piano; andata e ritorno, menu File, nomi dei layer, guasti messi apposta
 
-## Interfaccia (70)
+## Interfaccia (71)
 
 - `test_v06.py`: Lingue: inglese, italiano, spagnolo, francese, portoghese, tedesco
 - `test_v07.py`: Interfaccia Banco: ricerca comandi, strati, percorso, menu radiale, cabina, Officina
@@ -330,6 +331,7 @@ Suite: 359. Lancio completo: `python tests/run_tests.py`; una sola: `python test
 - `test_v203_misure.py` (Banco): Barra delle misure nell'interfaccia Banco: numeri interi senza allargare la barra
 - `test_v206_rapporti.py` (Banco): Rapporti del 18/11 nell'interfaccia Banco
 - `test_v207_svg_grigi.py` (Banco): SVG con riempimenti grigi nell'interfaccia Banco
+- `test_v238_sfumature_svg.py` (Banco): Riempimenti sfumati degli SVG, nell'interfaccia Banco
 - `test_v207_scia.py` (Banco): Scia dell'incisione nell'interfaccia Banco
 - `test_v206_cook.py` (Banco): Free Laser Cook nell'interfaccia Banco
 - `test_v207_barra.py`: Barra in alto personalizzabile: i comandi che usi di più dopo quelli di sempre, nell'ordine scelto, ricordati; finestra con Cerca, Aggiungi, Togli, Su, Giù, Svuota; tasto destro sulle barre
