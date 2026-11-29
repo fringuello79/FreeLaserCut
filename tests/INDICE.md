@@ -1,7 +1,7 @@
 # Prove automatiche di FreeLaserCut, per area
 
 Generato da `tests/run_tests.py` (non modificare a mano): ogni suite sta nell'area della sua descrizione.
-Suite: 357. Lancio completo: `python tests/run_tests.py`; una sola: `python tests/<file> [banco]`.
+Suite: 359. Lancio completo: `python tests/run_tests.py`; una sola: `python tests/<file> [banco]`.
 
 ## Wi-Fi, rete e telefono (27)
 
@@ -84,7 +84,7 @@ Suite: 357. Lancio completo: `python tests/run_tests.py`; una sola: `python test
 - `test_v236_materiali_lingue.py`: Libreria materiali nella lingua dell'interfaccia (PeterZ): nomi, note e operazione tradotti, dati in italiano, niente doppioni salvando, nome del livello
 - `test_v236_materiali_lingue.py` (Banco): Libreria materiali nella lingua dell'interfaccia, nell'interfaccia Banco
 
-## Foto e immagini (38)
+## Foto e immagini (39)
 
 - `test_v10.py`: Foto veloci, Prepara foto, foto in linee e riempimento, prova foto
 - `test_v102.py`: Anteprima che non copre la foto, zoom a punti veri in Prepara foto
@@ -124,6 +124,7 @@ Suite: 357. Lancio completo: `python tests/run_tests.py`; una sola: `python test
 - `test_v235_ritaglio_foto.py` (Banco): Foto ritagliata a forma, una forma nuova su una foto già ritagliata, nell'interfaccia Banco
 - `test_v236_foto_misure.py`: Prepara foto (Evoluzione2, con video): toccando solo contrasto o gamma la foto resta grande com'è e dov'è, anche stirata, girata, ritagliata con una forma e con il contorno da tagliare; larghezza scritta, ritaglio nuovo, rotazione, Annulla, linee e riempimenti, guasto messo apposta
 - `test_v236_foto_misure.py` (Banco): Prepara foto che non cambia le misure, nell'interfaccia Banco
+- `test_v238_invio_ridisegno.py`: Il ridisegno del piano non ferma l'invio (Evoluzione2, foto Stella): niente paintEvent in Python sul piano, lavoro a tratti corti al simulatore con la finestra aperta, anteprima riusata come immagine mentre la testa si muove, misura dei disegni, meccanismo in piccolo
 
 ## Lavoro e G-code (64)
 
@@ -303,7 +304,7 @@ Suite: 357. Lancio completo: `python tests/run_tests.py`; una sola: `python test
 - `test_v233_scala_percento.py`: Barra delle misure, casella della scala in percentuale: scala uniforme attorno al punto di riferimento, un passo di Annulla, di nuovo 100 % (anche con il cursore dentro), limiti, «150%» in L e A ma non negli altri campi, posto nella barra
 - `test_v235_salva_dxf.py`: Salvare il disegno in DXF (Modesto): forme in polilinee e spline esatte, un layer per livello con il suo colore, millimetri e coordinate del piano; andata e ritorno, menu File, nomi dei layer, guasti messi apposta
 
-## Interfaccia (69)
+## Interfaccia (70)
 
 - `test_v06.py`: Lingue: inglese, italiano, spagnolo, francese, portoghese, tedesco
 - `test_v07.py`: Interfaccia Banco: ricerca comandi, strati, percorso, menu radiale, cabina, Officina
@@ -374,6 +375,7 @@ Suite: 357. Lancio completo: `python tests/run_tests.py`; una sola: `python test
 - `test_v236_usb_finestra.py` (Banco): Registratore USB dell'incisore (in prova), finestra nell'interfaccia Banco
 - `test_v237_richiesta_laser.py` (Banco): Richiesta di un laser nuovo, nell'interfaccia Banco
 - `test_v237_lucio_cerchio.py` (Banco): Lucio e il cerchio, nell'interfaccia Banco
+- `test_v238_invio_ridisegno.py` (Banco): Il ridisegno del piano non ferma l'invio, nell'interfaccia Banco
 
 ## Avvio, installazione, aggiornamenti e assistenza (12)
 

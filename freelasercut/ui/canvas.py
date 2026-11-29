@@ -36,6 +36,7 @@ SEL_HALO_MAX = 400  # oltre questo numero di forme selezionate solo la linea pie
 # vera si rifà appena ci si ferma: PLANE_IDLE_MS dopo l'ultimo movimento, di più se il disegno è molto pesante.
 PLANE_SLOW_S = 0.045
 PLANE_IDLE_MS = (130, 900)
+HEAD_MOVING_S = 3.0  # per quanto tempo dopo l'ultimo spostamento della testa vale ancora «la testa si muove»
 PLANE_BURST_S = 0.35  # per quanto tempo dopo un movimento vale ancora «sto trascinando»
 # Disegni con tantissimi punti (SVG complessi, foto vettorializzate): contorni larghi 1 pixel invece di 1,25 e zone
 # riempite senza smussatura dei bordi (che restano sotto il contorno). Per chi disegna il piano è circa dieci volte
@@ -501,6 +502,7 @@ class Canvas(QGraphicsView):
         self.plane_preview = (QGuiApplication.platformName() != "offscreen"
                               and not _os.environ.get("FLC_NO_PLANE_PREVIEW"))
         self._burst = 0.0  # ultimo movimento di un trascinamento / spostamento della vista / rotella
+        self._paint_t0 = 0.0  # inizio del disegno in corso, se va misurato (vedi _paint_begin)
         self._plane_timer = QTimer(self)
         self._plane_timer.setSingleShot(True)
         self._plane_timer.timeout.connect(self._plane_idle)
@@ -569,6 +571,8 @@ class Canvas(QGraphicsView):
         # piani» spento (prima si vedevano lo stesso)
         self._job_overlay = True
         self._preview_items = []
+        self._head_moved_t = -1e9  # ultimo spostamento della testa sul piano (vedi _preview_cache_update)
+        self.view_changed.connect(self._preview_cache_update)  # 0.23.8: anteprima pronta solo se sta nella vista
         self._img_cache = {}
         # sfondo (piano + griglia) e righelli: cambiano solo con zoom, spostamento, dimensioni e opzioni di vista,
         # non quando si muove il mouse; si disegnano una volta e poi si copiano (molto più veloce sui PC lenti)
@@ -1229,15 +1233,21 @@ class Canvas(QGraphicsView):
         finally:
             perfstats.note_move(time.perf_counter() - t0, self._snap_s)
 
-    def paintEvent(self, e):
-        burst = getattr(self, "_burst", 0.0)
-        if not burst or time.monotonic() - burst >= PLANE_BURST_S:
-            return super().paintEvent(e)
-        t0 = time.perf_counter()  # 0.20.5: disegno durante un movimento (perfstats)
-        try:
-            return super().paintEvent(e)
-        finally:
-            perfstats.note_paint(time.perf_counter() - t0)
+    # 0.23.8 (Evoluzione2, «foto Stella», registrazioni USB del 29/11): qui c'era un paintEvent scritto in Python che
+    # chiamava quello di Qt per misurarne il tempo. Così, per tutta la durata del disegno del piano, Python restava
+    # bloccato (GIL): i fili che mandano le righe alla scheda e che ne leggono le risposte non giravano. Con
+    # un'anteprima del lavoro lenta da disegnare la scheda restava senza righe a ogni spostamento della testa (lavoro
+    # a scatti, K40 che chiude il lavoro per silenzio). NON rimettere un paintEvent in Python su questa classe: la
+    # misura del disegno si prende fra drawBackground e drawForeground (_paint_begin / _paint_end).
+    def _paint_begin(self):
+        burst = self._burst
+        self._paint_t0 = time.perf_counter() if burst and time.monotonic() - burst < PLANE_BURST_S else 0.0
+
+    def _paint_end(self):
+        t0 = self._paint_t0
+        if t0:
+            self._paint_t0 = 0.0
+            perfstats.note_paint(time.perf_counter() - t0)  # 0.20.5: disegno durante un movimento (perfstats)
 
     def _mouse_move(self, e):
         bed = self.to_bed(e.position())
@@ -1652,6 +1662,8 @@ class Canvas(QGraphicsView):
     def drawBackground(self, p, rect):
         vp = self.viewport()
         self._plane_pass = self._plane_ok(p)
+        if p.device() is vp:
+            self._paint_begin()
         if p.device() is not vp:  # disegno su un'altra superficie (stampa, immagine): niente cache
             self._paint_background(p, rect)  # niente altri piani in grigio nelle immagini e nelle stampe
             return
@@ -1828,6 +1840,7 @@ class Canvas(QGraphicsView):
         self._draw_guides(p, tf)
         self._draw_rulers(p, tf)
         p.restore()
+        self._paint_end()
 
     def machine_axes_view(self, tf=None):
         """[(lettera, punto di partenza, punta)] in pixel della vista: le freccette degli assi della macchina."""
@@ -1966,6 +1979,11 @@ class Canvas(QGraphicsView):
                 self._trail_timer.start()
         else:
             self._last_burn = None
+        if new != self._head.pos():
+            was = time.monotonic() - self._head_moved_t < HEAD_MOVING_S
+            self._head_moved_t = time.monotonic()
+            if not was and self._preview_items:
+                self._preview_cache_update()  # la testa riparte: da qui l'anteprima si riusa come immagine
         self._head.setPos(new)
 
     def set_anchor_marker(self, x, y, label=""):
@@ -2171,6 +2189,25 @@ class Canvas(QGraphicsView):
             self.scene().addItem(it)
         self._preview_items = [t, c]
         self.set_preview_offset(offset)
+        self._preview_cache_update()
+
+    def _preview_cache_update(self):
+        """0.23.8 (Evoluzione2, «foto Stella»): l'anteprima a tratti si disegna una volta e poi si riusa come immagine
+        finché la vista non cambia. Prima ogni spostamento della testa (5 volte al secondo durante il lavoro) la
+        ridisegnava tratto per tratto: fino a qualche decimo di secondo ogni volta. Solo mentre la testa si muove
+        (a macchina ferma l'immagine pronta renderebbe più lento lo zoom, che la rifà a ogni passo) e solo quando
+        l'anteprima sta tutta (o quasi) nella vista: ingrandita oltre, costerebbe più del disegno diretto."""
+        moving = time.monotonic() - self._head_moved_t < HEAD_MOVING_S
+        vp = self.viewport().rect()
+        lim_w, lim_h = vp.width() * 1.25, vp.height() * 1.25
+        for it in self._preview_items:
+            if not isinstance(it, QGraphicsPathItem):
+                continue
+            r = self.mapFromScene(it.sceneBoundingRect()).boundingRect()
+            mode = (QGraphicsItem.DeviceCoordinateCache if moving and r.width() <= lim_w and r.height() <= lim_h
+                    else QGraphicsItem.NoCache)
+            if it.cacheMode() != mode:
+                it.setCacheMode(mode)
 
     def _set_preview_raster(self, pv, offset):
         """Lavori enormi (foto): l'anteprima è un'immagine. Centinaia di migliaia di tratti vettoriali

@@ -746,6 +746,8 @@ if __name__ == "__main__":
     run_suite("test_v237_lucio_cerchio.py", "Lucio e il cerchio, nell'interfaccia Banco", "banco")
     run_suite("test_v237_rilevatore.py", "Rilevatore in testa, prova e taratura dentro FreeLaserCut (in prova, sotto password): scheda e camera finte con le foto in ritardo, taratura in due passi, consiglio sull'altezza della testa e spessore, linea girata rifiutata, telecamere di FreeLaserCut chiuse e riaperte, rapporto senza porte, traduzioni, difetti rimessi apposta")
     run_suite("test_v237_rilevatore.py", "Rilevatore in testa, nell'interfaccia Banco", "banco")
+    run_suite("test_v238_invio_ridisegno.py", "Il ridisegno del piano non ferma l'invio (Evoluzione2, foto Stella): niente paintEvent in Python sul piano, lavoro a tratti corti al simulatore con la finestra aperta, anteprima riusata come immagine mentre la testa si muove, misura dei disegni, meccanismo in piccolo")
+    run_suite("test_v238_invio_ridisegno.py", "Il ridisegno del piano non ferma l'invio, nell'interfaccia Banco", "banco")
     if "--camera" in sys.argv:
         print("Camera AutoCam (circa 6 minuti)");  test_camera()
     flush()
