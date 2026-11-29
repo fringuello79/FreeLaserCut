@@ -61,6 +61,20 @@ HELP = {
         "parametri di chi lo ha fatto: potenza e velocità sono quelle del suo laser, quindi controllale sul tuo "
         "prima di incidere. Puoi dare da 1 a 5 stelle, segnare «L'ho fatto anch'io» e segnalare un lavoro finto, "
         "copiato o non adatto: con più segnalazioni il lavoro si nasconde da solo."), None),
+    "drive_open": (tr("Apri da Google Drive"), tr(
+        "Apre un file dal tuo Google Drive senza passare dal disco: un progetto si apre, un disegno o una foto "
+        "(SVG, DXF, PNG, JPG…) entra nel progetto aperto. A sinistra ci sono le tue cartelle: quella di FreeLaserCut "
+        "e quelle che hai collegato con «Collega una cartella del Drive…»; a destra il contenuto della cartella, con "
+        "le sottocartelle. Si vedono i file che FreeLaserCut ha salvato, da qualsiasi computer; per un file messo sul "
+        "Drive in un altro modo usa «Scegli altri file sul Drive…», che apre nel browser la finestra di Google. La "
+        "prima volta colleghi il Drive dal browser: FreeLaserCut non vede mai la tua password e non vede il resto "
+        "del Drive. Il collegamento resta su questo computer e si toglie con «Scollega»."), None),
+    "drive_save": (tr("Salva su Google Drive"), tr(
+        "Salva il progetto nel tuo Google Drive, nella cartella che scegli: quella di FreeLaserCut, una sua "
+        "sottocartella («Nuova cartella…») o una cartella del tuo Drive collegata una volta con «Collega una cartella "
+        "del Drive…». Se in quella cartella c'è già un file con lo stesso nome chiede prima di sostituirlo. Un "
+        "progetto aperto dal Drive, o salvato lì, che non ha un file sul disco si aggiorna poi con «Salva» (Ctrl+S), "
+        "direttamente sul Drive. Il file sul disco, se c'è, non viene toccato."), None),
     "import": (tr("Importa"), tr("Aggiunge al progetto aperto disegni e immagini: SVG, DXF, PNG, JPG, BMP e progetti .lbrn2. "
                "Puoi anche trascinare i file sulla tela. Circuiti stampati: scegli insieme i file Gerber della basetta "
                "(rame, contorno) e i fori Excellon; una finestra chiede se incidere lo spazio fra le piste o le piste, "

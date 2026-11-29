@@ -750,6 +750,8 @@ if __name__ == "__main__":
     run_suite("test_v237_rilevatore.py", "Rilevatore in testa, nell'interfaccia Banco", "banco")
     run_suite("test_v238_invio_ridisegno.py", "Il ridisegno del piano non ferma l'invio (Evoluzione2, foto Stella): niente paintEvent in Python sul piano, lavoro a tratti corti al simulatore con la finestra aperta, anteprima riusata come immagine mentre la testa si muove, misura dei disegni, meccanismo in piccolo")
     run_suite("test_v238_invio_ridisegno.py", "Il ridisegno del piano non ferma l'invio, nell'interfaccia Banco", "banco")
+    run_suite("test_v238_gdrive.py", "Google Drive (in prova, sotto password): aprire e salvare i file sul Drive della persona con un Google finto; nomi dei file ostili, client, collegamento dal browser con ascolto locale, vita delle chiavi, elenco, scaricare, salvare e aggiornare, cartelle scelte e collegate, «Salva» che aggiorna il file sul Drive, risposte ostili e rinvii, finestre, che cosa resta sul disco e nel rapporto, informativa privacy")
+    run_suite("test_v238_gdrive.py", "Google Drive, nell'interfaccia Banco", "banco")
     if "--camera" in sys.argv:
         print("Camera AutoCam (circa 6 minuti)");  test_camera()
     flush()

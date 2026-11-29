@@ -1,7 +1,7 @@
 # Prove automatiche di FreeLaserCut, per area
 
 Generato da `tests/run_tests.py` (non modificare a mano): ogni suite sta nell'area della sua descrizione.
-Suite: 361. Lancio completo: `python tests/run_tests.py`; una sola: `python tests/<file> [banco]`.
+Suite: 363. Lancio completo: `python tests/run_tests.py`; una sola: `python tests/<file> [banco]`.
 
 ## Wi-Fi, rete e telefono (27)
 
@@ -194,7 +194,7 @@ Suite: 361. Lancio completo: `python tests/run_tests.py`; una sola: `python test
 - `test_v237_integrita.py` (Banco): Verifica di integrità nell'interfaccia Banco
 - `test_v237_sculpfun_s30_ultra.py`: Sculpfun S30 Ultra 11, 22 e 33 W nel catalogo (Michele V.): area vera e corsa della scheda, velocità e accelerazione di fabbrica, aria, riconoscimento di una scheda senza marca dall'area e dalle impostazioni di fabbrica, avviso sull'area, gli altri modelli com'erano, traduzioni, difetti rimessi apposta
 
-## Macchina, connessione e profili (71)
+## Macchina, connessione e profili (72)
 
 - `test_v104.py`: Rapporto per l'assistenza, registro della comunicazione, installatore
 - `test_v122.py`: Assi invertibili, velocità in mm/s, MKS DLC32
@@ -267,6 +267,7 @@ Suite: 361. Lancio completo: `python tests/run_tests.py`; una sola: `python test
 - `test_v236_usb_finestra.py`: Registratore USB dell'incisore (in prova), finestra: solo con le funzioni in prova sbloccate, senza USBPcap, registrazione, invio all'assistenza, chiusura a registrazione accesa
 - `test_v237_lucio_cerchio.py`: Lucio e il cerchio (Ale): le domande sul cerchio portano allo strumento «Ellisse e cerchio» e non alla Serie circolare; copie, testo in cerchio e gli altri strumenti restano dov'erano; ovale e linea; con Mostrami Lucio parte dal suo riquadro nel pannello, che resta vuoto, e ci ritorna; difetti rimessi apposta
 - `test_v237_rilevatore.py` (Banco): Rilevatore in testa, nell'interfaccia Banco
+- `test_v238_gdrive.py`: Google Drive (in prova, sotto password): aprire e salvare i file sul Drive della persona con un Google finto; nomi dei file ostili, client, collegamento dal browser con ascolto locale, vita delle chiavi, elenco, scaricare, salvare e aggiornare, cartelle scelte e collegate, «Salva» che aggiorna il file sul Drive, risposte ostili e rinvii, finestre, che cosa resta sul disco e nel rapporto, informativa privacy
 
 ## Disegno e modifica (34)
 
@@ -305,7 +306,7 @@ Suite: 361. Lancio completo: `python tests/run_tests.py`; una sola: `python test
 - `test_v233_scala_percento.py`: Barra delle misure, casella della scala in percentuale: scala uniforme attorno al punto di riferimento, un passo di Annulla, di nuovo 100 % (anche con il cursore dentro), limiti, «150%» in L e A ma non negli altri campi, posto nella barra
 - `test_v235_salva_dxf.py`: Salvare il disegno in DXF (Modesto): forme in polilinee e spline esatte, un layer per livello con il suo colore, millimetri e coordinate del piano; andata e ritorno, menu File, nomi dei layer, guasti messi apposta
 
-## Interfaccia (71)
+## Interfaccia (72)
 
 - `test_v06.py`: Lingue: inglese, italiano, spagnolo, francese, portoghese, tedesco
 - `test_v07.py`: Interfaccia Banco: ricerca comandi, strati, percorso, menu radiale, cabina, Officina
@@ -378,6 +379,7 @@ Suite: 361. Lancio completo: `python tests/run_tests.py`; una sola: `python test
 - `test_v237_richiesta_laser.py` (Banco): Richiesta di un laser nuovo, nell'interfaccia Banco
 - `test_v237_lucio_cerchio.py` (Banco): Lucio e il cerchio, nell'interfaccia Banco
 - `test_v238_invio_ridisegno.py` (Banco): Il ridisegno del piano non ferma l'invio, nell'interfaccia Banco
+- `test_v238_gdrive.py` (Banco): Google Drive, nell'interfaccia Banco
 
 ## Avvio, installazione, aggiornamenti e assistenza (12)
 

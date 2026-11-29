@@ -326,6 +326,11 @@ class MainWindow(QMainWindow):
                                tr("Manda questo progetto alla Galleria, dove gli altri lo possono vedere e scaricare")),
             "gallery_open": A(tr("Galleria FreeLaserCut…"), self.gallery_open, None, None,
                               tr("Sfoglia i lavori condivisi dagli altri e aprili come progetto nuovo")),
+            # 0.23.8 (in prova): i file sul Google Drive della persona
+            "drive_open": A(tr("Apri da Google Drive…"), self.drive_open, None, None,
+                            tr("Apre un progetto o importa un disegno o una foto dal tuo Google Drive")),
+            "drive_save": A(tr("Salva su Google Drive…"), self.drive_save, None, None,
+                            tr("Salva il progetto nel tuo Google Drive")),
             "import": A(tr("Importa…"), self.file_import, "Ctrl+I", "import", "SVG, DXF, PNG, JPG, BMP…"),
             "import_rot": A(tr("Importa ruotato di 90°…"), lambda: self.file_import(turn=True), None, "import",
                             tr("Come «Importa», ma il disegno entra girato di un quarto di giro: per i file disegnati "
@@ -784,7 +789,7 @@ class MainWindow(QMainWindow):
                     m.addAction(a[k])
             return m
 
-        self.m_file = menu(tr("&File"), ["new", "open", "new_window", "open_in_window", "-", "save", "save_as", "gallery_share", "gallery_open", "-", "import", "import_rot", "export", "export_dxf", "-", "save_gcode",
+        self.m_file = menu(tr("&File"), ["new", "open", "new_window", "open_in_window", "-", "save", "save_as", "gallery_share", "gallery_open", "drive_open", "drive_save", "-", "import", "import_rot", "export", "export_dxf", "-", "save_gcode",
                                      "run_file", "-", "quit"])
         self.m_recent = QMenu(tr("File recenti"), self)
         self.m_file.insertMenu(a["save"], self.m_recent)
@@ -1930,6 +1935,12 @@ class MainWindow(QMainWindow):
     def file_save(self):
         d = self.editor.doc
         if not d.path:
+            if getattr(d, "drive", None):
+                # 0.23.8 (Ale): un progetto aperto dal Google Drive, o salvato lì, senza un file sul disco:
+                # «Salva» aggiorna il suo file sul Drive
+                from . import dialogs_gdrive as dd
+
+                return dd.salva_diretto(self)
             return self.file_save_as()
         try:
             d.save(d.path)
@@ -1963,6 +1974,19 @@ class MainWindow(QMainWindow):
         if not os.environ.get("FLC_NO_DIALOGS"):
             dlg.exec()
         return dlg
+
+    # ---- 0.23.8 (in prova): Google Drive
+    def drive_open(self, *_):
+        """File → Apri da Google Drive: un progetto si apre, un disegno o una foto si importa. -> la finestra."""
+        from . import dialogs_gdrive as dd
+
+        return dd.comando_apri(self)
+
+    def drive_save(self, *_):
+        """File → Salva su Google Drive. -> la finestra (per le prove), o None se il progetto è vuoto."""
+        from . import dialogs_gdrive as dd
+
+        return dd.comando_salva(self)
 
     def project_stem(self):
         """0.20.0: il nome del progetto per i file da salvare: quello del file aperto, o il nome dato dall'importazione;
@@ -3588,6 +3612,8 @@ class MainWindow(QMainWindow):
         self.acts["study_machine"].setVisible(admin.unlocked(self.qs))  # 0.22.3: Studia la macchina, in prova
         self.acts["usb_recorder"].setVisible(admin.unlocked(self.qs))  # 0.23.6: registratore USB, in prova
         self.acts["rilevatore"].setVisible(admin.unlocked(self.qs))  # 0.23.7: rilevatore in testa, in prova
+        for k in ("drive_open", "drive_save"):  # 0.23.8: Google Drive, in prova
+            self.acts[k].setVisible(admin.unlocked(self.qs))
         # 0.23.0: distanze fisse, in prova. Senza codice non si creano, ma quelle di un progetto aperto guidano e si
         # vedono lo stesso (si possono anche cambiare o togliere dal tasto destro sulla quota)
         for k in ("ties_clear", "ties_show"):
