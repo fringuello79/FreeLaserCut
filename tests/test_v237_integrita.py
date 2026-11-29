@@ -556,4 +556,6 @@ check("se lo scambio finale fallisce: errore, file di prima intatto, niente file
 
 n_ok = sum(results)
 print(f"\n[{UI}] {n_ok}/{len(results)} prove superate")
-os._exit(0 if n_ok == len(results) else 1)
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from _uscita import esci  # noqa: E402  su Windows os._exit con Qt in piedi può finire con «access violation»
+esci(0 if n_ok == len(results) else 1)

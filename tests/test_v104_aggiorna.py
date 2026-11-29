@@ -94,7 +94,7 @@ class H(http.server.BaseHTTPRequestHandler):
         try:
             for i in range(0, len(body), 65536):
                 self.wfile.write(body[i:i + 65536])
-        except (BrokenPipeError, ConnectionResetError):
+        except ConnectionError:  # su Windows è ConnectionAbortedError
             pass  # scaricamento annullato dal programma: normale
 srv = http.server.ThreadingHTTPServer(("127.0.0.1", 0), H)
 threading.Thread(target=srv.serve_forever, daemon=True).start()

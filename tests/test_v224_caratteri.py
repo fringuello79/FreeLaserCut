@@ -161,7 +161,7 @@ for cls in (QLabel, QPushButton, QToolButton):
 out = {"dpi": round(app.primaryScreen().logicalDotsPerInchY()), "app": QFontInfo(app.font()).pixelSize(),
        "menu": px(win.menuBar()), "status": px(win.statusBar()), "ui9": QFontInfo(style.ui_font(9)).pixelSize(),
        "mono": QFontInfo(style.mono_font(8.5)).pixelSize(), "kinds": kinds, "k": [fontscale.k_pt(), fontscale.k_px()]}
-print("ESITO " + json.dumps(out))
+print("ESITO " + json.dumps(out), flush=True)  # os._exit non svuota la scrittura: senza flush l'esito si perde
 os._exit(0)
 '''
 probe = os.path.join(TMP, "sonda.py")
@@ -340,4 +340,6 @@ check("F testi nuovi tradotti in inglese, spagnolo, francese e portoghese", not 
 
 win.close = lambda: True
 print(f"\n{sum(results)}/{len(results)} prove superate")
-os._exit(0 if all(results) else 1)
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from _uscita import esci  # noqa: E402  su Windows os._exit con Qt in piedi può finire con «access violation»
+esci(0 if all(results) else 1)

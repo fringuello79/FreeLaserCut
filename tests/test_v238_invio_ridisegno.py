@@ -254,4 +254,6 @@ else:
     print(f"  --  [{UI}] E0 non valutabile: su questa macchina il disegno di prova dura solo {worst_over * 1000:.0f} ms")
 
 print(f"\n{sum(results)}/{len(results)} prove superate")
-os._exit(0 if all(results) else 1)
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from _uscita import esci  # noqa: E402  su Windows os._exit con Qt in piedi può finire con «access violation»
+esci(0 if all(results) else 1)

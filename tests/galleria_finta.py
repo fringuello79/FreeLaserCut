@@ -38,7 +38,7 @@ class Finta:
                 self.end_headers()
                 try:
                     self.wfile.write(corpo)
-                except (BrokenPipeError, ConnectionResetError):
+                except ConnectionError:  # su Windows è ConnectionAbortedError
                     finta.interrotte += 1  # il programma ha smesso di leggere (risposta troppo grande): è quello che deve fare
 
             def _tutto(self, metodo):

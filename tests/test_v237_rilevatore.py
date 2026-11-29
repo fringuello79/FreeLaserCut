@@ -348,11 +348,13 @@ w.camera.src = fonte2  # FreeLaserCut riapre la camera da solo (fine dell'elenco
 check("E9 se FreeLaserCut riapre la telecamera mentre la finestra è aperta, viene richiusa", wait(lambda: fonte2.chiusa, 3.0)
       and w.camera.src is None)
 riaperte.clear()
+indice_prima = w.camera.combo.currentIndex()
 d.close()
 spin(0.2)
 check("E10 chiusa la finestra: filo fermo, linea spenta, scheda e camera rilasciate",
       not lav.isRunning() and not scheda.accesa and scheda.chiusa and all(c.chiusa for c in camere) and w._rilevatore_dlg is None)
-check("E10 …e la telecamera del piano viene riaperta com'era", riaperte == [w.camera.combo.currentIndex()], riaperte)
+# la prima chiamata è la riapertura; se intanto finisce l'elenco delle telecamere il pannello ne aggiunge una sua
+check("E10 …e la telecamera del piano viene riaperta com'era", riaperte[:1] == [indice_prima], (indice_prima, riaperte))
 w.camera.on_select = keep_select
 w.camera.src = None
 

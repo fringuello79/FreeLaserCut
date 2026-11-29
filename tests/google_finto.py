@@ -62,7 +62,7 @@ class Finto:
                 self.end_headers()
                 try:
                     self.wfile.write(corpo)
-                except (BrokenPipeError, ConnectionResetError):
+                except ConnectionError:  # su Windows è ConnectionAbortedError
                     pass
 
             def _tutto(self, metodo):

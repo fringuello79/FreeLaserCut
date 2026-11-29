@@ -229,4 +229,6 @@ check("E tre difetti rimessi apposta (forme sovrapposte, zona sbagliata, foto ma
 
 w.close()
 print(f"\n{sum(results)}/{len(results)} prove superate")
-os._exit(0 if all(results) else 1)
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from _uscita import esci  # noqa: E402  su Windows os._exit con Qt in piedi può finire con «access violation»
+esci(0 if all(results) else 1)

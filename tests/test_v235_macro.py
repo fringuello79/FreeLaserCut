@@ -219,8 +219,21 @@ w1 = mp.sizeHint().width()
 check("finestra classica: i pulsanti si vedono (la prova dei nomi accorciati vale davvero)",
       UI != "classica" or all(b.isVisible() for b in box.buttons))
 check("12 macro dai nomi lunghi: il pannello non si allarga (nomi accorciati, nome intero nel suggerimento)",
-      w1 <= max(w0, 330) + 4 and all((not b.isVisible()) or (b.text().endswith("…") and b.full.startswith(b.text()[:-1])) for b in box.buttons)
-      and "lunghissima n. 0" in box.buttons[0].toolTip(), (w0, w1))
+      w1 <= max(w0, 330) + 4 and all((not b.isVisible()) or b.text() == b.full or (b.text().endswith("…") and b.full.startswith(b.text()[:-1]))
+                                     for b in box.buttons)
+      and "lunghissima n. 0" in box.buttons[0].toolTip(), (w0, w1, [(b.width(), b.text()) for b in box.buttons[:3]]))
+from PySide6.QtCore import QSize  # noqa: E402
+from PySide6.QtGui import QResizeEvent  # noqa: E402
+from freelasercut.ui.macro_ui import MacroButton  # noqa: E402
+stretto = MacroButton("Macro lunghissima n. 0")
+stretto.resize(70, 24)
+stretto.resizeEvent(QResizeEvent(QSize(70, 24), QSize(200, 24)))
+largo = MacroButton("Macro lunghissima n. 0")
+largo.resize(600, 24)
+largo.resizeEvent(QResizeEvent(QSize(600, 24), QSize(70, 24)))
+check("un pulsante stretto accorcia il nome con «…», uno largo lo mostra intero (con qualsiasi carattere)",
+      stretto.text().endswith("…") and stretto.full.startswith(stretto.text()[:-1]) and len(stretto.text()) < len(stretto.full)
+      and largo.text() == largo.full, (stretto.text(), largo.text()))
 import json  # noqa: E402
 
 missing = []
