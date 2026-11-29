@@ -332,6 +332,24 @@ SCHEDE = [{'id': 'livello_spento',
               'il png non è trasparente',
               "incide anche lo sfondo dell'immagine",
               'togliere lo sfondo']},
+ {'id': 'sfumature_svg',
+  'titolo': "SVG con le sfumature (gradienti)",
+  'risposta': "Dalla 0.23.8 una figura dell'SVG riempita con una sfumatura (lineare o radiale, anche verso il "
+              "trasparente) si importa come una foto ritagliata sulla sua forma, su un livello Immagine in scala di "
+              "grigi: il laser cambia potenza punto per punto e la sfumatura si vede. Velocità e potenze sono quelle "
+              "del livello dei riempimenti: controllale nella tabella dei Livelli. Prima la figura arrivava come nero "
+              "pieno: se ti succede ancora, aggiorna FreeLaserCut.",
+  'refs': ['H:import', 'H:updates'],
+  'domande': ['svg con le sfumature',
+              'il gradiente diventa nero',
+              "importo un svg con un gradiente e viene tutto nero",
+              'sfumatura di inkscape',
+              'incidere una sfumatura',
+              'gradiente radiale',
+              'riempimento sfumato',
+              'la sfumatura non si vede',
+              'come incido un gradiente',
+              'sfumatura verso il trasparente']},
  {'id': 'specchio',
   'titolo': 'Immagine al contrario / specchiare',
   'risposta': 'Disponi → «Rifletti orizzontalmente» o «Rifletti verticalmente», oppure «Ruota di 90°». Serve anche '

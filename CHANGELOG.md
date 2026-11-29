@@ -1,6 +1,10 @@
 # Novità di FreeLaserCut
 
 ## 0.23.8 — 29/11/2026
+- **SVG con riempimenti sfumati.** Le figure con una sfumatura lineare o radiale (anche verso il trasparente) si importano come foto ritagliate sulla loro forma, su un livello Immagine in Scala di grigi con velocità e potenze del livello dei riempimenti: il laser cambia potenza punto per punto. Prima arrivavano come nero pieno. Lucio lo sa spiegare. (Evoluzione2)
+- **Le foto lunghe non vanno più a scatti mentre il piano si ridisegna.** Durante un lavoro con molte righe il disegno del piano non rallenta più l'invio delle righe alla macchina: niente pause e niente segni sulla foto. Provato da Evoluzione2 su diodo e K40. (foto «Stella»)
+- **Creality Falcon A1 10W:** il catalogo non mette più lo 0 dietro a sinistra (con l'homing la testa va davanti a sinistra; grazie a Roberto C. per la foto). Se avevi già scelto questo modello, rifai la configurazione guidata (*Impostazioni → Configurazione guidata della macchina…*): controlla l'angolo dello 0 e il verso delle frecce.
+- **Google Drive (in prova, fra le funzioni in prova).** *File → Apri da Google Drive…* e *Salva su Google Drive…*: colleghi il tuo account dal browser e apri o salvi i progetti, i disegni e le foto direttamente sul tuo Drive, nella cartella «FreeLaserCut», in sue sottocartelle o in cartelle tue che colleghi una volta. Un progetto aperto dal Drive si aggiorna lì con *Salva* (Ctrl+S). FreeLaserCut vede solo i file che ha salvato lui o che gli indichi tu, non il resto del Drive, e non passa da nessun server nostro. Vedi l'[informativa sulla privacy](https://fringuello79.github.io/FreeLaserCut/privacy.html#google-drive-it).
 - **Lucio parla anche inglese (in prova).** Con il programma in inglese (*Impostazioni → Lingua → English*) il pulsante di Lucio c'è e risponde in inglese: le stesse risposte dell'italiano, riscritte con i nomi che i comandi hanno in inglese, e *Show me* che apre il menu e indica il comando. Capisce sia la grafia britannica sia quella americana. Nelle altre lingue arriverà più avanti.
 - **Lucio, «La mia macchina non è nell'elenco»:** la risposta ora indica *Aiuto → Chiedi di aggiungere il tuo laser…*.
 

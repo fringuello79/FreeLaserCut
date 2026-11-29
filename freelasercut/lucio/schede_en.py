@@ -176,6 +176,14 @@ SCHEDE = [
        "FreeLaserCut (Help → «Check for updates…»).",
        ["png with white background", "the png isn't transparent", "it engraves the image background too",
         "remove the background", "transparent png"]),
+    _s("sfumature_svg", "SVG with gradients",
+       "From 0.23.8 an SVG shape filled with a gradient (linear or radial, also fading to transparent) is imported as a "
+       "photo clipped to its shape, on an «Image» layer in «Grayscale»: the laser changes power point by point and the "
+       "gradient shows. Speed and power are those of the fill layer: check them in the Layers table. Before, the shape "
+       "came in solid black: if that still happens, update FreeLaserCut.",
+       ["svg with gradients", "the gradient turns black", "I import an svg with a gradient and it is all black",
+        "inkscape gradient", "engrave a gradient", "radial gradient", "gradient fill", "the gradient doesn't show",
+        "how do I engrave a gradient", "gradient fading to transparent", "colour fade in an svg"]),
     _s("specchio", "Image the wrong way round / mirroring",
        "Arrange → «Mirror horizontally» or «Mirror vertically», or rotate it by 90°. It is also what you need to "
        "engrave the back of glass or acrylic. If an image comes in flipped on its own, update and send us a report.",
