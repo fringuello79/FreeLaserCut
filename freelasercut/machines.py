@@ -457,10 +457,12 @@ _P3_SCAN = [[6000.0, 0.14], [12000.0, 0.16], [18000.0, 0.12], [24000.0, 0.12], [
             [42000.0, 0.16], [48000.0, 0.16]]
 SCAN = {n: _P3_SCAN for n in ("Acmer P3 24W", "Acmer P3 48W", "Acmer P3 2W IR", "Acmer P3 2-in-1 (diodo + IR)")}
 ACCEL = {n: 3000.0 for n in SCAN}  # mm/s² dai profili ufficiali Acmer
-# 0.21.1 (rapporto 2E95 di Sengir, Falcon A1 10W con firmware CV40 V1.0.6): l'homing porta la testa dietro a sinistra,
-# dopo l'homing la posizione è 0,0 e l'asse Y cresce verso il davanti ($23=3, coordinate positive). Con l'angolo nel
-# catalogo il profilo parte già giusto (Y invertito), invece di far scoprire l'angolo a ogni utente.
-CORNER = {"Creality Falcon A1 10W": "bl"}
+# Angolo dello 0 già noto per un modello (il profilo parte con gli assi che ne seguono). Oggi nessuno.
+# 0.21.1–0.23.7: qui c'era il Falcon A1 10W con lo 0 «dietro a sinistra», messo sulla parola del rapporto 2E95 (Sengir).
+# 0.23.8: la foto mandata da Roberto C. il 29/11/2026 (rapporto 2BAF) mostra che con $H la testa va DAVANTI a sinistra:
+# Y cresce verso il fondo, come negli altri laser. Con «bl» il piano partiva ribaltato avanti/dietro. Voce tolta: il
+# Falcon A1 parte come tutti (0 davanti a sinistra) e la prova delle frecce decide. Non rimetterla senza una foto.
+CORNER = {}
 ACCEL.update({n: 3000.0 for n in _P2})
 ACCEL.update({n: 1000.0 for n in E1})  # $120/$121 di fabbrica (tabella di diode-laser-wiki.com, vedi CATALOG)
 # 0.21.2: accelerazione 500 della tabella dei parametri Sculpfun «iCube Ultra Engraving Parameter» (è un valore per

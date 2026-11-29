@@ -112,14 +112,16 @@ check("salvato e riletto: resta coerente", p2.corner_now() == "bl" and p2.corner
 # ====================================================================== 2. catalogo
 print("--- 2. catalogo")
 f = machines.preset_profile("Creality Falcon A1 10W")
-check("Falcon A1 dal catalogo: lo 0 dietro a sinistra, Y invertito, assi da provare",
-      (f.origin_corner, f.invert_x, f.invert_y, f.tested_x, f.tested_y) == ("bl", False, True, False, False)
-      and f.corner_now() == "bl")
+# 0.23.8: dalla 0.21.1 il catalogo dava al Falcon A1 lo 0 «dietro a sinistra» (parola del rapporto 2E95). La foto di
+# Roberto C. del 29/11/2026 mostra che l'homing va davanti a sinistra: la voce è stata tolta
+check("Falcon A1 dal catalogo: nessun angolo imposto, assi diritti e da provare (0.23.8: l'homing è davanti a sinistra)",
+      (f.origin_corner, f.invert_x, f.invert_y, f.tested_x, f.tested_y) == ("", False, False, False, False)
+      and "Creality Falcon A1 10W" not in machines.CORNER)
 f.negative_space = False
-check("…dopo l'homing (coordinate positive) resta dietro a sinistra, senza contrasti",
-      f.recompute_untested_axes() is False and f.corner_now() == "bl" and f.corner_conflict() is None)
-check("…«casa» dietro a sinistra e «su» verso il fondo", f.home_corner() == (0.0, 305.0) and f.to_machine_delta(0, 10)
-      == (0.0, -10.0))
+check("…dopo l'homing (coordinate positive): 0 davanti a sinistra, senza contrasti",
+      f.recompute_untested_axes() is False and f.corner_now() == "fl" and f.corner_conflict() is None)
+check("…«casa» davanti a sinistra e «su» verso il fondo con Y che cresce", f.home_corner() == (0.0, 0.0)
+      and f.to_machine_delta(0, 10) == (0.0, 10.0))
 o = machines.preset_profile("Creality Falcon A1 Pro 20W")
 check("gli altri modelli restano come prima (Falcon A1 Pro: nessun angolo dal catalogo)",
       (o.origin_corner, o.invert_x, o.invert_y) == ("", False, False))
@@ -128,12 +130,13 @@ check("…e anche un modello qualsiasi", (machines.preset_profile("Two Trees TTS
 info = ["[VER:1.1f.20220810:]", "[OPT:VcHL,127,65536]", "[software versions: CV40-MASTER-Release V1.0.6 20250306-1455]"]
 ident = machines.identify((), info, dict(RAW))
 bp = machines.build_profile(ident, dict(RAW), info)
-check("riconosciuto dalla scheda (CV40, 381 × 305): profilo Falcon A1 con lo 0 dietro a sinistra",
-      ident.model == "Creality Falcon A1 10W" and bp.origin_corner == "bl" and bp.invert_y and not bp.tested_y,
+check("riconosciuto dalla scheda (CV40, 381 × 305): profilo Falcon A1 senza angolo imposto, Y diritto",
+      ident.model == "Creality Falcon A1 10W" and bp.origin_corner == "" and not bp.invert_y and not bp.tested_y,
       (ident.model, bp.origin_corner, bp.invert_y))
 bp.keep_user_orientation(roberto())
-check("…«Riconosci e adatta» sopra il profilo vecchio di Sengir: la prova vecchia resta, e il contrasto si vede ancora "
-      "(lo risolve l'avviso)", bp.tested_y and not bp.invert_y and bp.corner_conflict() == "bl")
+check("…«Riconosci e adatta» sopra il profilo vecchio di Sengir: la prova vecchia resta, e il contrasto con l'angolo "
+      "che aveva scelto lui si vede ancora (lo risolve l'avviso)", bp.tested_y and not bp.invert_y
+      and bp.corner_conflict() == "bl")
 
 # ====================================================================== 3. finestra principale: avviso e correzione
 print("--- 3. avviso nella finestra principale")
