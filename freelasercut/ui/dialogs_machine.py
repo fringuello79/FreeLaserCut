@@ -98,7 +98,11 @@ class MachineWizard(QDialog):
         b = QPushButton(tr("Usa questo modello"))
         b.clicked.connect(self._use_model)
         mr.addWidget(b)
+        from .dialogs_laser_request import link_button
+
+        self.request_link = link_button(self.main, self)  # 0.23.7: «Il tuo laser non c'è?»
         v.addLayout(mr)
+        v.addWidget(self.request_link, 0, Qt.AlignRight)
         # ---- porte
         v.addWidget(section(tr("Porte USB del computer")))
         self.table = QTableWidget(0, 5)

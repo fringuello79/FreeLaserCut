@@ -762,7 +762,7 @@ NEW = ["Contorno da tagliare…", "Contorno da tagliare", "Modulo", "Diametri", 
        "Raccordo al piede", "Foro", "Foro a D", "Cava larghezza", "Cava profondità", "Alleggerimenti", "automatico",
        "Usa i denti veri (evolvente)", "nessuno (ruota piena)", "{0} finestre", "automatico ({0:g} mm)",
        "esterno {0:.2f} · primitivo {1:.2f} · piede {2:.2f} mm\npasso {3:.2f} mm",
-       "facoltativo: nome o pseudonimo per l'elenco dei ringraziamenti",
+       "facoltativo: il nome o lo pseudonimo da usare se entri nei ringraziamenti",  # 0.23.7: era «…per l'elenco dei ringraziamenti»
        "Contorno da tagliare: seleziona una foto ritagliata con una forma",
        "Contorno da tagliare: con questo scostamento non resta nessun contorno",
        "Contorno da tagliare sul livello {0}: controlla che sia un taglio (modalità Linea, potenza e passate)",

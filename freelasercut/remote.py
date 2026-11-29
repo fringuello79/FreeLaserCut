@@ -439,6 +439,24 @@ class RemoteServer:
             raise RemoteError(f"mode: {', '.join(MODES)}")
         if power_max_pct is not None and not 0 <= power_max_pct <= 100:
             raise RemoteError("potenza tra 0 e 100%")
+        # 0.23.7: anche gli altri numeri si controllano qui, come fa il pannello dei livelli. Prima passavano così
+        # com'erano: un intervallo a zero bloccava la preparazione del lavoro, una velocità a zero la fermava la scheda
+        if power_min_pct is not None and not 0 <= power_min_pct <= 100:
+            raise RemoteError("potenza minima tra 0 e 100%")
+        if speed_mm_min is not None and not 1 <= speed_mm_min <= 1_000_000:
+            raise RemoteError("velocità da 1 mm/min in su")
+        if passes is not None and (isinstance(passes, bool) or int(passes) != passes or not 1 <= passes <= 100):
+            raise RemoteError("passate: numero intero tra 1 e 100")
+        if interval_mm is not None and not 0.01 <= interval_mm <= 5:
+            raise RemoteError("intervallo tra 0,01 e 5 mm")
+        if dpi is not None and not 25 <= dpi <= 1000:
+            raise RemoteError("dpi tra 25 e 1000")
+        if kerf_mm is not None and not -5 <= kerf_mm <= 5:
+            raise RemoteError("kerf tra -5 e 5 mm")
+        if angle is not None and not -360 <= angle <= 360:
+            raise RemoteError("angolo tra -360 e 360 gradi")
+        if passes is not None:
+            passes = int(passes)
         vals = dict(mode=mode, speed=speed_mm_min, power_max=power_max_pct, power_min=power_min_pct, passes=passes,
                     air=air, output=output, interval=interval_mm, dpi=dpi, dither=dither, name=name,
                     crosshatch=crosshatch, angle=angle, kerf=kerf_mm)
@@ -447,6 +465,7 @@ class RemoteServer:
         def do():
             for k, v in vals.items():
                 setattr(cs, k, v)
+            cs.clean()
         self.ed.run("Claude: livello", do)
         return [l for l in self.c_list_layers() if l["index"] == idx]
 

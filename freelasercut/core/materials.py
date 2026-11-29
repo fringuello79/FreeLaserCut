@@ -221,8 +221,12 @@ def load_user():
 
 
 def save_user(items):
-    with open(user_path(), "w", encoding="utf-8") as fh:
-        json.dump([asdict(m) for m in items], fh, indent=1, ensure_ascii=False)
+    # 0.23.7: prima il testo, poi il file, e il file senza mai restare a metà (safe_write): un errore qui azzerava la
+    # libreria dei materiali salvati, che al prossimo avvio risultava vuota senza dire niente
+    from .. import safe_write
+
+    text = json.dumps([asdict(m) for m in items], indent=1, ensure_ascii=False)
+    safe_write.write_text(user_path(), text)
 
 
 MIN_SPEED = 100.0  # mm/min: sotto, invece di rallentare ancora, la stima aggiunge passate

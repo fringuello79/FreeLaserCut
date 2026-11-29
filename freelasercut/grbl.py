@@ -221,6 +221,8 @@ class GrblController(QObject):
         self._running = False
         self._lock = threading.Lock()
         self._wlock = threading.Lock()
+        self._epoch = 0  # 0.23.7: cresce ogni volta che le code vengono svuotate (vedi _pump)
+        self._gate = threading.RLock()  # 0.23.7: una riga della coda e un reset non si scavalcano (vedi soft_reset)
         # un solo _pump per volta (finestra e lettura della scheda lo chiamano da thread diversi): altrimenti due
         # gruppi di righe potevano partire in ordine diverso da quello delle risposte attese
         self._pump_lock = threading.RLock()
@@ -495,6 +497,7 @@ class GrblController(QObject):
 
     def _clear_queues(self):
         with self._lock:
+            self._epoch += 1  # 0.23.7: le righe già prese da _pump e non ancora scritte non devono più partire
             self._pending.clear()
             self._inflight.clear()
             self.user_paused = False
@@ -546,10 +549,17 @@ class GrblController(QObject):
                     self._inflight.append(cmd)
                     used += cmd.length
                     to_send.append(cmd)
+                epoch = self._epoch
             now = time.time()
             for cmd in to_send:
                 cmd.t = now
-                self._write_raw((cmd.line + "\n").encode())
+                # 0.23.7: fra «tolta dalla coda» e «scritta» un altro filo può aver fermato tutto (Stop, reset, cavo
+                # staccato): la riga appartiene a un lavoro che non c'è più e non va mandata a una scheda appena
+                # ripartita. Il controllo e la scrittura stanno sotto lo stesso lucchetto del reset (_gate)
+                with self._gate:
+                    if epoch != self._epoch:
+                        break
+                    self._write_raw((cmd.line + "\n").encode())
                 if cmd.tag == "job":
                     self.box.sent(cmd.data, cmd.length, len(self._inflight), used)
                 # 0.19.5: i pezzetti del joystick non riempiono la console. 0.23.2 (Evoluzione2, rapporto 5831): nemmeno
@@ -584,8 +594,11 @@ class GrblController(QObject):
     def soft_reset(self):
         self.box.mark("reset")
         self.reset_count += 1
-        self.realtime(0x18)
-        self._clear_queues()
+        # 0.23.7: prima si svuotano le code (da qui nessuna riga già presa da _pump parte più), poi il reset: tutti e
+        # due sotto il lucchetto delle righe (_gate), così fra l'uno e l'altro non passa niente
+        with self._gate:
+            self._clear_queues()
+            self.realtime(0x18)
         # 0.21.2: il reset spegne il laser sulla scheda; prima FreeLaserCut continuava a credere accesi Puntino e
         # Lucciola (pulsante giallo, tempo che correva) dopo uno Stop
         if self.fire_active:
@@ -1400,6 +1413,15 @@ class GrblController(QObject):
                 # allarme mentre la scheda finiva gli ultimi movimenti: il lavoro non è completo
                 self._job_active = False
                 self.job_finished.emit(False, tr("Lavoro interrotto da un allarme della macchina"))
+            elif self._job_active and check is None:
+                # 0.23.7: allarme a metà lavoro. La scheda ha già spento il laser e scartato tutto, e finché non viene
+                # sbloccata rifiuta ogni riga: il lavoro è finito qui. Prima restava «in corso» con le sue righe in
+                # coda (se la scheda non si riavviava da sola), e «Sblocca» e «Homing» finivano in fondo a quella coda
+                # senza arrivare mai alla scheda: si usciva solo con Stop
+                self._clear_queues()
+                self._job_active = False
+                self.job_finished.emit(False, tr("Lavoro interrotto dall'allarme {0}: {1}", code,
+                                                 ALARMS.get(code, "Allarme sconosciuto")))
             self.alarm_raised.emit(code, ALARMS.get(code, "Allarme sconosciuto"))
             if check is not None:
                 self.check_finished.emit(errs)

@@ -263,6 +263,10 @@ class SetupWizard(QDialog):
         self.model_note = _text("")
         self.model_note.setObjectName("muted")
         v.addWidget(self.model_note)
+        from .dialogs_laser_request import link_button
+
+        self.request_link = link_button(self.main, self)  # 0.23.7: «Il tuo laser non c'è?»
+        v.addWidget(self.request_link, 0, Qt.AlignLeft)
         v.addStretch(1)
         self.stack.addWidget(w)
         self._model_changed(self.model.currentText())

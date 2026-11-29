@@ -119,6 +119,10 @@ class AddLaserDialog(QDialog):
         self.why.setObjectName("muted")
         self.why.setWordWrap(True)
         v.addWidget(self.why)
+        from .dialogs_laser_request import link_button
+
+        self.request_link = link_button(win, self)  # 0.23.7: «Il tuo laser non c'è?»
+        v.addWidget(self.request_link, 0, Qt.AlignLeft)
         bb = QDialogButtonBox(QDialogButtonBox.Ok | QDialogButtonBox.Cancel)
         bb.accepted.connect(self.accept)
         bb.rejected.connect(self.reject)

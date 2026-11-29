@@ -1,9 +1,9 @@
 # Prove automatiche di FreeLaserCut, per area
 
 Generato da `tests/run_tests.py` (non modificare a mano): ogni suite sta nell'area della sua descrizione.
-Suite: 348. Lancio completo: `python tests/run_tests.py`; una sola: `python tests/<file> [banco]`.
+Suite: 357. Lancio completo: `python tests/run_tests.py`; una sola: `python tests/<file> [banco]`.
 
-## Wi-Fi, rete e telefono (26)
+## Wi-Fi, rete e telefono (27)
 
 - `test_v110.py`: Guardia fiamme, taratura da foto del test, controllo dal telefono
 - `test_v120.py`: Laser in Wi-Fi, copie delle impostazioni della scheda, 39 modelli pronti
@@ -31,8 +31,9 @@ Suite: 348. Lancio completo: `python tests/run_tests.py`; una sola: `python test
 - `test_v234_telefono_lucciola.py` (Banco): Controllo dal telefono, Lucciola, nell'interfaccia Banco
 - `test_v236_wifi_ray5.py`: Wi-Fi guidato con la Longer Ray5 Mini (rapporto 0A95, dBM): scheda con la sua rete e quella di casa insieme, indirizzo letto da $I, porta 8847, password sbagliata, le schede di prima non cambiano
 - `test_v236_wifi_ray5.py` (Banco): Wi-Fi guidato con la Longer Ray5 Mini, nell'interfaccia Banco
+- `test_v237_richiesta_laser.py`: «Il tuo laser non c'è? Chiedi di aggiungerlo…» (Michele V.): richiesta di un modello nuovo dall'elenco dei modelli e dal menu Aiuto, testo che parte mostrato prima, dati della scheda senza rete né porte, invio con il ricevitore dei rapporti, mail già scritta, traduzioni, difetti rimessi apposta
 
-## Telecamera e guardia fiamme (17)
+## Telecamera e guardia fiamme (18)
 
 - `test_v107.py`: Telecamera: la scelta si ricorda, «Nessuna» non accende la webcam
 - `test_v111.py`: Fiamma con il cuore bianco, nomi sotto i comandi
@@ -51,6 +52,7 @@ Suite: 348. Lancio completo: `python tests/run_tests.py`; una sola: `python test
 - `test_v202_camera_testa.py` (Banco): Calibrazione completa e vista della testa nell'interfaccia Banco
 - `test_v236_camera_spenta.py`: Camera: su un'installazione nuova si parte con «Nessuna telecamera» e la webcam del PC non si accende; chi usava già il programma non cambia niente; ⟳ cerca lo stesso, guasto messo apposta
 - `test_v236_camera_spenta.py` (Banco): Camera spenta di partenza su un'installazione nuova, nell'interfaccia Banco
+- `test_v237_rilevatore.py`: Rilevatore in testa, prova e taratura dentro FreeLaserCut (in prova, sotto password): scheda e camera finte con le foto in ritardo, taratura in due passi, consiglio sull'altezza della testa e spessore, linea girata rifiutata, telecamere di FreeLaserCut chiuse e riaperte, rapporto senza porte, traduzioni, difetti rimessi apposta
 
 ## Nesting e piani di lavoro (15)
 
@@ -123,7 +125,7 @@ Suite: 348. Lancio completo: `python tests/run_tests.py`; una sola: `python test
 - `test_v236_foto_misure.py`: Prepara foto (Evoluzione2, con video): toccando solo contrasto o gamma la foto resta grande com'è e dov'è, anche stirata, girata, ritagliata con una forma e con il contorno da tagliare; larghezza scritta, ritaglio nuovo, rotazione, Annulla, linee e riempimenti, guasto messo apposta
 - `test_v236_foto_misure.py` (Banco): Prepara foto che non cambia le misure, nell'interfaccia Banco
 
-## Lavoro e G-code (61)
+## Lavoro e G-code (64)
 
 - `test_gcode.py`: Generatore G-code (eseguito sul simulatore)
 - `test_controller.py`: Controller: verifica, errori, override, ripresa, fire
@@ -186,8 +188,11 @@ Suite: 348. Lancio completo: `python tests/run_tests.py`; una sola: `python test
 - `test_v235_macro.py`: Movimento, macro (idea di Mauro D.): pulsanti personali con poche righe di G-code; commenti e righe sbagliate, conferma per laser acceso e impostazioni della scheda, M5 aggiunto alla fine, solo con la macchina ferma e pronta, mai con la K40, finestra per scriverle, pannello che non si allarga
 - `test_v236_passate_per_forma.py`: Livelli in Linea con più passate (Costanzo): con «Tutte le passate su una forma, poi la successiva» ogni forma si finisce prima di andare alla prossima, fori prima del contorno, linee aperte avanti e indietro, meno strada a vuoto; senza la spunta G-code identico a prima; ponticelli, Z a ogni passata, file del progetto, finestra del livello, guasti messi apposta
 - `test_v236_scatola_sola.py`: Scatola nera dell'invio, da sola: tempi fra righe mandate e confermate, righe in viaggio, soste, buffer vuoto, file dei tempi; mai il testo del G-code
+- `test_v237_integrita.py`: Verifica di integrità: lavoro fuori area bloccato in ogni lingua, numeri dei livelli dentro i limiti (progetti aperti, importati, assistente), salvataggio che non rovina il progetto di prima, allarme a metà lavoro, nessuna riga dopo Stop, ripresa con lo stato com'era, disegno smisurato rifiutato, nomi con un «a capo», guasti messi apposta
+- `test_v237_integrita.py` (Banco): Verifica di integrità nell'interfaccia Banco
+- `test_v237_sculpfun_s30_ultra.py`: Sculpfun S30 Ultra 11, 22 e 33 W nel catalogo (Michele V.): area vera e corsa della scheda, velocità e accelerazione di fabbrica, aria, riconoscimento di una scheda senza marca dall'area e dalle impostazioni di fabbrica, avviso sull'area, gli altri modelli com'erano, traduzioni, difetti rimessi apposta
 
-## Macchina, connessione e profili (69)
+## Macchina, connessione e profili (71)
 
 - `test_v104.py`: Rapporto per l'assistenza, registro della comunicazione, installatore
 - `test_v122.py`: Assi invertibili, velocità in mm/s, MKS DLC32
@@ -258,6 +263,8 @@ Suite: 348. Lancio completo: `python tests/run_tests.py`; una sola: `python test
 - `test_v236_lucio.py` (Banco): Lucio, l'assistente in prova, nell'interfaccia Banco: pulsante accanto a «Cosa vuoi fare?», Mostrami apre la ricerca dei comandi
 - `test_v236_scatola_nera.py`: Scatola nera dell'invio dentro il programma: lavoro al simulatore, rapporto di assistenza e registro salvato, K40 con scheda finta (lavoro chiuso per silenzio), finestra ferma, guasti messi apposta
 - `test_v236_usb_finestra.py`: Registratore USB dell'incisore (in prova), finestra: solo con le funzioni in prova sbloccate, senza USBPcap, registrazione, invio all'assistenza, chiusura a registrazione accesa
+- `test_v237_lucio_cerchio.py`: Lucio e il cerchio (Ale): le domande sul cerchio portano allo strumento «Ellisse e cerchio» e non alla Serie circolare; copie, testo in cerchio e gli altri strumenti restano dov'erano; ovale e linea; con Mostrami Lucio parte dal suo riquadro nel pannello, che resta vuoto, e ci ritorna; difetti rimessi apposta
+- `test_v237_rilevatore.py` (Banco): Rilevatore in testa, nell'interfaccia Banco
 
 ## Disegno e modifica (34)
 
@@ -296,7 +303,7 @@ Suite: 348. Lancio completo: `python tests/run_tests.py`; una sola: `python test
 - `test_v233_scala_percento.py`: Barra delle misure, casella della scala in percentuale: scala uniforme attorno al punto di riferimento, un passo di Annulla, di nuovo 100 % (anche con il cursore dentro), limiti, «150%» in L e A ma non negli altri campi, posto nella barra
 - `test_v235_salva_dxf.py`: Salvare il disegno in DXF (Modesto): forme in polilinee e spline esatte, un layer per livello con il suo colore, millimetri e coordinate del piano; andata e ritorno, menu File, nomi dei layer, guasti messi apposta
 
-## Interfaccia (67)
+## Interfaccia (69)
 
 - `test_v06.py`: Lingue: inglese, italiano, spagnolo, francese, portoghese, tedesco
 - `test_v07.py`: Interfaccia Banco: ricerca comandi, strati, percorso, menu radiale, cabina, Officina
@@ -365,6 +372,8 @@ Suite: 348. Lancio completo: `python tests/run_tests.py`; una sola: `python test
 - `test_v236_passate_per_forma.py` (Banco): Tutte le passate su una forma per volta, nell'interfaccia Banco
 - `test_v236_scatola_nera.py` (Banco): Scatola nera dell'invio nell'interfaccia Banco
 - `test_v236_usb_finestra.py` (Banco): Registratore USB dell'incisore (in prova), finestra nell'interfaccia Banco
+- `test_v237_richiesta_laser.py` (Banco): Richiesta di un laser nuovo, nell'interfaccia Banco
+- `test_v237_lucio_cerchio.py` (Banco): Lucio e il cerchio, nell'interfaccia Banco
 
 ## Avvio, installazione, aggiornamenti e assistenza (12)
 

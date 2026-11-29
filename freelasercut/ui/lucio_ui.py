@@ -356,11 +356,20 @@ class Pannello(QFrame):
             self.campo.clear()
             self.chiesto.emit(t)
 
+    def faccia_in_volo(self, via):
+        """0.23.7 (Ale, 29/11): quando Lucio parte per mostrare un comando esce dal suo riquadro, che resta vuoto;
+        al ritorno ci si rimette, fermo."""
+        self._in_volo = bool(via)
+        pm = getattr(self, "_pm_faccia", None) or posa("fermo", 84)
+        self.faccia.setPixmap(QPixmap() if via or pm is None else pm)
+
     def di(self, html, faccia="fermo"):
         self.fumetto.setText(html)
         pm = posa(faccia, 84)
         if pm is not None:
-            self.faccia.setPixmap(pm)
+            self._pm_faccia = pm
+            if not getattr(self, "_in_volo", False):
+                self.faccia.setPixmap(pm)
         larg = self.width() - 84 - 20 - 6 - 18  # pannello − faccia − margini − spazio − barra di scorrimento
         self.area.setFixedHeight(int(min(250, max(84, self.fumetto.heightForWidth(larg) + 6))))
         self.area.verticalScrollBar().setValue(0)
@@ -739,6 +748,10 @@ class LucioUI(QObject):
             a = w.tool_actions.get(chiave[5:])
             bar = getattr(w, "tools_bar", None)
             wd = bar.widgetForAction(a) if (a is not None and bar is not None) else None
+            if wd is None or not wd.isVisible():
+                # 0.23.7: nel Banco gli strumenti non stanno nella barra di sinistra: il pulsante che porta quell'azione
+                wd = next((x for x in w.findChildren(QToolButton)
+                           if a is not None and x.defaultAction() is a and x.isVisible() and x.width() > 4), None)
             if wd is not None and wd.isVisible():
                 self._indica(QRect(wd.mapToGlobal(QPoint(0, 0)), wd.size()))
                 return "barra"
@@ -797,7 +810,10 @@ class LucioUI(QObject):
             return
         if self.volo is None:
             self.volo = Volo()
+            self.volo.arrivato.connect(self._arrivato)
         da = self._casa()
+        if self._dal_pannello():
+            self.pannello.faccia_in_volo(True)  # il riquadro resta vuoto finché Lucio è in giro
         scr = QGuiApplication.screenAt(rect.center()) or QGuiApplication.primaryScreen()
         g = scr.availableGeometry()
         a_sinistra = rect.left() - Volo.LATO / 2 - 6 > g.left()  # Lucio a sinistra del comando, lo indica a destra
@@ -805,13 +821,23 @@ class LucioUI(QObject):
         self.volo.vola(da, QPointF(x, rect.center().y() - 6), "indica_dx" if a_sinistra else "indica_sx")
         QTimer.singleShot(6500, self._atterra)
 
+    def _dal_pannello(self):
+        return self.pannello is not None and self.pannello.isVisible() and self.pannello.faccia.isVisible()
+
     def _casa(self):
+        """Da dove parte e dove torna: il suo riquadro nel pannello, se è aperto (0.23.7); altrimenti il pulsante."""
         w = self.win
+        if self._dal_pannello():
+            f = self.pannello.faccia
+            return QPointF(f.mapToGlobal(f.rect().center()))
         if self.bottone is not None and self.bottone.isVisible():
             return QPointF(self.bottone.mapToGlobal(self.bottone.rect().center()))
-        if self.pannello is not None and self.pannello.isVisible():
-            return QPointF(self.pannello.mapToGlobal(self.pannello.faccia.geometry().center()))
         return QPointF(w.mapToGlobal(QPoint(w.width() - 60, w.height() - 40)))
+
+    def _arrivato(self):
+        """Fine di un volo: se è quello del ritorno (Lucio non si vede più in aria) torna nel suo riquadro."""
+        if self.volo is not None and not self.volo.isVisible() and self.pannello is not None:
+            self.pannello.faccia_in_volo(False)
 
     def _menu_chiuso(self):
         if self.anello is not None:
@@ -826,6 +852,8 @@ class LucioUI(QObject):
             return
         if subito:
             v.ferma()
+            if self.pannello is not None:
+                self.pannello.faccia_in_volo(False)
         elif v.anim.state() != QVariantAnimation.Running:
             v.vola(QPointF(v.geometry().center()), self._casa(), "fermo", nascondi=True)
 

@@ -88,7 +88,10 @@ CATALOG = (
     ("Atomstack X40 Pro / S40 Pro / A40 Pro", "Atomstack", 400, 400, "40 W", 20000),
     ("Sculpfun S9", "Sculpfun", 410, 420, "5,5 W", 10000),
     ("Sculpfun S10", "Sculpfun", 410, 400, "10 W", 10000),
-    ("Sculpfun S30 / S30 Pro / S30 Pro Max", "Sculpfun", 410, 400, "5–20 W", 25000),
+    # 0.23.7 (Ale, 29/11): era 25000. La scheda della serie S30 esce di fabbrica con $110/$111 = 6000 mm/min (tabella
+    # delle impostazioni di diode-laser-wiki.com e risposte vere di una scheda con il firmware S30 del 03/09/2023,
+    # github.com/djwmarcx/sculpfun-32bit-fluidnc): 25000 era più di quattro volte quello che la scheda accetta.
+    ("Sculpfun S30 / S30 Pro / S30 Pro Max", "Sculpfun", 410, 400, "5–20 W", 6000),
     ("Creality Falcon 10W", "Creality", 400, 415, "10 W", 10000),
     ("Creality Falcon2 22W / 40W", "Creality", 400, 415, "22–40 W", 25000),
     ("Two Trees TS2", "Two Trees", 450, 450, "10–20 W", 10000),
@@ -210,6 +213,19 @@ CATALOG = (
     # modulo IR comprato a parte per la iCube Ultra normale porta un finecorsa che riduce l'area allo stesso 150 × 135.
     ("Sculpfun iCube Ultra Dual 12W", "Sculpfun", 135, 135, "12 W", 10000),
     ("Sculpfun iCube Ultra Dual 1.2W IR", "Sculpfun", 135, 135, "1,2 W (infrarosso)", 10000),
+    # 0.23.7: chiesta da un utente (Ale 29/11). Sculpfun S30 Ultra: un telaio e una scheda soli, tre teste da 11, 22 e
+    # 33 W a 455 nm (pagine ufficiali Sculpfun, SOURCES, lette il 29/11/2026). Area: Sculpfun la vende come 600 × 600 mm
+    # e sulle pagine di oggi scrive «the real engraving area is 590x595mm» (con i finecorsa, che sono di serie): qui
+    # 590 × 595, e 600 × 600 in AREA_NOTE perché è la corsa che la scheda dichiara di fabbrica ($130/$131 nella tabella
+    # di diode-laser-wiki.com, che non è una fonte Sculpfun). Velocità: Sculpfun non ne dichiara una; 6000 mm/min è il
+    # limite della scheda ($110/$111) nella stessa tabella e nelle impostazioni di una S30 Ultra vera pubblicate dal
+    # proprietario (forum, 11/01/2026), che danno anche $120/$121=1000, $100/$101=80, $30=1000, $32=1, $22=1, $23=7.
+    # Dal sorgente del firmware che Sculpfun pubblica per la serie S30 (github.com/Sculpfun-design/S30-Series-Software-
+    # Firmware, Grbl_ESP32): 115200 baud, pompa dell'aria sull'uscita del refrigerante (M8/M9), «[OPT:V,15,128]», e la
+    # marca scritta solo nei messaggi d'avvio, che di fabbrica sono spenti: per questo il riconoscimento va per area.
+    ("Sculpfun S30 Ultra 11W", "Sculpfun", 590, 595, "11 W", 6000),
+    ("Sculpfun S30 Ultra 22W", "Sculpfun", 590, 595, "22 W", 6000),
+    ("Sculpfun S30 Ultra 33W", "Sculpfun", 590, 595, "33 W", 6000),
 )
 # area dichiarata dal produttore, quando è stata ridotta per prudenza (vedi sopra)
 AREA_NOTE = {
@@ -218,6 +234,7 @@ AREA_NOTE = {
     "Atomstack A70 Max": (850, 800), "Longer Ray5 20W": (400, 365),
     "Sculpfun C1 3W": (150, 130), "Sculpfun C1 6W": (150, 130),
     "Sculpfun iCube Ultra Dual 12W": (150, 135), "Sculpfun iCube Ultra Dual 1.2W IR": (150, 135),
+    "Sculpfun S30 Ultra 11W": (600, 600), "Sculpfun S30 Ultra 22W": (600, 600), "Sculpfun S30 Ultra 33W": (600, 600),
 }
 # pagine ufficiali da cui vengono i valori dei modelli aggiunti nella 0.12.0
 SOURCES = {
@@ -277,6 +294,9 @@ SOURCES = {
     "Atomstack Hurricane 55W CO2": "https://atomstack.com/products/atomstack-hurricane",
     "Genmitsu CNC 3018-PRO con modulo laser": "https://www.sainsmart.com/products/sainsmart-genmitsu-cnc-router-3018-pro-diy-kit",
     "Sculpfun E1 12W": "https://www.sculpfun.com/products/sculpfun-e1-enclosed-dual-laser-engraving-machine",
+    "Sculpfun S30 Ultra 11W": "https://www.sculpfun.com/products/sculpfun-s30-ultra-11w-laser-engraving-machine",
+    "Sculpfun S30 Ultra 22W": "https://eu.sculpfun.com/products/sculpfun-s30-ultra-22w-laser-engraving-machine",
+    "Sculpfun S30 Ultra 33W": "https://www.sculpfun.com/products/sculpfun-s30-ultra-33w-laser-engraving-machine",
     "Sculpfun E1 Pro 21W": "https://www.sculpfun.com/products/sculpfun-e1-pro-enclosed-laser-engraving-machine",
     "Sculpfun E1 3W IR": "https://www.sculpfun.com/products/sculpfun-ir3-3w-infrared-laser-module-for-e1-enclosed-laser-engraver",
     "Carverall JL9 (X1 Pro) 20W": "https://www.carverall.com/products/x1pro-laser-engraver",
@@ -371,6 +391,21 @@ for _n in E1:
         "12345678, indirizzo 192.168.4.1, porta 8080. Il rullo e il mandrino Sculpfun girano sull'asse A: il "
         "rotativo di FreeLaserCut usa l'asse Y e non li comanda. Non ancora provato su una E1 vera: alla prima "
         "connessione fai la configurazione guidata, che controlla l'angolo dello 0 e il verso delle frecce.")
+# 0.23.7: la serie S30 Ultra. Le tre voci sono la stessa macchina con una testa diversa montata.
+S30U = ("Sculpfun S30 Ultra 11W", "Sculpfun S30 Ultra 22W", "Sculpfun S30 Ultra 33W")
+for _n in S30U:
+    NOTES[_n] = tr(
+        "Sculpfun S30 Ultra: scegli la voce della testa montata adesso (11, 22 o 33 W); telaio, scheda e "
+        "alimentatore sono gli stessi e per cambiare potenza si cambia solo la testa. Area vera 590 × 595 mm con i "
+        "finecorsa (Sculpfun la vende come 600 × 600, qui per prudenza si usa quella vera): se la scheda dichiara "
+        "600 × 600, prima di lavorare vicino ai bordi lontani fai il Contorno. Prima di collegare: alimentatore "
+        "acceso, chiave girata e fungo di "
+        "emergenza sbloccato (si gira in senso orario), altrimenti la macchina non parte. Collegala con il cavo "
+        "USB: il Bluetooth della scheda non è provato con FreeLaserCut. La pompa dell'aria è comandata dalla "
+        "scheda: con «Air assist» acceso nel livello parte e si ferma da sola (M8 e M9). Di fabbrica la scheda "
+        "limita la velocità a 6000 mm/min (100 mm/s): collegando la macchina, «Leggi dalla macchina» legge i "
+        "valori veri. Non ancora provata su una S30 Ultra vera: alla prima connessione fai la configurazione "
+        "guidata, che controlla l'angolo dello 0 e il verso delle frecce.")
 NOTES["Carverall JL9 (X1 Pro) 20W"] = tr(
     "Carverall JL9 (venduto anche come X1 Pro): scheda GRBL con chip USB CH340, area 300 × 300 mm e origine davanti a "
     "sinistra (dal manuale Carverall). Prima di collegare installa il driver CH340 e chiudi CutLabX o gli altri programmi "
@@ -410,7 +445,10 @@ SPOTS = {"Mecpow X3 5W": (0.05, 0.07), "Mecpow X3 Pro 10W": (0.06, 0.08), "Mecpo
          "Acmer P3 24W": (0.06, 0.08), "Acmer P3 48W": (0.08, 0.10), "Acmer P3 2W IR": (0.02, 0.02),
          "Acmer P3 2-in-1 (diodo + IR)": (0.06, 0.04), "Sculpfun C1 3W": (0.04, 0.04), "Sculpfun C1 6W": (0.06, 0.06),
          "Longer Ray5 40W": (0.10, 0.15), "Atomstack Swift 7W": (0.08, 0.04), "Atomstack Swift 12W": (0.08, 0.04),
-         "Sculpfun E1 12W": (0.04, 0.06), "Sculpfun E1 Pro 21W": (0.06, 0.08), "Sculpfun E1 3W IR": (0.03, 0.03)}
+         "Sculpfun E1 12W": (0.04, 0.06), "Sculpfun E1 Pro 21W": (0.06, 0.08), "Sculpfun E1 3W IR": (0.03, 0.03),
+         # 0.23.7: pagine ufficiali Sculpfun (11 W 0,08 × 0,08; 22 e 33 W 0,08 × 0,10)
+         "Sculpfun S30 Ultra 11W": (0.08, 0.08), "Sculpfun S30 Ultra 22W": (0.08, 0.10),
+         "Sculpfun S30 Ultra 33W": (0.08, 0.10)}
 # velocità della porta seriale dichiarata dal produttore, dove non è la solita (115200)
 BAUD = {"Atomstack Swift 7W": 460800, "Atomstack Swift 12W": 460800, "Atomstack Hurricane 55W CO2": 460800}
 # correzione della scansione avanti e indietro dichiarata dal produttore: [velocità mm/min, sfasamento mm]
@@ -428,6 +466,12 @@ ACCEL.update({n: 1000.0 for n in E1})  # $120/$121 di fabbrica (tabella di diode
 # 0.21.2: accelerazione 500 della tabella dei parametri Sculpfun «iCube Ultra Engraving Parameter» (è un valore per
 # un altro programma di incisione, non della scheda): serve solo alla stima dei tempi
 ACCEL.update({n: 500.0 for n in ("Sculpfun iCube Ultra 12W",) + ICUBE_DUAL})
+ACCEL.update({n: 1000.0 for n in S30U})  # 0.23.7: $120/$121 di fabbrica (vedi CATALOG)
+# 0.23.7: aree con cui una S30 Ultra si presenta ($130 × $131): quella vera dichiarata da Sculpfun, anche con X e Y
+# scambiati, e la corsa di fabbrica della scheda. 600 × 600 è anche l'area di un altro modello del catalogo: lì la
+# S30 Ultra si propone da sola soltanto se la scheda ha ancora velocità e passi di fabbrica (_S30U_FACTORY).
+S30U_AREAS = ((590, 595), (595, 590), (600, 600))
+_S30U_FACTORY = ((110, 6000.0), (111, 6000.0), (100, 80.0), (101, 80.0))
 # 0.22.4: le schede degli Atomstack X30 Pro non scrivono la marca: in $I rispondono solo «[VER:1.1h.2022070601:]» e
 # «[OPT:VZ,15,128]», con l'area 400 × 400 (due macchine vere, rapporti del 18/11 e del 23/11/2026). Con queste tre cose
 # insieme il riconoscimento propone l'X30 Pro e lascia fra i candidati X20 Pro e X40 Pro, che hanno la stessa area (se
@@ -438,7 +482,7 @@ _ATOM_VER = re.compile(r"\[VER:1\.1H\.2022070601:")
 _ATOM_OPT = re.compile(r"\[OPT:VZ,15,128\]")
 # famiglie in cui la scheda è la stessa e cambia solo il modulo laser montato, che dalla scheda non si legge: quando
 # l'area letta porta a tutta la famiglia e a nient'altro, il riconoscimento propone la prima voce e lo dice (0.19.4)
-FAMILIES = (E1, ICUBE_DUAL)
+FAMILIES = (E1, ICUBE_DUAL, S30U)
 # comando che accende l'aria assistita, dove il profilo ufficiale del produttore non usa il solito M8 (0.19.2)
 AIR_ON = {n: "M7" for n in _P2}
 # 0.20.1: le schede Makerbase MKS DLC32 accendono l'uscita dell'aria con M7 (rapporti del 15/11/2026 da una DLC32
@@ -733,7 +777,28 @@ def identify(banner=(), info=(), settings=None, port=None, baud=115200):
             ident.candidates = same
             ident.notes.append(("info", tr("Area di lavoro come: {0}. Scegli il modello giusto nell'elenco.",
                                            ", ".join(same))))
-    if not ident.vendor and not ident.model and bx and by:
+    # 0.23.7: S30 Ultra. La scheda non scrive la marca e il catalogo tiene l'area vera (590 × 595), non la corsa
+    # che la scheda dichiara (600 × 600): il confronto qui sotto, che guarda solo l'area del catalogo, non la vedrebbe
+    if (not ident.vendor and not ident.model and bx and by
+            and any(abs(bx - a) <= 2 and abs(by - b) <= 2 for a, b in S30U_AREAS)):
+        others = [n for n, v, cx, cy, *_ in CATALOG if n not in S30U and abs(bx - cx) <= 2 and abs(by - cy) <= 2]
+        factory = all(abs((_num(settings, n) or 0.0) - v) < 0.5 for n, v in _S30U_FACTORY)
+        if not others or factory:
+            _family(ident, list(S30U))
+            if others:
+                by_firmware = True  # affidabilità al più «media»: la marca non l'ha detta la scheda
+                ident.candidates = list(S30U) + others
+                ident.notes.append(("info", tr("Con quest'area c'è anche: {0}. La S30 Ultra è proposta perché "
+                                               "velocità e passi della scheda sono quelli di fabbrica Sculpfun: "
+                                               "controlla che sia quella giusta.", ", ".join(others))))
+            else:
+                ident.notes.append(("info", tr("Modello riconosciuto solo dall'area di lavoro ({0:g} × {1:g} mm): "
+                                               "controlla che sia quello giusto.", bx, by)))
+        else:
+            ident.candidates = list(S30U) + others
+            ident.notes.append(("info", tr("Area di lavoro come: {0}. Scegli il modello giusto nell'elenco.",
+                                           ", ".join(ident.candidates))))
+    if not ident.vendor and not ident.model and not ident.candidates and bx and by:
         same = [n for n, v, cx, cy, *_ in CATALOG if abs(bx - cx) <= 2 and abs(by - cy) <= 2]
         if len(same) == 1:
             ident.model = same[0]
@@ -744,6 +809,11 @@ def identify(banner=(), info=(), settings=None, port=None, baud=115200):
                                            "controlla che sia quello giusto.", bx, by)))
         elif same:
             ident.candidates = same
+    if ident.model in S30U and bx and by and (max(bx, by) > 597 or min(bx, by) > 592):  # 0.23.7
+        ident.notes.append(("info", tr("La scheda dichiara {0:g} × {1:g} mm di corsa, ma Sculpfun dà 590 × 595 mm di "
+                                       "area vera con i finecorsa: prima di lavorare vicino ai bordi lontani fai il "
+                                       "Contorno, oppure scrivi le misure vere in $130 e $131 (scheda Macchina).",
+                                       bx, by)))
     if ident.vendor in AIR_BY_VENDOR:  # 0.20.1
         ident.notes.append(("info", tr("Air assist: su queste schede l'aria si accende di solito con {0}. Se la pompa non "
                                        "parte, controlla il comando in Macchina → Air assist e provalo con il "

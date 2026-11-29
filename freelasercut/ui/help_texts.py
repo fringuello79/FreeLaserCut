@@ -401,6 +401,15 @@ HELP = {
         "importano. Prima di accendere si spuntano le accortezze; quando è cotto lo dice il termometro a sonda."),
              None),
     # 0.23.6: stesso testo della finestra (già tradotto)
+    "rilevatore": (tr("Rilevatore in testa: prova e taratura (in prova)"), tr(
+        "Per chi ha montato il rilevatore sulla testa (scheda, luce, camera e laser a linea rossa). La finestra trova "
+        "da sola la scheda e la camera, accende la linea rossa e mostra dove cade nella foto. La linea serve a "
+        "misurare la distanza fra la lente e quello che c'è sotto: così FreeLaserCut dice se la testa è troppo alta o "
+        "troppo bassa (fuoco) e quanto è spesso il materiale. Taratura in due passi, una volta per ogni altezza di "
+        "montaggio: 1) testa alla distanza di lavoro, scrivi la distanza lente–piano e premi Zero; 2) appoggia sotto "
+        "la linea uno spessore noto, scrivilo e premi il passo 2. La linea deve attraversare la foto da sinistra a "
+        "destra: se è girata, ruota il laser a linea o la sua ghiera. Mentre la finestra è aperta le telecamere di "
+        "FreeLaserCut restano chiuse. Non comanda l'incisore e non accende il suo laser."), None),
     "usb_recorder": (tr("Registratore USB dell'incisore (in prova)"), tr(
         "Registra che cosa passa sul cavo USB fra il PC e l'incisore, con i tempi, mentre lavora un programma "
         "qualsiasi. Per confrontare due programmi: registra lo stesso lavoro una volta con ognuno, con due nomi "
@@ -522,8 +531,9 @@ HELP = {
     "shortcuts": (tr("Scorciatoie da tastiera"), tr("Elenco completo dei tasti rapidi."), None),
     "about": (tr("Informazioni"), tr("Versione di FreeLaserCut, autore e licenze."), None),
     "thanks": (tr("Ringraziamenti"), tr("I nomi di chi ha aiutato FreeLaserCut a migliorare con prove, segnalazioni e "
-               "consigli: gli stessi che compaiono sulla schermata di avvio. Per esserci anche tu, scrivi il tuo nome "
-               "nel campo «Nome per i ringraziamenti» quando mandi un rapporto all'assistenza."), None),
+               "consigli: gli stessi che compaiono sulla schermata di avvio. Ci entra chi aiuta in modo attivo e con "
+               "regolarità, o con una donazione: quando mandi un rapporto all'assistenza puoi scrivere il nome da "
+               "usare per un eventuale ringraziamento."), None),
     "updates": (tr("Cerca aggiornamenti…"), tr("Controlla su GitHub se c'è una versione più nuova di FreeLaserCut e, se vuoi, la scarica "
                 "e la installa: FreeLaserCut si chiude e si riapre da solo."), None),
     "update_auto": (tr("Controlla gli aggiornamenti ogni giorno"), tr("All'avvio, al massimo una volta al giorno, FreeLaserCut chiede "
@@ -546,6 +556,13 @@ HELP = {
                     "con le informazioni tecniche (niente progetti né foto). Lo puoi vedere prima, salvarlo, mandarlo "
                     "con la mail già scritta oppure, se c'è il collegamento, con Invia. Parte solo con il tuo consenso."),
                     None),
+    "request_laser": (tr("Chiedi di aggiungere il tuo laser"), tr(
+        "Il tuo laser non è nell'elenco dei modelli? Scrivi marca e modello e, se li sai, potenza, area di lavoro e "
+        "pagina del produttore: lo aggiungiamo in una delle prossime versioni. Se il laser è collegato puoi aggiungere "
+        "quello che dice la sua scheda (versione del firmware e impostazioni), che è quello che ci aiuta di più. In "
+        "basso leggi tutto quello che parte, prima di premere Manda: niente nome del computer, porte, rete, file o "
+        "disegni. Lo stesso collegamento sta sotto l'elenco dei modelli, dovunque si sceglie il laser. Intanto il "
+        "tuo laser lo usi lo stesso con «Altro laser GRBL (si legge dalla macchina)»."), None),
     "report": (tr("Crea rapporto per l'assistenza"), tr("Un file .zip con versione, sistema, profilo della macchina, registro errori "
                "e registro della comunicazione con la scheda, da allegare a una segnalazione. Niente progetti né dati personali."), None),
     "linux_info": (tr("FreeLaserCut per Linux: collaudo e segnalazioni"), tr("Spiega come funziona la versione per Linux: "

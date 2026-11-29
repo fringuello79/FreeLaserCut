@@ -97,6 +97,7 @@ def orient_job_preview(job, profile, out_at):
 
 
 TOOL_LAYER = 30  # come ui.editor.TOOL_LAYER: da qui in su sono livelli strumenti
+OVERSIZE = 100.0  # 0.23.7: un disegno oltre 100 volte il lato del piano non si prepara nemmeno (vedi _generate)
 
 
 @dataclass
@@ -265,6 +266,9 @@ class GcodeJob:
     rotary_ref: tuple = (0.0, 0.0)  # punto di riferimento sul piano (ancoraggio del disegno)
     rotary_axis: str = ""  # 0.22.6: "Z" se il rotativo è sul motore della Z (le righe hanno Z al posto di Y)
     refused: str = ""  # 0.22.6: il lavoro non si è preparato per questo motivo (da dire a chi prova ad avviarlo)
+    # 0.23.7: la testa esce dall'area di lavoro: l'avvio va bloccato, in ogni lingua. È il testo dell'avviso (già
+    # tradotto), vuoto se il lavoro sta nel piano: chi blocca guarda questo campo, non le parole dell'avviso
+    out_of_area: str = ""
     preview: object = None  # gcode_preview.Preview delle righe generate (coordinate di uscita)
     pauses: list = field(default_factory=list)  # 0.20.2: pause fra i livelli [{index, label, msg}]
     # 0.17.2: per ogni livello Immagine {index, label, speed, seg (mm), bytes, compact (punti uniti, 1 = no)}
@@ -348,6 +352,10 @@ class _Writer:
         box[3] = max(box[3], y)
 
     def raw(self, text):
+        # 0.23.7: una riga è una riga. Il nome di un livello o del progetto con un «a capo» dentro (progetto importato
+        # o scaricato) spezzava il commento, e il resto finiva nel G-code salvato come se fosse un comando
+        if "\n" in text or "\r" in text:
+            text = " ".join(text.split())
         self.lines.append(text)
 
     def _xy(self, ox, oy):
@@ -713,6 +721,7 @@ def _scanlines(polys, interval, angle):
     E, ymin_e, ymax_e = E[order], ymin_e[order], ymax_e[order]
     lines = []
     y = y0
+    n_rows = 0
     while y < y1:
         hi = np.searchsorted(ymin_e, y, side="right")
         cand = slice(0, hi)
@@ -725,6 +734,9 @@ def _scanlines(polys, interval, angle):
             if segs:
                 lines.append((y, segs))
         y += interval
+        n_rows += 1
+        if not n_rows & 255:
+            _tick()  # 0.23.7: un riempimento molto grande si può annullare anche qui
     return lines, (math.cos(a), math.sin(a))
 
 
@@ -1126,7 +1138,9 @@ def _generate(doc: Document, profile, opts: JobOptions = None) -> GcodeJob:
     by_layer = _collect(doc, opts)
     # 0.18.16: i livelli strumenti (T1, dal 30 in su: contorno del materiale, guide, numeri dei pannelli) non si
     # incidono mai. Prima finivano nel lavoro come un livello qualsiasi, e il contorno del materiale veniva tagliato
-    layers = [cs for cs in doc.used_layers() if cs.output and cs.index in by_layer and cs.index < TOOL_LAYER]
+    # 0.23.7: copie con i numeri dentro i limiti (document.LAYER_LIMITS): un intervallo a zero o negativo, una velocità
+    # a zero o un numero di passate non intero non arrivano più fin qui, da qualunque parte vengano
+    layers = [cs.cleaned() for cs in doc.used_layers() if cs.output and cs.index in by_layer and cs.index < TOOL_LAYER]
     if not layers:
         job.warnings.append(tr("Niente da incidere: nessuna forma su livelli con uscita attiva"))
         return job
@@ -1134,6 +1148,13 @@ def _generate(doc: Document, profile, opts: JobOptions = None) -> GcodeJob:
     drawn = geom.rect_union(tf.map(leaf.local_path()).boundingRect()  # 0.20.2: anche linee piatte e punti
                             for cs in layers for leaf, tf in by_layer[cs.index])
     anchor = geom.rect_anchor(drawn, opts.anchor)
+    big = OVERSIZE * max(bed[0], bed[1], 1.0)
+    if drawn.width() > big or drawn.height() > big:
+        # 0.23.7: disegno enormemente più grande del piano (un file importato con le unità sbagliate): prepararlo
+        # teneva fermo il programma per minuti, e comunque non si poteva incidere
+        job.refused = job.out_of_area = tr("Il lavoro esce dall'area di lavoro: spostalo o cambia origine")
+        job.warnings.append(job.refused)
+        return job
     # posizionamento: piano -> uscita
     if opts.start_from == "absolute":
         place = (0.0, 0.0)
@@ -1452,7 +1473,8 @@ def _generate(doc: Document, profile, opts: JobOptions = None) -> GcodeJob:
         job.bounds = QRectF(b[0], b[1], b[2] - b[0], b[3] - b[1])
     eps = 0.01
     if m[0] <= m[2] and (m[0] < -eps or m[1] < -eps or m[2] > bed[0] + eps or m[3] > bed[1] + eps):
-        job.warnings.insert(0, tr("Il lavoro esce dall'area di lavoro: spostalo o cambia origine"))
+        job.out_of_area = tr("Il lavoro esce dall'area di lavoro: spostalo o cambia origine")
+        job.warnings.insert(0, job.out_of_area)
     job.motion_bounds = QRectF(m[0], m[1], m[2] - m[0], m[3] - m[1]) if m[0] <= m[2] else None
     job.gen_ms = (time.time() - t0) * 1000
     from .. import gcode_preview

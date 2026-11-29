@@ -15,7 +15,7 @@ _W = re.compile(r"([A-Z])\s*(-?\d*\.?\d+)")
 
 def analyse(lines, upto):
     st = {"x": None, "y": None, "abs": True, "cs": "G54", "laser": "M5", "s": 0.0, "f": None, "air": False,
-          "header": [], "g92": False, "g55_zero": False}
+          "header": [], "g92": False, "g55_zero": False, "motion": None}
     for i, raw in enumerate(lines[:upto]):
         line = raw.split(";")[0].strip().upper()
         if not line:
@@ -35,6 +35,8 @@ def analyse(lines, upto):
                     st["abs"] = True
                 elif val == 91:
                     st["abs"] = False
+                elif val in (0, 1, 2, 3):
+                    st["motion"] = int(val)  # 0.23.7: il tipo di movimento in vigore (vale per le righe senza G)
             elif letter == "M":
                 if val in (3, 4):
                     st["laser"] = f"M{int(val)}"
@@ -77,6 +79,11 @@ def resume_program(lines, upto, back=0):
     back: righe di sicurezza da rifare prima del punto (sovrapposizione)."""
     start = max(0, upto - back)
     st = analyse(lines, start)
+    while start > 0 and st["motion"] in (2, 3):
+        # 0.23.7: in mezzo a una serie di archi (G-code di altri programmi) non si riparte: un arco non si può
+        # «rimettere in vigore» senza muovere. Si torna alla riga che lo dichiara (qualche riga rifatta, come con back)
+        start -= 1
+        st = analyse(lines, start)
     out = ["; FreeLaserCut — ripresa dalla riga %d" % (start + 1), "G90 G21", "M5 S0"]
     if st["g55_zero"]:
         out.append("G10 L2 P2 X0 Y0")
@@ -87,9 +94,21 @@ def resume_program(lines, upto, back=0):
         out.append(st.get("air_off", "M9"))  # un lavoro senza comandi dell'aria resta senza
     if st["x"] is not None and st["y"] is not None:
         out.append(f"G0 X{st['x']:.3f} Y{st['y']:.3f}")
-    laser = st["laser"] if st["laser"] != "M5" else "M4"
-    out.append(f"{laser} S0")
-    first = f"G1 S{st['s']:g}" + (f" F{st['f']:g}" if st["f"] else "")
-    out.append(first)
+    if st["laser"] != "M5":
+        out.append(f"{st['laser']} S0")
+    # 0.23.7: lo stato si rimette com'era, non «sempre G1». Prima la riga era «G1 S… F…» in ogni caso, e allora:
+    # - ripartendo su una riga di spostamento veloce scritta senza G0 (G-code di altri programmi: «G0 X.. Y..» e poi
+    #   solo «X.. Y..») quello spostamento diventava un tratto inciso che nel lavoro non c'era;
+    # - ripartendo prima della prima velocità del lavoro (interruzione nelle prime righe) usciva «G1 S0» senza F, che
+    #   una scheda appena ripartita rifiuta (error:22, velocità non definita) fermando la ripresa.
+    # E se in quel punto il laser era spento (M5) resta spento: prima veniva acceso comunque con M4, e le righe che
+    # nel lavoro passavano a laser spento venivano incise (G-code di altri programmi, che spengono con il solo M5).
+    s_now = st["s"]
+    if st["motion"] == 1 and st["f"]:
+        out.append(f"G1 S{s_now:g} F{st['f']:g}")
+    else:
+        words = ([f"S{s_now:g}"] if s_now else []) + ([f"F{st['f']:g}"] if st["f"] else [])
+        if words:
+            out.append(("G0 " if st["motion"] == 0 else "") + " ".join(words))
     out += lines[start:]
     return out

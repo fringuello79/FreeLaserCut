@@ -76,16 +76,17 @@ class ReportDialog(QDialog):
         # qui il nome o lo pseudonimo; vuoto = non compare. È l'unica cosa del rapporto che può diventare pubblica.
         self.thanks_name = QLineEdit()
         self.thanks_name.setMaxLength(40)
-        self.thanks_name.setPlaceholderText(tr("facoltativo: nome o pseudonimo per l'elenco dei ringraziamenti"))
-        f.addRow(tr("Nome per i ringraziamenti"), self.thanks_name)
+        self.thanks_name.setPlaceholderText(tr("facoltativo: il nome o lo pseudonimo da usare se entri nei ringraziamenti"))
+        f.addRow(tr("Nome per un eventuale ringraziamento"), self.thanks_name)
         # 0.20.6 (Ale, 18/11): fino alla 0.20.6 sono ringraziati tutti quelli che hanno lasciato un nome in un rapporto;
         # da qui in poi chi partecipa in modo attivo e con regolarità, o con una donazione
-        self.thanks_note = QLabel(tr("Dalla versione 0.20.6 l'elenco dei ringraziamenti raccoglie chi aiuta FreeLaserCut "
-                                     "in modo attivo e con regolarità (prove ripetute, idee, codice, traduzioni) o con "
-                                     "una donazione. Se scrivi un nome chiedi di farne parte: lo aggiungiamo quando "
-                                     "l'aiuto rientra in questi casi. Sarà pubblico solo il nome (nel programma, sul "
-                                     "sito e su GitHub); puoi farlo togliere quando vuoi scrivendo a {0}.",
-                                     support.SUPPORT_EMAIL))
+        # 0.23.7 (Ale, 29/11): il nome è per un EVENTUALE ringraziamento; il testo non deve far pensare che basti scriverlo
+        self.thanks_note = QLabel(tr(
+            "Scrivere un nome non vuol dire entrare nell'elenco dei ringraziamenti: l'elenco raccoglie chi aiuta "
+            "FreeLaserCut in modo attivo e con regolarità (più segnalazioni utili, prove, idee, codice, traduzioni, su "
+            "qualsiasi canale) o con una donazione. Se sarà il tuo caso useremo il nome che scrivi qui. Sarà pubblico "
+            "solo il nome (nel programma, sul sito e su GitHub); puoi farlo togliere quando vuoi scrivendo a {0}.",
+            support.SUPPORT_EMAIL))
         self.thanks_note.setWordWrap(True)
         self.thanks_note.setObjectName("muted")
         f.addRow("", self.thanks_note)

@@ -127,8 +127,9 @@ class CameraModel:
     def save(self, path, extra=None):
         data = self.to_dict()
         data.update(extra or {})
-        with open(path, "w", encoding="utf-8") as fh:
-            json.dump(data, fh, indent=2)
+        from . import safe_write  # 0.23.7: la calibrazione di prima non si perde se la scrittura si interrompe
+
+        safe_write.write_text(path, json.dumps(data, indent=2))
 
     @classmethod
     def load(cls, path):

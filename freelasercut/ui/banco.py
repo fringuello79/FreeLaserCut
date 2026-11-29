@@ -280,6 +280,10 @@ class ChoiceDialog(QDialog):
                                        "rilegge i valori veri dalla scheda (Laser → Riconosci la macchina)."))
             mr.addWidget(self.machine, 1)
             v.addLayout(mr)
+            from .dialogs_laser_request import link_button
+
+            self.request_link = link_button(None, self)  # 0.23.7: «Il tuo laser non c'è?»
+            v.addWidget(self.request_link, 0, Qt.AlignRight)
         note = QLabel(tr("Puoi cambiarla in qualsiasi momento da <b>Impostazioni → Interfaccia</b> "
                          "(nel Banco: pulsante ⚙ in alto a destra)."))
         note.setWordWrap(True)

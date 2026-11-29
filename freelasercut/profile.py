@@ -571,8 +571,9 @@ class MachineProfile:
         path = self.path()
         data = self.file_dict()  # prima il testo, poi il file: un errore qui non deve azzerare il profilo salvato
         text = json.dumps(data, indent=2, ensure_ascii=False)
-        with open(path, "w", encoding="utf-8") as fh:
-            fh.write(text)
+        from . import safe_write  # 0.23.7: e il file senza mai restare a metà (PC che si spegne mentre scrive)
+
+        safe_write.write_text(path, text)
         return path
 
     @classmethod

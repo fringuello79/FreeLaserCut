@@ -389,6 +389,7 @@ def build(spec: TestSpec, profile):
         job.bounds = QRectF(b[0], b[1], b[2] - b[0], b[3] - b[1])
     if mv[0] < -0.01 or mv[1] < -0.01 or mv[2] > bed[0] + 0.01 or mv[3] > bed[1] + 0.01:
         job.warnings.append(tr("Il test esce dall'area di lavoro: cambia la posizione"))
+        job.out_of_area = job.warnings[-1]  # 0.23.7: blocca l'avvio in ogni lingua (prima: solo in italiano)
     mx0, my0 = profile.to_machine(0.0, 0.0)
     job.out_to_bed = (-mx0 + off[0], -my0 + off[1])
     from .. import gcode_preview

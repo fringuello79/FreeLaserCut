@@ -12,7 +12,7 @@ import json
 import math
 import uuid
 import zipfile
-from dataclasses import asdict, dataclass, field
+from dataclasses import asdict, dataclass, field, replace
 
 from PySide6.QtCore import QPointF, QRectF
 from PySide6.QtGui import QPainterPath, QTransform
@@ -218,7 +218,57 @@ class CutSettings:
         from .halftone import clamp_size
 
         cs.halftone_size = clamp_size(cs.halftone_size)
-        return cs
+        return cs.clean()
+
+    def clean(self):
+        """0.23.7: i numeri del livello dentro i loro limiti (`LAYER_LIMITS`), qui e solo qui. Serve a tutto quello che
+        non passa dal pannello dei livelli: un progetto scritto da un'altra versione o rovinato, uno scaricato dalla
+        Galleria, un progetto importato, il collegamento con l'assistente. Un valore valido non cambia mai; uno che
+        non è un numero torna al valore di partenza. Ritorna il livello stesso."""
+        for key, (lo, hi, whole) in LAYER_LIMITS.items():
+            v = getattr(self, key, None)
+            start = type(self).__dataclass_fields__[key].default
+            if isinstance(v, bool) or not isinstance(v, (int, float)) or v != v:
+                v = start
+            elif v < lo:
+                v = start if key in LAYER_RESET_BELOW else lo
+            elif v > hi:
+                v = start if key in LAYER_RESET_ABOVE else hi
+            elif not whole or isinstance(v, int):
+                continue  # valore buono: resta com'è, anche nel tipo (un progetto riaperto si risalva identico)
+            setattr(self, key, int(v) if whole else float(v))
+        return self
+
+    def cleaned(self):
+        """Una copia con i numeri dentro i limiti: chi prepara il lavoro usa questa e non tocca il progetto."""
+        return replace(self).clean()
+
+
+# 0.23.7: limiti dei numeri di un livello: campo → (minimo, massimo, numero intero). Dove il pannello dei livelli ha un
+# campo sono uguali o più larghi dei suoi: un valore che il pannello accetta non viene mai cambiato. Servono a fermare
+# i valori che bloccano la preparazione del lavoro, che la scheda rifiuta o che brucerebbero molto più del voluto:
+# intervallo zero o negativo, velocità zero, passate non intere, potenza oltre il 100 %, «non numero».
+LAYER_LIMITS = {
+    "speed": (1.0, 1_000_000.0, False),
+    "power_max": (0.0, 100.0, False),
+    "power_min": (0.0, 100.0, False),
+    "passes": (1, 1000, True),
+    "kerf": (-50.0, 50.0, False),
+    "tab_size": (0.0, 1000.0, False),
+    "tab_count": (0, 1000, True),
+    "interval": (0.001, 1000.0, False),
+    "angle": (-36000.0, 36000.0, False),
+    "overscan": (0.0, 1000.0, False),
+    "dpi": (10.0, 25400.0, False),
+    "dot_correction": (0.0, 10.0, False),
+    "halftone_cell": (0.05, 1000.0, False),
+    "halftone_angle": (-36000.0, 36000.0, False),
+}
+# Fuori dai limiti il valore si ferma sul limite, tranne dove il limite sarebbe la scelta più pericolosa: una velocità
+# o un intervallo sotto il minimo (più lento o più fitto = più energia sul pezzo) e un numero di passate o di punti per
+# pollice sopra il massimo tornano al valore di partenza del livello.
+LAYER_RESET_BELOW = ("speed", "interval", "halftone_cell")
+LAYER_RESET_ABOVE = ("passes", "dpi")
 
 
 def clean_perf(v, default):
@@ -1364,17 +1414,37 @@ class Document:
         notes = getattr(self, "notes", "") or ""
         if notes.strip():  # 0.23.5: solo se c'è (le versioni precedenti ignorano la chiave)
             meta["notes"] = notes[:NOTES_MAX]
-        with zipfile.ZipFile(path, "w", zipfile.ZIP_DEFLATED) as z:
-            z.writestr("project.json", json.dumps(meta, indent=1))
-            used = {i for s in self.all_shapes() for leaf, _ in s.leaves() if isinstance(leaf, ImageShape)
-                    for i in leaf.image_ids()}
-            for iid in used:
-                img = self.images.get(iid)
-                if img is None:
-                    continue
-                buf = io.BytesIO()
-                img.save(buf, "PNG")
-                z.writestr(f"images/{iid}.png", buf.getvalue())
+        # 0.23.7: prima tutto il progetto in un file provvisorio accanto a quello vero, poi lo scambio (safe_write).
+        # Prima il file vero veniva aperto in scrittura, quindi svuotato, e riempito dopo: un errore a metà (disco pieno,
+        # chiavetta tolta, un valore che non si può scrivere, il PC che si spegne) lasciava sul disco un progetto vuoto
+        # o senza foto al posto di quello buono. Vale anche per il salvataggio automatico.
+        from .. import safe_write
+
+        text = json.dumps(meta, indent=1)
+        used = {i for s in self.all_shapes() for leaf, _ in s.leaves() if isinstance(leaf, ImageShape)
+                for i in leaf.image_ids()}
+
+        def write(target):
+            with zipfile.ZipFile(target, "w", zipfile.ZIP_DEFLATED) as z:
+                z.writestr("project.json", text)
+                for iid in used:
+                    img = self.images.get(iid)
+                    if img is None:
+                        continue
+                    buf = io.BytesIO()
+                    img.save(buf, "PNG")
+                    z.writestr(f"images/{iid}.png", buf.getvalue())
+
+        tmp = safe_write.temp_path(path)
+        if not safe_write.can_create(tmp):
+            write(path)  # cartella dove non si possono aggiungere file: direttamente, come si è sempre fatto
+        else:
+            try:
+                write(tmp)
+                safe_write.swap_in(tmp, path)
+            except BaseException:
+                safe_write.discard(tmp)
+                raise
         self.path = path
 
     @classmethod

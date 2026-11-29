@@ -744,8 +744,8 @@ check("G licenza della libreria aggiunta (GLib, LGPL 2.1)", "glib-LGPL-2.1.txt" 
 # ====================================================================== H. ringraziamenti
 print("--- H. ringraziamenti")
 N = len(thanks.NAMES)
-check("H un solo elenco: 35 nomi (Paolo1968 e DolomiticHunter dalla 0.20.6, Mauro C., Gianni e marcello dalla 0.20.9, Sengir dalla 0.21.1, Daniel Z. e solboricua dalla 0.21.2, universalecinema-boop e Paul H. dalla 0.22.2, Michele S. e LaserJack dalla 0.22.4, andreacanti e istevenep dalla 0.22.5, pier dalla 0.22.6, Richmond dalla 0.23.4, lucatambu, Costanzo, maurodani76, PeterZ e Modesto dalla 0.23.5, Valerio P. e Schivo dalla 0.23.6), nessun doppione, «Roberto C.» senza "
-      "cognome, Deborah", N == 35 and thanks.NAMES[-23:] == ("Paolo1968", "DolomiticHunter", "Mauro C.", "Gianni", "marcello", "Sengir", "Daniel Z.", "solboricua", "universalecinema-boop", "Paul H.", "Michele S.", "LaserJack", "andreacanti", "istevenep", "pier", "Richmond", "lucatambu", "Costanzo", "maurodani76", "PeterZ", "Modesto", "Valerio P.", "Schivo") and len(set(thanks.NAMES)) == N and "Roberto C." in thanks.NAMES and "Deborah" in thanks.NAMES
+check("H un solo elenco: 36 nomi (Paolo1968 e DolomiticHunter dalla 0.20.6, Mauro C., Gianni e marcello dalla 0.20.9, Sengir dalla 0.21.1, Daniel Z. e solboricua dalla 0.21.2, universalecinema-boop e Paul H. dalla 0.22.2, Michele S. e LaserJack dalla 0.22.4, andreacanti e istevenep dalla 0.22.5, pier dalla 0.22.6, Richmond dalla 0.23.4, lucatambu, Costanzo, maurodani76, PeterZ e Modesto dalla 0.23.5, Valerio P. e Schivo dalla 0.23.6, Michele V. dalla 0.23.7), nessun doppione, «Roberto C.» senza "
+      "cognome, Deborah", N == 36 and thanks.NAMES[-24:] == ("Paolo1968", "DolomiticHunter", "Mauro C.", "Gianni", "marcello", "Sengir", "Daniel Z.", "solboricua", "universalecinema-boop", "Paul H.", "Michele S.", "LaserJack", "andreacanti", "istevenep", "pier", "Richmond", "lucatambu", "Costanzo", "maurodani76", "PeterZ", "Modesto", "Valerio P.", "Schivo", "Michele V.") and len(set(thanks.NAMES)) == N and "Roberto C." in thanks.NAMES and "Deborah" in thanks.NAMES
       and not any("cappellero" in n.lower() for n in thanks.NAMES) and thanks.NAMES[0] == "Stefano Modena")
 it = thanks.endless()
 seq = [next(it) for _ in range(N * 6)]
@@ -904,7 +904,11 @@ for fam in fams:
                     or any(r.items[i][1] - (r.items[i - 1][1] + r.items[i - 1][2]) < 4.9 for r in r_ for i in range(1, len(r.items), 2))
                     or len({r.px for r in r_}) < 3
                     or max(slack(r_) or [0.0]) > 0.20  # 0.20.7: righe fitte con qualsiasi carattere
-                    or [n for r in r_ for n in r.names()][:len(thanks.NAMES)] != list(thanks.NAMES)):
+                    # 0.23.7: con 36 nomi e un carattere a spaziatura fissa largo il 60% in più le 12 righe tengono 35
+                    # nomi: l'ordine deve restare quello dell'elenco fin dove ci stanno, e fino al 26% in più di
+                    # larghezza (i caratteri veri) ci devono stare tutti
+                    or (lambda shown, ref: shown[:len(ref)] != ref[:len(shown)] or (k <= 126 and len(shown) < len(ref)))(
+                        [n for r in r_ for n in r.names()], list(thanks.NAMES))):
                 wide_bad.append((fam, k, [(r.px, len(r.names()), r.alone) for r in r_]))
 splash.FONT_FAMILY = fam0
 check(f"H con qualsiasi carattere ({len(fams)} caratteri, più stretti e più larghi: {n_wide} casi) la trama resta giusta: "
@@ -1131,8 +1135,14 @@ check("H con uno schermo vero compaiono uno dopo l'altro e poi restano",
 td.close()
 # rapporto
 rd = dialogs_report.ReportDialog(w)
-check("H rapporto: campo facoltativo «Nome per i ringraziamenti», vuoto di partenza, con la nota su dove comparirà",
-      rd.thanks_name.text() == "" and rd.thanks_name.maxLength() == 40 and support.SUPPORT_EMAIL in rd.thanks_note.text())
+check("H rapporto: campo facoltativo «Nome per un eventuale ringraziamento» (0.23.7: non promette il ringraziamento), "
+      "vuoto di partenza, con la nota su chi entra nell'elenco",
+      rd.thanks_name.text() == "" and rd.thanks_name.maxLength() == 40 and support.SUPPORT_EMAIL in rd.thanks_note.text()
+      and (i18n.language() != "it" or ("non vuol dire entrare" in rd.thanks_note.text()
+                                       and "Nome per un eventuale ringraziamento" in [
+                                           x.text() for x in rd.findChildren(__import__("PySide6.QtWidgets", fromlist=["QLabel"]).QLabel)]
+                                       and "Nome per i ringraziamenti" not in [
+                                           x.text() for x in rd.findChildren(__import__("PySide6.QtWidgets", fromlist=["QLabel"]).QLabel)])))
 u = rd.user()
 check("H campo vuoto: nel rapporto non c'è niente sui ringraziamenti",
       "grazie" not in u and "ringraziamenti" not in diag.user_text(u).lower()
@@ -1169,7 +1179,7 @@ check("H co-sviluppatori nel README (accanto all'autore) e nel sito, in inglese 
 m = re.search(r'<p id="thanks-names"[^>]*>(.*?)</p>', site, re.S)
 check("H sito: gli stessi nomi, tutti e soli", m is not None and [x.strip() for x in m.group(1).split("·")] == list(thanks.NAMES))
 check("H informativa privacy: dice del nome facoltativo e che è l'unica cosa che può diventare pubblica (inglese e italiano)",
-      "Name for the acknowledgements" in priv and "Nome per i ringraziamenti" in priv
+      "Name for a possible acknowledgement" in priv and "Nome per un eventuale ringraziamento" in priv  # 0.23.7
       and "Nothing else from your report is published" in priv and "Nient'altro del tuo rapporto viene pubblicato" in priv
       and any(f"{d} November 2026" in priv for d in range(16, 31)))  # 0.20.6: aggiornata il 18/11; 0.22.0 il 22/11
 

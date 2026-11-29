@@ -533,6 +533,10 @@ class MainWindow(QMainWindow):
             # 0.23.6: registra il traffico USB dell'incisore con qualsiasi programma (in prova)
             "usb_recorder": A(tr("Registratore USB dell'incisore (in prova)…"), self.usb_recorder_dialog, None, None,
                               tr("Registra che cosa passa sul cavo USB fra il PC e l'incisore, per l'assistenza")),
+            # 0.23.7 (Ale, 29/11): prova e taratura del rilevatore in testa dentro FreeLaserCut (in prova)
+            "rilevatore": A(tr("Rilevatore in testa: prova e taratura (in prova)…"), self.rilevatore_dialog, None, None,
+                            tr("Trova la scheda e la camera del rilevatore, accende la linea rossa e la tara: poi dice "
+                               "se la testa è troppo alta o troppo bassa e quanto è spesso il materiale")),
             "print_cut": A(tr("Stampa e taglia…"), self.print_cut_dialog, None, "frame",
                            tr("Taglia attorno a qualcosa di già stampato: due crocette stampate con il disegno dicono "
                               "al laser dove sta il foglio")),
@@ -628,6 +632,10 @@ class MainWindow(QMainWindow):
             "report": A(tr("Crea rapporto per l'assistenza…"), self.make_support_report, None, None,
                         tr("Un file .zip con versione, sistema, profilo della macchina, registro errori e registro "
                            "della comunicazione con la scheda, da allegare a una segnalazione. Niente progetti né dati personali.")),
+            # 0.23.7 (Michele V.): chi non trova il suo laser nell'elenco dei modelli lo chiede da qui
+            "request_laser": A(tr("Chiedi di aggiungere il tuo laser…"), self.request_laser_dialog, None, None,
+                               tr("Il tuo laser non è nell'elenco dei modelli? Scrivi marca e modello: li aggiungiamo "
+                                  "in una delle prossime versioni. Prima di mandare vedi tutto quello che parte.")),
             "linux_info": A(tr("FreeLaserCut per Linux: collaudo e segnalazioni"), lambda: self.linux_notice(force=True),
                             None, None, tr("Come si collauda e come si segnalano i problemi della versione per Linux")),
             "linux_desktop": A(tr("Aggiungi FreeLaserCut al menu delle applicazioni"), self.linux_add_to_menu, None, None,
@@ -869,6 +877,7 @@ class MainWindow(QMainWindow):
         self.m_laser.insertMenu(a["frame"], self.m_kb)
         self._apply_admin()  # 0.17.16: funzioni in prova nascoste finché non si sbloccano
         hm = menu(tr("&Aiuto"), ["help_mode", "-", "youtube", "claude", "-", "shortcuts", "about", "thanks", "send_report", "report",
+                                 "request_laser",
                                  "linux_info", "linux_desktop", "-", "updates", "update_auto", "update_preview", "-", "support"])
         self.m_help = hm
         hm.insertMenu(hm.actions()[1], self.m_help_level)  # lo stesso sottomenu di Impostazioni: un solo pallino
@@ -1111,7 +1120,7 @@ class MainWindow(QMainWindow):
 
     # 0.19.2: gli strumenti che non sono «attrezzi da disegno», nell'ordine del menu Strumenti. Lo stesso elenco fa il
     # menu del pulsante «Strumenti» nella barra di sinistra (MakerHub ha il suo pulsante, subito sotto)
-    TOOLS_MENU = ("exact_shape", "code", "text_path", "puzzle", "sculpt", "relief", "cook", "study_machine", "usb_recorder", "print_cut", "-", "variables",
+    TOOLS_MENU = ("exact_shape", "code", "text_path", "puzzle", "sculpt", "relief", "cook", "study_machine", "usb_recorder", "rilevatore", "print_cut", "-", "variables",
                   "photo", "trace")
 
     # i comandi della barra in alto, sempre lì (0.20.7: dopo di loro vengono quelli scelti da chi usa il programma)
@@ -1924,7 +1933,7 @@ class MainWindow(QMainWindow):
             return self.file_save_as()
         try:
             d.save(d.path)
-        except OSError as exc:
+        except Exception as exc:  # noqa: BLE001  0.23.7: non solo gli errori del disco; il file di prima resta intatto
             QMessageBox.warning(self, tr("Salva"), tr("Impossibile salvare:\n{0}", exc))
             return False
         self.editor.dirty = False
@@ -3578,6 +3587,7 @@ class MainWindow(QMainWindow):
         self.acts["cook"].setVisible(admin.unlocked(self.qs))  # 0.20.7: Free Laser Cook, in prova
         self.acts["study_machine"].setVisible(admin.unlocked(self.qs))  # 0.22.3: Studia la macchina, in prova
         self.acts["usb_recorder"].setVisible(admin.unlocked(self.qs))  # 0.23.6: registratore USB, in prova
+        self.acts["rilevatore"].setVisible(admin.unlocked(self.qs))  # 0.23.7: rilevatore in testa, in prova
         # 0.23.0: distanze fisse, in prova. Senza codice non si creano, ma quelle di un progetto aperto guidano e si
         # vedono lo stesso (si possono anche cambiare o togliere dal tasto destro sulla quota)
         for k in ("ties_clear", "ties_show"):
@@ -3711,6 +3721,24 @@ class MainWindow(QMainWindow):
         dlg.setAttribute(Qt.WA_DeleteOnClose)
         dlg.destroyed.connect(lambda *_: setattr(self, "_usbrec_dlg", None))
         self._usbrec_dlg = dlg
+        dlg.show()
+        return dlg
+
+    def rilevatore_dialog(self, *_, lavoratore=None, imp=None):
+        """Strumenti → Rilevatore in testa: prova e taratura (0.23.7, solo con le funzioni in prova sbloccate)."""
+        from .. import admin
+
+        if not admin.unlocked(self.qs):
+            return None
+        if getattr(self, "_rilevatore_dlg", None) is not None:
+            self._rilevatore_dlg.raise_()
+            self._rilevatore_dlg.activateWindow()
+            return self._rilevatore_dlg
+        from .dialogs_rilevatore import RilevatoreDialog
+
+        dlg = RilevatoreDialog(self, lavoratore=lavoratore, imp=imp)
+        dlg.setModal(False)
+        self._rilevatore_dlg = dlg
         dlg.show()
         return dlg
 
@@ -4552,10 +4580,17 @@ class MainWindow(QMainWindow):
         elif job is None or not job.lines or job.bounds is None:
             block.append(tr("Il lavoro è vuoto: nessuna forma su livelli con uscita attiva."))
         else:
+            # 0.23.7: il blocco «esce dall'area di lavoro» si decide dal campo del lavoro (job.out_of_area). Prima si
+            # cercavano le parole italiane dentro l'avviso, che è tradotto: in inglese, tedesco, spagnolo, francese e
+            # portoghese restava un semplice avviso e il lavoro si poteva avviare
+            out = getattr(job, "out_of_area", "") or ""
             for w in job.warnings:
-                (block if "esce dall'area" in w else warn).append(w)
+                # (le parole italiane restano valide per i lavori che non hanno il campo: moduli aggiuntivi, prove)
+                (block if (out and w == out) or "esce dall'area" in w else warn).append(w)
+            if out and out not in block:
+                block.append(out)
             lim = self._soft_limit_problem(job)
-            if lim and not any("esce dall'area" in w for w in job.warnings):
+            if lim and not out and not any("esce dall'area" in w for w in job.warnings):
                 block.append(lim)
         if job is not None and self.laser.start_from.currentData() == "absolute" and not self.ctl.homed and self.profile.homing:
             warn.append(tr("Non hai fatto l'homing in questa sessione: la posizione sul piano potrebbe non corrispondere."))
@@ -5025,6 +5060,10 @@ class MainWindow(QMainWindow):
             return None
         if self.ctl.job_active or self.ctl.checking:
             QMessageBox.information(self, tr("Parti da qui"), tr("C'è già un lavoro in corso."))
+            return None
+        stop = getattr(job, "refused", "") or getattr(job, "out_of_area", "")
+        if stop:  # 0.23.7: un lavoro che non si può avviare non parte nemmeno da metà
+            QMessageBox.information(self, tr("Parti da qui"), stop)
             return None
         ok, why = resume.can_resume(lines, line)
         if not ok:
@@ -5849,6 +5888,12 @@ class MainWindow(QMainWindow):
         dlg.exec()
         self._report_dlg = None
         return dlg
+
+    def request_laser_dialog(self, *_):
+        """Aiuto → Chiedi di aggiungere il tuo laser (0.23.7)."""
+        from .dialogs_laser_request import open_request
+
+        return open_request(self, self)
 
     def make_support_report(self, path=None):
         """Aiuto → Crea rapporto per l'assistenza: un .zip da allegare a una segnalazione."""
