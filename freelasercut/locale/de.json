@@ -5283,5 +5283,6 @@
  "qui verrà inciso": "hier wird graviert",
  "La scheda non ha confermato {0} righe (risposte perse), ma le ha eseguite: il lavoro prosegue": "Die Platine hat {0} Zeilen nicht bestätigt (verlorene Antworten), sie aber ausgeführt: der Auftrag läuft weiter",
  "La scheda è ferma e non risponde, e la testa non è arrivata dove doveva: il lavoro non può proseguire da solo. Premi Stop; poi puoi riprenderlo da dove si era fermato.": "Die Platine steht und antwortet nicht, und der Kopf ist nicht dort angekommen, wo er sollte: der Auftrag kann nicht von selbst weiterlaufen. Drücke Stopp; danach kannst du ihn dort fortsetzen, wo er stehen geblieben ist.",
- "La scheda è ferma e non conferma più nessuna riga: il lavoro non può proseguire da solo. Premi Stop; poi puoi riprenderlo da dove si era fermato.": "Die Platine steht und bestätigt keine Zeile mehr: der Auftrag kann nicht von selbst weiterlaufen. Drücke Stopp; danach kannst du ihn dort fortsetzen, wo er stehen geblieben ist."
+ "La scheda è ferma e non conferma più nessuna riga: il lavoro non può proseguire da solo. Premi Stop; poi puoi riprenderlo da dove si era fermato.": "Die Platine steht und bestätigt keine Zeile mehr: der Auftrag kann nicht von selbst weiterlaufen. Drücke Stopp; danach kannst du ihn dort fortsetzen, wo er stehen geblieben ist.",
+ "luce pareggiata fra le foto": "Licht zwischen den Fotos angeglichen"
 }

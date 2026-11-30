@@ -778,10 +778,30 @@ class Mosaic:
     doppie). Ogni foto si incolla con il modello completo (lente e inclinazione). Dove c'è qualcosa da riconoscere la
     foto si aggiusta di al massimo 1 mm sulle vicine, solo se la posizione migliore è una sola (nido d'ape e carta a
     quadretti non ingannano); sul materiale liscio conta solo la calibrazione. Le zone coperte da pezzi della macchina
-    non si usano; dove nessuna foto arriva si vede un tratteggio, mai un nero che sembri materiale."""
+    non si usano; dove nessuna foto arriva si vede un tratteggio, mai un nero che sembri materiale.
+
+    0.23.9 (Ale: «mosaico omogeneo»): nelle giunte si vedeva il riquadro di ogni foto, perché la luce cala verso i
+    bordi dell'immagine (lente, anello di luce che viaggia con la camera, ombra della testa) e la camera cambia da sola
+    esposizione e bianco fra una foto e l'altra. Ora, prima di comporre:
+    - la **mappa della luce** (come cambia la luminosità dentro l'immagine, uguale in ogni foto) e il **guadagno** di
+      ogni foto (esposizione e bianco, per colore) si ricavano dalle zone che due foto hanno in comune: lì il
+      materiale è lo stesso, quindi ogni differenza viene dalla luce. Niente foglio bianco, niente da fare a mano;
+    - ogni foto viene corretta e poi le foto si uniscono su due bande: i toni lenti (oltre LOW_MM) si sfumano largo,
+      i dettagli restano a giunta stretta come prima (niente linee doppie).
+    Le differenze vere del materiale restano: la correzione nasce solo dal confronto dello stesso punto in due foto.
+    Se le zone in comune non bastano o il conto non torna, il mosaico resta quello di prima (self.light dice perché)."""
 
     BAND = 0.06  # larghezza della sfumatura nelle giunte (frazione di metà immagine)
     ALIGN_MM = 1.0  # aggiustamento massimo delle giunte
+    UNIFORM = True  # 0.23.9: luce pareggiata fra le foto (False = mosaico com'era)
+    LOW_MM = 6.0  # i toni più lenti di così si sfumano largo fra le foto
+    FIT_Q = 4  # per i conti della luce si guarda un pixel ogni FIT_Q
+    FIT_MM = 1.5  # …dopo aver sfocato di tanto (rumore, piccoli sfasamenti delle giunte)
+    FIT_PER_PAIR = 800  # confronti al massimo per ogni coppia di foto
+    FIT_MIN = 60  # confronti in tutto, al minimo, per fidarsi
+    HUBER = 0.08  # una differenza oltre l'8 % conta sempre meno (riflessi, ombre, oggetti alti)
+    GAIN_MAX = 1.1  # logaritmo naturale: una foto non viene corretta di più di 3 volte
+    LIGHT_MAX = 1.4  # la mappa della luce non corregge di più di 4 volte
 
     def __init__(self, bed, ppm=4.0):
         self.bed = (float(bed[0]), float(bed[1]))
@@ -792,6 +812,9 @@ class Mosaic:
         self.count = 0
         self.shifts = []  # aggiustamenti fatti (mm)
         self.bad_seams = []  # giunte che non combaciano: (x, y) sul piano
+        self.tiles = []  # 0.23.9: le foto già portate sul piano, per pareggiare la luce alla fine
+        self.light = {"ok": False, "why": "non ancora composto"}  # che cosa è stato corretto (vedi image)
+        self._uv = None
 
     # ---- conti
     def to_px(self, X):
@@ -834,6 +857,13 @@ class Mosaic:
         dv = np.abs(Pc[:, 1] - h / 2) / (h / 2)
         score = (1 - np.maximum(du, dv)).reshape(r1 - r0, c1 - c0).astype(np.float32)
         score[~ok.reshape(r1 - r0, c1 - c0)] = -np.inf
+        # 0.23.9: dove cade ogni punto dentro l'immagine (-1…1 dal centro), per la mappa della luce. Anche un po'
+        # fuori dall'immagine il valore resta liscio (serve quando lo si riporta alla misura piena)
+        q = self.FIT_Q
+        Pn = np.nan_to_num(P, nan=1e9, posinf=1e9, neginf=-1e9)
+        u = np.clip((Pn[:, 0] - w / 2) / (w / 2), -1.5, 1.5).reshape(r1 - r0, c1 - c0)[::q, ::q]
+        v = np.clip((Pn[:, 1] - h / 2) / (h / 2), -1.5, 1.5).reshape(r1 - r0, c1 - c0)[::q, ::q]
+        self._uv = (u.astype(np.float32), v.astype(np.float32))
         return img, score
 
     def _align(self, img, score, win):
@@ -904,13 +934,187 @@ class Mosaic:
             cur[mix] = cur[mix] * (1 - tt) + img[mix] * tt
         np.maximum(best, np.where(np.isfinite(score), score, -np.inf), out=best)
         self.count += 1
+        if self.UNIFORM:
+            self.tiles.append({"win": win, "img": np.clip(img, 0, 255).astype(np.uint8),
+                               "score": score.astype(np.float16), "u": self._uv[0], "v": self._uv[1]})
         return True
+
+    # ---- 0.23.9: luce pareggiata
+    @staticmethod
+    def _basis(u, v):
+        """Come può cambiare la luce dentro l'immagine: polinomio di u, v dal secondo al quarto grado. Niente termine
+        costante (è il guadagno della foto) e niente termini di primo grado (una pendenza della luce dentro l'immagine
+        non si distingue da una pendenza del materiale sul piano: resta al materiale)."""
+        u2, v2 = u * u, v * v
+        return np.stack([u2, u * v, v2, u2 * u, u2 * v, u * v2, v2 * v, u2 * u2, u2 * v2, v2 * v2], axis=-1)
+
+    def _blur(self, img, mask, mm):
+        """Sfocatura che non mescola il «fuori dalla foto»: media pesata dei soli punti buoni. -> (immagine, peso)"""
+        sig = max(0.8, mm * self.ppm)
+        m = mask.astype(np.float32)
+        w = cv2.GaussianBlur(m, (0, 0), sig, borderType=cv2.BORDER_CONSTANT)
+        a = cv2.GaussianBlur(img * (m[..., None] if img.ndim == 3 else m), (0, 0), sig, borderType=cv2.BORDER_CONSTANT)
+        return a / np.maximum(w[..., None] if img.ndim == 3 else w, 1e-6), w
+
+    def _light_samples(self):
+        """Per ogni foto, su una griglia rada comune a tutto il piano: logaritmo dei colori sfocati, punti buoni, u, v."""
+        q = self.FIT_Q
+        out = []
+        for t in self.tiles:
+            r0, r1, c0, c1 = t["win"]
+            img = t["img"].astype(np.float32)
+            ok = np.isfinite(t["score"].astype(np.float32))
+            lo, wgt = self._blur(img, ok, self.FIT_MM)
+            # buoni: dentro la foto (non sul bordo sfocato), né bruciati né neri in nessun colore
+            good = ok & (wgt > 0.85) & (img.max(axis=2) < 245) & (lo.min(axis=2) > 6)
+            a, b = (-r0) % q, (-c0) % q  # la griglia rada è agganciata al piano, non alla foto
+            u = cv2.resize(t["u"], (c1 - c0, r1 - r0), interpolation=cv2.INTER_LINEAR)[a::q, b::q]
+            v = cv2.resize(t["v"], (c1 - c0, r1 - r0), interpolation=cv2.INTER_LINEAR)[a::q, b::q]
+            out.append({"R0": (r0 + a) // q, "C0": (c0 + b) // q, "log": np.log(np.maximum(lo[a::q, b::q], 1.0)),
+                        "good": good[a::q, b::q], "phi": self._basis(u.astype(np.float64), v.astype(np.float64))})
+        return out
+
+    def _light_fit(self):
+        """Guadagni (N × 3, logaritmi, per colore) e coefficienti della mappa della luce dalle zone in comune.
+        -> (guadagni, coefficienti, numero di confronti) oppure (None, None, motivo)."""
+        S = self._light_samples()
+        n = len(S)
+        K = 10
+        pairs = []
+        for i in range(n):
+            a = S[i]
+            for j in range(i + 1, n):
+                b = S[j]
+                R0, C0 = max(a["R0"], b["R0"]), max(a["C0"], b["C0"])
+                R1 = min(a["R0"] + a["good"].shape[0], b["R0"] + b["good"].shape[0])
+                C1 = min(a["C0"] + a["good"].shape[1], b["C0"] + b["good"].shape[1])
+                if R1 - R0 < 2 or C1 - C0 < 2:
+                    continue
+                sa = (slice(R0 - a["R0"], R1 - a["R0"]), slice(C0 - a["C0"], C1 - a["C0"]))
+                sb = (slice(R0 - b["R0"], R1 - b["R0"]), slice(C0 - b["C0"], C1 - b["C0"]))
+                both = a["good"][sa] & b["good"][sb]
+                idx = np.flatnonzero(both.ravel())
+                if len(idx) < 12:
+                    continue
+                if len(idx) > self.FIT_PER_PAIR:
+                    idx = idx[np.linspace(0, len(idx) - 1, self.FIT_PER_PAIR).astype(int)]
+                d = (a["log"][sa].reshape(-1, 3)[idx] - b["log"][sb].reshape(-1, 3)[idx])  # m × 3 colori
+                dphi = a["phi"][sa].reshape(-1, K)[idx] - b["phi"][sb].reshape(-1, K)[idx]
+                pairs.append((i, j, d, dphi))
+        total = sum(len(p[2]) for p in pairs)
+        if total < self.FIT_MIN:
+            return None, None, "le foto hanno troppo poco in comune"
+        # 1) luminosità: guadagno di ogni foto + mappa, minimi quadrati con pesi robusti
+        nu = n + K
+        x = np.zeros(nu)
+        lam_g = 0.02 * total / max(n, 1)  # i guadagni restano vicini a 1 se i confronti non dicono altro
+        lam_c = 1e-4 * total
+        for _ in range(5):
+            A = np.zeros((nu, nu))
+            rhs = np.zeros(nu)
+            for i, j, d, dphi in pairs:
+                y = d.mean(axis=1)
+                r = y - (x[i] - x[j]) - dphi @ x[n:]
+                wgt = np.where(np.abs(r) <= self.HUBER, 1.0, self.HUBER / np.maximum(np.abs(r), 1e-9))
+                sw, wy = wgt.sum(), wgt @ y
+                wp = wgt @ dphi
+                A[i, i] += sw
+                A[j, j] += sw
+                A[i, j] -= sw
+                A[j, i] -= sw
+                A[i, n:] += wp
+                A[n:, i] += wp
+                A[j, n:] -= wp
+                A[n:, j] -= wp
+                A[n:, n:] += dphi.T @ (dphi * wgt[:, None])
+                rhs[i] += wy
+                rhs[j] -= wy
+                rhs[n:] += dphi.T @ (wgt * y)
+            A[:n, :n] += lam_g * np.eye(n) + total * np.ones((n, n)) / n  # e in media nessun guadagno
+            A[n:, n:] += lam_c * np.eye(K)
+            try:
+                x = np.linalg.solve(A, rhs)
+            except np.linalg.LinAlgError:
+                return None, None, "il conto della luce non si risolve"
+        coef = x[n:]
+        if not np.isfinite(x).all() or np.abs(x[:n]).max() > self.GAIN_MAX:
+            return None, None, "guadagni non credibili"
+        # 2) per colore (il bianco della camera che cambia): solo i guadagni, con la mappa già trovata
+        gains = np.zeros((n, 3))
+        for ch in range(3):
+            g = x[:n].copy()
+            for _ in range(3):
+                A = lam_g * np.eye(n) + total * np.ones((n, n)) / n
+                rhs = np.zeros(n)
+                for i, j, d, dphi in pairs:
+                    y = d[:, ch] - dphi @ coef
+                    r = y - (g[i] - g[j])
+                    wgt = np.where(np.abs(r) <= self.HUBER, 1.0, self.HUBER / np.maximum(np.abs(r), 1e-9))
+                    sw, wy = wgt.sum(), wgt @ y
+                    A[i, i] += sw
+                    A[j, j] += sw
+                    A[i, j] -= sw
+                    A[j, i] -= sw
+                    rhs[i] += wy
+                    rhs[j] -= wy
+                g = np.linalg.solve(A, rhs)
+            gains[:, ch] = g
+        if not np.isfinite(gains).all() or np.abs(gains).max() > self.GAIN_MAX:
+            return None, None, "guadagni non credibili"
+        return gains, coef, total
+
+    def _compose(self):
+        """Il mosaico con la luce pareggiata. -> immagine float32 oppure None (allora vale quello di prima)."""
+        gains, coef, info = self._light_fit()
+        if gains is None:
+            self.light = {"ok": False, "why": info}
+            return None
+        low = np.zeros((self.H, self.W, 3), np.float32)
+        wsum = np.zeros((self.H, self.W), np.float32)
+        high = np.zeros((self.H, self.W, 3), np.float32)
+        best = np.full((self.H, self.W), -np.inf, np.float32)
+        b = self.BAND
+        span = 0.0
+        for k, t in enumerate(self.tiles):
+            r0, r1, c0, c1 = t["win"]
+            score = t["score"].astype(np.float32)
+            ok = np.isfinite(score)
+            logv = self._basis(t["u"].astype(np.float64), t["v"].astype(np.float64)) @ coef
+            logv = np.clip(logv, -self.LIGHT_MAX, self.LIGHT_MAX).astype(np.float32)
+            span = max(span, float(logv.max() - logv.min()))
+            logv = cv2.resize(logv, (c1 - c0, r1 - r0), interpolation=cv2.INTER_LINEAR)
+            corr = t["img"].astype(np.float32) / (np.exp(logv)[..., None] * np.exp(gains[k]).astype(np.float32))
+            lo, _w = self._blur(corr, ok, self.LOW_MM)
+            hi = corr - lo
+            w = np.where(ok, np.clip(score, 0.0, 1.0) ** 2 + 1e-4, 0.0).astype(np.float32)
+            low[r0:r1, c0:c1] += lo * w[..., None]
+            wsum[r0:r1, c0:c1] += w
+            bb = best[r0:r1, c0:c1]
+            cur = high[r0:r1, c0:c1]
+            take = score > bb + b
+            mix = ok & ~take & (score >= bb - b)
+            cur[take] = hi[take]
+            if mix.any():
+                tt = ((score[mix] - bb[mix] + b) / (2 * b))[:, None]
+                cur[mix] = cur[mix] * (1 - tt) + hi[mix] * tt
+            np.maximum(bb, np.where(ok, score, -np.inf), out=bb)
+        out = low / np.maximum(wsum, 1e-6)[..., None] + high
+        self.light = {"ok": True, "why": "", "gains": gains, "coef": coef, "samples": int(info), "span": span}
+        return out
 
     def covered(self):
         return np.isfinite(self.best)
 
     def image(self, back=(46, 40, 34)):
-        out = np.clip(self.img, 0, 255).astype(np.uint8)
+        src = None
+        if self.UNIFORM and len(self.tiles) >= 2:
+            try:
+                src = self._compose()
+            except Exception as exc:  # noqa: BLE001 — il pareggio della luce è un di più: il mosaico c'è comunque
+                self.light = {"ok": False, "why": f"errore: {exc}"}
+        elif self.UNIFORM:
+            self.light = {"ok": False, "why": "una foto sola"}
+        out = np.clip(self.img if src is None else src, 0, 255).astype(np.uint8)
         miss = ~np.isfinite(self.best)
         if miss.any():  # zona non fotografata: tratteggio, non un colore che sembri materiale
             yy, xx = np.mgrid[0:self.H, 0:self.W]
@@ -1617,10 +1821,13 @@ class HeadMosaicJob(AutoCam):
             msg = tr("Foto del piano fatta con {0} foto della camera della testa", self.mosaic.count)
             if self.skipped:
                 msg += " · " + tr("{0} foto mancanti", self.skipped)
+            img = self.mosaic.image()  # 0.23.9: qui si pareggia la luce fra le foto
+            if self.mosaic.light.get("ok"):
+                msg += " · " + tr("luce pareggiata fra le foto")
             if self.mosaic.bad_seams:
                 msg += "\n" + tr("In {0} giunte le foto non combaciano: il materiale non è piatto o la calibrazione "
                                  "va controllata («Controlla» nella vista della testa).", len(self.mosaic.bad_seams))
-            self.finished.emit(self.mosaic.image(), msg)
+            self.finished.emit(img, msg)
         except CalibrationCancelled:
             self.finished.emit(None, tr("Foto del piano annullata"))
         except Exception as exc:  # noqa: BLE001
