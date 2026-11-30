@@ -496,7 +496,7 @@ chiudi(w)
 
 # ------------------------------------------------------------------ F. in un'altra lingua non c'è
 print("F. In un'altra lingua Lucio non c'è")
-for lingua in ("es", "de"):  # 0.23.8: in inglese Lucio c'è (test_v238_lucio_inglese)
+for lingua in ("es", "fr"):  # 0.23.8: in inglese Lucio c'è; 0.23.9: anche in tedesco
     i18n.set_language(lingua)
     w = avvia()
     voci_menu = [a.text() for mnu in (w.m_help, w.m_settings) for a in mnu.actions()]
@@ -539,9 +539,9 @@ check("H3 rimessa a posto, l'email non c'è più", "mario.rossi" not in motore.p
 chiudi(w)
 vero_disp = lucio_ui.disponibile
 lucio_ui.disponibile = lambda: True
-i18n.set_language("de")
+i18n.set_language("fr")
 w = avvia()
-check("H4 senza il controllo della lingua Lucio comparirebbe in tedesco: la prova F1 lo vedrebbe", w.lucio is not None)
+check("H4 senza il controllo della lingua Lucio comparirebbe in francese: la prova F1 lo vedrebbe", w.lucio is not None)
 chiudi(w)
 lucio_ui.disponibile = vero_disp
 i18n.set_language("it")

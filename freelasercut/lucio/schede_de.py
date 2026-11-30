@@ -1,0 +1,985 @@
+# FreeLaserCut — © 2026 fringuello79 — GPL-3.0-or-later
+"""Archivio di Lucio in tedesco (0.23.9, in prova): le stesse schede di schede_it, riscritte in tedesco («du»).
+
+Stesse regole di schede_en:
+- stessi id di schede_it, una scheda tedesca per ogni scheda italiana; refs e «controlla» si prendono dalla scheda
+  italiana;
+- nelle risposte i nomi fra «…» sono i nomi veri dei comandi con il programma in tedesco (i valori di
+  locale/de.json, la traduzione di PeterZ): una prova lo controlla;
+- le domande sono i modi in cui chiede chi scrive in tedesco, con e senza dieresi (ä/ae, ö/oe, ü/ue, ß/ss).
+Da far rileggere a chi parla tedesco (Ale: «dico poi a Peter di controllare», 30/11/2026).
+"""
+import re
+
+from . import schede_it
+
+LINGUA = "de"
+
+
+def _s(ident, titolo, risposta, domande):
+    return {"id": ident, "titolo": titolo, "risposta": risposta, "domande": domande}
+
+
+SCHEDE = [
+    _s("livello_spento", "Eine Ebene vom Auftrag ausnehmen",
+       "Entferne in der Ebenentabelle das Häkchen in der Spalte «Ausgabe»: Die Ebene bleibt im Projekt, wird aber "
+       "weder graviert noch in der Vorschau gezeigt. Die Spalte «Sichtbar» blendet die Formen dagegen nur im "
+       "Arbeitsbereich aus und ändert nichts an dem, was graviert wird.",
+       ["wie schalte ich eine ebene aus", "ebene vom auftrag ausschliessen", "eine ebene soll nicht graviert werden",
+        "ebene deaktivieren ohne sie zu loeschen", "eine farbe ueberspringen", "nur eine ebene abschalten",
+        "die rote ebene nicht gravieren", "ebene aus dem auftrag nehmen", "eine farbe beim gravieren weglassen",
+        "nur eine ebene gravieren", "ebene ausblenden", "ebene ueberspringen"]),
+    _s("ordine_livelli", "Reihenfolge der Ebenen (Schnitte zuletzt)",
+       "Die Ebenen werden in der Reihenfolge der Tabelle abgearbeitet, von oben nach unten. Wähle eine Ebene und "
+       "verschiebe sie mit «Nach oben» oder «Nach unten verschieben». Der Schnitt kommt normalerweise zuletzt, sonst "
+       "fallen die Teile heraus, bevor sie graviert sind: Der Knopf «Schnitte zuletzt» erledigt das für dich. «Ganz "
+       "nach vorne» ändert dagegen nur die Zeichnung im Arbeitsbereich, nicht die Reihenfolge beim Schneiden.",
+       ["wie lege ich die schnittebene ans ende", "reihenfolge der ebenen", "der laser schneidet vor dem gravieren",
+        "reihenfolge der ebenen aendern", "erst gravieren dann schneiden",
+        "das teil faellt heraus bevor die gravur fertig ist", "ebene nach oben schieben", "welche ebene kommt zuerst",
+        "wie bestimme ich was der laser zuerst macht", "der schnitt muss zuletzt kommen", "schneiden nach dem gravieren",
+        "bearbeitungsreihenfolge aendern"]),
+    _s("fuori_piano", "Formen außerhalb des Arbeitsbereichs: der Auftrag startet nicht oder der Rahmen ist so groß wie das Bett",
+       "Zum Auftrag gehört alles, was auf Ebenen mit Ausgabe liegt, auch Formen außerhalb des Arbeitsbereichs: Darum "
+       "startet er nicht und der Rahmen wird so groß wie das Bett. Du kannst: im Laser-Reiter «Nur ausgewählte "
+       "Objekte» ankreuzen und auswählen, was graviert werden soll; die Probeformen auf eine Ebene ohne «Ausgabe» "
+       "legen; oder mit «Auf Arbeitsbereich zuschneiden» die überstehenden Teile entfernen.",
+       ["mit formen ausserhalb startet der laser nicht", "der rahmen geht um das ganze bett statt um die form",
+        "er will dass ich den ursprung aendere weil objekte ausserhalb sind", "nur einen teil der zeichnung gravieren",
+        "ich will nur das ausgewaehlte objekt gravieren", "der rahmen ist groesser als die zeichnung",
+        "probestuecke neben dem bett und es startet nicht", "der auftrag geht ueber das bett hinaus",
+        "rahmen falsch zu gross", "nur die auswahl ausfuehren", "wie graviere ich nur eine form",
+        "objekte ausserhalb des arbeitsbereichs", "trotz objekten ausserhalb gravieren", "auftrag ausserhalb der grenzen"]),
+    _s("partenza", "Dort starten, wo der Kopf steht",
+       "Im Laser-Reiter unter «Positionierung» → «Starten ab»: «Absolute Koordinaten» (Standard) setzt den Auftrag "
+       "dorthin, wo er im Arbeitsbereich auf dem Bildschirm liegt; «Aktuelle Position des Laserkopfs» startet ihn "
+       "dort, wohin du den Kopf gefahren hast, und mit den 9 Punkten wählst du, welcher Punkt der Zeichnung unter "
+       "dem Kopf liegt; mit «Benutzerursprung» nutzt du einen festen Punkt, gespeichert mit dem Ursprungsknopf "
+       "(«Ursprung löschen» entfernt ihn). Dann «Rahmen» zur Kontrolle und Start. Der Laser muss verbunden sein.",
+       ["der auftrag startet immer bei null", "wie starte ich den laser an der kopfposition", "startpunkt des auftrags",
+        "der kopf faehrt zum punkt und startet dann bei 0", "arbeitsursprung setzen", "benutzerursprung",
+        "aktuelle position", "wie setze ich die null wo ich will", "dort gravieren wo der laser steht",
+        "an der ecke des werkstuecks starten", "wie funktioniert der benutzerursprung",
+        "die zeichnung kommt nicht dorthin wo der kopf steht", "laser auf einen punkt zentrieren",
+        "genau an einer stelle des werkstuecks gravieren", "ab der aktuellen position starten"]),
+    _s("barra_strumenti", "Die Werkzeugleiste ist verschwunden",
+       "Wenn die Leiste neben dem Arbeitsbereich ausgeblendet wurde: Rechtsklick auf eine Leiste oben und «Werkzeuge» "
+       "ankreuzen, oder Ansicht → «Anordnung der Bedienfelder zurücksetzen». Danach bleibt sie an ihrem Platz.",
+       ["ich sehe die werkzeugleiste nicht mehr", "die leiste links ist weg", "wie bekomme ich die werkzeuge zurueck",
+        "ich habe ein bedienfeld geschlossen und finde es nicht", "bedienfelder wieder wie vorher",
+        "die werkzeugleiste fehlt", "die bedienfelder sind verschwunden", "fenster zuruecksetzen",
+        "anordnung wiederherstellen", "ein knopf ist weg wie hole ich ihn zurueck"]),
+    _s("esporta", "Als SVG oder DXF exportieren",
+       "Datei → «SVG exportieren» oder, ab 0.23.5, «DXF exportieren» (eine DXF-Ebene pro Ebene, Millimeter, genaue "
+       "Kurven). Kein DWG: Das ist ein geschlossenes Format, aber CAD-Programme öffnen DXF. Das ganze Projekt "
+       "speicherst du mit Datei → Speichern.",
+       ["kann ich als dxf exportieren", "als svg speichern", "nach dwg exportieren", "zeichnung in autocad oeffnen",
+        "zeichnung an ein anderes programm geben", "zeichnung exportieren", "in einem cad format speichern",
+        "dxf exportieren"]),
+    _s("aria", "Die Luftunterstützung geht nicht an",
+       "Die Luft wird pro Ebene eingeschaltet (Spalte «Luft» der Ebenentabelle). Der richtige Befehl (M8, M7 oder "
+       "keiner) hängt von der Steuerung ab: Du probierst ihn in der «Geführte Maschineneinrichtung» (Einstellungen) "
+       "aus und wählst ihn dort. Makerbase-DLC32-Steuerungen brauchen oft M7.",
+       ["air assist geht nicht an", "die luft startet nicht", "wie schalte ich den kompressor ein", "m7 oder m8",
+        "luft nur von hand", "luftunterstuetzung funktioniert nicht", "die luftpumpe laeuft nicht",
+        "luft beim schneiden einschalten", "air assist aktivieren"]),
+    _s("direzione_scansione", "Gravierrichtung (Winkel, hin und zurück)",
+       "Im Ebenen-Editor («Alle Einstellungen»): «Scanwinkel» (0° waagerecht, 90° senkrecht, 45° diagonal), "
+       "«Bidirektional» zum Gravieren in beide Richtungen, «Kreuzschraffur (zweiter Durchgang um +90°)» für einen "
+       "zweiten Durchgang im rechten Winkel. Wenn die Kanten beim Hin-und-zurück-Gravieren wie ein Kamm aussehen, "
+       "gibt es die «Bidirektionale Scankorrektur».",
+       ["gravierrichtung", "senkrecht statt waagerecht gravieren", "scanwinkel", "diagonal gravieren",
+        "der laser graviert von rechts nach links", "richtung der linien aendern", "was heisst bidirektional",
+        "hin und zurueck gravieren", "kammartige kanten bei der gravur", "versetzte linien in der fuellung",
+        "unscharfe schrift beim hin und her"]),
+    _s("mezzetinte", "Halbton und seine Zelle",
+       "Mit der Methode «Halbton (Raster)» wird das Foto zu einem Raster aus Punkten, die in den dunklen Bereichen "
+       "größer werden, wie in der Zeitung. «Halbton: Zelle» ist der Abstand der Rasterpunkte in mm: kleiner = mehr "
+       "Details (auf Holz meist 0,5–1 mm).",
+       ["was ist die halbtonzelle", "wie funktioniert halbton", "zeitungseffekt auf einem foto",
+        "foto mit grossen und kleinen punkten", "halbton raster einstellen"]),
+    _s("altri_piani", "Ich sehe die Objekte der anderen Platten",
+       "Die grauen Objekte gehören zu den anderen Arbeitsplatten und werden zur Orientierung gezeigt: Man kann sie "
+       "nicht auswählen und sie werden mit dieser Platte nicht graviert. Ausblenden mit «Andere Platten anzeigen» "
+       "(Menü Ansicht oder Knopf neben den Plattenreitern).",
+       ["ich sehe noch die zeichnungen der ersten platte", "formen der anderen platte werden angezeigt",
+        "graue objekte unter der zeichnung", "andere arbeitsplatten ausblenden",
+        "graue formen die ich nicht auswaehlen kann", "die inaktive platte ist noch sichtbar"]),
+    _s("baud", "Geschwindigkeit der Schnittstelle (Baud)",
+       "Normalerweise musst du sie nicht anfassen: GRBL-Steuerungen nutzen 115200 und «Maschine erkennen» findet "
+       "die richtige Geschwindigkeit selbst. Falls nötig: Laser → «Baudrate der seriellen Schnittstelle». Ein "
+       "USB-Anschluss kann nur von einem Programm zugleich benutzt werden: Schließe die anderen.",
+       ["wo stelle ich die baudrate ein", "ich finde die baud einstellung nicht", "serielle geschwindigkeit",
+        "ich kann die maschine nicht verbinden", "der anschluss ist belegt", "115200",
+        "der laser verbindet sich nicht ueber usb", "com port belegt"]),
+    _s("unisci_nodi", "Zwei Linien oder zwei Knoten verbinden",
+       "Werkzeug «Knoten bearbeiten» (N): Wähle die beiden Endpunkte und drücke J («Knoten verbinden», macht einen "
+       "Punkt daraus) oder Umschalt+J («Knoten verknüpfen», eine gerade Strecke zwischen beiden). Für viele "
+       "Abschnitte, die sich schon berühren, gibt es Bearbeiten → «Endpunkte verbinden».",
+       ["wie verbinde ich zwei linien", "zwei knoten verbinden", "knoten verbinden", "zwei enden verbinden",
+        "eine offene linie schliessen", "die zwei linien bleiben getrennt", "zwei punkte zusammenfuehren",
+        "zwei pfade verbinden", "abschnitte verbinden"]),
+    _s("spezza", "Eine Linie an einem Punkt trennen",
+       "Werkzeug «Knoten bearbeiten», Rechtsklick auf einen Knoten → «Hier auftrennen» (B): Ein geschlossener Pfad "
+       "öffnet sich dort, ein offener wird zu zwei Stücken. Auf einem Abschnitt: «Abschnitt entfernen». Danach "
+       "teilt «Gruppierung aufheben» die Stücke in Objekte.",
+       ["wie teile ich eine linie in zwei", "einen pfad trennen", "geschlossenen pfad aufbrechen",
+        "geschlossene form oeffnen", "ein stueck einer linie loeschen", "pfad in zwei teile teilen"]),
+    _s("forbici", "Zuschneiden: Reste zwischen Kreuzungen entfernen",
+       "Werkzeug «Zuschneiden» (X): Wenn du über eine Linie fährst, wird der Abschnitt zwischen den zwei nächsten "
+       "Kreuzungen rot; ein Klick entfernt ihn.",
+       ["scherenwerkzeug", "linienstuecke zwischen schnittpunkten entfernen", "linien zuschneiden",
+        "ueberstand abschneiden", "ueberstehende abschnitte loeschen", "kleine abschnitte an kreuzungen schneiden"]),
+    _s("fessure", "Schlitze von Fingerzinken",
+       "Die Aussparungen gehören zum Umriss des Teils: Sie sind keine eigenen Objekte, darum sagt «Gruppierung "
+       "aufheben», dass es nichts zu trennen gibt. Zum Ändern: «Schlitzbreite ändern» (nur die Schlitze der "
+       "angegebenen Größe) oder «Verzahnungen an Materialstärke anpassen», wenn du das Material wechselst.",
+       ["verzahnungen bearbeiten", "schlitzbreite aendern", "schlitze der verzahnung trennen",
+        "verzahnung fuer dickeres sperrholz", "die zinken passen nicht", "schlitze breiter machen",
+        "box an die materialstaerke anpassen", "fingerzinken zu eng"]),
+    _s("distanza", "Zwei Objekte im gleichen Abstand halten",
+       "Wähle die beiden Objekte und nimm Anordnen → «Genauer Abstand»: Gib die mm ein, und das zu verschiebende "
+       "Objekt geht waagerecht oder senkrecht auf diesen Abstand zum anderen; der Abstand bleibt fest, auch wenn du "
+       "das Bezugsobjekt verschiebst (die Maße siehst du mit «Feste Abstände», Doppelklick zum Ändern). Für "
+       "gleiche Lücken zwischen mehreren Objekten: «Verteilen».",
+       ["wie halte ich zwei objekte im gleichen abstand", "fester abstand zwischen zwei formen",
+        "zwei teile 5 mm auseinander", "objekte mit genauem abstand", "gleiche abstaende zwischen objekten",
+        "mass zwischen zwei objekten", "abstand beim verschieben behalten", "objekte verteilen",
+        "abstand zwischen formen"]),
+    _s("allinea", "Ausrichten und zentrieren",
+       "Anordnen → Ausrichten: «Linksbündig ausrichten», «Rechtsbündig ausrichten», «Oben ausrichten», «Unten "
+       "ausrichten», «Horizontal zentrieren», «Vertikal zentrieren», «Mittelpunkte ausrichten». Die zuerst "
+       "ausgewählte Form bleibt stehen und die anderen richten sich nach ihr: Klick auf die erste, Umschalt+Klick "
+       "auf die anderen. Wählst du alle mit einem Rahmen aus, richten sie sich nach dem Umriss aller. «Im "
+       "Arbeitsbereich zentrieren» (neben den Zahlen X, Y) bringt die Auswahl in die Mitte des Betts.",
+       ["zwei objekte ausrichten", "zeichnung im arbeitsbereich zentrieren", "in die mitte setzen", "linksbuendig",
+        "text auf einem kreis zentrieren", "ein objekt auf einem anderen zentrieren",
+        "zwei objekte horizontal zentrieren", "vertikal ausrichten", "uebereinander zentriert",
+        "welches objekt bleibt beim ausrichten stehen", "zentrieren ohne das erste objekt zu verschieben",
+        "beim zentrieren bewegen sich beide objekte", "zwei formen ausrichten und eine bleibt stehen",
+        "nach der zuerst ausgewaehlten form ausrichten", "bezugsform zum ausrichten waehlen"]),
+    _s("foto_betulla", "Ein realistisches Foto auf Holz (Birke)",
+       "Nimm «Foto vorbereiten»: Wähle die Bildmethode (für Holz meist ein Dithering wie Jarvis oder Stucki, oder "
+       "Halbton) und regle Kontrast und Helligkeit, während du die echten Punkte neben dem Original siehst. Dann "
+       "einen «Materialtest» auf deinem Holz: Mit «Testfoto auslesen» lernt FreeLaserCut, wie es reagiert "
+       "(gelernte Materialien). Zeilenabstand nahe an der Punktgröße (0,08–0,1 mm bei Dioden), helles glattes Holz.",
+       ["wie wird ein foto auf birke realistisch", "foto auf holz gravieren", "das foto wird dunkel und matschig",
+        "foto zu verbrannt", "einstellungen fuer ein foto", "wie graviere ich ein portraet",
+        "foto auf sperrholz", "foto mit wenig kontrast", "welches dithering fuer holz", "fotogravur"]),
+    _s("taglio_spesso", "Stärken schneiden, die nicht in einem Durchgang durchgehen",
+       "Eine 10-W-Diode schneidet 3–4 mm Sperrholz oft nicht in einem Durchgang. Erhöhe die «Durchgänge» der Ebene "
+       "(2–4), statt zu sehr zu verlangsamen, lass die Luft an, fokussiere auf die Oberfläche oder knapp darunter und "
+       "finde die Werte mit dem «Materialtest» (auch im Linienmodus). Die «Materialbibliothek» gibt einen "
+       "Startwert nach der optischen Leistung deines Lasers. Um sofort zu sehen, ob der Schnitt durchgeht, gibt es "
+       "im Reiter Linie der Ebene «Alle Durchgänge auf einer Form, dann die nächste».",
+       ["mein 10 w laser schafft es nicht in einem durchgang", "er schneidet kein sperrholz",
+        "wie stelle ich die schnitttiefe ein", "wie viele durchgaenge fuer 4 mm", "der schnitt geht nicht durch",
+        "ich kann 5 mm holz nicht schneiden", "geschwindigkeit und leistung zum schneiden", "schneidparameter",
+        "sperrholz schneiden", "unvollstaendiger schnitt"]),
+    _s("png_trasparente", "PNG mit transparentem Hintergrund",
+       "Ab 0.22.3 werden die transparenten Bereiche eines PNG nicht graviert. Siehst du einen weißen Hintergrund, "
+       "aktualisiere FreeLaserCut (Hilfe → «Nach Updates suchen»).",
+       ["png mit weissem hintergrund", "das png ist nicht transparent", "er graviert auch den bildhintergrund",
+        "hintergrund entfernen", "transparentes png"]),
+    _s("sfumature_svg", "SVG mit Verläufen",
+       "Ab 0.23.8 wird eine SVG-Form mit Verlaufsfüllung (linear oder radial, auch ins Transparente) als Foto "
+       "importiert, das auf ihre Form zugeschnitten ist, auf einer Ebene «Bild» in «Graustufen»: Der Laser ändert "
+       "die Leistung Punkt für Punkt und der Verlauf ist zu sehen. Geschwindigkeit und Leistung sind die der "
+       "Füllungsebene: Prüfe sie in der Ebenentabelle. Vorher kam die Form schwarz gefüllt an: Passiert das noch, "
+       "aktualisiere FreeLaserCut.",
+       ["svg mit verlaeufen", "der verlauf wird schwarz", "ich importiere ein svg mit verlauf und alles ist schwarz",
+        "inkscape verlauf", "einen verlauf gravieren", "radialer verlauf", "verlaufsfuellung",
+        "der verlauf ist nicht zu sehen", "wie graviere ich einen farbverlauf", "verlauf ins transparente"]),
+    _s("specchio", "Bild verkehrt herum / spiegeln",
+       "Anordnen → «Horizontal spiegeln» oder «Vertikal spiegeln», oder um 90° drehen. Das brauchst du auch, um die "
+       "Rückseite von Glas oder Acryl zu gravieren. Kommt ein Bild von selbst gespiegelt herein, aktualisiere und "
+       "schick uns einen Bericht.",
+       ["das bild ist spiegelverkehrt", "zeichnung spiegeln", "spiegeln", "umdrehen", "er hat es kopfueber importiert",
+        "um 90 grad drehen", "text spiegeln", "horizontal spiegeln"]),
+    _s("pcb", "Leiterplatten",
+       "Datei → «Importieren» liest Gerber-Dateien: Du kannst das Negativ wählen (um den Lack dort zu entfernen, wo "
+       "das Kupfer weggeätzt wird) und die Spiegelung für die Unterseite. Übliche Methode: lackierte Platte, der "
+       "Laser entfernt den Lack, dann Eisen(III)-chlorid.",
+       ["leiterplatte herstellen", "platine gravieren", "gerber", "pcb mit dem laser", "kupferkaschierte platte"]),
+    _s("macchina_elenco", "Meine Maschine ist nicht in der Liste",
+       "Verbinde den Laser und nimm Laser → «Maschine erkennen»: Es liest die Steuerung und bereitet das Profil vor; "
+       "dann fragt die geführte Einrichtung nach der Ecke der 0 und macht den Pfeiltest. Fehlt das Modell wirklich, "
+       "nenn uns den Namen mit Hilfe → «Deinen Laser aufnehmen lassen»: Wir fügen es hinzu.",
+       ["meine maschine ist nicht in der liste", "ich finde meinen laser nicht in der liste", "mein modell fehlt",
+        "koennt ihr meinen laser hinzufuegen", "kann ich das profil eines anderen modells nehmen",
+        "laser nicht erkannt", "wie richte ich eine neue maschine ein", "laserprofil",
+        "wird meine maschine unterstuetzt"]),
+    _s("sistema_proprio", "Maschinen mit eigenem System (kein GRBL)",
+       "Manche Maschinen nutzen ein eigenes System statt GRBL-Befehlen, und FreeLaserCut steuert sie vorerst nicht: "
+       "Sie erscheinen nicht unter den Lasern zur Auswahl. Du kannst die Zeichnung in FreeLaserCut vorbereiten, als "
+       "SVG speichern und mit dem Programm der Maschine öffnen.",
+       ["meine maschine erscheint nicht unter den lasern", "meine maschine hat ein eigenes system",
+        "geht es mit einer maschine ohne grbl", "meine maschine hat eigene software",
+        "proprietaere steuerung"]),
+    _s("galvo", "Galvo-, Faser- oder CO2-Laser ohne GRBL-Steuerung",
+       "FreeLaserCut steuert GRBL-Steuerungen (Dioden und viele CO2-Maschinen mit GRBL-Steuerung) und die K40 mit "
+       "M2-Nano-Steuerung. Galvo-Markierer (Faser) und Ruida-Steuerungen werden für Aufträge noch nicht unterstützt.",
+       ["geht es mit einem faserlaser", "galvo", "lasermarkierer", "co2 laser ruida", "30w faserlaser",
+        "smoothieware", "werden co2 laser unterstuetzt"]),
+    _s("calibra_camera", "Die Kamerakalibrierung sieht den Punkt nicht",
+       "Fast immer liegt es am Licht: Schalte ein Licht über dem Bett ein, leg ein helles, flaches Stück Karton hin "
+       "und wähle «Automatisch» oder «Nur graviertes Ziel auf Karton» statt nur den Punkt. Der Punkt muss im Bild "
+       "sein. Ist das Bild nach der Kalibrierung schief, mach sie noch einmal und schick uns gleich danach einen "
+       "Bericht.",
+       ["ich kann die kamera nicht kalibrieren", "die kamera sieht den punkt nicht", "der punkt wird nicht erkannt",
+        "kalibrierung geklappt aber das bild ist oval", "kamerakalibrierung", "kamerabild verzerrt",
+        "die kamera laesst sich nicht kalibrieren", "ich bekomme die kamera nicht eingerichtet"]),
+    _s("wifi", "Den Laser über WLAN verbinden",
+       "Einstellungen → «WLAN-Verbindung des Lasers». Du brauchst eine Steuerung mit eingebautem WLAN (ESP32), ein "
+       "2,4-GHz-Netz und den PC im selben Netz. Für lange Aufträge ist das USB-Kabel sicherer: WLAN kann Daten "
+       "verlieren. Manche Laser (Falcon A1 Pro, A1C, T1) nutzen über WLAN ein eigenes System und brauchen das Kabel.",
+       ["laser ueber wlan verbinden", "er verbindet sich nicht mit dem wlan", "das wlan bricht beim auftrag ab",
+        "die steuerung hat das passwort angenommen verbindet aber nicht", "ohne usb kabel", "kabellos",
+        "das netz des lasers", "wifi"]),
+    _s("homing", "Referenzfahrt in die falsche Ecke / Achsen vertauscht",
+       "Einstellungen → «Geführte Maschineneinrichtung»: Wähle die Ecke, in der die 0 deiner Maschine liegt (wohin "
+       "der Kopf bei der Referenzfahrt fährt), und mach den Pfeiltest. Kehre die Achsen nicht um, wenn der Kopf "
+       "schon am Endschalter steht: erst Referenzfahrt, dann der Gegenpfeil.",
+       ["referenzfahrt in die falsche ecke", "der kopf faehrt runter statt hoch", "er will dass ich die achsen umkehre",
+        "die originale referenzfahrt ist oben links", "falsche referenzfahrt", "ecke der referenzfahrt einstellen",
+        "achsen umgekehrt", "die pfeile fahren falsch herum", "homing falsch"]),
+    _s("verifica", "Die Prüfung vor dem Start schlägt fehl",
+       "Nimm im Laser-Reiter das Häkchen bei «G-Code vor dem Start mit der Steuerung prüfen» weg: Manche Steuerungen "
+       "kommen damit schlecht zurecht. Aktualisiere FreeLaserCut; geht es weiter so, schick uns einen Bericht.",
+       ["die pruefung schlaegt fehl", "die steuerung antwortet bei der pruefung nicht mehr", "pruefung haengt",
+        "nach der pruefung startet der auftrag nicht", "pruefmodus der steuerung", "pruefen und starten bleibt stehen"]),
+    _s("lento", "Das Programm ist langsam oder ruckelt",
+       "Aktualisiere auf die neueste Version. Bei großen Aufträgen schalte Ansicht → «Gravurspur im Arbeitsbereich» "
+       "aus; schließe die Kameraansicht, wenn du sie nicht brauchst. Bleibt es langsam, schick uns einen Bericht "
+       "(Hilfe → «Supportbericht senden»): Er enthält die Messwerte, die wir brauchen.",
+       ["das programm ist langsam", "alles ist traege", "es ruckelt beim arbeiten", "das programm friert ein",
+        "beim gravieren wird es langsam", "reagiert nicht", "es hakt"]),
+    _s("aggiornare", "FreeLaserCut aktualisieren",
+       "Hilfe → «Nach Updates suchen»: Es lädt die neue Version herunter und installiert sie, dann öffnet sich das "
+       "Programm von selbst. Du kannst auch die tägliche Prüfung eingeschaltet lassen.",
+       ["wie aktualisiere ich", "neue version", "aktualisieren", "die neueste version herunterladen",
+        "welche version habe ich", "update"]),
+    _s("rapporto", "Einen Bericht senden",
+       "Hilfe → «Supportbericht senden»: Du sagst, was passiert ist, und FreeLaserCut fügt die technischen Angaben "
+       "hinzu (keine Projekte, keine Fotos). Du kannst alles vor dem Senden lesen.",
+       ["wie melde ich ein problem", "bericht senden", "support kontaktieren", "es gibt einen fehler was tun",
+        "fehler melden"]),
+    _s("installazione", "Lässt sich unter Windows nicht installieren",
+       "Unter Windows 11 kann die intelligente App-Steuerung unsignierte Programme blockieren: Installiere "
+       "FreeLaserCut aus dem Microsoft Store. Auf einem sehr alten Windows 10 (nie aktualisiert) startet das "
+       "Programm nicht: Aktualisiere Windows.",
+       ["es laesst sich nicht installieren", "windows blockiert die installation", "startet nicht unter windows 10",
+        "die installation schlaegt fehl", "intelligente app steuerung"]),
+    _s("rotativo", "Rotationsachse für Gläser und Zylinder",
+       "Laser → «Rotationsachse (Gläser, Zylinder)»: Wähle die Art (Rollen oder Futter), den Durchmesser und mach "
+       "«Test: eine Umdrehung». Sie arbeitet entweder anstelle der Y-Achse oder an der Z-Achse.",
+       ["wie nutze ich die rotationsachse", "ein glas gravieren", "rotationsachse", "eine trinkflasche gravieren",
+        "zylinder", "futter", "becher gravieren"]),
+    _s("autofocus", "Z-Achse und Autofokus",
+       "Laser → «Z-Achse und Autofokus», nur mit motorisierter Z-Achse. Mit einem Taster am Probe-Eingang der "
+       "Steuerung senkt der Autofokus den Kopf ab, bis er berührt.",
+       ["autofokus", "z achse", "automatischer fokus", "taster", "autofokus geht nicht", "kopf anheben"]),
+    _s("stampa_taglia", "Drucken und Schneiden (Aufkleber, Etiketten)",
+       "Werkzeuge → «Drucken und Schneiden»: FreeLaserCut fügt zwei Kreuze hinzu und speichert das PDF zum Drucken; "
+       "dann fährst du den Kopf auf die Kreuze (Pfeile und Glühwürmchen) und es schneidet rundherum. Keine Kamera "
+       "nötig.",
+       ["drucken und schneiden", "um einen aufkleber schneiden", "gedruckte etiketten",
+        "drucken und schneiden ohne kamera", "passermarken"]),
+    _s("ritaglio_foto", "Ein Foto mit einer Form zuschneiden",
+       "Wähle das Foto und eine geschlossene Form darüber (Herz, Stern, Text…) → «Foto mit Form zuschneiden». "
+       "«Schnittkontur erstellen» legt den Schnitt entlang des Randes an; «Zuschnitt entfernen» holt das ganze Foto "
+       "zurück.",
+       ["foto in herzform zuschneiden", "foto in einem stern", "foto zuschneiden", "maske auf dem foto",
+        "rundes foto", "foto mit einer form schneiden"]),
+    _s("vettorizza", "Ein Bild vektorisieren",
+       "Wähle das Bild → «Bild vektorisieren» (auch per Rechtsklick auf das Foto): Es wird zu Pfaden zum Schneiden "
+       "oder Füllen. Danach entfernt «Pfade vereinfachen» die überflüssigen Knoten.",
+       ["ein bild vektorisieren", "eine zeichnung in linien umwandeln", "vom foto zum vektor", "nachzeichnen",
+        "zu viele knoten nach dem vektorisieren", "linien eines fotos bearbeiten", "foto in linien umwandeln",
+        "wozu ist vektorisieren"]),
+    _s("salda", "Überlappende Formen verschmelzen",
+       "Wähle die Formen und nimm «Verschmelzen»: Sie werden zu einem einzigen Umriss, ohne innere Linien, die "
+       "doppelt gebrannt werden. Für zwei Formen gibt es auch Vereinigung, Differenz, Schnittmenge und Ausschluss.",
+       ["zwei ueberlappende formen verbinden", "die inneren linien entfernen", "buchstaben verschmelzen",
+        "formen verschmelzen", "eine form von einer anderen abziehen", "differenz zwischen formen",
+        "ein loch in eine form machen", "zwei pfade kombinieren", "zwei formen zu einer machen", "boolesche operation"]),
+    _s("testo_curvo", "Gebogener Text oder Text auf einer Linie",
+       "Wähle den Text und eine Linie oder Form → Werkzeuge → «Text auf Pfad»: Der Text folgt der Kurve und bleibt "
+       "bearbeitbar.",
+       ["im kreis schreiben", "gebogener text", "text auf einem pfad", "text im bogen", "text um einen kreis"]),
+    _s("testo_variabile", "Seriennummern, Datum und CSV",
+       "Schreib im Text die Platzhalter in geschweiften Klammern: {N} Seriennummer, {N:3} mit drei Stellen, {DATA} "
+       "das Datum, {ANNO} das Jahr, {ORA} die Uhrzeit, oder den Namen einer CSV-Spalte. Werkzeuge → «Variabler "
+       "Text» für die Startnummer und die Datei. Sie funktionieren auch in QR-Codes.",
+       ["automatische nummerierung", "variabler text", "seriennummern", "namen aus einer excel datei", "csv",
+        "das datum gravieren", "nummerierte schilder"]),
+    _s("qr", "QR-Codes und Barcodes",
+       "Werkzeuge → «QR-Code oder Barcode»: QR, Code 128, EAN-13/8, UPC-A, Code 39, als Füllung graviert.",
+       ["qr code", "einen qr code machen", "barcode", "strichcode"]),
+    _s("nesting", "Teile auf dem Material anordnen (Nesting)",
+       "Anordnen → «Platz optimieren (Nesting)»: Es ordnet die Teile mit möglichst wenig Abfall im Arbeitsbereich, "
+       "auf einem Rechteck oder einem Reststück an. «Gemeinsame Schnittlinien verbinden» schneidet gemeinsame Seiten "
+       "nur einmal.",
+       ["nesting", "material sparen", "teile auf der platte anordnen", "reststuecke nutzen",
+        "teile auf die platte bringen", "weniger platz verschwenden", "objekte automatisch anordnen",
+        "alles auf ein stueck holz bringen", "ich habe ein reststueck holz", "teile so ordnen dass sie passen"]),
+    _s("linee_comuni", "Eine gemeinsame Seite nur einmal schneiden",
+       "Anordnen → «Gemeinsame Schnittlinien verbinden»: Wenn sich zwei Teile an einer Seite berühren, wird diese "
+       "Seite nur einmal geschnitten.",
+       ["gemeinsame linie nur einmal schneiden", "zwei rechtecke beruehren sich und er faehrt zweimal",
+        "doppelte linie", "gemeinsame seiten", "dieselbe linie nicht zweimal brennen"]),
+    _s("serie", "Kopien in einem Raster oder Kreis",
+       "Anordnen → «Rasterreihe» (Zeilen und Spalten, Abstand, Nummerierung) oder «Kreisreihe»; «Entlang eines "
+       "Pfads kopieren», um eine Form entlang einer Linie zu wiederholen.",
+       ["viele kopien machen", "ein objekt im raster wiederholen", "kopien im kreis", "reihe",
+        "in zeilen und spalten duplizieren"]),
+    _s("gcode", "Einen G-Code speichern oder senden",
+       "Datei → «G-Code speichern» schreibt den Auftrag in eine Datei für später oder eine andere Maschine; "
+       "«G-Code-Datei ausführen» schickt eine fertige Datei an die Maschine, mit Vorschau.",
+       ["gcode speichern", "g code exportieren", "eine gcode datei nutzen", "eine nc datei an die maschine senden",
+        "usb stick"]),
+    _s("lucciola", "Ein Punkt, um zu sehen, wo der Laser ist (Glühwürmchen)",
+       "Das Glühwürmchen schaltet den Laser mit sehr wenig Leistung ein, damit du siehst, wohin er zeigt: Knopf im "
+       "Laser-Reiter oder seine Tastenkombination. Es schaltet sich von selbst aus.",
+       ["laserpunkt zum zielen", "laser mit minimaler leistung einschalten", "sehen wohin der laser zeigt",
+        "gluehwuermchen", "testfeuer", "kleines licht um zu sehen wohin er zeigt", "laserpointer",
+        "sehen ob er richtig zielt", "schwacher punkt zum zielen", "positionierlicht"]),
+    _s("pausa_stop", "Pause, Stopp und Fortsetzen",
+       "«Pause / Fortsetzen» hält den Kopf an und lässt ihn an derselben Stelle weiterlaufen; «Stopp» bricht den "
+       "Auftrag ab und schaltet den Laser aus. Wurde ein Auftrag unterbrochen (Strom, Kabel), bietet FreeLaserCut "
+       "an, ihn nach einer Referenzfahrt an der Stelle fortzusetzen, an der er aufgehört hat.",
+       ["auftrag pausieren", "laser anhalten", "unterbrochenen auftrag fortsetzen", "der strom ist ausgefallen",
+        "nothalt"]),
+    _s("anteprima", "Vorschau und geschätzte Zeit",
+       "Laser → «Vorschau»: Sie simuliert den Auftrag mit der geschätzten Zeit und dem Ergebnis auf dem Material. "
+       "Bei großen Aufträgen schaltest du «Leerfahrten anzeigen» von Hand ein.",
+       ["wie lange dauert es", "vorschau des auftrags", "simulation", "geschaetzte zeit",
+        "sehen wie es aussehen wird"]),
+    _s("test_materiale", "Die richtige Leistung und Geschwindigkeit finden",
+       "Laser → «Materialtest» graviert ein Raster aus Leistung × Geschwindigkeit mit Beschriftung; wähle das beste "
+       "Feld. Die «Materialbibliothek» gibt Startwerte, angepasst an die optische Leistung deines Lasers.",
+       ["welche leistung nehme ich", "welche geschwindigkeit fuer holz", "materialtest", "einstellungen fuer leder",
+        "materialbibliothek", "werte fuer mdf", "einstellungen fuer acryl", "materialtest erklaeren",
+        "materialstaerke"]),
+    _s("potenza_ottica", "Leistung des Lasers (Watt) und Name der Maschine",
+       "Die echten Watt kommen in «Optische Leistung deines Lasers» (in der Materialbibliothek und im Profil): Damit "
+       "werden die Werte geschätzt. Der Profilname ist der Name des Lasers; bei mehreren Lasern wählst du unter "
+       "«Verwendeter Laser».",
+       ["wo gebe ich die watt des lasers ein", "dem laser einen namen geben", "ich habe zwei laser",
+        "laser wechseln", "leistung meiner diode"]),
+    _s("note", "Projektnotizen",
+       "Ab 0.23.5 öffnet der Reiter «Notizen» unten rechts am Arbeitsbereich ein Blatt für Notizen zum Projekt. "
+       "Vorher: ein Text auf einer Ebene ohne «Ausgabe», oder der Name der Ebene.",
+       ["eine notiz zum projekt", "notizen im projekt", "eine notiz schreiben", "erinnerung in der datei",
+        "notizen einfuegen", "wo schreibe ich notizen"]),
+    _s("lingua", "Sprache wechseln",
+       "Einstellungen → «Sprache»: Italienisch, Englisch, Spanisch, Französisch, Portugiesisch, Deutsch. Gilt ab dem "
+       "nächsten Start.",
+       ["sprache wechseln", "auf italienisch umstellen", "sprache", "programm auf englisch"]),
+    _s("aiuto", "Herausfinden, was ein Befehl macht",
+       "Hilfe → «Was ist das?»: Wenn du mit der Maus über einen Befehl fährst, liest du, was er macht (Klicks bewirken "
+       "nichts; Esc zum Verlassen). «Befehl suchen» (Strg+F) findet einen Befehl, wenn du ein Wort eintippst. Im "
+       "Hilfe-Menü gibt es auch die Video-Tutorials.",
+       ["wo finde ich einen befehl", "was macht dieser knopf", "tutorial", "anleitung zum programm",
+        "eine funktion suchen", "klicks funktionieren nicht"]),
+    _s("k40", "K40 mit M2-Nano-Steuerung",
+       "Laser → «K40 verbinden (M2 Nano Board)», mit dem USB-Kabel, ohne die Steuerung zu tauschen. Bei der K40 "
+       "stellst du die Leistung mit dem Drehknopf an der Maschine ein. Sie ist noch im Test: Stimmt etwas nicht, "
+       "schick uns einen Bericht.",
+       ["k40", "m2 nano", "die k40 verbinden", "konstante leistung bei der k40", "die k40 ruckelt"]),
+    _s("telefono", "Den Auftrag vom Handy aus verfolgen",
+       "Laser → «Smartphone-Steuerung»: Mit dem Handy im selben WLAN öffnest du die Seite (QR-Code) mit "
+       "Fortschritt, Kamera, Pause und Stopp.",
+       ["vom handy steuern", "den auftrag auf dem handy sehen", "smartphone app", "fernsteuerung mit dem handy",
+        "die kamera auf dem handy sehen", "das handy verbinden", "wie verbinde ich mein handy"]),
+    _s("claude", "Eine KI verbinden (Claude)",
+       "Hilfe/Werkzeuge → «Mit Claude verbinden (MCP)»: Installiere die Erweiterung, dann kannst du in einem Chat "
+       "zeichnen und Aufträge vorbereiten lassen. Den Laser startet immer ein Mensch.",
+       ["kuenstliche intelligenz", "claude verbinden", "die ki zeichnen lassen", "mcp"]),
+    _s("converti", "In Pfad umwandeln",
+       "Macht aus Texten, Rechtecken, Ellipsen und parametrischen Formen Pfade, die du Knoten für Knoten bearbeiten "
+       "kannst. Die Parameter gehen verloren (Text, Radius, Schrift): mach es zuletzt.",
+       ["in pfad umwandeln", "buchstaben eines textes bearbeiten", "text in kurven umwandeln",
+        "wozu ist in pfad umwandeln"]),
+    _s("cerchio", "Einen Kreis oder eine Ellipse zeichnen",
+       "Werkzeug «Ellipse und Kreis» in der Werkzeugleiste (Taste E): Zieh im Arbeitsbereich und halte Umschalt für "
+       "einen perfekten Kreis; mit Strg beginnt er in der Mitte. Für einen Kreis mit genauem Durchmesser gib oben "
+       "dieselbe Breite und Höhe ein, oder Werkzeuge → «Form mit exakten Maßen erstellen».",
+       ["kreis", "wie mache ich einen kreis", "wie zeichnet man einen kreis", "einen kreis machen",
+        "einen kreis zeichnen", "wo ist der kreis", "ich brauche einen kreis", "perfekter kreis",
+        "kreis mit 50 mm durchmesser", "eine runde form", "ellipse", "ein oval zeichnen", "oval"]),
+    _s("misure", "Formen mit genauen Maßen",
+       "Gib Breite und Höhe in die Felder oben ein (sie rechnen: 120/3, *2, 5cm) oder Werkzeuge → «Form mit exakten "
+       "Maßen erstellen». Das Schloss hält die Proportionen.",
+       ["ein rechteck 50 mal 30 zeichnen", "genaue masse", "auf eine genaue groesse bringen",
+        "groesse in mm aendern", "proportionen beibehalten", "etwas skalieren", "einer form eine groesse geben",
+        "groesse aendern", "auf ein mass vergroessern", "kleiner machen",
+        "wenn ich ein mass aendere aendert sich das andere", "proportionen entsperren", "schloss der proportionen",
+        "nur die breite aendern", "masse eines rechtecks aendern"]),
+    _s("raggio", "Abgerundete Ecken",
+       "Wähle ein Rechteck, Polygon oder einen Stern und gib in den Eigenschaften den «Eckenradius» ein; mit «Ein "
+       "Radius für jede Ecke» rundest du sie einzeln ab. Bei einem Pfad: Werkzeug «Knoten bearbeiten» → «Ecke "
+       "abrunden».",
+       ["ecken abrunden", "eckenradius", "runde ecken", "eine ecke abschraegen", "eine seite eines rechtecks biegen",
+        "eine gebogene seite machen", "verrunden"]),
+    _s("blocca_gruppo", "Sperren oder gruppieren",
+       "«Gruppieren» fasst die Auswahl zu einem Objekt zusammen («Gruppierung aufheben» macht es rückgängig); "
+       "«Sperren» verhindert versehentliches Verschieben oder Bearbeiten («Entsperren» zum Zurückkehren).",
+       ["gruppieren", "ein objekt sperren", "ich will es nicht versehentlich verschieben", "eine gruppe aufteilen"]),
+    _s("importa", "Dateien importieren",
+       "Datei → «Importieren» (oder in den Arbeitsbereich ziehen): SVG, DXF, Bilder, .lbrn2-Projekte. «Um 90° gedreht "
+       "importieren» für Dateien, die andersherum gezeichnet sind.",
+       ["ein svg importieren", "eine dxf oeffnen", "datei aus einem anderen laserprogramm oeffnen", "ein bild laden",
+        "eine datei hineinziehen"]),
+    _s("piano_ruotato", "Ein langes Bett waagerecht anzeigen",
+       "In der geführten Maschineneinrichtung kannst du das Bett um 90° drehen (zum Beispiel ein Bett von "
+       "400 × 920 waagerecht gesehen). Andersherum gezeichnete Dateien kommen mit «Um 90° gedreht importieren».",
+       ["arbeitsbereich drehen", "das bett waagerecht sehen", "bett 400 mal 920", "gedrehtes bett"]),
+    _s("schizzo", "Den Hintergrund aus einem Foto entfernen (Motiv)",
+       "Nimm in «Foto vorbereiten» das Häkchen bei «Motiv automatisch finden» weg und wähle selbst mit dem Pinsel "
+       "«Behalten», was bleiben soll.",
+       ["die motivauswahl funktioniert nicht", "hintergrund aus einem foto entfernen", "das motiv freistellen",
+        "nur einen teil des fotos behalten"]),
+    _s("guardia", "Sicherheit: Flammen",
+       "Laser → «Flammenwächter» (standardmäßig aus): Mit einer Kamera, die auf das Bett schaut, hält es den Auftrag "
+       "an, wenn es eine Flamme sieht. Das ist eine zusätzliche Hilfe: Lass den Laser nie allein.",
+       ["wenn es brennt", "flamme beim schneiden", "brandschutz", "feueralarm"]),
+    _s("backup", "Einstellungen der Steuerung verändert",
+       "Laser → «Sicherungen der Steuerungseinstellungen»: FreeLaserCut speichert die Parameter ($$) selbst, und "
+       "hier stellst du sie wieder her, wie sie waren.",
+       ["ich habe die einstellungen der steuerung verstellt", "grbl parameter wiederherstellen",
+        "sicherung der $$", "ich habe ein $ geaendert und es geht nicht mehr"]),
+    _s("contorno", "Sehen, wo graviert wird (Rahmen)",
+       "«Rahmen»: Der Kopf fährt vor dem Start mit ausgeschaltetem Laser (oder mit dem Glühwürmchen) den Umfang des "
+       "Auftrags ab.",
+       ["rahmen", "sehen wo er graviert", "umriss des auftrags", "umfang vor dem start", "rahmen abfahren"]),
+    _s("homing_cosa", "Alarm oder Maschine gesperrt",
+       "Mach eine «Referenzfahrt»: Der Kopf fährt zu den Endschaltern und setzt die Position auf null. «Maschine "
+       "entsperren ($X)» löscht den Alarm ohne Referenzfahrt, nur wenn du weißt, wo der Kopf steht.",
+       ["maschine im alarm", "alarm", "den laser entsperren", "der kopf bewegt sich nicht",
+        "die pfeile bewegen den kopf nicht"]),
+    _s("non_incide", "Ich drücke Start, aber er graviert nicht / der Laser feuert nicht",
+       "Prüfe in dieser Reihenfolge: 1) der Laser ist verbunden (Laser-Reiter, «Verbinden»); 2) die Formen liegen auf "
+       "einer Ebene mit Häkchen bei «Ausgabe» und Leistung nicht auf 0; 3) probier das Glühwürmchen: Siehst du den "
+       "Punkt nicht, liegt das Problem an der Maschine (Lasermodul ausgeschaltet, Laserkabel abgezogen, Schutzkappe "
+       "drauf); 4) bewegt sich der Kopf, hinterlässt aber keine Spur, erhöhe die Leistung oder fahr langsamer und "
+       "prüfe den Fokus. Hilft das nicht: Hilfe → «Supportbericht senden».",
+       ["ich druecke start und er graviert nicht", "er graviert nicht", "der laser geht nicht an",
+        "der kopf bewegt sich brennt aber nicht", "der laser feuert nicht", "er markiert das holz nicht",
+        "der laser faehrt den weg ab graviert aber nichts", "wenn ich den auftrag sende passiert nichts",
+        "der laser ist beim auftrag aus", "der strahl startet nicht", "kannst du schauen warum er nicht graviert",
+        "warum geht es nicht", "er faehrt den ganzen auftrag ohne zu brennen", "der laser gibt kein licht"]),
+    _s("interfaccia", "Zurück zur klassischen Ansicht (oder zur Werkbank)",
+       "Einstellungen → «Oberfläche» → «Klassisch (Menüs und Bedienfelder)» oder «Werkbank "
+       "(Vollbild-Arbeitsbereich)». Gilt ab dem nächsten Start.",
+       ["ich will die klassische ansicht", "zurueck zur alten oberflaeche", "der bildschirm hat sich geaendert",
+        "werkbank oberflaeche", "werkbank entfernen", "menues wieder herstellen", "seltsamer neuer bildschirm",
+        "oberflaeche wechseln", "ich sehe die menues oben nicht mehr", "klassischer modus"]),
+    _s("colori", "Die Farben unten (Ebenen)",
+       "Jede Farbe in der Leiste unten ist eine Ebene mit eigenen Einstellungen (Leistung, Geschwindigkeit, Füllung "
+       "oder Linie). Klick auf eine Farbe: Die Auswahl geht auf diese Ebene, und neue Zeichnungen auch. T1 ist die "
+       "Ebene der Hilfslinien, die nie graviert wird.",
+       ["wozu sind die farben unten", "was sind die kleinen farbigen quadrate", "die farbleiste",
+        "die farbe einer form aendern", "einen text auf eine andere ebene legen", "was bedeutet t1",
+        "eine farbe zuweisen", "farben der ebenen"]),
+    _s("movimento", "Den Kopf bewegen: Pfeile, Schritt und Joystick",
+       "Bedienfeld «Bewegung»: Die Pfeile bewegen den Kopf um den gewählten Schritt (0,1–100 mm); der «Joystick» "
+       "bewegt ihn fortlaufend, solange du hältst und ziehst, weiter = schneller. Mit der Tastatur: die Pfeiltasten, "
+       "Alt+1…5 für den Schritt. Dort findest du auch «Gehe zu» und die gespeicherten Positionen. Der Laser muss "
+       "verbunden sein.",
+       ["wie bewege ich den kopf", "wo sind die laserbewegungen", "joystick", "wie richte ich den joystick ein",
+        "den laser von hand bewegen", "pfeile zum bewegen des kopfes", "jog", "pfeilschritt",
+        "um ein zehntel bewegen", "den kopf an einen punkt fahren", "der kopf faehrt zu weit", "manuelle bewegung"]),
+    _s("scatola", "Eine Box bauen",
+       "FreeLaserCut hat keinen eigenen Box-Generator. Werkzeuge → «MakerHub-Werkzeuge» öffnet Forma Lab (ein "
+       "externer Dienst, ein Konto ist nötig): Dort entwirfst du die Box und schickst sie an FreeLaserCut, und sie "
+       "landet im Arbeitsbereich. Oder du importierst eine Box als SVG oder DXF. Dann «Verzahnungen an "
+       "Materialstärke anpassen» für dein Material.",
+       ["eine box erstellen", "box mit fingerzinken", "box", "box generator", "steckbox", "mach mir eine box",
+        "schmuckkaestchen", "holzkiste"]),
+    _s("galleria", "Die Galerie",
+       "Datei → «FreeLaserCut-Galerie», um Projekte anderer zu sehen und herunterzuladen; «In der Galerie teilen», "
+       "um deine zu veröffentlichen (die Projektnotizen werden nicht veröffentlicht).",
+       ["wo ist die galerie", "projektgalerie", "ein projekt teilen", "projekte anderer nutzer",
+        "meine arbeit veroeffentlichen", "fertige projekte herunterladen"]),
+    _s("nomi_comandi", "Namen unter den Symbolen",
+       "Einstellungen (oder Hilfe) → «Hilfestufe» → «Anfänger: Namen unter den Befehlen und Erklärungen».",
+       ["namen unter die befehle", "beschriftung unter den symbolen", "ich verstehe die symbole nicht",
+        "namen der knoepfe", "anfaengermodus", "befehlsbeschriftungen"]),
+    _s("piani", "Eine Arbeitsplatte hinzufügen",
+       "Bearbeiten → «Arbeitsplatten» → «Neue Arbeitsplatte» (oder «Platte duplizieren», um mit einer Kopie zu "
+       "beginnen). Jede Platte ist ein eigener Auftrag mit derselben Maschine und denselben Ebenen: Während der "
+       "Laser eine graviert, bereitest du die nächste vor. Die Objekte der anderen Platten erscheinen grau («Andere "
+       "Platten anzeigen» zum Ausblenden).",
+       ["wie fuege ich eine platte hinzu", "neue arbeitsplatte", "noch eine platte", "mehrere arbeitsplatten",
+        "eine zweite platte erstellen", "den naechsten auftrag vorbereiten waehrend er graviert",
+        "die platte duplizieren", "arbeitsplatten"]),
+    _s("separa", "Gruppierung aufheben und Zerlegen",
+       "Anordnen → «Gruppierung aufheben»: löst eine Gruppe auf, und bei einem Pfad aus mehreren Figuren gibt es eine "
+       "Form pro Figur (Löcher bleiben bei ihrem Umriss). Bearbeiten → «Zerlegen»: trennt wirklich alles, auch die "
+       "Löcher (ein O wird zu zwei Kreisen).",
+       ["wo ist gruppierung aufheben", "trennen", "eine gruppe aufteilen", "einen pfad zerlegen",
+        "buchstaben trennen", "formen loesen", "gruppierung aufheben macht nichts", "eine form in stuecke teilen"]),
+    _s("modo_linea", "Eine Ebene auf Schneiden (oder Gravieren) entlang der Linie stellen",
+       "Wähle in den Ebeneneinstellungen den Modus «Linie»: Der Laser folgt dem Umriss (ein Schnitt oder eine "
+       "gravierte Linie). «Füllung» füllt dagegen das Innere mit Linien, «Bild» ist für Fotos. Zum Schneiden: hohe "
+       "Leistung, niedrige Geschwindigkeit und bei Bedarf mehr «Durchgänge»; die richtigen Werte findest du mit dem "
+       "«Materialtest».",
+       ["wie stelle ich es auf eine schnittlinie", "entlang des umrisses schneiden", "linienmodus",
+        "unterschied zwischen linie und fuellung", "der laser fuellt statt zu schneiden",
+        "ich will schneiden nicht gravieren", "nur den umriss gravieren", "nur den rand machen", "modus der ebene",
+        "schnitt einstellen"]),
+    _s("tratteggio", "Gestrichelte Linie",
+       "Ja, das geht: in den Ebeneneinstellungen («Alle Einstellungen»), Reiter Linie, «Gestrichelte Linie "
+       "(Perforation)» ankreuzen und «Stück an» und «Stück aus» in mm wählen. Das ist für Faltlinien in Karton und für "
+       "Linien zum Abreißen. Willst du nur, dass das Teil an der Platte hängen bleibt, gibt es gleich daneben "
+       "«Haltestege (das Teil bleibt mit der Platte verbunden)».",
+       ["gestrichelte linie", "eine unterbrochene linie machen", "gepunktete linie", "striche",
+        "in strichen schneiden", "haltestege lassen", "das teil faellt heraus ich will dass es haengen bleibt",
+        "karton zum falten perforieren", "abreisslinie", "perforation"]),
+    _s("deforma", "Verzerren",
+       "Bearbeiten → «Verzerren»: «Perspektivisch verzerren (4 Punkte)» mit vier Griffen an den Ecken, um eine "
+       "Zeichnung an ein schiefes oder schräg gesehenes Teil anzupassen; «Mit Raster verzerren (16 Punkte)», um sie "
+       "weich zu biegen (Fahnen, Wellen, gebogene Schrift). Eingabe oder Doppelklick wendet an, Esc bricht ab.",
+       ["wie funktioniert verzerren", "eine zeichnung verzerren", "einen text biegen", "perspektive",
+        "die zeichnung an ein schiefes teil anpassen", "fahneneffekt", "verformen", "ein bild schraegstellen",
+        "wann ist verzerren nuetzlich"]),
+    _s("puzzle", "Ein Puzzle machen",
+       "Werkzeuge → «Fotopuzzle»: Wähle das Foto (und wenn du willst eine geschlossene Form als Umriss), die Größe "
+       "und die Anzahl der Teile. FreeLaserCut zeichnet die ineinandergreifenden Teile, jedes Mal anders, und legt "
+       "zwei Ebenen an: das Foto zum Gravieren und die Schnitte im Modus Linie.",
+       ["wie mache ich ein puzzle", "puzzle aus einem foto", "ein puzzle erstellen", "puzzleteile",
+        "puzzle in herzform"]),
+    _s("scultura", "3D-Skulptur und Relief",
+       "Zwei Wege, in Werkzeuge: «3D-Skulptur aus Modell» nimmt eine .stl- oder .obj-Datei (oder eine eingebaute) "
+       "und schneidet sie in Schichten zum Kleben oder in Steckprofile; «3D-Relief auf Brett (im Test)» trägt das "
+       "Brett schichtweise ab, aus einem Graustufenbild oder einem von oben gesehenen Modell, vorher mit einem "
+       "Tiefentest.",
+       ["eine 3d skulptur machen", "stl 3d modell", "objekt in scheiben", "3d relief", "holz schnitzen",
+        "flachrelief", "tief in schichten gravieren", "3d modus", "obj datei"]),
+    _s("fallo_tu", "Ich gebe dir die Maße, zeichnest du es?",
+       "Für einfache Teile: Werkzeuge → «Form mit exakten Maßen erstellen» (Rechteck, Kreis, Polygon oder Form aus "
+       "der Galerie, mit genauer Breite, Höhe und Mitte). Um kompliziertere Teile mit Worten zu beschreiben: Hilfe → "
+       "«Mit Claude verbinden (MCP)» und im Chat fragen; den Laser startet immer ein Mensch.",
+       ["wenn ich dir die masse gebe machst du es", "zeichne mir zwei teile", "mach mir eine form mit diesen massen",
+        "kannst du es zeichnen", "erstell mir ein teil", "mach mir ein rechteck 10 mal 20", "zeichne es fuer mich"]),
+    _s("webcam_pc", "Die Webcam des PCs geht von selbst an",
+       "Das ist normal: Beim Start und beim Verbinden des Lasers sucht FreeLaserCut nach Kameras (am Bett oder am "
+       "Kopf), und die Suche schaltet kurz auch die Webcam des PCs ein. Wenn du keine Kameras benutzt, wähle im "
+       "Bedienfeld Kamera «Keine Kamera»: Das wird gespeichert und sie geht nicht mehr an. Mit ⟳ suchst du, wann "
+       "immer du willst.",
+       ["die webcam des pc geht an", "warum geht die webcam an", "das licht der webcam geht an wenn ich das programm oeffne",
+        "das programm benutzt meine webcam", "die kamera des computers ausschalten", "webcam privatsphaere",
+        "es soll die laptopkamera nicht benutzen"]),
+    _s("passate_forma", "Bei mehreren Durchgängen geht er jeden Durchgang einzeln über alle Formen",
+       "Standardmäßig fährt der Laser bei mehreren Durchgängen für jeden Durchgang alle Formen der Ebene ab. Soll er "
+       "eine Form fertig machen (alle Durchgänge), bevor er zur nächsten geht: Ebeneneinstellungen («Alle "
+       "Einstellungen»), Reiter Linie, «Alle Durchgänge auf einer Form, dann die nächste» ankreuzen. Löcher kommen "
+       "weiterhin vor ihrem Umriss.",
+       ["er macht einen durchgang auf allen loechern und faengt dann neu an",
+        "alle durchgaenge auf einem loch bevor er zum naechsten geht",
+        "der laser macht unnoetige runden bei mehreren durchgaengen",
+        "ein teil fertig machen bevor er zum naechsten geht", "drei durchgaenge hintereinander auf demselben loch",
+        "reihenfolge der durchgaenge", "durchgaenge form fuer form"]),
+    _s("stessa_misura", "Mehreren Objekten dieselbe Breite oder Höhe geben",
+       "Anordnen → «Gleiche Breite wie zuerst ausgewähltes Objekt» oder «Gleiche Höhe wie zuerst ausgewähltes "
+       "Objekt»: Klick auf das Objekt mit der richtigen Größe, Umschalt+Klick auf die anderen, dann der Befehl. Das "
+       "erste ändert sich nicht.",
+       ["zwei objekte gleich breit machen", "gleiche breite", "gleiche hoehe",
+        "gleiche groesse wie ein anderes objekt", "die groesse von einer form auf eine andere uebertragen",
+        "zwei rechtecke gleich hoch machen"]),
+]
+
+# refs e «controlla» sono quelli della scheda italiana con lo stesso id
+_IT = {s["id"]: s for s in schede_it.SCHEDE}
+for _x in SCHEDE:
+    _x["refs"] = list(_IT[_x["id"]]["refs"])
+    if _IT[_x["id"]].get("controlla"):
+        _x["controlla"] = True
+del _x
+
+DOMANDE_COMANDI = {
+    "new": ["wie starte ich ein neues projekt", "leere seite", "alles loeschen und neu anfangen", "neue datei"],
+    "open": ["ein gespeichertes projekt oeffnen", "die arbeit von gestern wieder oeffnen", "wo sind meine projekte",
+             "projekt laden"],
+    "new_window": ["zwei projekte gleichzeitig", "ein weiteres fenster oeffnen"],
+    "open_in_window": ["ein projekt in einem anderen fenster oeffnen", "zwei projekte nebeneinander vergleichen"],
+    "save": ["wie speichere ich", "das projekt speichern", "ich will meine arbeit nicht verlieren", "speichern"],
+    "save_as": ["unter anderem namen speichern", "eine kopie des projekts machen", "speichern unter"],
+    "gallery_share": ["mein projekt veroeffentlichen", "eine arbeit mit anderen teilen",
+                      "meine zeichnung in die galerie stellen"],
+    "gallery_open": ["fertige projekte zum herunterladen", "ideen zum gravieren", "wo finde ich kostenlose vorlagen",
+                     "galerie"],
+    "import": ["wie bringe ich ein foto ins programm", "ein bild laden", "ein svg oeffnen", "ein logo einfuegen",
+               "eine dxf oeffnen", "eine zeichnung aus einer datei hinzufuegen", "ein pdf oeffnen", "importieren"],
+    "import_rot": ["die zeichnung kommt gedreht herein", "gedreht importieren"],
+    "export": ["als svg speichern", "fuer inkscape exportieren", "zeichnung exportieren"],
+    "export_dxf": ["als dxf speichern", "fuer autocad exportieren", "nach dwg exportieren"],
+    "save_gcode": ["den gcode speichern", "den auftrag auf einen usb stick", "nc datei", "ohne pc arbeiten"],
+    "run_file": ["ich habe schon eine gcode datei wie sende ich sie", "einen gcode aus einem anderen programm ausfuehren"],
+    "quit": ["das programm schliessen", "beenden"],
+    "plate_new": ["eine platte hinzufuegen", "zweites arbeitsblatt", "mehrere auftraege im selben projekt"],
+    "plate_next": ["zur naechsten platte", "zur anderen platte wechseln"],
+    "plate_prev": ["zur vorherigen platte zurueck"],
+    "plate_dup": ["eine ganze platte kopieren", "die platte mit allem duplizieren"],
+    "plate_rename": ["der platte einen namen geben", "platte umbenennen"],
+    "plate_overview": ["alle platten zusammen sehen", "uebersicht der platten"],
+    "plate_delete": ["eine platte loeschen", "eine platte entfernen die ich nicht brauche"],
+    "plate_ghosts": ["ich sehe die zeichnungen der anderen platte grau", "graue formen die man nicht auswaehlen kann"],
+    "undo": ["zurueck", "das letzte rueckgaengig machen", "ich habe mich vertan wie gehe ich zurueck", "strg z"],
+    "redo": ["wiederherstellen was ich rueckgaengig gemacht habe", "wiederholen"],
+    "cut": ["ausschneiden und einfuegen", "in ein anderes projekt verschieben"],
+    "copy": ["eine form kopieren", "kopieren und einfuegen"],
+    "paste": ["einfuegen", "wo landet was ich einfuege"],
+    "paste_in_place": ["an derselben stelle einfuegen", "einfuegen ohne zu verschieben"],
+    "duplicate": ["eine kopie eines objekts machen", "duplizieren", "noch eins genauso machen"],
+    "delete": ["ein objekt loeschen", "eine form entfernen", "einen text entfernen"],
+    "select_all": ["alles auswaehlen", "alle objekte nehmen"],
+    "invert_sel": ["alles ausser diesem auswaehlen", "auswahl umkehren"],
+    "sel_open": ["die offenen linien finden", "formen die nicht geschlossen sind", "warum fuellt er die form nicht"],
+    "sel_open_fill": ["die fuellung geht bei manchen formen nicht", "offene formen in der fuellung"],
+    "sel_contained": ["auch die formen innen auswaehlen", "die loecher mit dem umriss nehmen"],
+    "to_path": ["text in kurven umwandeln", "die buchstaben einzeln bearbeiten", "in pfad umwandeln"],
+    "deform4": ["perspektivisch anpassen", "die zeichnung an ein schiefes teil anpassen"],
+    "deform16": ["einen text biegen", "fahneneffekt", "weich verzerren"],
+    "slots": ["die schlitze breiter machen", "die aussparungen sind zu eng"],
+    "slots_thick": ["die box an dickeres holz anpassen", "ich habe die sperrholzstaerke gewechselt",
+                    "die verzahnungen passen nicht"],
+    "trace": ["ein foto in linien umwandeln", "vektorisieren", "vom bild zur schnittzeichnung",
+              "den umriss eines jpg logos machen"],
+    "photo": ["ein foto vor dem gravieren verbessern", "schoeneres foto auf holz", "fotokontrast",
+              "ein portraet vorbereiten", "das foto wird dunkel"],
+    "close_paths": ["eine offene form schliessen", "die linie schliesst nicht", "pfade schliessen"],
+    "join": ["viele abschnitte verbinden", "die linien beruehren sich sind aber getrennt",
+             "die teile einer dxf verbinden"],
+    "node_join": ["zwei punkte verbinden", "zwei knoten zusammenfuehren"],
+    "node_break": ["eine linie an einem punkt trennen", "eine geschlossene form oeffnen", "die linie hier schneiden"],
+    "node_delete": ["einen punkt entfernen", "einen knoten loeschen"],
+    "node_corner": ["eine spitze ecke machen", "eckpunkt"],
+    "node_smooth": ["eine ecke glaetten", "glatte kurve an einem punkt"],
+    "node_fillet": ["eine ecke eines pfads abrunden", "zwei linien verrunden"],
+    "node_insert": ["einen punkt zur linie hinzufuegen", "einen knoten einfuegen"],
+    "node_mid": ["punkt in der mitte der linie", "die mitte einer seite finden"],
+    "node_straight": ["eine kurve begradigen", "einen abschnitt gerade machen"],
+    "node_cut_seg": ["ein stueck linie entfernen", "einen abschnitt loeschen"],
+    "node_connect": ["zwei punkte mit einer linie verbinden", "eine linie zwischen zwei enden ziehen"],
+    "break": ["in stuecke teilen", "die loecher von der form loesen", "zerlegen"],
+    "reverse": ["die schnittrichtung aendern", "der laser schneidet falsch herum"],
+    "duplicates": ["doppelte linien", "der laser faehrt zweimal dieselbe linie", "doppelte entfernen"],
+    "offset": ["groesserer umriss um die form", "rand um einen text", "eine form um ein paar mm vergroessern",
+               "einen rahmen darum machen", "versatz", "innerer umriss"],
+    "laser_here": ["den laser an diesen punkt im arbeitsbereich fahren"],
+    "simplify": ["zu viele knoten", "die zeichnung ist schwer", "zackige linien", "vereinfachen"],
+    "lock": ["ein objekt sperren", "ich will es nicht versehentlich verschieben", "das hintergrundfoto festmachen"],
+    "unlock": ["ein objekt entsperren", "ich kann eine gesperrte form nicht auswaehlen"],
+    "group": ["gruppieren", "mehrere objekte zusammenhalten", "mehrere formen zusammen bewegen"],
+    "ungroup": ["gruppierung aufheben", "eine gruppe aufteilen", "die buchstaben eines textes trennen"],
+    "weld": ["buchstaben verbinden die sich beruehren", "die inneren linien entfernen", "verschmelzen"],
+    "union": ["zwei formen vereinigen", "summe der formen"],
+    "difference": ["mit einer form ein loch in eine andere machen", "abziehen", "ein herzfoermiges loch machen"],
+    "intersection": ["nur den gemeinsamen teil behalten", "schnittmenge"],
+    "xor": ["den ueberlappenden teil entfernen", "ausschliessen"],
+    "crop_shape": ["eine zeichnung mit einer form schneiden", "nur den teil im kreis behalten"],
+    "crop_bed": ["entfernen was ueber das bett hinausragt", "abschneiden was ausserhalb liegt"],
+    "photo_clip": ["herzfoermiges foto", "ein foto mit einem stern zuschneiden", "rundes foto"],
+    "photo_unclip": ["das ganze foto zurueckholen", "den fotozuschnitt entfernen"],
+    "photo_cut_outline": ["um das foto schneiden", "schnittkontur des fotos"],
+    "flip_h": ["spiegeln", "links und rechts tauschen", "gespiegelter text fuer glas"],
+    "flip_v": ["auf den kopf stellen", "vertikal spiegeln"],
+    "rot_cw": ["um 90 grad drehen", "das bild drehen"],
+    "rot_ccw": ["andersherum drehen", "gegen den uhrzeigersinn drehen"],
+    "align_left": ["linksbuendig ausrichten", "links in einer spalte"],
+    "align_right": ["rechtsbuendig ausrichten"],
+    "align_top": ["oben ausrichten", "alle oben in eine reihe"],
+    "align_bottom": ["unten ausrichten", "alles auf dieselbe linie stellen"],
+    "align_hcenter": ["von links nach rechts zentrieren", "einen text unter einer zeichnung zentrieren",
+                      "horizontal zentrieren"],
+    "align_vcenter": ["von oben nach unten zentrieren", "vertikal zentrieren"],
+    "align_center": ["ein objekt in die mitte eines anderen", "den text im kreis zentrieren", "gleiche mittelpunkte"],
+    "dist_h": ["gleicher abstand zwischen den objekten waagerecht", "gleichmaessig verteilen", "verteilen"],
+    "dist_v": ["gleicher abstand senkrecht", "gleichmaessige reihen"],
+    "same_w": ["gleiche breite", "zwei formen gleich machen"],
+    "same_h": ["gleiche hoehe"],
+    "distance": ["zwei objekte 5 mm auseinander", "genauer abstand zwischen zwei formen", "abstand fest halten"],
+    "ties_show": ["die festen abstaende sehen", "masse zwischen objekten"],
+    "ties_clear": ["die festen abstaende entfernen", "verknuepfte objekte freigeben"],
+    "grid_array": ["viele kopien in zeilen und spalten", "raster aus schluesselanhaengern", "20 mal wiederholen"],
+    "circ_array": ["kopien im kreis", "um eine mitte anordnen", "blueten im kreis"],
+    "along_path": ["eine form entlang einer linie wiederholen", "kopien entlang eines pfads"],
+    "nest": ["weniger material verschwenden", "die teile auf der platte anordnen", "ein reststueck holz nutzen",
+             "nesting"],
+    "common_lines": ["die gemeinsame seite nur einmal schneiden", "beruehrende teile werden zweimal geschnitten"],
+    "front": ["nach vorne bringen", "nach oben legen"],
+    "back": ["nach hinten schicken", "unter die anderen formen legen"],
+    "zoom_in": ["ansicht vergroessern", "zoomen"],
+    "zoom_out": ["ansicht verkleinern", "mehr vom bett sehen"],
+    "fit": ["das ganze bett sehen", "ich habe die zeichnung im arbeitsbereich verloren", "zurueck zur ganzen ansicht"],
+    "fit_sel": ["auf das ausgewaehlte objekt zoomen"],
+    "filled": ["die formen gefuellt sehen", "gefuellte vorschau"],
+    "grid": ["das raster zeigen", "das raster ausblenden"],
+    "snap_grid": ["am raster einrasten", "die form springt in schritten"],
+    "snap_obj": ["an den anderen objekten einrasten", "magnet", "formen aneinander haften lassen"],
+    "light_bed": ["weisses bett", "heller hintergrund"],
+    "dither_prev": ["die punkte des fotos sehen", "wie das gravierte foto aussieht"],
+    "show_trail": ["sehen wo er schon graviert hat", "laserspur"],
+    "guides_show": ["hilfslinien", "lineal"],
+    "guides_snap": ["an den hilfslinien einrasten"],
+    "guides_add": ["eine hilfslinie auf ein genaues mass setzen"],
+    "guides_clear": ["die hilfslinien entfernen"],
+    "fav_bar": ["die leiste anpassen", "meine lieblingsbefehle dort ablegen", "einen knopf zur leiste hinzufuegen"],
+    "clear_mosaic": ["das kamerafoto vom bett entfernen", "das mosaik entfernen"],
+    "connect": ["den laser verbinden", "der laser verbindet sich nicht", "die maschine verbinden", "trennen"],
+    "home": ["referenzfahrt", "den kopf nach hause schicken", "position nullen",
+             "der kopf weiss nicht wo er ist", "homing"],
+    "unlock_m": ["die maschine ist im alarm", "die maschine entsperren", "alarm", "alarmfehler"],
+    "kb_goto0": ["den kopf zum ursprung zurueck", "zurueck auf null"],
+    "kb_glow": ["den punkt einschalten", "kleines licht zum zielen", "sehen wohin der laser zeigt"],
+    "kb_step_1": ["um ein zehntel bewegen", "kleiner pfeilschritt"],
+    "frame": ["sehen wo er gravieren wird", "erst den umfang abfahren", "umriss", "rahmen"],
+    "verify": ["den auftrag vor dem start pruefen", "den gcode pruefen"],
+    "start": ["den auftrag starten", "die gravur starten", "wie fange ich mit dem gravieren an", "start"],
+    "pause": ["pause", "kurz anhalten und weitermachen"],
+    "stop": ["alles anhalten", "nothalt", "den laser sofort stoppen"],
+    "preview": ["vorschau", "wie lange dauert es", "den auftrag simulieren", "geschaetzte zeit",
+                "den weg des lasers sehen"],
+    "materials": ["werte fuer holz", "welche leistung fuer sperrholz", "materialbibliothek",
+                  "einstellungen fuer leder", "parameter fuer acryl", "geschwindigkeit fuer mdf"],
+    "material_test": ["testraster", "leistungs und geschwindigkeitstest", "die richtigen werte finden"],
+    "layers_as_default": ["meine ebenen fuer die naechsten projekte speichern", "standardebenen"],
+    "layers_factory": ["die werksebenen zurueck", "originale ebenen"],
+    "learned": ["gelernte materialien", "werte die das programm gelernt hat"],
+    "scan_offset": ["versetzte kanten bei der gravur", "kammlinien", "bidirektionale korrektur"],
+    "phone": ["vom handy steuern", "den auftrag auf dem handy sehen"],
+    "board_backup": ["sicherung der steuerung", "die einstellungen des lasers wiederherstellen"],
+    "fire_guard": ["brandschutz", "anhalten wenn es brennt", "flammenalarm"],
+    "head_cam": ["von der kamera am kopf sehen", "kamera am laserkopf"],
+    "head_cam_setup": ["die kamera kalibrieren", "die webcam einrichten", "die kamera ist nicht ausgerichtet",
+                       "die kamera installieren"],
+    "rotary": ["ein glas gravieren", "rotationsachse", "zylinder", "trinkflasche"],
+    "k40_connect": ["die k40 verbinden", "m2 nano"],
+    "identify": ["das programm erkennt meinen laser nicht", "die maschine erkennen",
+                 "meine maschine ist nicht in der liste"],
+    "autofocus": ["automatischer fokus", "z achse", "autofokus"],
+    "serial_speed": ["baudrate", "geschwindigkeit der schnittstelle"],
+    "profile_export": ["das maschinenprofil speichern", "die einstellungen einem freund geben"],
+    "profile_import": ["ein maschinenprofil laden", "die einstellungen des lasers importieren"],
+    "exact_shape": ["rechteck mit genauer groesse", "kreis 50 mm", "form mit den richtigen massen"],
+    "code": ["qr code", "barcode", "qr code mit meiner webseite"],
+    "relief": ["3d relief", "in schichten abtragen", "flachrelief"],
+    "cook": ["free laser cook", "auf essen gravieren", "laser fuer essen"],
+    "study_machine": ["die maschine studieren", "verstehen wie meine maschine funktioniert"],
+    "print_cut": ["drucken und schneiden", "gedruckte aufkleber zum schneiden", "um einen druck schneiden"],
+    "makerhub_site": ["makerhub werkzeuge", "box generator", "forma lab"],
+    "makerhub_receive": ["zeichnungen von makerhub empfangen"],
+    "sculpt": ["3d skulptur", "stl datei", "objekt in scheiben zum kleben"],
+    "puzzle": ["ein puzzle machen", "puzzle mit einem foto"],
+    "text_path": ["text im kreis", "gebogener text", "text auf einer linie"],
+    "variables": ["die schilder nummerieren", "namen aus excel", "fortlaufende nummern", "automatisches datum"],
+    "youtube": ["video tutorial", "videos auf youtube", "anschauen wie es geht"],
+    "help_mode": ["was macht dieser knopf", "erklaerung der befehle"],
+    "shortcuts": ["tastenkombinationen", "tastenkuerzel"],
+    "about": ["welche version habe ich", "informationen zum programm"],
+    "thanks": ["danksagungen", "wer hat geholfen"],
+    "send_report": ["ein problem melden", "einen fehler senden", "support kontaktieren"],
+    "rilevatore": ["den kopfsensor kalibrieren", "die rote linie des sensors", "kopf zu hoch oder zu tief"],
+    "request_laser": ["mein laser ist nicht in der liste", "mein graviergeraet fehlt bei den modellen",
+                      "einen neuen laser ins programm aufnehmen lassen"],
+    "updates": ["das programm aktualisieren", "neue version", "gibt es ein update"],
+    "help_beginner": ["anfaengermodus", "namen unter den symbolen"],
+    "help_expert": ["die hilfebeschriftungen entfernen", "expertenmodus"],
+    "setup_wizard": ["die maschine einrichten", "meinen laser das erste mal einrichten", "ecke der null",
+                     "achsen umgekehrt"],
+    "wifi_wizard": ["den laser ueber wlan verbinden", "ohne kabel"],
+    "support": ["spenden", "das projekt unterstuetzen"],
+    "claude": ["kuenstliche intelligenz verbinden", "claude"],
+    "prefs": ["einstellungen", "allgemeine einstellungen", "die einheiten aendern", "zoll oder millimeter"],
+    "tool:select": ["ein objekt auswaehlen", "eine form verschieben", "der pfeil zum auswaehlen"],
+    "tool:nodes": ["die punkte einer form bearbeiten", "die knoten verschieben", "die form einer linie aendern"],
+    "tool:trim": ["schere", "die stuecke zwischen den kreuzungen entfernen", "ueberstehende linien abschneiden"],
+    "tool:line": ["eine linie zeichnen", "gerade linie", "kurve", "einen pfad zeichnen", "wie mache ich eine linie"],
+    "tool:freehand": ["freihand zeichnen", "kritzeln"],
+    "tool:rect": ["ein rechteck zeichnen", "quadrat"],
+    "tool:ellipse": ["einen kreis zeichnen", "ellipse", "runde form", "oval"],
+    "tool:polygon": ["sechseck", "polygon", "dreieck"],
+    "tool:star": ["einen stern zeichnen"],
+    "tool:special": ["herz", "pfeil", "zahnrad", "schild", "medaille", "fertige formen"],
+    "tool:text": ["einen text schreiben", "eine schrift hinzufuegen", "die schriftart aendern", "schrift",
+                  "einen namen schreiben"],
+    "tool:measure": ["einen abstand messen", "massband", "wie lang ist es"],
+    "tool:position": ["den kopf dorthin fahren wo ich klicke", "den laser mit einem klick auf das bett bewegen"],
+    "project_notes": ["projektnotizen", "notizen schreiben"],
+    "laser_pick": ["ich habe zwei laser", "laser wechseln", "die maschine waehlen"],
+    "palette": ["einen befehl suchen", "ich finde einen befehl nicht"],
+    "canvas": ["wie bewege ich mich im arbeitsbereich", "mit dem mausrad zoomen", "die ansicht verschieben"],
+    "num:anchor": ["bezugspunkt", "von welcher ecke misst er"],
+    "num:x": ["x position", "um 10 mm verschieben"],
+    "num:w": ["die breite aendern", "eine genaue groesse geben", "auf ein mass skalieren"],
+    "num:lock": ["wenn ich die breite aendere aendert sich die hoehe", "proportionen entsperren", "schloss"],
+    "num:scale": ["um 50 prozent vergroessern", "in prozent skalieren"],
+    "num:radius": ["abgerundete ecken", "eckenradius"],
+    "num:corners": ["nur eine ecke abrunden"],
+    "num:rot": ["um 45 grad drehen", "genauer winkel"],
+    "num:layer": ["die farbe einer form aendern", "auf eine andere ebene verschieben"],
+    "num:center": ["in die mitte des bettes setzen", "im arbeitsbereich zentrieren"],
+    "layers:table": ["wozu sind ebenen", "was sind die farben", "die ebenen"],
+    "layers:col:1": ["fuellung oder linie", "modus der ebene"],
+    "layers:col:2": ["lasergeschwindigkeit", "schneller oder langsamer"],
+    "layers:col:3": ["laserleistung", "die leistung erhoehen", "der laser ist zu schwach"],
+    "layers:col:4": ["durchgaenge", "den schnitt mehrmals wiederholen"],
+    "layers:col:5": ["eine ebene nicht gravieren", "eine ebene abschalten"],
+    "layers:col:6": ["eine ebene ausblenden"],
+    "layers:col:7": ["luftunterstuetzung", "die luft einschalten"],
+    "layers:up": ["die reihenfolge der ebenen aendern"],
+    "layers:select": ["alle formen einer farbe auswaehlen"],
+    "layers:settings": ["erweiterte ebeneneinstellungen", "kerf", "overscan", "haltestege"],
+    "layers:sort": ["schnitte zuletzt", "erst gravieren dann schneiden"],
+    "cs:power_min": ["mindestleistung", "die weissen stellen des fotos werden verbrannt"],
+    "cs:interval": ["zeilenabstand", "linien zu weit auseinander", "sichtbare linien in der fuellung", "dpi"],
+    "cs:dither": ["bildmethode", "dithering", "jarvis", "stucki", "wie die grautoene dargestellt werden"],
+}
+
+# andere Wörter, dieselbe Sache (in der normalisierten Form: Kleinbuchstaben, ohne Umlaute, ß → ss)
+SINONIMI = {
+    "3d": "skulptur", "stl": "skulptur",
+    "brennen": "gravieren", "brennt": "gravieren", "lasern": "gravieren", "lasert": "gravieren",
+    "einbrennen": "gravieren", "markieren": "gravieren", "aetzen": "gravieren",
+    "bild": "foto", "bilder": "foto", "fotos": "foto", "jpg": "foto", "jpeg": "foto", "png": "foto",
+    "pcb": "platine", "leiterplatte": "platine", "cad": "dxf", "dwg": "dxf",
+    "cam": "kamera", "webcam": "kamera", "camera": "kamera",
+    "kompressor": "luft", "airassist": "luft", "pumpe": "luft",
+    "baud": "schnittstelle", "baudrate": "schnittstelle",
+    "wlan": "wifi", "wi": "wifi", "fi": "wifi", "kabellos": "wifi",
+    "flc": "", "freelasercut": "", "laser": "", "programm": "", "software": "", "app": "",
+    "pointer": "gluhwurmchen", "laserpointer": "gluhwurmchen", "homing": "referenzfahrt",
+    "spiegelverkehrt": "spiegeln", "gespiegelt": "spiegeln",
+    "skalieren": "grosse", "skalierung": "grosse", "masse": "grosse", "mass": "grosse",
+    "verformen": "verzerren", "verzerrt": "verzerren", "schief": "verzerren",
+    "rest": "reststuck", "reste": "reststuck", "abfall": "reststuck",
+    "gepunktet": "gestrichelt", "bildschirm": "oberflache", "ui": "oberflache",
+    "becher": "glas", "tasse": "glas", "arbeitsflache": "bett", "werkstuck": "teil",
+}
+
+PAROLE_VUOTE = [
+    "a", "aber", "alle", "alles", "als", "also", "am", "an", "auch", "auf", "aus", "bei", "bin", "bis", "bitte",
+    "da", "dabei", "damit", "dann", "das", "dass", "dein", "deine", "dem", "den", "der", "des", "die", "dies",
+    "diese", "diesem", "diesen", "dieser", "dieses", "doch", "dort", "du", "durch", "ein", "eine", "einem", "einen",
+    "einer", "eines", "er", "es", "etwas", "fur", "gibt", "habe", "haben", "hallo", "hat", "hier", "hilfe", "ich",
+    "ihr", "im", "in", "ist", "ja", "jetzt", "kann", "kannst", "kein", "keine", "man", "mein", "meine", "meinem",
+    "meinen", "meiner", "mich", "mir", "mit", "moglich", "muss", "nach", "nicht", "noch", "nur", "ob", "oder",
+    "schon", "sein", "sich", "sie", "sind", "so", "soll", "sollte", "um", "und", "uns", "unter", "verdammt",
+    "verflixt", "viel", "vom", "von", "vor", "war", "warum", "was", "weil", "welche", "welcher", "welches", "wenn",
+    "wer", "werden", "wie", "will", "wir", "wird", "wo", "wurde", "zu", "zum", "zur", "danke", "befehl",
+    "befehle", "funktion", "mach", "machen", "macht", "geht", "gehen", "bekomme", "bekommen", "finde", "finden",
+    "brauche", "brauchen", "gut", "morgen", "fuer", "moeglich", "muesste",
+]
+
+_SUFFISSI = ("ungen", "ung", "ern", "en", "er", "es", "em", "e", "n", "s")
+
+
+def radice(w):
+    """La parola ridotta alla radice, alla buona: gravieren, graviere, graviert → gravier; Ebenen, Ebene → eben."""
+    w = w.replace("ae", "a").replace("oe", "o").replace("ue", "u")  # «fuer» come «für» (già senza dieresi)
+    if len(w) > 6 and w.endswith("iert"):
+        return w[:-1]  # graviert → gravier(t) e gravieren → gravier: si incontrano qui sotto
+    for suf in _SUFFISSI:
+        if len(w) > len(suf) + 3 and w.endswith(suf):
+            return w[: -len(suf)]
+    return w
+
+
+SPLIT = re.compile(r"\?|;|\. |\bausserdem\b|\bdann\b|\bauch\b(?= wie)| und (?=(?:wie|dann|auch|kann ich|warum|wo))")
+# Wörter, die auf die Frage davor verweisen («und für Leder?», «trotzdem gravieren»)
+SEGUITO = re.compile(r"\b(dasselbe|das gleiche|genauso|das hier|diese[sn]?|auch|stattdessen|trotzdem|immer noch|"
+                     r"und wenn|und fur|und mit|und wie|und wo)\b|^und\b", re.I)
+SFOGO = re.compile(r"\b(schei(ss|ß)\w*|mist\w*|verdammt\w*|verflixt\w*|kack\w*|mistding|blod\w*|blöd\w*|"
+                   r"zum teufel|himmel|herrgott)\b", re.I)
+
+# Ton: englische Ironie, nie gegen die Person
+APERTURE_SFOGO = (
+    "Tief durchatmen. Das Holz läuft nicht weg, und ich auch nicht.",
+    "Ich verstehe den Frust: Manchmal würde ich mich auch gern aus- und wieder einschalten.",
+    "Ich bewahre britische Haltung. Hier ist, was zu tun ist.",
+    "Keine Sorge, beim Schreiben dieser Antwort kam kein Laser zu Schaden.",
+    "Ich habe den Ton bemerkt. Ich tue so, als hätte ich ihn überhört, ganz Gentleman.",
+    "Das Ausrufezeichen ist laut und deutlich angekommen. Zur Sache.",
+    "Machen wir es so: Du holst dir einen Tee, und ich löse das Problem.",
+)
+APERTURE = ("", "", "", "Eine ausgezeichnete Frage, wenn ich das sagen darf.", "Ganz einfach, wenn man es weiß.",
+            "Ah, ein Klassiker.")
+APERTURE_NON_SO = (
+    "Hier muss ich die weiße Fahne hissen: Ich habe keine sichere Antwort und erfinde lieber keine.",
+    "Ich gestehe: Das weiß ich nicht. Lieber ein ehrliches «weiß ich nicht» als ein erfundenes Menü.",
+    "So weit reicht mein Monokel nicht. Ich weiß es nicht, und ich rate nicht.",
+)
+APERTURE_FORSE = ("Ich bin nicht sicher, ob ich dich verstanden habe. Suchst du vielleicht eines davon:",
+                  "Ich habe ein paar Ideen, frage aber lieber nach. Meintest du:")
+
+MODELLI = ("wo ist {0}", "wie benutze ich {0}", "wozu ist {0}")
+
+# die Rahmensätze: italienischer Satz des Programms → deutscher Satz
+FRASI = {
+    # schede dei comandi (motore.schede_comandi, lucio_ui.catalogo)
+    "Dove: {0}. ": "Wo: {0}. ",
+    " (tasto {0})": " (Taste {0})",
+    "barra degli strumenti da disegno → «{0}»": "Zeichenwerkzeugleiste → «{0}»",
+    "strumento «Modifica nodi», tasto destro su un nodo → «{0}»":
+        "Werkzeug «Knoten bearbeiten», Rechtsklick auf einen Knoten → «{0}»",
+    # «guardo io» (motore.controlla)
+    "il laser non è collegato. Scheda Laser → «Collega».": "der Laser ist nicht verbunden. Laser-Reiter → «Verbinden».",
+    "le forme stanno su {0}, che ha «Incidi» spento. Rimetti la spunta nella tabella dei Livelli.":
+        "die Formen liegen auf {0}, wo «Ausgabe» aus ist. Setz das Häkchen in der Ebenentabelle wieder.",
+    "sul piano non c'è niente da incidere.": "im Arbeitsbereich gibt es nichts zu gravieren.",
+    "la potenza di {0} è a 0 %. Un laser molto zen, ma così non incide: alza la potenza.":
+        "die Leistung von {0} steht auf 0 %. Ein sehr gelassener Laser, aber so graviert er nicht: Erhöhe die "
+        "Leistung.",
+    "ci sono forme fuori dal piano: spostale dentro, oppure usa «Solo gli oggetti selezionati».":
+        "es gibt Formen außerhalb des Arbeitsbereichs: Schieb sie hinein oder nimm «Nur ausgewählte Objekte».",
+    # pannello
+    "IN PROVA": "IM TEST",
+    "Chiudi (Esc)": "Schließen (Esc)",
+    "Scrivi la tua domanda, con parole tue…": "Schreib deine Frage, mit deinen eigenen Worten…",
+    "Chiedi": "Fragen",
+    "Buongiorno. Sono Lucio, testa laser a riposo e assistente in prova.<br>Chiedimi come si fa qualcosa, con parole "
+    "tue: se la so te la mostro, se non la so te lo dico.":
+        "Guten Tag. Ich bin Lucio, Laserkopf im Ruhestand und Assistent im Test.<br>Frag mich mit deinen eigenen "
+        "Worten, wie etwas geht: Wenn ich es weiß, zeige ich es dir, wenn nicht, sage ich es dir.",
+    "Allora questa mi manca. Riprova con altre parole, oppure usa «Cerca un comando» (Ctrl+F).":
+        "Dann fehlt mir diese. Versuch es mit anderen Worten oder nimm «Befehl suchen» (Strg+F).",
+    "Mi spiace, non era quella. Riprova con altre parole, oppure usa «Cerca un comando» (Ctrl+F).":
+        "Tut mir leid, das war es nicht. Versuch es mit anderen Worten oder nimm «Befehl suchen» (Strg+F).",
+    "Prova a dirlo con altre parole, oppure usa «Cerca un comando» (Ctrl+F).":
+        "Versuch es mit anderen Worten oder nimm «Befehl suchen» (Strg+F).",
+    "Nessuna di queste": "Keine davon",
+    "Ti è stata utile?": "Hat es geholfen?",
+    "Sì": "Ja",
+    "👉 Mostrami": "👉 Zeig es mir",
+    "<br><br><i>Lieto di essere stato utile.</i>": "<br><br><i>Freut mich, dass ich helfen konnte.</i>",
+    "<br><br><i>Mentre il laser lavora non apro menu e non svolazzo: te lo mostro appena ha finito.</i>":
+        "<br><br><i>Während der Laser arbeitet, öffne ich keine Menüs und fliege nicht herum: Ich zeige es dir, "
+        "sobald er fertig ist.</i>",
+    "<b>Ho dato un'occhiata io:</b> {0}<br><br><span style='color:gray'>Se non basta:</span> {1}":
+        "<b>Ich habe selbst nachgesehen:</b> {0}<br><br><span style='color:gray'>Falls das nicht reicht:</span> {1}",
+    # domanda anonima
+    "✉ Manda la domanda a chi sviluppa (anonima)…": "✉ Frage an die Entwickler senden (anonym)…",
+    "Mandare la domanda a chi sviluppa FreeLaserCut?": "Die Frage an die Entwickler von FreeLaserCut senden?",
+    "La domanda parte <b>anonima</b>: nessun nome, nessun indirizzo, nessun file. Serve a insegnare a Lucio le "
+    "risposte che ancora non sa. Non potremo risponderti di persona.":
+        "Die Frage wird <b>anonym</b> gesendet: kein Name, keine Adresse, keine Datei. Sie hilft, Lucio die "
+        "Antworten beizubringen, die er noch nicht kennt. Wir können dir nicht persönlich antworten.",
+    "Questo è il testo che parte (lo puoi correggere):": "Das ist der Text, der gesendet wird (du kannst ihn ändern):",
+    "Insieme partono solo: lingua (italiano), versione {0}, interfaccia {1}":
+        "Mitgesendet wird nur: Sprache (Deutsch), Version {0}, Oberfläche {1}",
+    ", le risposte che Lucio aveva proposto ({0})": ", die Antworten, die Lucio vorgeschlagen hatte ({0})",
+    ", quella che hai scelto ({0})": ", die, die du gewählt hast ({0})",
+    ".<br>Non scrivere nomi di persone, indirizzi o numeri di telefono.":
+        ".<br>Schreib keine Namen von Personen, Adressen oder Telefonnummern.",
+    "<a href='{0}#lucio'>Informativa sulla privacy</a>": "<a href='{0}#lucio'>Datenschutzhinweise</a>",
+    "Non propormelo più": "Nicht mehr vorschlagen",
+    "Manda": "Senden",
+    "Non mandare": "Nicht senden",
+    "Spedisco…": "Wird gesendet…",
+    "Spedita, grazie. Alla prossima versione proverò a saperla.":
+        "Gesendet, danke. Bis zur nächsten Version versuche ich, es zu wissen.",
+    "Non sono riuscito a spedirla ({0}). Nessun dato è partito.":
+        "Ich konnte sie nicht senden ({0}). Es wurden keine Daten gesendet.",
+}

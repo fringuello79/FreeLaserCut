@@ -215,7 +215,7 @@ HELP = {
         "apre il menu giusto e ti indica il comando; se non è sicuro ti propone due o tre risposte; se non la sa lo dice, "
         "senza inventare. Mentre il laser lavora non apre menu. Una domanda rimasta senza risposta la puoi mandare, "
         "anonima e solo se vuoi, a chi sviluppa il programma: prima vedi il testo esatto che parte. Si spegne da "
-        "Impostazioni → Assistente Lucio. Per ora c'è in italiano e in inglese."), None),
+        "Impostazioni → Assistente Lucio. Per ora c'è in italiano, in inglese e in tedesco."), None),
     "same_w": (tr("Stessa larghezza"), tr("Dà a tutte la larghezza della prima forma selezionata (clic sulla prima, Maiusc+clic sulle altre)."), None),
     "same_h": (tr("Stessa altezza"), tr("Dà a tutte l'altezza della prima forma selezionata (clic sulla prima, Maiusc+clic sulle altre)."), None),
     "distance": (tr("Distanza esatta"), tr(

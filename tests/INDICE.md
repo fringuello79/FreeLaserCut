@@ -1,7 +1,7 @@
 # Prove automatiche di FreeLaserCut, per area
 
 Generato da `tests/run_tests.py` (non modificare a mano): ogni suite sta nell'area della sua descrizione.
-Suite: 366. Lancio completo: `python tests/run_tests.py`; una sola: `python tests/<file> [banco]`.
+Suite: 368. Lancio completo: `python tests/run_tests.py`; una sola: `python tests/<file> [banco]`.
 
 ## Wi-Fi, rete e telefono (27)
 
@@ -307,7 +307,7 @@ Suite: 366. Lancio completo: `python tests/run_tests.py`; una sola: `python test
 - `test_v233_scala_percento.py`: Barra delle misure, casella della scala in percentuale: scala uniforme attorno al punto di riferimento, un passo di Annulla, di nuovo 100 % (anche con il cursore dentro), limiti, «150%» in L e A ma non negli altri campi, posto nella barra
 - `test_v235_salva_dxf.py`: Salvare il disegno in DXF (Modesto): forme in polilinee e spline esatte, un layer per livello con il suo colore, millimetri e coordinate del piano; andata e ritorno, menu File, nomi dei layer, guasti messi apposta
 
-## Interfaccia (74)
+## Interfaccia (76)
 
 - `test_v06.py`: Lingue: inglese, italiano, spagnolo, francese, portoghese, tedesco
 - `test_v07.py`: Interfaccia Banco: ricerca comandi, strati, percorso, menu radiale, cabina, Officina
@@ -383,6 +383,8 @@ Suite: 366. Lancio completo: `python tests/run_tests.py`; una sola: `python test
 - `test_v238_gdrive.py` (Banco): Google Drive, nell'interfaccia Banco
 - `test_v238_lucio_inglese.py`: Lucio in inglese (Ale): stesse schede dell'italiano con i nomi veri dei comandi in inglese; con l'interfaccia in inglese Lucio c'è, trova i comandi per nome, risponde a domande scritte con parole proprie, dice «non lo so» alle parole a caso; pannello, Show me e domanda anonima in inglese; nessuna frase senza traduzione; l'italiano com'era, nelle altre lingue niente Lucio; guasti messi apposta
 - `test_v238_lucio_inglese.py` (Banco): Lucio in inglese, nell'interfaccia Banco
+- `test_v239_lucio_tedesco.py`: Lucio in tedesco: stesse schede dell'italiano con i nomi veri dei comandi in tedesco, dieresi e ß in tutti i modi, comandi trovati per nome, domande con parole proprie, «non lo so» alle parole a caso, pannello e «guardo io» in tedesco, nessuna frase senza traduzione, nelle altre lingue niente Lucio, guasti messi apposta
+- `test_v239_lucio_tedesco.py` (Banco): Lucio in tedesco, nell'interfaccia Banco
 
 ## Avvio, installazione, aggiornamenti e assistenza (12)
 

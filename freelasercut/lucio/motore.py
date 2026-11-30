@@ -34,7 +34,7 @@ _VUOTE = set(schede_it.PAROLE_VUOTE)
 
 
 def _norm(s):
-    s = unicodedata.normalize("NFKD", s.lower())
+    s = unicodedata.normalize("NFKD", s.lower().replace("ß", "ss"))  # 0.23.9: il tedesco (Maße = masse)
     s = "".join(c for c in s if not unicodedata.combining(c))
     return re.sub(r"[^a-z0-9 ]+", " ", s)
 
@@ -307,7 +307,7 @@ class _Italiano:
 
 
 IT = Lingua("it", _Italiano)
-LINGUE = ("it", "en")  # le lingue che Lucio parla
+LINGUE = ("it", "en", "de")  # le lingue che Lucio parla (0.23.9: tedesco)
 _LINGUE = {"it": IT}
 
 
