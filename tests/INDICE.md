@@ -1,7 +1,7 @@
 # Prove automatiche di FreeLaserCut, per area
 
 Generato da `tests/run_tests.py` (non modificare a mano): ogni suite sta nell'area della sua descrizione.
-Suite: 381. Lancio completo: `python tests/run_tests.py`; una sola: `python tests/<file> [banco]`.
+Suite: 383. Lancio completo: `python tests/run_tests.py`; una sola: `python tests/<file> [banco]`.
 
 ## Wi-Fi, rete e telefono (27)
 
@@ -87,7 +87,7 @@ Suite: 381. Lancio completo: `python tests/run_tests.py`; una sola: `python test
 - `test_v236_materiali_lingue.py` (Banco): Libreria materiali nella lingua dell'interfaccia, nell'interfaccia Banco
 - `test_v239_mosaico_luce.py`: Mosaico omogeneo (Ale): la mappa della luce dentro l'immagine e il guadagno di ogni foto (per colore) ricavati dalle zone in comune; materiale uguale piatto sotto l'1,5 % (prima oltre il 5 %), toni lenti come il vero, dettagli e righe al loro posto senza linee doppie, differenze vere del materiale conservate, riflesso bruciato, una foto sola, foto senza zone in comune, tempi, guasti messi apposta
 
-## Foto e immagini (41)
+## Foto e immagini (42)
 
 - `test_v10.py`: Foto veloci, Prepara foto, foto in linee e riempimento, prova foto
 - `test_v102.py`: Anteprima che non copre la foto, zoom a punti veri in Prepara foto
@@ -129,9 +129,10 @@ Suite: 381. Lancio completo: `python tests/run_tests.py`; una sola: `python test
 - `test_v236_foto_misure.py`: Prepara foto (Evoluzione2, con video): toccando solo contrasto o gamma la foto resta grande com'è e dov'è, anche stirata, girata, ritagliata con una forma e con il contorno da tagliare; larghezza scritta, ritaglio nuovo, rotazione, Annulla, linee e riempimenti, guasto messo apposta
 - `test_v236_foto_misure.py` (Banco): Prepara foto che non cambia le misure, nell'interfaccia Banco
 - `test_v238_invio_ridisegno.py`: Il ridisegno del piano non ferma l'invio (Evoluzione2, foto Stella): niente paintEvent in Python sul piano, lavoro a tratti corti al simulatore con la finestra aperta, anteprima riusata come immagine mentre la testa si muove, misura dei disegni, meccanismo in piccolo
+- `test_v239_avvicinamento.py`: Avvicinamento lento al disegno (Evoluzione2): la strada fino al primo tratto acceso a G1 S0 alla velocità scelta, dentro il lavoro G0 come prima, stessi tratti accesi; forme e foto, assoluto e posizione attuale; Contorno sul cavo, col puntino e sulla K40; caselle «Avvicinamento lento» e «Verifica completa» nella finestra; guasti voluti
 - `test_v239_verifica_rapida.py`: Verifica rapida (Evoluzione2: verifica lenta): alla scheda solo le righe che decidono il risultato; confronto con un modello della modalità di prova di GRBL 1.1h su 3000 lavori a caso con e senza guasti (stesso esito della verifica completa, stesso primo codice), foto vere da 133 000 righe → 1 800, simulatore (limiti software, errore alla riga giusta, verifica completa a richiesta, file senza G90), guasti voluti
 
-## Lavoro e G-code (69)
+## Lavoro e G-code (70)
 
 - `test_gcode.py`: Generatore G-code (eseguito sul simulatore)
 - `test_controller.py`: Controller: verifica, errori, override, ripresa, fire
@@ -202,6 +203,7 @@ Suite: 381. Lancio completo: `python tests/run_tests.py`; una sola: `python test
 - `test_v239_anteprima_spostata.py` (Banco): Anteprima spostata, nell'interfaccia Banco
 - `test_v239_svg_migliorie.py`: Sfumature SVG, tre migliorie misurate contro rsvg-convert: regola di riempimento nonzero (foro pieno con i sottopercorsi nello stesso verso, stella intrecciata; evenodd quando il file lo dice), contorno sfumato come fascia (prima: figura riempita di nero) con tratteggio, angoli, punte, scala diversa in X e Y, trasparenza, troppo sottile → linea su C01; grigio trasparente sopra un grigio pieno mescolato; file normali identici a prima; guasti messi apposta
 - `test_v239_zoom_lavoro.py`: Zoom durante il lavoro (Evoluzione2): tratti accesi dell'anteprima a 1 pixel (Qt li disegna per la strada veloce); passi della rotella con il lavoro «Stella» da 43 000 righe e la testa che si muove: da 0,4-2,8 s a 15-40 ms; guasto voluto con la penna da 1,2
+- `test_v239_avvicinamento.py` (Banco): Avvicinamento lento e verifica completa, nell'interfaccia Banco
 
 ## Macchina, connessione e profili (75)
 

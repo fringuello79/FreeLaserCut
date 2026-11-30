@@ -134,6 +134,9 @@ class MachineProfile:
     # velocità massima della scheda (G0): per le macchine che vibrano, o se il pezzo si sposta
     slow_travel: bool = False
     travel_feed: float = 3000.0  # mm/min
+    # 0.23.9 (Evoluzione2): solo la strada fino al disegno a quella velocità (dalla posizione della testa al primo
+    # tratto acceso, e l'andata al primo punto del Contorno); dentro il lavoro gli spostamenti restano veloci
+    slow_approach: bool = False
     # 0.23.9 (Ale): zone vietate alla testa che valgono per questa macchina (un perno fisso, un morsetto): nel TELAIO
     # della macchina (core/zona.py), così restano dove sono anche con il piano ruotato. E l'ingombro della testa:
     # quanto sporge dal punto del laser a sinistra, a destra, davanti e dietro (mm)
@@ -160,6 +163,18 @@ class MachineProfile:
             v = 3000.0
         vmax = min(float(self.max_rate_x or 6000.0), float(self.max_rate_y or 6000.0))
         return float(round(min(max(v, 100.0), max(vmax, 100.0))))
+
+    def approach_speed(self):
+        """0.23.9: velocità dell'avvicinamento al disegno (prima del primo tratto acceso), None = veloce.
+        Con «Spostamenti a vuoto più lenti» acceso vale quella; altrimenti «Avvicinamento lento» usa la stessa velocità."""
+        v = self.travel_speed()
+        if v is not None or self.slow_approach is not True:
+            return v
+        on, self.slow_travel = self.slow_travel, True
+        try:
+            return self.travel_speed()
+        finally:
+            self.slow_travel = on
 
     @classmethod
     def from_machine(cls, settings, info_lines=None, base=None):

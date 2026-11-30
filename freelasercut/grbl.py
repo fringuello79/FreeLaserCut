@@ -1500,14 +1500,17 @@ class GrblController(QObject):
         self._fire_timer.start()
         return True
 
-    def frame_path(self, points, feed=6000, laser_pct=0.0, s_max=1000.0, travel_feed=None, back=None, axes="XY"):
+    def frame_path(self, points, feed=6000, laser_pct=0.0, s_max=1000.0, travel_feed=None, back=None, axes="XY",
+                   approach_feed=None):
         """Percorre una spezzata in coordinate macchina: a laser spento con il jog (interrompibile),
         oppure con un filo di laser per vedere il contorno sul materiale. 0.21.2: travel_feed = «Spostamenti a
         vuoto più lenti» del profilo: il Contorno non va più veloce di così, e l'andata al primo punto è un G1 S0.
         0.22.2: back = punto (coordinate macchina) a cui tornare alla fine, a laser spento. Serve quando il lavoro
-        parte dalla posizione della testa: senza, la testa restava sull'angolo e il lavoro si spostava."""
+        parte dalla posizione della testa: senza, la testa restava sull'angolo e il lavoro si spostava.
+        0.23.9: approach_feed = «Avvicinamento lento»: solo l'andata al primo punto a quella velocità."""
         if not points:
             return
+        approach_feed = travel_feed or approach_feed
         # 0.22.6: axes="XZ" con il rotativo sul motore della Z: il secondo numero di ogni punto va alla Z
         a, b = axes[0], axes[1]
         if travel_feed:
@@ -1521,17 +1524,21 @@ class GrblController(QObject):
             # spento (M5 e S0: la K40 accende solo con M3/M4 e S > 0), senza soste. Velocità provata sulla macchina vera
             pts = list(points) + ([back] if back is not None else [])
             self.send_line("M5 S0")
-            self.send_line(f"G53 G0 X{pts[0][0]:.3f} Y{pts[0][1]:.3f}")
+            if approach_feed:
+                self.send_line(f"G53 G1 X{pts[0][0]:.3f} Y{pts[0][1]:.3f} S0 F{approach_feed:.0f}")
+            else:
+                self.send_line(f"G53 G0 X{pts[0][0]:.3f} Y{pts[0][1]:.3f}")
             for x, y in pts[1:]:
                 self.send_line(f"G53 G1 X{x:.3f} Y{y:.3f} S0 F{min(feed, K40_FRAME_FEED):.0f}")
             return
         if laser_pct <= 0:
-            for x, y in list(points) + ([back] if back is not None else []):
-                self.send_line(f"$J=G53 G21 {a}{x:.3f} {b}{y:.3f} F{feed:.0f}")
+            for k, (x, y) in enumerate(list(points) + ([back] if back is not None else [])):
+                f = min(feed, approach_feed) if k == 0 and approach_feed else feed
+                self.send_line(f"$J=G53 G21 {a}{x:.3f} {b}{y:.3f} F{f:.0f}")
             return
         x0, y0 = points[0]
-        if travel_feed:
-            self.send_line(f"G53 G1 {a}{x0:.3f} {b}{y0:.3f} S0 F{feed:.0f}")
+        if approach_feed:
+            self.send_line(f"G53 G1 {a}{x0:.3f} {b}{y0:.3f} S0 F{min(feed, approach_feed):.0f}")
         else:
             self.send_line(f"G53 G0 {a}{x0:.3f} {b}{y0:.3f}")
         self.send_line(f"M3 S{min(laser_pct, POINTER_MAX) / 100.0 * s_max:.1f}")

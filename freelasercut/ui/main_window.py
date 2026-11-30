@@ -1321,6 +1321,10 @@ class MainWindow(QMainWindow):
         self.laser.inv_x.toggled.connect(lambda on: self.set_axis_inverted("x", on))
         self.laser.inv_y.toggled.connect(lambda on: self.set_axis_inverted("y", on))
         self.laser.slow_travel.toggled.connect(lambda *_: self.set_slow_travel())  # 0.21.2
+        self.laser.slow_approach.toggled.connect(lambda *_: self.set_slow_travel())  # 0.23.9
+        # 0.23.9: verifica completa (tutte le righe) invece di quella rapida
+        self.ctl.check_full = self.laser.verify_full.isChecked()
+        self.laser.verify_full.toggled.connect(lambda on: setattr(self.ctl, "check_full", bool(on)))
         self.laser.travel_feed.editingFinished.connect(self.set_slow_travel)
         self.move = MovePanel(self.ctl, self.qs, lambda: self.profile, self.canvas.head_pos)
         self.move.pad.attach_laser(self.laser)  # 0.19.5: Puntino e Lucciola al centro delle frecce
@@ -4236,12 +4240,14 @@ class MainWindow(QMainWindow):
             w.setChecked(bool(val))
             w.blockSignals(False)
         if hasattr(lp, "slow_travel"):  # 0.21.2
-            for w in (lp.slow_travel, lp.travel_feed):
+            ws = (lp.slow_travel, lp.travel_feed, lp.slow_approach)
+            for w in ws:
                 w.blockSignals(True)
             lp.slow_travel.setChecked(p.slow_travel is True)
-            lp.travel_feed.setValue(float(p.travel_speed() or p.travel_feed or 3000.0))
-            lp.travel_feed.setEnabled(p.slow_travel is True)
-            for w in (lp.slow_travel, lp.travel_feed):
+            lp.slow_approach.setChecked(getattr(p, "slow_approach", False) is True)  # 0.23.9
+            lp.travel_feed.setValue(float(p.approach_speed() or p.travel_feed or 3000.0))
+            lp.travel_feed.setEnabled(p.slow_travel is True or getattr(p, "slow_approach", False) is True)
+            for w in ws:
                 w.blockSignals(False)
 
     def set_slow_travel(self, on=None, feed=None):
@@ -4253,18 +4259,23 @@ class MainWindow(QMainWindow):
             return
         p = self.profile
         on = lp.slow_travel.isChecked() if on is None else bool(on)
+        near = lp.slow_approach.isChecked()  # 0.23.9: solo l'avvicinamento al disegno
         feed = lp.travel_feed.value() if feed is None else float(feed)
-        if p.slow_travel is on and abs(float(p.travel_feed) - feed) < 0.5:
+        if p.slow_travel is on and p.slow_approach is near and abs(float(p.travel_feed) - feed) < 0.5:
             return
-        p.slow_travel, p.travel_feed = on, feed
+        p.slow_travel, p.slow_approach, p.travel_feed = on, near, feed
         try:
             p.save()
         except OSError:
             pass
         self._sync_axes()
-        self.statusBar().showMessage(
-            tr("Spostamenti a vuoto a {0:g} mm/min nel lavoro e nel Contorno", p.travel_speed()) if on
-            else tr("Spostamenti a vuoto alla velocità massima della macchina"), 6000)
+        if on:
+            msg = tr("Spostamenti a vuoto a {0:g} mm/min nel lavoro e nel Contorno", p.travel_speed())
+        elif near:
+            msg = tr("Avvicinamento al disegno a {0:g} mm/min; dentro il lavoro spostamenti veloci", p.approach_speed())
+        else:
+            msg = tr("Spostamenti a vuoto alla velocità massima della macchina")
+        self.statusBar().showMessage(msg, 6000)
         if self.job is not None and not getattr(self, "_job_is_external", False):
             self.build_job()
 
@@ -5331,7 +5342,8 @@ class MainWindow(QMainWindow):
             if m and len(m) >= 2:
                 back = (float(m[0]), float(m[1])) if axes == "XY" else (float(m[0]), float(m[2]))
         self.ctl.frame_path(mpts, max(self.move.feed.value(), 3000), laser, self.profile.s_max,
-                            travel_feed=self.profile.travel_speed(), back=back, axes=axes)  # 0.21.2
+                            travel_feed=self.profile.travel_speed(), back=back, axes=axes,  # 0.21.2
+                            approach_feed=self.profile.approach_speed())  # 0.23.9
         self.statusBar().showMessage(tr("Contorno con il puntino al %g%%: Stop per interrompere") % laser if laser
                                      else tr("Contorno a laser spento"), 5000)
 

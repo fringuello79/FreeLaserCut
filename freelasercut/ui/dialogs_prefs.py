@@ -89,7 +89,7 @@ class PreferencesDialog(QDialog):
             self._mirror("machine", getattr(lp, name, None))
 
         self._section("job", tr("Lavoro"))
-        for name in ("finish_origin", "optimize", "verify_first"):
+        for name in ("finish_origin", "optimize", "verify_first", "verify_full"):
             self._mirror("job", getattr(lp, name, None))
         for name in ("a_frame_laser", "a_frame_repeat"):
             self._check("job", getattr(lp, name, None))

@@ -36,6 +36,7 @@ SEL_HALO_MAX = 400  # oltre questo numero di forme selezionate solo la linea pie
 # vera si rifà appena ci si ferma: PLANE_IDLE_MS dopo l'ultimo movimento, di più se il disegno è molto pesante.
 PLANE_SLOW_S = 0.045
 PLANE_IDLE_MS = (130, 900)
+TRAIL_W = 1.0  # scia della bruciatura: stessa ragione
 PREVIEW_CUT_W = 1.0  # tratti accesi dell'anteprima del lavoro: oltre 1 pixel Qt li disegna molto più lentamente
 HEAD_MOVING_S = 3.0  # per quanto tempo dopo l'ultimo spostamento della testa vale ancora «la testa si muove»
 PLANE_BURST_S = 0.35  # per quanto tempo dopo un movimento vale ancora «sto trascinando»
@@ -558,7 +559,9 @@ class Canvas(QGraphicsView):
         self._hint_for = None
         self._trail_path = QPainterPath()
         self._trail_item = QGraphicsPathItem()
-        self._trail_item.setPen(cpen(BURN, 2.2))
+        # 0.23.9 (Ale): 1 pixel, non 2,2. Dopo un'ora di lavoro la scia costava 70-175 ms a ogni passo di zoom e circa
+        # 85 ms a ogni ridisegno della testa; con 1 pixel (strada veloce di Qt) 20 e 7 ms (test_v239_zoom_lavoro)
+        self._trail_item.setPen(cpen(BURN, TRAIL_W))
         self._trail_item.setZValue(900)
         self.scene().addItem(self._trail_item)
         self._last_burn = None

@@ -8,7 +8,8 @@ sbagliata: col disegno diretto costa uguale. Il tempo va tutto nei tratti accesi
 penna cosmetica da 1,2 pixel: Qt disegna le linee fino a 1 pixel per una strada molto più veloce. Con 1 pixel: 15-30 ms.
 
 (A) la penna dei tratti accesi non supera 1 pixel; (B) passi di zoom durante il lavoro; (C) guasto voluto: con la
-penna da 1,2 la prova (B) se ne accorge; (D) a vista ferma la testa che si muove resta leggera (immagine pronta).
+penna da 1,2 la prova (B) se ne accorge; (D) a vista ferma la testa che si muove resta leggera (immagine pronta); (E) la scia della bruciatura (Ale, 30/11:
+anche lei a 1 pixel; dopo un'ora di lavoro 70-175 ms a passo di zoom con 2,2 pixel).
 Uso: python tests/test_v239_zoom_lavoro.py [classica|banco]
 """
 import os
@@ -137,6 +138,30 @@ check("C1 guasto voluto (penna da 1,2 come prima): la prova B se ne accorge",
       max(lenti) >= 250 or statistics.median(lenti) >= 100, f"{max(lenti):.0f} ms")
 check("C2 e la differenza è grande (almeno 5 volte sul passo più lento)", max(lenti) >= 5 * max(passi),
       f"{max(lenti):.0f} contro {max(passi):.0f}")
+
+# ------------------------------------------------------------------ E scia della bruciatura (Ale, 30/11: 1 pixel)
+cut.setPen(CV.cpen("#FF8A3D", CV.PREVIEW_CUT_W, alpha=220))
+check("E1 scia della bruciatura: penna di 1 pixel al massimo, cosmetica",
+      cv._trail_item.pen().widthF() <= 1.0 and cv._trail_item.pen().isCosmetic(), cv._trail_item.pen().widthF())
+for it in cv._preview_items:
+    it.setVisible(False)
+import math  # noqa: E402
+
+yy = 60.0
+for k in range(18000):  # un'ora di stati a 5 al secondo, avanti e indietro sulle righe
+    cv.set_head(42.5 + 12.5 * math.sin(k * 0.7), yy, "Run", 0.5)
+    if k % 6 == 5:
+        yy += 0.125
+cv._trail_item.setPath(cv._trail_path)
+scia = zoom_giro()
+print(f"    zoom con la scia di un'ora (ms): {[round(x) for x in scia]}", flush=True)
+check("E2 zoom con la scia di un'ora: nessun passo oltre 80 ms (con 2,2 pixel: 70-175)", max(scia) < 80,
+      f"{max(scia):.0f} ms")
+cv._trail_item.setPen(CV.cpen(CV.BURN, 2.2))
+scia_larga = zoom_giro()
+print(f"    con la scia da 2,2 (ms): {[round(x) for x in scia_larga]}", flush=True)
+check("E3 guasto voluto (scia da 2,2 come prima): almeno il doppio", max(scia_larga) >= 2 * max(scia),
+      f"{max(scia_larga):.0f} contro {max(scia):.0f}")
 
 ok = sum(results)
 print(f"\n{ok}/{len(results)} superati")

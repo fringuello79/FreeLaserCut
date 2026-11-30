@@ -447,10 +447,14 @@ def verifica(lines, t=60):
     inviate.clear()
     msgs.clear()
     # come la finestra: dopo una verifica si aspetta che la scheda sia ripartita, ferma e senza comandi in coda
-    until(lambda: c.ready_after_check() and c.last_status.get("state") == "Idle" and not c.checking and not c.busy, 15)
+    pronta = lambda: c.ready_after_check() and c.last_status.get("state") == "Idle" and not c.checking and not c.busy  # noqa: E731
+    until(pronta, 30)
     ok = c.check_job(lines)
     if not ok:
-        print("    check_job rifiutata:", c.last_status.get("state"), msgs[-2:], flush=True)
+        with c._lock:
+            coda = [(x.tag, x.line) for x in list(c._pending) + list(c._inflight)][:5]
+        print("    check_job rifiutata:", c.last_status.get("state"), c.job_active, c.checking, coda, msgs[-2:],
+              flush=True)
         return None
     until(lambda: bool(fine), t)
     until(lambda: c.last_status.get("state") == "Idle", 10)

@@ -156,7 +156,17 @@ class LaserPanel(QWidget):
         self.verify_first = QCheckBox(tr("Verifica il G-code con la scheda prima di partire"))
         self.verify_first.setChecked(self.qs.value("verify_first", "true") == "true")
         self.verify_first.toggled.connect(lambda x: self.qs.setValue("verify_first", "true" if x else "false"))
-        for w in (self.only_sel, self.finish_origin, self.optimize, self.verify_first):
+        # 0.23.9: di serie la verifica rapida (core/verifica.py); spuntata, tutte le righe come prima (più lenta)
+        self.verify_full = QCheckBox(tr("Verifica completa, riga per riga (più lenta)"))
+        self.verify_full.setToolTip(tr(
+            "Di serie la scheda controlla solo le righe che possono dare un errore diverso: stesso risultato, molto più "
+            "in fretta (una foto grande in pochi secondi invece di minuti). Spunta per farle controllare tutte. Oltre "
+            "40 000 righe da controllare la verifica non si fa."))
+        self.verify_full.setChecked(self.qs.value("verify_full", "false") == "true")
+        self.verify_full.toggled.connect(lambda x: self.qs.setValue("verify_full", "true" if x else "false"))
+        self.verify_full.setEnabled(self.verify_first.isChecked())
+        self.verify_first.toggled.connect(self.verify_full.setEnabled)
+        for w in (self.only_sel, self.finish_origin, self.optimize, self.verify_first, self.verify_full):
             v.addWidget(w)
         # assi invertiti: valgono per la macchina (si salvano nel suo profilo), la finestra principale li collega
         self.inv_x = QCheckBox(tr("Inverti l'asse X (destra ↔ sinistra)"))
@@ -255,8 +265,19 @@ class LaserPanel(QWidget):
         self.travel_feed.setSuffix(" mm/min")
         self.travel_feed.setValue(3000.0)
         self.travel_feed.setEnabled(False)
-        self.slow_travel.toggled.connect(self.travel_feed.setEnabled)
+        # 0.23.9 (Evoluzione2): solo la strada fino al disegno, con la stessa velocità
+        self.slow_approach = QCheckBox(tr("Avvicinamento lento al disegno"))
+        self.slow_approach.setToolTip(tr(
+            "All'avvio del lavoro e del Contorno la testa va fino all'inizio del disegno alla velocità scelta, invece "
+            "che alla velocità massima. Dentro il lavoro gli spostamenti restano veloci. Jog e homing non cambiano."))
+
+        def _feed_on(*_):
+            self.travel_feed.setEnabled(self.slow_travel.isChecked() or self.slow_approach.isChecked())
+
+        self.slow_travel.toggled.connect(_feed_on)
+        self.slow_approach.toggled.connect(_feed_on)
         v.addWidget(self.slow_travel)
+        v.addWidget(self.slow_approach)
         v.addWidget(row(QLabel(tr("Velocità")), self.travel_feed, stretch=False))
         v.addStretch(1)
         self.s_max = 1000.0

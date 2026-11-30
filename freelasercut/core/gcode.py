@@ -341,6 +341,7 @@ class _Writer:
         self.cut = 0.0
         self.scan_offset = None  # f(velocità) -> sfasamento mm fra andata e ritorno (None = nessuna correzione)
         self.travel_feed = None  # 0.21.2: spostamenti a vuoto lenti (G1 S0 a questa velocità) invece di G0
+        self.approach_feed = None  # 0.23.9: solo finché non si è acceso niente (la strada fino al disegno)
         self.burn = [math.inf, math.inf, -math.inf, -math.inf]
         self.motion = [math.inf, math.inf, -math.inf, -math.inf]
 
@@ -369,6 +370,11 @@ class _Writer:
     def rapid(self, bx, by):
         if self.travel_feed:  # 0.21.2: «Spostamenti a vuoto più lenti»: laser spento (S0) alla velocità scelta
             self.feed(bx, by, 0.0, self.travel_feed)
+            return
+        if self.approach_feed and self.cut == 0.0:
+            # 0.23.9 (Evoluzione2): la testa partiva veloce per arrivare all'inizio del disegno. Finché non c'è stato
+            # un tratto acceso (self.cut cresce solo lì) gli spostamenti a vuoto vanno alla velocità scelta
+            self.feed(bx, by, 0.0, self.approach_feed)
             return
         ox, oy = self.map(bx, by)
         xy = self._xy(ox, oy)
@@ -972,6 +978,7 @@ def _best_grouping(w, polys, cs, bed, opts, profile):
         tmp = _Writer(w.map, w.s_max)
         tmp.scan_offset = w.scan_offset
         tmp.travel_feed = w.travel_feed
+        tmp.approach_feed, tmp.cut = w.approach_feed, w.cut
         tmp.x, tmp.y, tmp.pb, tmp.f, tmp.s, tmp.mode = w.x, w.y, w.pb, w.f, w.s, w.mode
         _emit_fill(tmp, polys, cs, bed, opts, g)
         t = gcode_preview.plan_time(_moves_of(tmp.lines, w.x, w.y), profile.accel_x, profile.accel_y,
@@ -1219,6 +1226,7 @@ def _generate(doc: Document, profile, opts: JobOptions = None) -> GcodeJob:
                             + (" · " + tr("senso di rotazione invertito") if rot_k < 0 else ""))
     w = _Writer(placed_map, profile.s_max)
     w.travel_feed = profile.travel_speed() if hasattr(profile, "travel_speed") else None
+    w.approach_feed = profile.approach_speed() if hasattr(profile, "approach_speed") else None
     if getattr(profile, "scan_offsets", None):
         w.scan_offset = profile.scan_offset
     w.rot_k = rot_k

@@ -5286,5 +5286,10 @@
  "La scheda è ferma e non conferma più nessuna riga: il lavoro non può proseguire da solo. Premi Stop; poi puoi riprenderlo da dove si era fermato.": "A placa está parada e não confirma mais nenhuma linha: o trabalho não pode continuar sozinho. Pressione Parar; depois você pode retomá-lo de onde parou.",
  "luce pareggiata fra le foto": "luz igualada entre as fotos",
  "{0} contorni sfumati troppo sottili per inciderli come foto: diventano linee sul livello {1}": "{0} contornos com gradiente finos demais para gravar como foto: viram linhas na camada {1}",
- "Verifica rapida: la scheda controlla {0} righe su {1}. Le altre hanno solo coordinate e potenza comprese fra quelle controllate.": "Verificação rápida: a placa verifica {0} linhas de {1}. As outras têm apenas coordenadas e potência dentro das verificadas."
+ "Verifica rapida: la scheda controlla {0} righe su {1}. Le altre hanno solo coordinate e potenza comprese fra quelle controllate.": "Verificação rápida: a placa verifica {0} linhas de {1}. As outras têm apenas coordenadas e potência dentro das verificadas.",
+ "Avvicinamento lento al disegno": "Aproximação lenta ao desenho",
+ "All'avvio del lavoro e del Contorno la testa va fino all'inizio del disegno alla velocità scelta, invece che alla velocità massima. Dentro il lavoro gli spostamenti restano veloci. Jog e homing non cambiano.": "Ao iniciar o trabalho e o Contorno, a cabeça vai até ao início do desenho à velocidade escolhida, em vez da velocidade máxima. Dentro do trabalho as deslocações continuam rápidas. Jog e homing não mudam.",
+ "Avvicinamento al disegno a {0:g} mm/min; dentro il lavoro spostamenti veloci": "Aproximação ao desenho a {0:g} mm/min; dentro do trabalho, deslocações rápidas",
+ "Verifica completa, riga per riga (più lenta)": "Verificação completa, linha a linha (mais lenta)",
+ "Di serie la scheda controlla solo le righe che possono dare un errore diverso: stesso risultato, molto più in fretta (una foto grande in pochi secondi invece di minuti). Spunta per farle controllare tutte. Oltre 40 000 righe da controllare la verifica non si fa.": "Por defeito a placa verifica só as linhas que podem dar um erro diferente: mesmo resultado, muito mais depressa (uma foto grande em poucos segundos em vez de minutos). Marque para verificar todas. Acima de 40 000 linhas a verificar, a verificação não é feita."
 }

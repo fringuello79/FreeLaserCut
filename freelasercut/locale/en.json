@@ -5286,5 +5286,10 @@
  "La scheda è ferma e non conferma più nessuna riga: il lavoro non può proseguire da solo. Premi Stop; poi puoi riprenderlo da dove si era fermato.": "The board is idle and no longer confirms any line: the job cannot continue on its own. Press Stop; then you can resume it from where it stopped.",
  "luce pareggiata fra le foto": "light evened out between the photos",
  "{0} contorni sfumati troppo sottili per inciderli come foto: diventano linee sul livello {1}": "{0} gradient strokes too thin to engrave as a photo: they become lines on layer {1}",
- "Verifica rapida: la scheda controlla {0} righe su {1}. Le altre hanno solo coordinate e potenza comprese fra quelle controllate.": "Quick check: the board checks {0} lines out of {1}. The others hold only coordinates and power within those checked."
+ "Verifica rapida: la scheda controlla {0} righe su {1}. Le altre hanno solo coordinate e potenza comprese fra quelle controllate.": "Quick check: the board checks {0} lines out of {1}. The others hold only coordinates and power within those checked.",
+ "Avvicinamento lento al disegno": "Slow approach to the design",
+ "All'avvio del lavoro e del Contorno la testa va fino all'inizio del disegno alla velocità scelta, invece che alla velocità massima. Dentro il lavoro gli spostamenti restano veloci. Jog e homing non cambiano.": "When a job or the Frame starts, the head travels to the start of the design at the chosen speed instead of full speed. Travel moves inside the job stay fast. Jog and homing do not change.",
+ "Avvicinamento al disegno a {0:g} mm/min; dentro il lavoro spostamenti veloci": "Approach to the design at {0:g} mm/min; fast travel inside the job",
+ "Verifica completa, riga per riga (più lenta)": "Full check, line by line (slower)",
+ "Di serie la scheda controlla solo le righe che possono dare un errore diverso: stesso risultato, molto più in fretta (una foto grande in pochi secondi invece di minuti). Spunta per farle controllare tutte. Oltre 40 000 righe da controllare la verifica non si fa.": "By default the board checks only the lines that could give a different error: same result, much faster (a large photo in a few seconds instead of minutes). Tick to have every line checked. Above 40,000 lines to check, no check is done."
 }
