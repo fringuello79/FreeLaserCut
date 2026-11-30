@@ -36,8 +36,8 @@ jobs:
       FLC_NO_FIRST_RUN: "1"
       FLC_PROVE_INSIEME: "4"  # quattro suite insieme; una che fallisce così viene riprovata da sola (tests/run_tests.py)
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
         with:
           python-version: "3.14"
           cache: pip

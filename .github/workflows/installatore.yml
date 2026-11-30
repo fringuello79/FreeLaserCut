@@ -23,8 +23,8 @@ jobs:
       ver: ${{ steps.ver.outputs.ver }}
       name: ${{ steps.ver.outputs.name }}
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
         with:
           python-version: "3.12"
       # se gli archivi di Ubuntu non rispondono (11/11/2026: due Release non uscite), NSIS arriva dagli specchi,
@@ -163,8 +163,8 @@ jobs:
     outputs:
       ver: ${{ steps.ver.outputs.ver }}
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
         with:
           python-version: "3.12"
       - name: Versione
@@ -198,7 +198,7 @@ jobs:
     needs: build-linux
     runs-on: ubuntu-24.04
     steps:
-      - uses: actions/checkout@v4  # solo build/apt_install.sh, in una cartella a parte: qui si prova l'AppImage, non i sorgenti
+      - uses: actions/checkout@v5  # solo build/apt_install.sh, in una cartella a parte: qui si prova l'AppImage, non i sorgenti
         with:
           path: repo
           sparse-checkout: build
@@ -300,8 +300,8 @@ jobs:
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 45
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
         with:
           python-version: "3.12"
       - name: Versione di Python del pacchetto
@@ -359,7 +359,7 @@ jobs:
     permissions:
       contents: write
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
       - uses: actions/download-artifact@v4
         with:
           name: FreeLaserCut-${{ needs.build.outputs.ver }}-Setup
