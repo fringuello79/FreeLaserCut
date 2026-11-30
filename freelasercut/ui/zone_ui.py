@@ -7,7 +7,7 @@ della testa) e sul piano come si vede per disegnarle; c'è la finestra per aggiu
 """
 import time
 
-from PySide6.QtCore import QTimer
+from PySide6.QtCore import QObject, QTimer
 from PySide6.QtWidgets import (
     QCheckBox, QComboBox, QDialog, QMessageBox, QDialogButtonBox, QDoubleSpinBox, QFormLayout, QGridLayout, QGroupBox, QHBoxLayout, QLabel,
     QLineEdit, QListWidget, QListWidgetItem, QPushButton, QVBoxLayout,
@@ -160,16 +160,38 @@ def disegnata(win, r, forma):
     apri(win, len(zone_attive(win)) - 1 if zona.pulisci([z]) else None)
 
 
+class _Ponte(QObject):
+    """Riceve i segnali di scheda e piano per la finestra. È figlio della finestra: chiusa la finestra, Qt stacca da
+    solo i collegamenti (con una lambda resterebbero attaccati: regola di test_v212_lucciola)."""
+
+    def __init__(self, win):
+        super().__init__(win)
+        self.win = win
+
+    def rifiutata(self, rif):
+        accendi(self.win, rif)
+
+    def disegnata(self, r, f):
+        disegnata(self.win, r, f)
+
+    def z_rimasta(self, dz):
+        z_rimasta(self.win, dz)
+
+    def z_ok(self):
+        z_a_posto(self.win)
+
+
 def attach(win):
     """Collega le zone alla scheda e al piano."""
     ctl, cv = win.ctl, win.canvas
     ctl.zone_source = lambda: guardia(win)
     ctl.zone_need_home = lambda: bool(getattr(win.profile, "homing", True))
-    ctl.zone_refused.connect(lambda rif: accendi(win, rif))
     cv.zone_provider = lambda: disegno(win)
-    cv.zone_drawn.connect(lambda r, f: disegnata(win, r, f))
-    ctl.zone_z_left.connect(lambda dz: z_rimasta(win, dz))
-    ctl.zone_z_ok.connect(lambda: z_a_posto(win))
+    ponte = win._zone_ponte = _Ponte(win)
+    ctl.zone_refused.connect(ponte.rifiutata)
+    cv.zone_drawn.connect(ponte.disegnata)
+    ctl.zone_z_left.connect(ponte.z_rimasta)
+    ctl.zone_z_ok.connect(ponte.z_ok)
 
 
 def testo_z(dz):

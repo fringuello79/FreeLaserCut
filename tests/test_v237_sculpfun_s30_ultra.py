@@ -44,8 +44,9 @@ S30U = (U11, U22, U33)
 OLD = "Sculpfun S30 / S30 Pro / S30 Pro Max"
 X5 = "Mecpow X5 Pro 33W"
 names = machines.catalog_names()
-check("1 le tre voci della S30 Ultra sono nel catalogo, sceglibili, senza doppioni: 77 modelli più il generico",
-      all(n in names for n in S30U) and len(machines.CATALOG) == 77 and len(names) == 78 == len(set(names))
+# 0.23.9: +2 modelli (OMTech K40+, SWIITOL E18 PRO; conto in test_v239_catalogo)
+check("1 le tre voci della S30 Ultra sono nel catalogo, sceglibili, senza doppioni: 79 modelli più il generico",
+      all(n in names for n in S30U) and len(machines.CATALOG) == 79 and len(names) == 80 == len(set(names))
       and names[-1] == machines.GENERIC, len(machines.CATALOG))
 check("1 …nell'elenco stanno insieme, subito dopo la S30 di prima e prima della S9",
       [names.index(n) for n in S30U] == [names.index(OLD) + 1, names.index(OLD) + 2, names.index(OLD) + 3]
