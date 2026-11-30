@@ -763,6 +763,8 @@ if __name__ == "__main__":
     run_suite("test_v239_calibrazione.py", "Calibrazione delle telecamere, nell'interfaccia Banco", "banco")
     run_suite("test_v239_zona.py", "Zona vietata alla testa (Ale): zone pulite, cerchio e ingombro della testa, strade intorno a una o più zone, G-code seguito come GRBL (G53, G55, G92, archi, laser acceso), lavori fatti girare o rifiutati (laser acceso, overscan, arrivo dentro, nessuna strada), lavoro vero, scheda simulata (frecce, «Vai a», lavori, Contorno, homing), finestra, progetto e profilo salvati; alzata con la Z: righe rilette come la scheda, ogni movimento della scheda simulata spiato, lavoro fermato a testa alzata, ripresa senza movimenti della Z, limiti software, prova in due passi confermata dalla persona, profili condivisi; guasti messi apposta")
     run_suite("test_v239_zona.py", "Zona vietata alla testa, nell'interfaccia Banco", "banco")
+    run_suite("test_v239_anteprima_spostata.py", "Oggetti «doppi con un offset» dopo il Contorno (rapporti 750D e 202D): è l'anteprima arancione del lavoro; con la partenza dalla testa o dall'origine sta dove il laser inciderà e ora ha il cartellino «qui verrà inciso»; trascinando le forme sparisce subito, durante un lavoro resta; guasti messi apposta")
+    run_suite("test_v239_anteprima_spostata.py", "Anteprima spostata, nell'interfaccia Banco", "banco")
     if "--camera" in sys.argv:
         print("Camera AutoCam (circa 6 minuti)");  test_camera()
     flush()

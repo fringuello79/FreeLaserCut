@@ -1,7 +1,7 @@
 # Prove automatiche di FreeLaserCut, per area
 
 Generato da `tests/run_tests.py` (non modificare a mano): ogni suite sta nell'area della sua descrizione.
-Suite: 372. Lancio completo: `python tests/run_tests.py`; una sola: `python tests/<file> [banco]`.
+Suite: 374. Lancio completo: `python tests/run_tests.py`; una sola: `python tests/<file> [banco]`.
 
 ## Wi-Fi, rete e telefono (27)
 
@@ -129,7 +129,7 @@ Suite: 372. Lancio completo: `python tests/run_tests.py`; una sola: `python test
 - `test_v236_foto_misure.py` (Banco): Prepara foto che non cambia le misure, nell'interfaccia Banco
 - `test_v238_invio_ridisegno.py`: Il ridisegno del piano non ferma l'invio (Evoluzione2, foto Stella): niente paintEvent in Python sul piano, lavoro a tratti corti al simulatore con la finestra aperta, anteprima riusata come immagine mentre la testa si muove, misura dei disegni, meccanismo in piccolo
 
-## Lavoro e G-code (65)
+## Lavoro e G-code (67)
 
 - `test_gcode.py`: Generatore G-code (eseguito sul simulatore)
 - `test_controller.py`: Controller: verifica, errori, override, ripresa, fire
@@ -196,6 +196,8 @@ Suite: 372. Lancio completo: `python tests/run_tests.py`; una sola: `python test
 - `test_v237_integrita.py` (Banco): Verifica di integrità nell'interfaccia Banco
 - `test_v237_sculpfun_s30_ultra.py`: Sculpfun S30 Ultra 11, 22 e 33 W nel catalogo (Michele V.): area vera e corsa della scheda, velocità e accelerazione di fabbrica, aria, riconoscimento di una scheda senza marca dall'area e dalle impostazioni di fabbrica, avviso sull'area, gli altri modelli com'erano, traduzioni, difetti rimessi apposta
 - `test_v239_zona.py`: Zona vietata alla testa (Ale): zone pulite, cerchio e ingombro della testa, strade intorno a una o più zone, G-code seguito come GRBL (G53, G55, G92, archi, laser acceso), lavori fatti girare o rifiutati (laser acceso, overscan, arrivo dentro, nessuna strada), lavoro vero, scheda simulata (frecce, «Vai a», lavori, Contorno, homing), finestra, progetto e profilo salvati; alzata con la Z: righe rilette come la scheda, ogni movimento della scheda simulata spiato, lavoro fermato a testa alzata, ripresa senza movimenti della Z, limiti software, prova in due passi confermata dalla persona, profili condivisi; guasti messi apposta
+- `test_v239_anteprima_spostata.py`: Oggetti «doppi con un offset» dopo il Contorno (rapporti 750D e 202D): è l'anteprima arancione del lavoro; con la partenza dalla testa o dall'origine sta dove il laser inciderà e ora ha il cartellino «qui verrà inciso»; trascinando le forme sparisce subito, durante un lavoro resta; guasti messi apposta
+- `test_v239_anteprima_spostata.py` (Banco): Anteprima spostata, nell'interfaccia Banco
 
 ## Macchina, connessione e profili (74)
 

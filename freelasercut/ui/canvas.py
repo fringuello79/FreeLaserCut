@@ -463,6 +463,7 @@ class Canvas(QGraphicsView):
     guides_edited = Signal()  # 0.20.9: guide aggiunte, spostate o tolte
     view_changed = Signal()  # zoom, spostamento, misure o colore del piano: le linguette dei piani si riposizionano
     zone_drawn = Signal(object, str)  # 0.23.9: zona vietata disegnata con lo strumento: QRectF sul piano, forma
+    live_moved = Signal()  # 0.23.9: le forme si stanno trascinando e sul piano c'è un'anteprima del lavoro
 
     def __init__(self, editor, bed=(450.0, 440.0), parent=None):
         super().__init__(parent)
@@ -572,6 +573,9 @@ class Canvas(QGraphicsView):
         # piani» spento (prima si vedevano lo stesso)
         self._job_overlay = True
         self._preview_items = []
+        # 0.23.9 (rapporto 750D): quando il lavoro non verrà inciso dove è disegnato (partenza dalla testa o
+        # dall'origine utente) l'anteprima arancione sta lontano dal disegno: questo cartellino dice che cos'è
+        self.preview_note = ""
         self._head_moved_t = -1e9  # ultimo spostamento della testa sul piano (vedi _preview_cache_update)
         self.view_changed.connect(self._preview_cache_update)  # 0.23.8: anteprima pronta solo se sta nella vista
         self._img_cache = {}
@@ -684,6 +688,8 @@ class Canvas(QGraphicsView):
             if it is not None:
                 it.refresh()
         self._rebuild_fill()
+        if self._preview_items:
+            self.live_moved.emit()  # 0.23.9: l'anteprima non vale più per le forme che si stanno spostando
         self.viewport().update()
 
     # ================================================================ immagini
@@ -1842,6 +1848,7 @@ class Canvas(QGraphicsView):
         if self.plane_rot:
             self._draw_machine_axes(p, tf)
         self._draw_zones(p, tf)
+        self._draw_preview_note(p)
         self._draw_guides(p, tf)
         self._draw_rulers(p, tf)
         p.restore()
@@ -2195,11 +2202,13 @@ class Canvas(QGraphicsView):
             self.scene().removeItem(self._cam_item)
             self._cam_item = None
 
-    def set_preview(self, pv, offset=(0.0, 0.0)):
-        """Anteprima del G-code: tratti con laser acceso (blu), trasferimenti (tratteggio)."""
+    def set_preview(self, pv, offset=(0.0, 0.0), note=""):
+        """Anteprima del G-code: tratti con laser acceso (blu), trasferimenti (tratteggio).
+        note (0.23.9): cartellino accanto all'anteprima, per quando non sta sopra il disegno."""
         self.clear_preview()
         if pv is None:
             return
+        self.preview_note = str(note or "")
         if len(pv.segs) > gcode_preview.BIG:
             self._set_preview_raster(pv, offset)
             return
@@ -2276,7 +2285,40 @@ class Canvas(QGraphicsView):
             else:
                 it.setPos(off[0], -off[1])
 
+    def preview_view_rect(self):
+        """Il riquadro dei tratti incisi dell'anteprima nella vista (pixel), o None se non c'è o non si vede."""
+        items = [it for it in self._preview_items if it.isVisible()]
+        if len(items) == 2:
+            items = items[1:]  # anteprima a tratti: [spostamenti, tratti incisi]: conta dove si incide
+        rects = [it.sceneBoundingRect() for it in items]
+        rects = [r for r in rects if not r.isEmpty()]
+        if not rects:
+            return None
+        r = rects[0]
+        for q in rects[1:]:
+            r = r.united(q)
+        return QRectF(self.mapFromScene(r).boundingRect())
+
+    def _draw_preview_note(self, p):
+        if not self.preview_note:
+            return
+        r = self.preview_view_rect()
+        if r is None:
+            return
+        p.setFont(style.ui_font(8))
+        w = p.fontMetrics().horizontalAdvance(self.preview_note) + 12
+        vp = self.viewport()
+        x = min(max(r.left(), RULER + 2), max(RULER + 2, vp.width() - w - 2))
+        y = min(max(r.top() - 20, RULER + 2), max(RULER + 2, vp.height() - 20))
+        box = QRectF(x, y, w, 17)
+        p.setPen(Qt.NoPen)
+        p.setBrush(QColor(255, 138, 61, 235))
+        p.drawRoundedRect(box, 4, 4)
+        p.setPen(QColor("#1B1B1B"))
+        p.drawText(box, Qt.AlignCenter, self.preview_note)
+
     def clear_preview(self):
+        self.preview_note = ""
         self._anchor.setVisible(False)
         for it in self._preview_items:
             self.scene().removeItem(it)

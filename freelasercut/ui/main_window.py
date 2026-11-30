@@ -1554,6 +1554,7 @@ class MainWindow(QMainWindow):
         e.plates_changed.connect(lambda *_: self._update_job_overlay())  # 0.20.7
         c.edit_text.connect(self._edit_text)
         c.goto_requested.connect(self.goto_bed)
+        c.live_moved.connect(self._live_moved)  # 0.23.9
         c.context_requested.connect(self.open_context_menu)  # 0.18.6: solo nella classica (vedi open_context_menu)
         c.jog_requested.connect(lambda dx, dy: ctl.jog(dx * self.move.step(), dy * self.move.step(), self.move.feed.value()))
         e.message.connect(lambda t: self.statusBar().showMessage(t, 5000))
@@ -1703,6 +1704,13 @@ class MainWindow(QMainWindow):
             return False
         d.name = new
         return True
+
+    def _live_moved(self):
+        """0.23.9 (rapporto 750D): si stanno trascinando delle forme mentre sul piano c'è l'anteprima di un lavoro
+        preparato prima: restava ferma al posto di prima per tutto il trascinamento e sembrava un doppione degli
+        oggetti. Sparisce subito (il lavoro va comunque rifatto); durante un lavoro resta, è quello che il laser fa."""
+        if not (self.ctl.job_active or self.ctl.checking):
+            self.canvas.clear_preview()
 
     def _doc_changed(self):
         self._sync_auto_name()
@@ -4566,7 +4574,11 @@ class MainWindow(QMainWindow):
             busy = (self.ctl.job_active or self.ctl.checking) and self._job_plate is not None \
                 and self._job_plate != self.editor.doc.plate.uid
             if not busy:
-                self.canvas.set_preview(pv, pv_off)
+                # 0.23.9 (rapporto 750D: «gli oggetti vengono mostrati con un offset»): con la partenza dalla testa
+                # o dall'origine utente l'anteprima sta dove il laser inciderà, non sopra il disegno. Sembrava una
+                # copia sbagliata degli oggetti: ora ha il suo cartellino
+                note = "" if opts.start_from == "absolute" else tr("qui verrà inciso")
+                self.canvas.set_preview(pv, pv_off, note)
             self.laser.show_job(job, self.profile)
             if not busy:
                 self._update_anchor_marker(opts)
