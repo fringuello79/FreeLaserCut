@@ -5284,5 +5284,6 @@
  "La scheda non ha confermato {0} righe (risposte perse), ma le ha eseguite: il lavoro prosegue": "The board did not confirm {0} lines (lost replies), but it executed them: the job continues",
  "La scheda è ferma e non risponde, e la testa non è arrivata dove doveva: il lavoro non può proseguire da solo. Premi Stop; poi puoi riprenderlo da dove si era fermato.": "The board is idle and not replying, and the head did not get where it should: the job cannot continue on its own. Press Stop; then you can resume it from where it stopped.",
  "La scheda è ferma e non conferma più nessuna riga: il lavoro non può proseguire da solo. Premi Stop; poi puoi riprenderlo da dove si era fermato.": "The board is idle and no longer confirms any line: the job cannot continue on its own. Press Stop; then you can resume it from where it stopped.",
- "luce pareggiata fra le foto": "light evened out between the photos"
+ "luce pareggiata fra le foto": "light evened out between the photos",
+ "{0} contorni sfumati troppo sottili per inciderli come foto: diventano linee sul livello {1}": "{0} gradient strokes too thin to engrave as a photo: they become lines on layer {1}"
 }

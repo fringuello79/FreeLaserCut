@@ -12,7 +12,7 @@ import os
 import re
 import uuid
 
-from PySide6.QtCore import QRectF
+from PySide6.QtCore import QRectF, Qt
 from PySide6.QtGui import QPainterPath, QTransform
 
 from . import geom, svg_gradient
@@ -135,6 +135,8 @@ def import_svg(path_or_bytes, doc):
     defs, plain, viewport = _svg_gradients(data, ppi, elements, doc)
     filled = set()  # forme con un riempimento vero grigio o nero: coprono le sfumature e ne sono coperte
     soft = {}  # fra quelle, i grigi mezzi trasparenti: sopra una sfumatura la lasciano vedere (svg_gradient._soften)
+    see_through = {}  # 0.23.9: tutti i grigi mezzi trasparenti (anche senza sfumature nel file): {id: (chiaro, opacità)}
+    n_thin = 0  # 0.23.9: contorni sfumati troppo sottili per una foto (restano linee)
     for n_el, el in enumerate(elements):
         if isinstance(el, se.Image):
             try:
@@ -176,11 +178,30 @@ def import_svg(path_or_bytes, doc):
             continue
         stroke, fill = _svg_color(el, "stroke"), _svg_color(el, "fill")
         stop_alpha = 1.0
+        # 0.23.9: contorno con una sfumatura. La lettura lo dava per nero: la figura finiva su C00 e veniva riempita
+        # tutta di nero. Ora un contorno abbastanza largo diventa la sua fascia sfumata (una foto, come i riempimenti
+        # sfumati); uno troppo sottile per una foto resta una linea su C01
+        band = None
+        thin = False
+        spaint = svg_gradient.paint_of(el.values.get("stroke"), defs) if defs else None
+        if spaint is not None:
+            if spaint[0] == "gradient":
+                band = _svg_gradient_stroke(el, plain[n_el] if plain else None, spaint[1], viewport, k)
+                thin = band is None and _svg_stroke_visible(el)
+                n_thin += thin
+                stroke = None
+            elif spaint[0] == "solid" and spaint[2] > 0:
+                stroke = spaint[1]
+            else:
+                stroke = None
+        # 0.23.9: la regola di riempimento del file. FreeLaserCut riempie pari-dispari; la regola di partenza dell'SVG
+        # è «nonzero»: cambia qualcosa solo con sottopercorsi nello stesso verso o figure che si intrecciano
+        fq, rule_changed = _svg_fill_path(qp, el)
         paint = svg_gradient.paint_of(el.values.get("fill"), defs) if defs else None
         if paint is not None:  # 0.23.8: il riempimento è una sfumatura del file (la lettura la dava per nera)
             pending = None
             if paint[0] == "gradient":
-                pending = _svg_gradient_fill(el, plain[n_el], qp, paint[1], viewport)
+                pending = _svg_gradient_fill(el, plain[n_el], fq, paint[1], viewport)
                 fill = None
             elif paint[0] == "solid" and paint[2] > 0:  # una tappa sola (i campioni di Inkscape): un colore pieno
                 fill, stop_alpha = paint[1], paint[2]
@@ -190,32 +211,48 @@ def import_svg(path_or_bytes, doc):
                 if stroke is not None:  # il contorno resta una linea, come per i riempimenti grigi
                     line_layer = nearest_layer(stroke)
                     shapes.append(PathShape(qp, layer=LINE_LAYER_FOR_BLACK if line_layer == FILL_LAYER else line_layer))
+                elif thin:
+                    shapes.append(PathShape(qp, layer=LINE_LAYER_FOR_BLACK))
                 shapes.append(pending)
+                if band is not None:
+                    shapes.append(band)  # il contorno si disegna sopra il riempimento
                 continue
         gray = _svg_fill_gray(el, fill, qp, stop_alpha)
         real_fill = gray is not None
         color = stroke or fill
-        if gray is not None and gray == 0 and stroke is not None and nearest_layer(stroke) == FILL_LAYER:
+        if gray is not None and gray == 0 and stroke is not None and nearest_layer(stroke) == FILL_LAYER \
+                and not rule_changed:
             gray = None  # nero pieno con il contorno nero (un logo tutto nero): una forma sola su C00, come prima
         if gray is None:  # come prima: un colore solo (il contorno se c'è, se no il riempimento)
-            shapes.append(PathShape(qp, layer=nearest_layer(color)))
-            if real_fill:
-                filled.add(id(shapes[-1]))
+            if thin and fill is None:
+                shapes.append(PathShape(qp, layer=LINE_LAYER_FOR_BLACK))
+            elif color is not None or band is None:
+                shapes.append(PathShape(qp, layer=nearest_layer(color)))
+                if real_fill:
+                    filled.add(id(shapes[-1]))
+            if band is not None:
+                shapes.append(band)
             continue
         # 0.20.7: riempimento grigio (o nero) di una figura chiusa, come in MeerK40t: il riempimento va sul livello
         # C00 (Riempimento) con il suo grigio, il contorno (se c'è) resta una linea sul livello del suo colore
-        if stroke is not None:
-            line_layer = nearest_layer(stroke)
+        if stroke is not None or thin:
+            line_layer = nearest_layer(stroke) if stroke is not None else FILL_LAYER
             if line_layer == FILL_LAYER:  # contorno nero: non può stare sul livello del riempimento
                 line_layer = LINE_LAYER_FOR_BLACK
             shapes.append(PathShape(qp, layer=line_layer))
-        f = PathShape(qp, layer=FILL_LAYER)
+        f = PathShape(fq, layer=FILL_LAYER)
         f.gray = gray
         shapes.append(f)
         filled.add(id(f))
-        if defs and fill is not None and 0 < _svg_fill_opacity(el) * stop_alpha < 0.999:
-            soft[id(f)] = (0.299 * fill[0] + 0.587 * fill[1] + 0.114 * fill[2], _svg_fill_opacity(el) * stop_alpha)
+        if fill is not None and 0 < _svg_fill_opacity(el) * stop_alpha < 0.999:
+            see_through[id(f)] = (0.299 * fill[0] + 0.587 * fill[1] + 0.114 * fill[2], _svg_fill_opacity(el) * stop_alpha)
+            if defs:
+                soft[id(f)] = see_through[id(f)]
         grays.add(gray)
+        if band is not None:
+            shapes.append(band)
+    if see_through:  # 0.23.9: un grigio mezzo trasparente sopra un altro grigio pieno si mescola con lui
+        shapes = _svg_over_solids(shapes, filled, see_through, grays)
     if any(isinstance(s, svg_gradient.Fill) for s in shapes):
         layer = _gradient_layer(doc, shapes)
         # se C00 non è in Riempimento (scelta dell'utente) le sue forme non sono riempimenti: non coprono e non
@@ -226,6 +263,11 @@ def import_svg(path_or_bytes, doc):
             said = tr("Sfumature dell'SVG importate come foto ritagliate sulla loro forma: livello {0}, in scala "
                       "di grigi", doc.layer(layer).label())
             LAST_NOTE = (LAST_NOTE + " · " + said) if note else said
+            note = LAST_NOTE
+    if n_thin:
+        said = tr("{0} contorni sfumati troppo sottili per inciderli come foto: diventano linee sul livello {1}",
+                  n_thin, doc.layer(LINE_LAYER_FOR_BLACK).label())
+        LAST_NOTE = (LAST_NOTE + " · " + said) if note else said
     _gray_layer_setup(doc, grays)
     shapes = _normalize(shapes)
     return [GroupShape(shapes)] if len(shapes) > 1 else shapes
@@ -297,8 +339,9 @@ def _svg_gradients(data, ppi, elements, doc):
     if not defs:
         return nothing
     viewport = (0.0, 0.0)
-    if not any(isinstance(el, se.Shape) and (svg_gradient.paint_of(el.values.get("fill"), defs) or ("",))[0]
-               == "gradient" for el in elements):
+    if not any(isinstance(el, se.Shape) and "gradient" in ((svg_gradient.paint_of(el.values.get("fill"), defs) or ("",))[0],
+                                                          (svg_gradient.paint_of(el.values.get("stroke"), defs) or ("",))[0])
+               for el in elements):
         return defs, [], viewport  # sfumature definite ma non usate come tali (o solo colori pieni): basta così
     try:
         plain_svg = se.SVG.parse(io.BytesIO(data), ppi=ppi, reify=False)
@@ -333,6 +376,195 @@ def _svg_gradient_fill(el, plain_el, qp, gradient, viewport):
     if bbox is None:
         return None
     return svg_gradient.make_fill(qp, gradient, ctm, bbox, viewport, opacity)
+
+
+# ---- 0.23.9: regola di riempimento, contorni sfumati, grigi mezzi trasparenti sopra altri grigi
+BAND_MIN_MM = 0.3  # un contorno sfumato più sottile di così non si incide come foto: resta una linea (C01)
+_AREA_EPS = 1e-4  # mm²
+
+
+def _area(polys):
+    return abs(sum(p.area() for p in polys))
+
+
+def _svg_fill_rule(el):
+    r = str(el.values.get("fill-rule") or "nonzero").strip().lower()
+    return "evenodd" if r == "evenodd" else "nonzero"
+
+
+def _svg_fill_path(qp, el):
+    """La zona del riempimento con la regola scritta nel file. FreeLaserCut riempie sempre pari-dispari; la regola di
+    partenza dell'SVG è «nonzero» (quella di Inkscape). Le due danno la stessa zona salvo che con sottopercorsi nello
+    stesso verso (il foro diventa pieno) o figure che si intrecciano (la stella a cinque punte è piena): solo allora il
+    contorno del riempimento diventa quello della zona nonzero. -> (percorso, cambiato?)"""
+    if _svg_fill_rule(el) == "evenodd":
+        return qp, False
+    closed = [p for p in geom.flatten(qp, geom.FLATTEN_TOL) if p.closed and len(p.pts) >= 3]
+    if not closed:
+        return qp, False
+    nz = geom.union_all(closed)
+    if abs(_area(nz) - _area(geom.union_evenodd(closed))) <= max(_AREA_EPS, 1e-6 * _area(nz)):
+        return qp, False
+    return geom.polys_to_path(nz), True
+
+
+def _svg_stroke_opacity(el):
+    """Opacità del contorno per quella dell'oggetto, 0..1."""
+    out = 1.0
+    for name in ("stroke-opacity", "opacity"):
+        try:
+            v = float(el.values.get(name, 1.0))
+        except (TypeError, ValueError):
+            v = 1.0
+        out *= min(1.0, max(0.0, v)) if math.isfinite(v) else 1.0
+    return out
+
+
+def _svg_stroke_visible(el):
+    try:
+        return float(el.values.get("stroke-width", 1.0)) > 0 and _svg_stroke_opacity(el) > 0
+    except (TypeError, ValueError):
+        return _svg_stroke_opacity(el) > 0
+
+
+def _svg_dashes(el, width):
+    """Il tratteggio del contorno nelle unità di Qt (multipli della larghezza) e lo scostamento, o (None, 0)."""
+    raw = str(el.values.get("stroke-dasharray") or "").strip().lower()
+    if not raw or raw == "none" or not width > 0:
+        return None, 0.0
+    try:
+        vals = [float(v) for v in raw.replace(",", " ").split()]
+    except ValueError:
+        return None, 0.0
+    if not vals or any(v < 0 or not math.isfinite(v) for v in vals) or sum(vals) <= 0:
+        return None, 0.0
+    if len(vals) % 2:
+        vals = vals * 2
+    try:
+        off = float(el.values.get("stroke-dashoffset") or 0.0)
+    except (TypeError, ValueError):
+        off = 0.0
+    return [max(v / width, 1e-6) for v in vals], (off / width if math.isfinite(off) else 0.0)
+
+
+def _svg_gradient_stroke(el, plain_el, gradient, viewport, k):
+    """0.23.9: un contorno con la sfumatura → svg_gradient.Fill della sua fascia (larghezza, punte, angoli e tratteggio
+    del file), oppure None se il contorno è troppo sottile per una foto (sotto BAND_MIN_MM) o non disegna niente.
+    La fascia si costruisce nelle unità dell'elemento e poi si porta sulla pagina con la sua trasformazione intera,
+    così una scala diversa in X e in Y allarga il contorno come nel file. La sfumatura si stende sul riquadro della
+    figura senza contorno, come vuole l'SVG."""
+    import svgelements as se
+    from PySide6.QtGui import QPainterPathStroker
+
+    if plain_el is None:
+        return None
+    opacity = _svg_stroke_opacity(el)
+    try:
+        w = float(plain_el.values.get("stroke-width", 1.0))
+        m = plain_el.transform
+        scale = math.sqrt(abs(m.a * m.d - m.b * m.c))
+    except (AttributeError, TypeError, ValueError):
+        return None
+    if not (opacity > 0 and math.isfinite(w) and w > 0 and w * scale * k >= BAND_MIN_MM):
+        return None
+    try:
+        local = se.Path(plain_el)
+        local.transform = se.Matrix()  # i punti come sono scritti: la trasformazione si applica dopo la fascia
+        user = _svgpath_to_qpath(local, 1.0)
+    except Exception:  # noqa: BLE001
+        return None
+    user = QTransform.fromScale(1.0, -1.0).map(user)  # _svgpath_to_qpath ribalta la Y: qui serve com'è nel file
+    st = QPainterPathStroker()
+    st.setWidth(w)
+    cap = str(el.values.get("stroke-linecap") or "butt").strip().lower()
+    st.setCapStyle({"round": Qt.RoundCap, "square": Qt.SquareCap}.get(cap, Qt.FlatCap))
+    join = str(el.values.get("stroke-linejoin") or "miter").strip().lower()
+    st.setJoinStyle({"round": Qt.RoundJoin, "bevel": Qt.BevelJoin}.get(join, Qt.SvgMiterJoin))
+    try:
+        ml = float(el.values.get("stroke-miterlimit") or 4.0)
+    except (TypeError, ValueError):
+        ml = 4.0
+    st.setMiterLimit(ml if math.isfinite(ml) and ml >= 1 else 4.0)
+    dashes, off = _svg_dashes(el, w)
+    if dashes:
+        st.setDashPattern(dashes)
+        st.setDashOffset(off)
+    outline = st.createStroke(user)
+    page = QTransform(m.a, m.b, m.c, m.d, m.e, m.f) * QTransform.fromScale(k, -k)
+    region = geom.union_all([p for p in geom.flatten(page.map(outline), geom.FLATTEN_TOL)
+                             if p.closed and len(p.pts) >= 3])
+    if _area(region) <= _AREA_EPS:
+        return None
+    try:
+        ctm = [[m.a, m.c, m.e], [m.b, m.d, m.f], [0.0, 0.0, 1.0]]
+        bbox = plain_el.bbox(transformed=False)
+    except Exception:  # noqa: BLE001
+        return None
+    if bbox is None:
+        return None
+    return svg_gradient.make_fill(geom.polys_to_path(region), gradient, ctm, bbox, viewport, opacity)
+
+
+def _svg_over_solids(shapes, filled, see_through, grays):
+    """0.23.9: un grigio mezzo trasparente (see_through: {id: (chiaro del colore, opacità)}) sopra altri grigi pieni.
+    Fino alla 0.23.8 schiariva verso il bianco anche dove sotto c'era un grigio. Ora, dove sotto (la cosa più in alto
+    fra quelle disegnate prima) c'è un riempimento grigio o nero, nasce un pezzo in più con il tono mescolato come
+    nell'SVG: opacità × colore + (1 − opacità) × grigio sotto. Il pezzo sta subito sopra la forma trasparente (nel
+    lavoro chi sta sopra vince). Dove sotto c'è una sfumatura non si tocca niente: ci pensa svg_gradient.
+    -> forme (i pezzi nuovi sono aggiunti anche a filled e grays)."""
+    canvas = []  # (zona, riquadro, grigio visto; None = una sfumatura)
+    out = []
+
+    def bbox(polys):
+        xs = [x for p in polys for x, _ in p.pts]
+        ys = [y for p in polys for _, y in p.pts]
+        return min(xs), min(ys), max(xs), max(ys)
+
+    def meet(a, b):
+        return a[0] < b[2] and b[0] < a[2] and a[1] < b[3] and b[1] < a[3]
+
+    for s in shapes:
+        out.append(s)
+        if isinstance(s, svg_gradient.Fill):
+            region = svg_gradient._region(s.qpath, svg_gradient.CLIP_TOL)
+            if region:
+                canvas.append((region, bbox(region), None))
+            continue
+        if id(s) not in filled:
+            continue
+        region = geom.union_evenodd([p for p in geom.flatten(s.path(), geom.FLATTEN_TOL)
+                                     if p.closed and len(p.pts) >= 3])
+        if not region:
+            continue
+        rb = bbox(region)
+        gray = getattr(s, "gray", None)
+        tone = see_through.get(id(s))
+        if tone is None:
+            canvas.append((region, rb, 0.0 if gray is None else float(gray)))
+            continue
+        lum, a = tone
+        canvas_new = [(region, rb, a * lum + (1.0 - a) * 255.0)]
+        rest = region
+        for under, ub, ug in reversed(canvas):
+            if not meet(rb, ub):
+                continue
+            both = geom.boolean(rest, under, "intersection")
+            if _area(both) > _AREA_EPS:
+                if ug is None:
+                    canvas_new.append((both, bbox(both), None))
+                else:
+                    g = int(round(a * lum + (1.0 - a) * ug))
+                    piece = PathShape(geom.polys_to_path(both), layer=FILL_LAYER)
+                    piece.gray = g
+                    out.append(piece)
+                    filled.add(id(piece))
+                    grays.add(g)
+                    canvas_new.append((both, bbox(both), a * lum + (1.0 - a) * ug))
+                rest = geom.boolean(rest, under, "difference")
+                if _area(rest) <= _AREA_EPS:
+                    break
+        canvas.extend(canvas_new)
+    return out
 
 
 def _gradient_layer(doc, shapes):

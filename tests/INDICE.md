@@ -1,7 +1,7 @@
 # Prove automatiche di FreeLaserCut, per area
 
 Generato da `tests/run_tests.py` (non modificare a mano): ogni suite sta nell'area della sua descrizione.
-Suite: 376. Lancio completo: `python tests/run_tests.py`; una sola: `python tests/<file> [banco]`.
+Suite: 378. Lancio completo: `python tests/run_tests.py`; una sola: `python tests/<file> [banco]`.
 
 ## Wi-Fi, rete e telefono (27)
 
@@ -130,7 +130,7 @@ Suite: 376. Lancio completo: `python tests/run_tests.py`; una sola: `python test
 - `test_v236_foto_misure.py` (Banco): Prepara foto che non cambia le misure, nell'interfaccia Banco
 - `test_v238_invio_ridisegno.py`: Il ridisegno del piano non ferma l'invio (Evoluzione2, foto Stella): niente paintEvent in Python sul piano, lavoro a tratti corti al simulatore con la finestra aperta, anteprima riusata come immagine mentre la testa si muove, misura dei disegni, meccanismo in piccolo
 
-## Lavoro e G-code (67)
+## Lavoro e G-code (68)
 
 - `test_gcode.py`: Generatore G-code (eseguito sul simulatore)
 - `test_controller.py`: Controller: verifica, errori, override, ripresa, fire
@@ -199,6 +199,7 @@ Suite: 376. Lancio completo: `python tests/run_tests.py`; una sola: `python test
 - `test_v239_zona.py`: Zona vietata alla testa (Ale): zone pulite, cerchio e ingombro della testa, strade intorno a una o più zone, G-code seguito come GRBL (G53, G55, G92, archi, laser acceso), lavori fatti girare o rifiutati (laser acceso, overscan, arrivo dentro, nessuna strada), lavoro vero, scheda simulata (frecce, «Vai a», lavori, Contorno, homing), finestra, progetto e profilo salvati; alzata con la Z: righe rilette come la scheda, ogni movimento della scheda simulata spiato, lavoro fermato a testa alzata, ripresa senza movimenti della Z, limiti software, prova in due passi confermata dalla persona, profili condivisi; guasti messi apposta
 - `test_v239_anteprima_spostata.py`: Oggetti «doppi con un offset» dopo il Contorno (rapporti 750D e 202D): è l'anteprima arancione del lavoro; con la partenza dalla testa o dall'origine sta dove il laser inciderà e ora ha il cartellino «qui verrà inciso»; trascinando le forme sparisce subito, durante un lavoro resta; guasti messi apposta
 - `test_v239_anteprima_spostata.py` (Banco): Anteprima spostata, nell'interfaccia Banco
+- `test_v239_svg_migliorie.py`: Sfumature SVG, tre migliorie misurate contro rsvg-convert: regola di riempimento nonzero (foro pieno con i sottopercorsi nello stesso verso, stella intrecciata; evenodd quando il file lo dice), contorno sfumato come fascia (prima: figura riempita di nero) con tratteggio, angoli, punte, scala diversa in X e Y, trasparenza, troppo sottile → linea su C01; grigio trasparente sopra un grigio pieno mescolato; file normali identici a prima; guasti messi apposta
 
 ## Macchina, connessione e profili (75)
 
@@ -315,7 +316,7 @@ Suite: 376. Lancio completo: `python tests/run_tests.py`; una sola: `python test
 - `test_v233_scala_percento.py`: Barra delle misure, casella della scala in percentuale: scala uniforme attorno al punto di riferimento, un passo di Annulla, di nuovo 100 % (anche con il cursore dentro), limiti, «150%» in L e A ma non negli altri campi, posto nella barra
 - `test_v235_salva_dxf.py`: Salvare il disegno in DXF (Modesto): forme in polilinee e spline esatte, un layer per livello con il suo colore, millimetri e coordinate del piano; andata e ritorno, menu File, nomi dei layer, guasti messi apposta
 
-## Interfaccia (76)
+## Interfaccia (77)
 
 - `test_v06.py`: Lingue: inglese, italiano, spagnolo, francese, portoghese, tedesco
 - `test_v07.py`: Interfaccia Banco: ricerca comandi, strati, percorso, menu radiale, cabina, Officina
@@ -393,6 +394,7 @@ Suite: 376. Lancio completo: `python tests/run_tests.py`; una sola: `python test
 - `test_v238_lucio_inglese.py` (Banco): Lucio in inglese, nell'interfaccia Banco
 - `test_v239_lucio_tedesco.py`: Lucio in tedesco: stesse schede dell'italiano con i nomi veri dei comandi in tedesco, dieresi e ß in tutti i modi, comandi trovati per nome, domande con parole proprie, «non lo so» alle parole a caso, pannello e «guardo io» in tedesco, nessuna frase senza traduzione, nelle altre lingue niente Lucio, guasti messi apposta
 - `test_v239_lucio_tedesco.py` (Banco): Lucio in tedesco, nell'interfaccia Banco
+- `test_v239_svg_migliorie.py` (Banco): Sfumature SVG, tre migliorie, nell'interfaccia Banco
 
 ## Avvio, installazione, aggiornamenti e assistenza (12)
 
