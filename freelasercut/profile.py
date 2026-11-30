@@ -139,6 +139,13 @@ class MachineProfile:
     # quanto sporge dal punto del laser a sinistra, a destra, davanti e dietro (mm)
     zones: list = field(default_factory=list)
     head_box: list = field(default_factory=lambda: [0.0, 0.0, 0.0, 0.0])
+    # 0.23.9: passare sopra una zona con la testa alzata (solo con z_motor). zone_lift = mm di alzata (0 = spenta);
+    # vale solo se la persona ha fatto la «prova dell'alzata» e ha confermato che la testa SALE: zone_lift_tested =
+    # mm provati, zone_lift_sign = verso della Z con cui è stata fatta la prova (+1 = Z+ sale). Se poi il verso della
+    # Z del profilo cambia (af_toward_minus), la prova non vale più e la testa torna a girare intorno
+    zone_lift: float = 0.0
+    zone_lift_tested: float = 0.0
+    zone_lift_sign: int = 0
 
     def travel_speed(self):
         """0.21.2: velocità degli spostamenti a vuoto se «Spostamenti a vuoto più lenti» è acceso, altrimenti None.

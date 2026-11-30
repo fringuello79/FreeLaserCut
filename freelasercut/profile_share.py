@@ -34,7 +34,10 @@ RANGES = {
 TEXT_MAX = 120
 # legati alla singola macchina di chi esporta: si riparte da zero
 RESET = {"tested_x": False, "tested_y": False, "axes_tested": False, "negative_space": None, "origin_corner": "",
-         "view_rot": 0}  # 0.19.3: anche da dove si guarda il piano è una scelta di chi usa la macchina
+         "view_rot": 0,  # 0.19.3: anche da dove si guarda il piano è una scelta di chi usa la macchina
+         # 0.23.9: le zone vietate, l'ingombro della testa e soprattutto la prova dell'alzata sono della macchina di
+         # chi esporta: chi importa il profilo le rifà sulla sua (una prova fatta da un altro non vale)
+         "zones": [], "head_box": [0.0, 0.0, 0.0, 0.0], "zone_lift": 0.0, "zone_lift_tested": 0.0, "zone_lift_sign": 0}
 
 
 def export_profile(profile, path):

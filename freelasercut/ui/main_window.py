@@ -5117,6 +5117,10 @@ class MainWindow(QMainWindow):
             QMessageBox.information(self, tr("Parti da qui"), stop)
             return None
         ok, why = resume.can_resume(lines, line)
+        if ok and self.ctl.zone_z_pending is not None:  # 0.23.9: Z rimasta alzata da un lavoro interrotto
+            from . import zone_ui
+
+            ok, why = False, zone_ui.testo_z(self.ctl.zone_z_pending)
         if not ok:
             QMessageBox.information(self, tr("Parti da qui"), why)
             return None
@@ -5142,6 +5146,10 @@ class MainWindow(QMainWindow):
             return
         lines, at = self._interrupted
         ok, why = resume.can_resume(lines, at)
+        if ok and self.ctl.zone_z_pending is not None:  # 0.23.9: prima la Z dov'era, poi la ripresa
+            from . import zone_ui
+
+            ok, why = False, zone_ui.testo_z(self.ctl.zone_z_pending)
         if not ok:
             QMessageBox.information(self, tr("Ripresa"), why)
             return

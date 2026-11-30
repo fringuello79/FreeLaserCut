@@ -289,7 +289,12 @@ HELP = {
         "intorno; se un tratto a laser acceso, o la corsa di lancio prima e dopo una riga incisa, entra in una zona, "
         "il lavoro non parte e la zona si accende sul piano. Vale per frecce, «Vai a», Contorno, ritorno a fine "
         "lavoro, ripresa ed «Esegui un file G-code». Con l'homing della macchina i lavori partono solo dopo averlo "
-        "fatto; l'homing stesso va dritto verso l'angolo e non si può deviare."), None),
+        "fatto; l'homing stesso va dritto verso l'angolo e non si può deviare. Sulle macchine con l'asse Z motorizzato "
+        "la testa può anche passare sopra le zone basse alzandosi: scrivi di quanti mm, fai «Prova l'alzata…» (la "
+        "testa sale di 1 mm e poi di tutta l'alzata, e ti chiedo che cosa hai visto) e metti la spunta sulle zone "
+        "giuste. Senza la prova riuscita la testa non si alza mai da sola. Nei lavori l'alzata si fa solo a laser "
+        "spento e fuori dalla zona; se un lavoro si interrompe con la testa alzata, il programma lo dice e non fa "
+        "partire altro finché la Z non è tornata dov'era."), None),
     "head_cam_setup": (tr("Camera della testa"), tr("Scelta e calibrazione della telecamera fissata alla testa del "
                        "laser. Dopo la calibrazione la vista della testa è in Laser → Vista della testa…"), None),
     "head_cam": (tr("Vista della testa"), tr("Una telecamera fissata alla testa del laser che guarda il piano da "

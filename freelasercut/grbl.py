@@ -95,6 +95,8 @@ LOST_OK_JOB_S = 3.0
 # ogni risposta era sfasata di uno e FreeLaserCut credeva la scheda sempre occupata (la calibrazione della camera
 # aspettava 60 s e si fermava). Ora le letture viaggiano da sole e, senza risposta per un po', si chiudono.
 QUERY_TAGS = ("settings", "info")
+ZL_SETTLE_S = 0.5  # 0.23.9: dopo un lavoro interrotto, il primo stato «fermo» più vecchio di così dice dov'è la Z
+ZL_TOL_MM = 0.05
 QUERY_LOST_S = 2.0
 from .wifi_setup import mask_line as _mask  # noqa: E402 — 0.18.17: la password del Wi-Fi non esce mai in chiaro
 
@@ -215,6 +217,10 @@ class GrblController(QObject):
     air_changed = Signal(bool)  # 0.23.0: la scheda dice che l'aria (M7/M8) è accesa o spenta
     # 0.23.9: un movimento o un lavoro non è partito per una zona vietata alla testa: {"msg", "riga", "zona", "punto"}
     zone_refused = Signal(object)
+    # 0.23.9: un lavoro che alzava la testa per passare sopra una zona si è fermato e la Z non è tornata dov'era:
+    # di quanti mm è rimasta spostata (con il segno della Z della macchina); None = non si sa (scheda scollegata)
+    zone_z_left = Signal(object)
+    zone_z_ok = Signal()  # la Z è tornata dov'era (o la persona ha detto che è a posto)
 
     def __init__(self):
         super().__init__()
@@ -288,6 +294,7 @@ class GrblController(QObject):
         # 0.23.6: scatola nera dell'invio (tempi veri di ogni riga e risposta dell'ultimo lavoro, vedi blackbox.py)
         self.box = BlackBox()
         self.job_finished.connect(lambda ok, _m: self.box.end(ok))
+        self.job_finished.connect(self._zone_job_end)
         self.lost_replies = 0  # 0.18.4: risposte «ok» mai arrivate alla fine dell'ultima verifica o dell'ultimo lavoro
         self.no_g55 = False  # la scheda ha rifiutato G55 (error:20, o un altro errore su quella riga)
         self._check_end_t = 0.0
@@ -306,6 +313,16 @@ class GrblController(QObject):
         self._zg_let = None  # stato del G-code delle righe mandate da sole (G90/G91, unità, laser)
         self._zg_pos = None  # dove sarà la testa dopo l'ultima riga accodata (coordinate macchina)
         self._zg_told = ("", 0.0)
+        self._zone_es = None
+        self._zone_let_job = None  # stato del G-code alla fine del lavoro in corso (vedi _zone_job_end)
+        # alzata con la Z: la Z macchina all'inizio dell'ultimo lavoro che alzava la testa (None = nessuno), se quel
+        # lavoro muoveva la Z anche per conto suo, e se è finito male ed è da controllare
+        self._zl_ref = None
+        self._zl_own_z = False
+        self._zl_watch_t = 0.0  # ora della fine del lavoro interrotto: il primo stato dopo dice dov'è la Z
+        self.zone_z_pending = None  # mm di cui la Z è rimasta spostata (0.0 = non si sa quanto); None = a posto
+        self._job_sent = []  # 0.23.9: le righe mandate davvero (job_lines sono quelle del lavoro com'era)
+        self._job_origin = None  # per ogni riga mandata, l'indice della riga del lavoro da cui viene
 
     # ------------------------------------------------------------------ porta
     @property
@@ -459,6 +476,7 @@ class GrblController(QObject):
             return False
         self._reset_asked_t = time.time() + self.BOOT_WAIT_S  # il banner arriva dopo l'avvio dell'ESP32
         self.line_resets += 1
+        self._zone_z_lost()  # 0.23.9: riavvio vero della scheda: il contatore della Z riparte da zero
         return True
 
     def _after_connect(self):
@@ -490,6 +508,7 @@ class GrblController(QObject):
         if self._job_active:
             self._job_active = False
             self.job_finished.emit(False, tr("Connessione chiusa durante il lavoro"))
+        self._zone_z_lost()  # 0.23.9: la Z di partenza di un lavoro interrotto con la testa alzata non vale più
         self.last_status = {"state": "Disconnesso"}
         self.connection_changed.emit(False, reason or "Disconnesso")
 
@@ -506,6 +525,7 @@ class GrblController(QObject):
 
     def _clear_queues(self):
         self._zg_pos = None
+        self._zg_let = None  # 0.23.9: le code si svuotano a un reset o a uno scollegamento: la scheda riparte da G90
         with self._lock:
             self._epoch += 1  # 0.23.7: le righe già prese da _pump e non ancora scritte non devono più partire
             self._pending.clear()
@@ -590,9 +610,10 @@ class GrblController(QObject):
         from .core import zona
 
         if self._zg_let is None:
-            self._zg_let = zona.Lettore(g54=self._wco[:2])
+            self._zg_let = zona.Lettore(g54=self._wco[:2], laser_mode=self._laser_mode())
         let = self._zg_let
-        let.offs[54] = (float(self._wco[0]), float(self._wco[1]))
+        # l'offset che la scheda dice adesso è quello del sistema in vigore (G92 compreso)
+        let.offs[let.sistema] = (float(self._wco[0]) - let.g92[0], float(self._wco[1]) - let.g92[1])
         up = line.upper().replace(" ", "")
         if up.startswith("$H"):
             self._zg_pos = None
@@ -875,17 +896,20 @@ class GrblController(QObject):
             self.job_finished.emit(False, tr("La scheda era ancora in modalità di prova: la sto facendo uscire. "
                                              "Riprova tra qualche secondo."))
             return
-        lines, origin = self._zone_job(lines)
-        if lines is None:
+        orig, raw_index = _clean_lines_index(lines)
+        if not orig:
+            self.job_finished.emit(False, tr("Il file non contiene comandi G-code"))
             return
-        clean, raw_index = _clean_lines_index(lines)
+        # 0.23.9: zone vietate alla testa. `orig` è il lavoro com'era (serve alla ripresa e al lavoro salvato sul
+        # disco: ripartendo, le strade intorno alle zone si rifanno dalla posizione di quel momento); `clean` sono le
+        # righe mandate davvero, con le strade intorno e le alzate
+        clean, origin = self._zone_job(orig)
+        if clean is None:
+            return
         if origin is not None:
             from array import array
 
-            raw_index = array("q", (origin[i] for i in raw_index))  # gli indici restano quelli delle righe ricevute
-        if not clean:
-            self.job_finished.emit(False, tr("Il file non contiene comandi G-code"))
-            return
+            raw_index = array("q", (raw_index[k] for k in origin))  # gli indici restano quelli delle righe ricevute
         too_long = self._too_long(clean)
         if too_long:
             self.job_finished.emit(False, too_long)
@@ -898,7 +922,9 @@ class GrblController(QObject):
         self.job_clock = JobClock(len(clean))
         self._job_raw_index = raw_index
         self._job_active = True
-        self.job_lines = clean
+        self.job_lines = orig
+        self._job_sent = clean
+        self._job_origin = origin
         self.job_acked = 0
         self.lost_replies = 0
         self._g55_told = False
@@ -911,7 +937,7 @@ class GrblController(QObject):
             for i, line in enumerate(clean):
                 if _is_pause(line):  # 0.20.2: M0/M1 li gestisce FreeLaserCut, uguale su tutte le schede
                     c = _Cmd(line, "job_pause")
-                    c.data = (i, msgs.get(i) or tr("Il G-code chiede una pausa (M0): la macchina è ferma, laser "
+                    c.data = (i, msgs.get(i if origin is None else origin[i]) or tr("Il G-code chiede una pausa (M0): la macchina è ferma, laser "
                                                    "spento. Riprendi quando sei pronto."))
                 else:
                     c = _Cmd(line, "job")
@@ -920,39 +946,201 @@ class GrblController(QObject):
         self.job_progress.emit(0, self._job_total)
         self._pump()
 
-    def _zone_job(self, lines):
-        """0.23.9: il lavoro controllato con le zone vietate -> (righe, origine) oppure (None, None) se non parte
-        (job_finished è già partito). origine None = righe com'erano."""
+    def _acked_orig(self, i):
+        """0.23.9: quante righe del lavoro com'era sono finite del tutto, dopo la conferma della riga mandata i (una
+        riga fatta girare intorno a una zona diventa più righe: conta quando è confermata l'ultima)."""
+        o, i = self._job_origin, int(i)
+        if o is None:
+            return i + 1
+        return o[i + 1] if i + 1 < len(o) else len(self.job_lines)
+
+    def _laser_mode(self):
+        """Modalità laser della scheda ($32): False solo se la scheda dice 0 (lì G0 non spegne il laser)."""
+        try:
+            return float(self.board_settings.get(32, 1)) >= 1
+        except (TypeError, ValueError):
+            return True
+
+    def _zone_lift_ok(self, guard):
+        return self.zone_lift_check(guard.alzata)
+
+    def zone_lift_check(self, alzata):
+        """0.23.9: la testa si può alzare di `alzata` mm (con il segno della Z che sale) adesso? -> (sì/no, perché no).
+        Nel dubbio no: allora la testa gira intorno, e se non c'è strada il lavoro non parte."""
+        if not alzata:
+            return False, ""
+        if self.rotary_z:
+            return False, tr("il rotativo è sul motore della Z")
+        if self.port == K40_PORT:
+            return False, tr("questa macchina non ha l'asse Z")
+        mp = self.last_status.get("MPos")
+        if not mp or len(mp) < 3:
+            return False, tr("la scheda non dice dov'è la Z")
+        s = self.board_settings
+        try:
+            soft = float(s.get(20, 0)) >= 1
+            zmax = float(s.get(132, 0))
+            mask = int(float(s.get(23, 0)))
+        except (TypeError, ValueError):
+            return False, tr("non riesco a leggere i limiti della Z dalla scheda")
+        if not soft:
+            return True, ""  # senza limiti software la scheda non ferma niente: vale la prova fatta dalla persona
+        if zmax <= 0:
+            return False, tr("non riesco a leggere i limiti della Z dalla scheda")
+        # con i limiti software la scheda accetta la Z fra -corsa e 0; alcune (origine all'homing) fra 0 e corsa. Quale
+        # delle due non si sa: l'alzata va bene solo se resta dentro in ogni caso possibile con la Z di adesso
+        z, tgt = float(mp[2]), float(mp[2]) + alzata
+        ranges = [(-zmax, 0.0)] + ([(0.0, zmax)] if mask & 4 else [])
+        here = [r for r in ranges if r[0] - 0.01 <= z <= r[1] + 0.01]
+        if not here or not all(r[0] + 0.01 <= tgt <= r[1] - 0.01 for r in here):
+            return False, tr("la Z non ha corsa per alzarsi di {0:g} mm (limiti software della scheda)",
+                             abs(alzata))
+        return True, ""
+
+    def _zone_plan(self, orig):
+        """0.23.9: le righe pulite di un lavoro passate dalle zone vietate.
+        -> (righe da mandare, origine, None) oppure (None, None, rifiuto {"msg", "riga", "zona", "punto"}).
+        origine None = righe com'erano. Non manda segnali: lo fa chi chiama."""
         guard = self.zone_guard()
-        self._zg_let = None  # dopo un lavoro le righe da sole ripartono da G90 G21
-        self._zg_pos = None
+        if self.zone_z_pending is not None:
+            dz = self.zone_z_pending
+            how = tr("di {0:.1f} mm", abs(dz)) if dz else tr("non so di quanto")
+            return None, None, {"msg": tr("La Z è rimasta spostata dal lavoro interrotto ({0}): rimettila a posto "
+                                          "prima di far partire un lavoro (Laser → Zone vietate alla testa…)", how),
+                                "riga": None, "zona": None, "punto": None, "lavoro": True, "z": dz}
         if guard is None:
-            return lines, None
+            return orig, None, None
         from .core import zona
 
         if self._zone_unhomed():
-            msg = tr("C'è una zona vietata alla testa: fai prima l'homing, se no non so dove sia la testa sul piano")
-            self.zone_refused.emit({"msg": msg, "riga": None, "zona": None, "punto": None})
-            self.job_finished.emit(False, msg)
-            return None, None
+            return None, None, {"msg": tr("C'è una zona vietata alla testa: fai prima l'homing, se no non so dove "
+                                          "sia la testa sul piano"), "riga": None, "zona": None, "punto": None,
+                                "lavoro": True}
         pos = self.head_mpos()
         if pos is None:
-            msg = tr("C'è una zona vietata alla testa e non so ancora dov'è la testa: aspetta un momento e riprova")
-            self.job_finished.emit(False, msg)
-            return None, None
-        es = zona.controlla(lines, guard, pos, self._wco[:2])
+            return None, None, {"msg": tr("C'è una zona vietata alla testa e non so ancora dov'è la testa: aspetta "
+                                          "un momento e riprova"), "riga": None, "zona": None, "punto": None,
+                                "lavoro": True}
+        alza, why = self._zone_lift_ok(guard)
+        # il lavoro parte dallo stato in vigore sulla scheda (un G91 o un G55 mandati a mano prima restano)
+        let = (self._zg_let.continua(pos, self._wco[:2], self._laser_mode()) if self._zg_let is not None
+               else zona.Lettore(pos, self._wco[:2], self._laser_mode()))
+        es = zona.controlla(orig, guard, pos, lettore=let, alza=alza)
         if not es:
-            self.zone_refused.emit(es.rifiuto)
-            self.job_finished.emit(False, es.rifiuto["msg"])
+            rif = dict(es.rifiuto, lavoro=True)
+            if guard.alzata and not alza and why:
+                rif["msg"] += " · " + tr("La testa non si alza: {0}", why)
+            return None, None, rif
+        self._zone_es = es
+        if not es.giri and not es.alzate:
+            return orig, None, None
+        return es.righe, es.origine, None
+
+    def _zone_job(self, orig):
+        """0.23.9: il lavoro (righe pulite) controllato con le zone vietate -> (righe da mandare, origine) oppure
+        (None, None) se non parte (job_finished è già partito). origine None = righe com'erano."""
+        self._zg_pos = None
+        self._zone_es = None
+        self._zone_let_job = None
+        sent, origin, rif = self._zone_plan(orig)
+        if rif is not None:
+            self.zone_refused.emit(rif)
+            self.job_finished.emit(False, rif["msg"])
             return None, None
+        es = self._zone_es
+        # i comandi mandati da soli dopo il lavoro: dallo stato in cui il lavoro lascia la scheda, se lo si è seguito;
+        # altrimenti da quello di una scheda appena ripartita (i lavori di FreeLaserCut finiscono in G90)
+        self._zg_let = None
+        self._zone_let_job = es.lettore if es is not None else None
+        self._zl_ref = None
+        self._zl_watch_t = 0.0
+        if es is None:
+            return sent, origin
         if es.homing:
             self.message.emit(tr("Il lavoro contiene un homing: la testa va dritta verso l'angolo, la zona vietata "
                                  "non si può evitare. Controlla che la strada sia libera."))
-        if not es.giri:
-            return lines, None
-        self.note.emit(f"zona vietata: {es.giri} spostamenti a laser spento girano intorno")
-        self.message.emit(tr("{0} spostamenti a laser spento girano intorno alla zona vietata", es.giri))
-        return es.righe, es.origine
+        guard = self.zone_guard()
+        if es.alzate:
+            mp = self.last_status.get("MPos")
+            self._zl_ref = float(mp[2])  # c'è di sicuro: senza la Z nel report l'alzata non è permessa
+            self._zl_own_z = bool(es.ha_z)
+            self.note.emit(f"zona vietata: {es.alzate} spostamenti con la testa alzata di {guard.alzata:g} mm "
+                           f"(Z macchina alla partenza {self._zl_ref:.3f})")
+            self.message.emit(tr("{0} spostamenti passano sopra una zona vietata con la testa alzata di {1:g} mm",
+                                 es.alzate, abs(guard.alzata)))
+        if es.giri:
+            self.note.emit(f"zona vietata: {es.giri} spostamenti a laser spento girano intorno")
+            self.message.emit(tr("{0} spostamenti a laser spento girano intorno alla zona vietata", es.giri))
+        return sent, origin
+
+    # ---- la Z dopo un lavoro interrotto mentre la testa era alzata
+    def _zone_job_end(self, ok, _msg=""):
+        let, self._zone_let_job = getattr(self, "_zone_let_job", None), None
+        if ok and let is not None and not self._job_active:
+            self._zg_let = let
+        if self._zl_ref is None:
+            return
+        if ok:
+            self._zl_ref = None
+            return
+        if not self.connected:
+            self._zone_z_lost()
+            return
+        self._zl_watch_t = time.time()
+
+    def _zone_z_lost(self):
+        """La Z di partenza non vale più (scheda scollegata o riavviata): di quanto è rimasta alzata non si sa."""
+        if self._zl_ref is None and not self.zone_z_pending:
+            return  # nessun lavoro con alzate in sospeso, oppure si sa già che la Z non si sa
+        self._zl_ref = None
+        self._zl_watch_t = 0.0
+        self.zone_z_pending = 0.0
+        self.zone_z_left.emit(None)
+
+    def _zone_z_status(self, st):
+        """A ogni report di stato: dopo un lavoro interrotto che alzava la testa, dov'è rimasta la Z?"""
+        ref = self._zl_ref
+        if ref is None or self._job_active:
+            return
+        mp = st.get("MPos")
+        if not mp or len(mp) < 3:
+            return
+        if self._zl_watch_t:
+            if st.get("state") not in ("Idle", "Alarm") or time.time() - self._zl_watch_t < ZL_SETTLE_S:
+                return
+            self._zl_watch_t = 0.0
+        elif self.zone_z_pending is None:
+            return
+        dz = float(mp[2]) - ref
+        if abs(dz) <= ZL_TOL_MM:
+            was = self.zone_z_pending is not None
+            self.zone_z_pending = None
+            self._zl_ref = None
+            if was:
+                self.zone_z_ok.emit()
+            return
+        if self.zone_z_pending is None or abs(dz - self.zone_z_pending) > ZL_TOL_MM:
+            self.zone_z_pending = dz
+            self.zone_z_left.emit(dz)
+
+    def zone_z_restore(self, feed=300):
+        """Riporta la Z dov'era all'inizio del lavoro interrotto. -> True se il movimento è partito."""
+        dz = self.zone_z_pending
+        if not dz or not self.connected or self.rotary_z or self._job_active:
+            return False
+        if self.last_status.get("state") != "Idle":
+            return False
+        self.send_line(f"$J=G91 G21 Z{-dz:.3f} F{feed:.0f}")
+        return True
+
+    def zone_z_clear(self):
+        """La persona dice che la Z è a posto (l'ha sistemata lei, o ha rifatto il fuoco)."""
+        was = self.zone_z_pending is not None
+        self.zone_z_pending = None
+        self._zl_ref = None
+        self._zl_watch_t = 0.0
+        if was:
+            self.zone_z_ok.emit()
 
     def set_job_estimate(self, preview):
         """0.23.5: la stima dei tempi delle righe del lavoro appena partito (`gcode_preview.parse` delle stesse righe
@@ -983,7 +1171,7 @@ class GrblController(QObject):
                 self.user_pause_msg = msg
         if not go:
             return False
-        self.job_acked = int(i) + 1
+        self.job_acked = self._acked_orig(i)
         self._job_done += 1
         self.job_progress.emit(self._job_done, self._job_total)
         self.box.mark("pausa_persona")
@@ -1006,9 +1194,17 @@ class GrblController(QObject):
     def check_job(self, lines):
         """Fa analizzare il lavoro alla scheda in modalità di controllo: nessun movimento, nessun laser.
         Alla fine la scheda fa un reset morbido (la posizione resta valida)."""
-        clean = [(i, l) for i, l in enumerate(_clean_lines(lines))]
-        if not clean or not self.connected:
+        orig = _clean_lines(lines)
+        if not orig or not self.connected:
             return False
+        # 0.23.9: si verificano le righe che partiranno davvero (strade intorno alle zone e alzate comprese: con i
+        # limiti software la scheda dice subito se un'alzata esce dalla corsa); gli errori portano la riga del lavoro
+        sent, origin, rif = self._zone_plan(orig)
+        if rif is not None:
+            self.message.emit(rif["msg"])
+            self.zone_refused.emit(rif)
+            return False
+        clean = [(i if origin is None else origin[i], l) for i, l in enumerate(sent)]
         state = self.last_status.get("state")
         if state == "Check" or self.stale_check_exit:
             return False  # scheda ancora in modalità di prova: un altro $C la farebbe uscire e partire davvero
@@ -1067,6 +1263,7 @@ class GrblController(QObject):
                 return
             self._check = None
         self._check_end_t = time.time()
+        self._zg_let = None  # 0.23.9: uscendo dalla verifica la scheda fa un reset: riparte da G90, G21, G54
         self.check_finished.emit(result)
 
     def stream_baud(self, default=115200):
@@ -1366,7 +1563,7 @@ class GrblController(QObject):
             # le conferme arrivano in ordine: quelle che mancano sono sempre delle ultime righe, ma la risposta persa
             # può essere di una riga poco prima. Con una pausa G4 fra le ultime righe la scheda potrebbe essere
             # ancora ferma ad aspettare (in pausa risulta Idle): lì non decido io
-            tail = self.job_lines[-(n + LOST_OK_MAX):] if n else []
+            tail = self._job_sent[-(n + LOST_OK_MAX):] if n else []
             ok = (not self._pending and 0 < n <= LOST_OK_MAX
                   and all(c.tag == "job" for c in self._inflight)
                   and not any(_DWELL_RE.search(l) for l in tail)
@@ -1381,7 +1578,7 @@ class GrblController(QObject):
             self._inflight.clear()
         self.lost_replies = len(lost)
         self._job_done = self._job_total
-        self.job_acked = self._job_total
+        self.job_acked = len(self.job_lines)
         self.job_progress.emit(self._job_done, self._job_total)
         self._job_active = False
         self.job_finished.emit(True, tr("Lavoro completato: {0} righe (la scheda non ha confermato le ultime {1}: "
@@ -1447,6 +1644,8 @@ class GrblController(QObject):
                     and time.time() - self._check_end_t > 3.0):  # subito dopo una verifica il report può essere vecchio
                 self.exit_stale_check()
             self.status_time = time.time()
+            if self._zl_ref is not None:
+                self._zone_z_status(st)
             if self._job_active:
                 self.box.status(st["state"], st.get("buffer"), bool(self._pending or self._inflight))
             if self._check_space and st["state"] == "Idle" and "MPos" in st:
@@ -1509,7 +1708,8 @@ class GrblController(QObject):
                         self.net_lines = 1
                     # sicurezza: alla prima riga rifiutata il lavoro si ferma subito in pausa
                     self.feed_hold()
-                    self.job_error.emit(int(head.data), head.line, code, text)
+                    k = int(head.data)  # 0.23.9: la riga del lavoro com'era (quelle mandate possono essere di più)
+                    self.job_error.emit(k if self._job_origin is None else self._job_origin[k], head.line, code, text)
                     self.error_raised.emit(code, text, head.line)
                 elif head is not None and head.tag in ("af", "af_end") and self._af is not None:
                     if code == 20 and "G38" in head.line.upper():
@@ -1626,6 +1826,8 @@ class GrblController(QObject):
                                                      ALARMS.get(code, "Allarme sconosciuto")))
                 else:
                     self.job_finished.emit(False, tr("La scheda si è riavviata durante il lavoro: lavoro interrotto"))
+            if not asked:
+                self._zone_z_lost()  # 0.23.9: riavvio da sola = contatore della Z azzerato: la Z di partenza non vale
             self.message.emit(line)
             return
         if line.startswith("[MSG:"):
@@ -1736,7 +1938,7 @@ class GrblController(QObject):
             if ok:
                 self.autofocus_done.emit(True, tr("Autofocus fatto: la testa è alla distanza di fuoco."), z)
         elif cmd.tag == "job" and self._job_active:
-            self.job_acked = int(cmd.data) + 1
+            self.job_acked = self._acked_orig(cmd.data)
             self._job_done += 1
             self.job_progress.emit(self._job_done, self._job_total)
             if self._job_done >= self._job_total:
