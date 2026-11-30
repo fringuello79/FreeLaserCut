@@ -10,7 +10,7 @@ from PySide6.QtCore import QSize, Qt, QTimer, Signal
 from PySide6.QtGui import QIcon, QImage, QPixmap
 from PySide6.QtWidgets import (
     QCheckBox, QComboBox, QDialog, QHBoxLayout, QLabel, QMessageBox, QProgressBar, QPushButton, QSlider,
-    QToolButton, QVBoxLayout, QWidget,
+    QSpinBox, QToolButton, QVBoxLayout, QWidget,
 )
 
 from . import camera as camera_mod
@@ -192,6 +192,33 @@ class CameraPanel(QWidget):
                                       "cerchietti sui dischi, uno alla volta, con FreeLaserCut che ti dice quale"))
         self.btn_manual.clicked.connect(self.manual_points)
         kl.addWidget(self.btn_manual)
+        # 0.23.10 (Mauro): potenza e velocità dei dischi incisi, per macchina; prima 40% e 1000 mm/min fissi
+        trow = QHBoxLayout()
+        trow.addWidget(QLabel(tr("Dischi incisi:")))
+        self.target_pct = QSpinBox()
+        self.target_pct.setRange(1, 100)
+        self.target_pct.setSuffix(" %")
+        self.target_pct.setToolTip(tr("Potenza dei dischi che la calibrazione incide sul cartone. Il valore di partenza "
+                                      "dipende dalla potenza del laser: se il cartone si buca o il piano sotto si "
+                                      "segna, abbassala; se i dischi non si vedono, alzala. Si ricorda per questa "
+                                      "macchina."))
+        self.target_feed = QSpinBox()
+        self.target_feed.setRange(100, 20000)
+        self.target_feed.setSingleStep(100)
+        self.target_feed.setSuffix(" mm/min")
+        self.target_feed.setToolTip(tr("Velocità dei dischi incisi: più alta = segno più leggero."))
+        trow.addWidget(self.target_pct)
+        trow.addWidget(self.target_feed)
+        self.btn_test_disc = QPushButton(tr("Prova un disco qui"))
+        self.btn_test_disc.setToolTip(tr("Incide un solo disco (Ø 4 mm) dove si trova la testa adesso, con questa "
+                                         "potenza e velocità: così vedi il segno prima di incidere tutta la griglia."))
+        self.btn_test_disc.clicked.connect(self.test_disc)
+        trow.addWidget(self.btn_test_disc)
+        trow.addStretch(1)
+        kl.addLayout(trow)
+        self._target_load()
+        self.target_pct.valueChanged.connect(lambda *_: self._target_save())
+        self.target_feed.valueChanged.connect(lambda *_: self._target_save())
         self.cal_bar = QProgressBar()
         self.cal_bar.hide()
         kl.addWidget(self.cal_bar)
@@ -729,6 +756,48 @@ class CameraPanel(QWidget):
         if not self.ctl.connected and cam_ok and not cal_ok:
             self.cal_text.setText(tr("Connetti la macchina per calibrare."))
 
+    def _target_load(self):
+        p = self.win.profile
+        for w in (self.target_pct, self.target_feed):
+            w.blockSignals(True)
+        self.target_pct.setValue(int(round(p.target_power())) if hasattr(p, "target_power") else 40)
+        self.target_feed.setValue(int(round(p.target_speed())) if hasattr(p, "target_speed") else 1000)
+        for w in (self.target_pct, self.target_feed):
+            w.blockSignals(False)
+
+    def _target_save(self):
+        p = self.win.profile
+        p.target_pct, p.target_feed = float(self.target_pct.value()), float(self.target_feed.value())
+        try:
+            p.save()
+        except OSError:
+            pass
+
+    def test_disc(self):
+        """0.23.10: un disco di prova dove sta la testa, con la potenza e la velocità scelte."""
+        if not self.ctl.connected:
+            self.cal_text.setText(tr("Connetti la macchina per incidere un disco di prova."))
+            return
+        if str(self.ctl.last_status.get("state") or "").startswith("Door"):
+            self.cal_text.setText(tr("Il coperchio della macchina è aperto: chiudilo, con il coperchio aperto la "
+                                     "scheda non accende il laser."))
+            return
+        if self.ctl.job_active or self.autocam is not None or self.ctl.last_status.get("state") not in ("Idle", None):
+            self.cal_text.setText(tr("La macchina deve essere ferma e senza lavori."))
+            return
+        p = self.win.profile
+        pct, feed = float(self.target_pct.value()), float(self.target_feed.value())
+        ans = QMessageBox.question(
+            self, tr("Disco di prova"),
+            tr("Il laser si accende e incide un disco di 4 mm dove si trova la testa adesso, al {0:g}% e a {1:g} mm/min."
+               "\n\nSotto la testa c'è il cartone (e sotto qualcosa che si può segnare)? Occhiali indossati e "
+               "aspirazione accesa?", pct, feed))
+        if ans != QMessageBox.Yes:
+            return
+        self.ctl.stream_job(camera_mod.test_disc_lines(pct / 100.0 * float(p.s_max), feed))
+        self.cal_text.setText(tr("Disco di prova al {0:g}% e {1:g} mm/min: guarda il segno. Se il cartone è bucato "
+                                 "abbassa la potenza, se il disco non si vede alzala.", pct, feed))
+
     def _cal_missing(self):
         """0.20.3: che cosa manca per calibrare la camera del piano (testo), o "" se si può partire."""
         if self.src is None:
@@ -1051,6 +1120,11 @@ class CameraPanel(QWidget):
             return
         if st == "Alarm":
             QMessageBox.warning(self, tr("AutoCam"), tr("La macchina è in allarme: sblocca o fai l'homing prima."))
+            return
+        if str(st or "").startswith("Door"):  # 0.23.10 (rapporto 0CB6, Hurricane con la camera sul coperchio)
+            QMessageBox.warning(self, tr("AutoCam"), tr(
+                "La macchina dice che il coperchio è aperto. Chiudilo prima di calibrare: con il coperchio aperto la "
+                "scheda non accende il laser, e una camera montata sul coperchio guarda il piano solo da chiuso."))
             return
         method = self.method.currentData()
         txt = (tr("La testa visiterà 25 punti del piano. In ogni punto il laser si accende "

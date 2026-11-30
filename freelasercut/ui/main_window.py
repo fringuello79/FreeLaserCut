@@ -25,6 +25,7 @@ from . import style
 from .canvas import Canvas
 from .dialogs_materials import MaterialLibraryDialog, MaterialTestDialog
 from .dialogs import CheckResultDialog, CircularArrayDialog, GridArrayDialog, OffsetDialog, PreviewDialog
+from . import incolla, rotella
 from .editor import Editor
 from .help_mode import HelpMode
 from .panels_design import LayersPanel, NumericBar, PaletteBar, PropertiesPanel
@@ -137,6 +138,7 @@ class MainWindow(QMainWindow):
 
     def __init__(self):
         super().__init__()
+        rotella.installa()  # 0.23.10 (Francesco): la rotella non cambia i menu a scelta che non hai cliccato
         self.qs = migrate_qsettings()
         self._camera_default_first_install()
         self._load_layer_defaults()  # 0.23.4: livelli di partenza dei progetti nuovi (prima di creare il documento)
@@ -360,8 +362,9 @@ class MainWindow(QMainWindow):
             "redo": A(tr("Ripeti"), e.redo, ["Ctrl+Y", "Ctrl+Shift+Z"], "redo"),
             "cut": A(tr("Taglia"), e.cut, "Ctrl+X", "cut"),
             "copy": A(tr("Copia"), e.copy, "Ctrl+C", "copy"),
-            "paste": A(tr("Incolla"), lambda: e.paste(at=self.canvas.cursor_bed), "Ctrl+V", "paste"),
-            "paste_in_place": A(tr("Incolla sul posto"), lambda: e.paste(in_place=True), "Ctrl+Shift+V"),
+            # 0.23.10 (Valerio): anche un'immagine copiata nel browser, un SVG o dei file copiati (ui/incolla.py)
+            "paste": A(tr("Incolla"), lambda: incolla.incolla(self), "Ctrl+V", "paste"),
+            "paste_in_place": A(tr("Incolla sul posto"), lambda: incolla.incolla(self, in_place=True), "Ctrl+Shift+V"),
             "duplicate": A(tr("Duplica"), e.duplicate, "Ctrl+D", "duplicate"),
             "delete": A(tr("Elimina"), e.delete, None, "delete"),
             "select_all": A(tr("Seleziona tutto"), e.select_all, "Ctrl+A", "select_all"),
@@ -1587,6 +1590,7 @@ class MainWindow(QMainWindow):
                                                                   [(tr("Sblocca"), ctl.unlock), (tr("Homing"), ctl.home)]))
         ctl.message.connect(lambda m: self.statusBar().showMessage(m, 5000))
         ctl.homed_changed.connect(self.on_homed)
+        ctl.lid_paused.connect(self.on_lid_paused)  # 0.23.10: coperchio aperto durante il lavoro (Falcon A1)
         ctl.home_guard = self._home_guard  # 0.22.6: rotativo sulla Z
         from . import zone_ui
 
@@ -1947,6 +1951,9 @@ class MainWindow(QMainWindow):
         self._add_recent(path)
         self._update_title()
         self.canvas.fit_bed()
+        from . import zone_ui
+
+        zone_ui.progetto_aperto(self)  # 0.23.10: zone fatte con un'altra macchina
         if warnings is not None:  # progetto .lbrn2/.lbrn: si salva come nuovo progetto FreeLaserCut
             n = len(doc.used_layers())
             msg = (tr("Progetto aperto: {0} oggetti, {1} livelli con le loro impostazioni (velocità convertite da mm/s a mm/min). Salvandolo diventa un progetto FreeLaserCut.", len(doc.shapes), n))
@@ -3249,6 +3256,20 @@ class MainWindow(QMainWindow):
             self._alarm_dismissed = False
             if self._banner_kind == "alarm" and self.banner.isVisible() and state in ("Idle", "Run", "Jog"):
                 self.banner.hide()
+
+    def on_lid_paused(self):
+        """0.23.10 (Roberto C., Falcon A1, rapporto 7A1E): la macchina ha messo il lavoro in pausa perché il coperchio
+        o il cassetto sono stati aperti. Prima si vedeva solo «In pausa» e il pulsante restava «Pausa»."""
+        self.show_banner(tr("Coperchio o cassetto aperti: la macchina ha messo in pausa il lavoro e spento il laser. "
+                            "Chiudili, poi premi Riprendi (o il pulsante di avvio sulla macchina): il lavoro continua "
+                            "dal punto in cui si è fermato."), "warn", [(tr("Riprendi"), self._lid_resume)])
+
+    def _lid_resume(self):
+        if self.laser.b_pause.isChecked():
+            self.laser.b_pause.setChecked(False)  # manda la ripresa e rimette «Pausa» (anche nel Banco)
+        else:
+            self.ctl.resume()
+        self._dismiss_banner()
 
     def on_homed(self, homed, negative):
         if homed:
@@ -4590,6 +4611,9 @@ class MainWindow(QMainWindow):
                 # copia sbagliata degli oggetti: ora ha il suo cartellino
                 note = "" if opts.start_from == "absolute" else tr("qui verrà inciso")
                 self.canvas.set_preview(pv, pv_off, note)
+                from . import zone_ui
+
+                zone_ui.anteprima(self, job.lines, opts.start_from == "absolute")  # 0.23.10: giri intorno e alzate per le zone vietate
             self.laser.show_job(job, self.profile)
             if not busy:
                 self._update_anchor_marker(opts)
@@ -4760,6 +4784,11 @@ class MainWindow(QMainWindow):
                              "alza la velocità della porta (menu Laser → Velocità della porta seriale), se la scheda la "
                              "regge.<br>")
             stream += "<br>"
+        from . import zone_ui
+
+        zw = zone_ui.avviso_partenza(self, self.laser.start_from.currentData()) if plate is not None else ""
+        if zw:  # 0.23.10: zone del progetto ferme sul piano, disegno che parte dalla testa
+            warn = list(warn) + [zw]
         txt = (f"<b>Tempo stimato {_hms(job.seconds)}</b> · {b.width():.1f} × {b.height():.1f} mm · {len(job.lines)} righe<br><br>"
                + ("".join(f"⚠ {w}<br>" for w in warn) + "<br>" if warn else "")
                + stream
@@ -5398,6 +5427,9 @@ class MainWindow(QMainWindow):
         gcode.unmap_preview(pv, self.profile)  # assi invertiti: piano = origine - uscita; 0.19.3: piano ruotato
         off = self.work_origin_on_bed()
         self.canvas.set_preview(pv, off)
+        from . import zone_ui
+
+        zone_ui.anteprima(self, lines)
         if not self.ctl.connected:
             self.statusBar().showMessage(tr("Anteprima di {0}: connetti la macchina per eseguirlo", os.path.basename(path)), 6000)
             return

@@ -23,7 +23,7 @@ except ImportError:  # pragma: no cover
     serial = None
     list_ports = None
 
-from .grbl_codes import ALARMS, ERRORS, bad_travel
+from .grbl_codes import ALARMS, ERRORS, alarm_text, bad_travel
 from .blackbox import BlackBox
 from .job_clock import JobClock, cumulative_from_preview
 from .sim import SimSerial
@@ -231,6 +231,8 @@ class GrblController(QObject):
     air_changed = Signal(bool)  # 0.23.0: la scheda dice che l'aria (M7/M8) è accesa o spenta
     # 0.23.9: un movimento o un lavoro non è partito per una zona vietata alla testa: {"msg", "riga", "zona", "punto"}
     zone_refused = Signal(object)
+    lid_paused = Signal()  # 0.23.10 (Roberto C., Falcon A1): coperchio o cassetto aperti, la scheda ha messo il lavoro in pausa
+    zone_path = Signal(object)  # 0.23.10: le strade intorno/sopra le zone del lavoro che parte (coordinate macchina)
     # 0.23.9: un lavoro che alzava la testa per passare sopra una zona si è fermato e la Z non è tornata dov'era:
     # di quanti mm è rimasta spostata (con il segno della Z della macchina); None = non si sa (scheda scollegata)
     zone_z_left = Signal(object)
@@ -287,6 +289,12 @@ class GrblController(QObject):
         self.rotary_y = False  # 0.23.3: rotativo al posto della Y (le frecce della Y lo fanno girare)
         self.rotary_sign = 1.0  # 0.23.3: -1 con «Inverti il senso di rotazione» (vale per il solo asse del rotativo)
         self.home_guard = None  # 0.22.6: funzione chiamata prima dell'homing; se ritorna False l'homing non parte
+        # 0.23.10 (Ale, 30/11): domande con le zone vietate attive. zone_confirm(tipo) -> True per andare avanti;
+        # tipo «home» (ogni homing), «jog» (frecce senza homing, una volta per collegamento), «zero» (macchina senza
+        # finecorsa: la testa è nello 0? una volta per collegamento)
+        self.zone_confirm = None
+        self._zone_jog_ok = self._zone_zero_ok = self._zone_asking = False
+        self._zone_rot_told = None
         self.reset_count = 0  # 0.22.6: reset chiesti da noi (Stop compreso): chi aspetta di partire se ne accorge
         self.board_info = []  # ultimo $I
         self._backup_done = False  # copia delle impostazioni già fatta in questa connessione
@@ -383,6 +391,7 @@ class GrblController(QObject):
         self.homed = False
         self._bf_max = None  # 0.23.9: un'altra scheda, altri posti
         self.homed_once = False
+        self._zone_jog_ok = self._zone_zero_ok = False  # 0.23.10: le domande delle zone valgono per un collegamento
         self._check_space = False
         self.board_settings = {}
         self.board_info = []
@@ -593,7 +602,52 @@ class GrblController(QObject):
             g = src()
         except Exception:  # noqa: BLE001 — un errore qui non deve fermare la macchina: niente zone
             return None
+        asse = "Y" if self.rotary_y else "Z" if self.rotary_z else None
+        if not g or asse is None:
+            self._zone_rot_told = None
+        elif self._zone_rot_told != asse:  # l'avviso una volta per ogni volta che si monta il rotativo
+            self._zone_rot_told = asse
+            if asse == "Y":
+                self.message.emit(tr("Rotativo sul Y: le zone vietate alla testa sono spente (il Y fa girare "
+                                     "l'oggetto, non muove la testa sul piano)"))
+            else:
+                self.message.emit(tr("Rotativo sulla Z: le zone vietate valgono su X e Y, la testa non si alza mai "
+                                     "per passarci sopra"))
+        if g and asse == "Y":
+            # 0.23.10 (Ale, 30/11): con il rotativo sul Y il Y fa girare l'oggetto, le zone disegnate sul piano non
+            # corrispondono più a niente: spente
+            return None
         return g if g else None
+
+    def _zone_ask(self, tipo):
+        """0.23.10: domanda alla persona (finestra principale). Senza domanda possibile si va avanti."""
+        ask = self.zone_confirm
+        if ask is None:
+            return True
+        if self._zone_asking:
+            return False  # una domanda è già aperta (frecce tenute premute): intanto niente
+        self._zone_asking = True
+        try:
+            return bool(ask(tipo))
+        except Exception:  # noqa: BLE001
+            return True
+        finally:
+            self._zone_asking = False
+
+    def _zone_zero_check(self):
+        """0.23.10: macchina senza finecorsa con zone vietate: la posizione è quella dell'accensione. Una volta per
+        collegamento si chiede se la testa era nello 0 -> True per andare avanti."""
+        need = self.zone_need_home
+        try:
+            senza = need is not None and not bool(need())
+        except Exception:  # noqa: BLE001
+            senza = False
+        if not senza or self._zone_zero_ok:
+            return True
+        if self._zone_ask("zero"):
+            self._zone_zero_ok = True
+            return True
+        return False
 
     def head_mpos(self):
         """Posizione macchina (x, y) dell'ultimo report, o None."""
@@ -608,7 +662,9 @@ class GrblController(QObject):
     def _zone_unhomed(self):
         need = self.zone_need_home
         try:
-            return bool(need()) and not self.homed_once if need is not None else False
+            # 0.23.10: dopo un allarme, un reset in movimento o un riavvio della scheda la posizione è persa
+            # (homed torna False): finché non si rifà l'homing le zone non si possono controllare
+            return bool(need()) and not (self.homed_once and self.homed) if need is not None else False
         except Exception:  # noqa: BLE001
             return False
 
@@ -642,9 +698,11 @@ class GrblController(QObject):
         let.offs[let.sistema] = (float(self._wco[0]) - let.g92[0], float(self._wco[1]) - let.g92[1])
         up = line.upper().replace(" ", "")
         if up.startswith("$H"):
+            # 0.23.10 (Ale, 30/11): l'homing va dritto verso l'angolo e non si può deviare: si chiede ogni volta
+            if not self._zone_ask("home"):
+                self.message.emit(tr("Homing annullato"))
+                return []
             self._zg_pos = None
-            self.message.emit(tr("Homing: la testa va dritta verso l'angolo, la zona vietata non si può evitare. "
-                                 "Controlla che la strada sia libera."))
             return [line]
         start = self._zone_start()
         if self._zone_unhomed() or start is None:
@@ -652,14 +710,29 @@ class GrblController(QObject):
                 moving = zona.Lettore(start or (0.0, 0.0), self._wco[:2]).passo(line)
             except zona.Ignoto:
                 moving = [None]
-            if not moving or all(t is not None and t.jog and t.relativo for t in moving):
-                return [line]  # le frecce vanno sempre (servono per arrivare all'homing); il resto no
+            if not moving:
+                return [line]
+            if all(t is not None and t.jog and t.relativo for t in moving):
+                # le frecce servono per arrivare all'homing; 0.23.10: con le zone attive una domanda per collegamento
+                if not self._zone_jog_ok:
+                    if not self._zone_ask("jog"):
+                        self.message.emit(tr("Frecce ferme: fai prima l'homing, così le zone vietate contano"))
+                        return []
+                    self._zone_jog_ok = True
+                return [line]
             if start is None:
                 msg = tr("C'è una zona vietata alla testa e non so ancora dov'è la testa: aspetta un momento e riprova")
             else:
                 msg = tr("C'è una zona vietata alla testa: fai prima l'homing, se no non so dove sia la testa sul "
                          "piano")
             self._zone_tell({"msg": msg, "riga": 0, "zona": None, "punto": start})
+            return []
+        try:
+            moving = zona.Lettore(start, self._wco[:2]).passo(line)
+        except zona.Ignoto:
+            moving = [None]
+        if moving and not self._zone_zero_check():
+            self.message.emit(tr("Movimento annullato: con le zone vietate serve sapere che la testa è partita dallo 0"))
             return []
         out, rif = zona.una_riga(let, line, guard, start)
         if rif is not None:
@@ -679,6 +752,8 @@ class GrblController(QObject):
         if self._zone_unhomed():
             self._zone_tell({"msg": tr("C'è una zona vietata alla testa: fai prima l'homing, se no non so dove sia la "
                                        "testa sul piano"), "riga": 0, "zona": None, "punto": None})
+            return False
+        if not self._zone_zero_check():
             return False
         if not laser_on:
             return True  # a laser spento ogni riga gira da sola intorno alle zone (send_line)
@@ -1182,18 +1257,47 @@ class GrblController(QObject):
             return orig, None, None
         return es.righe, es.origine, None
 
+    def zone_preview(self, lines):
+        """0.23.10 (Ale, 30/11: «la traiettoria di anteprima deve tenere conto delle zone vietate»): le strade che la
+        testa farà davvero intorno o sopra le zone per questo lavoro, senza mandare niente e senza messaggi.
+        -> [("giro" | "alzata", [punti in coordinate macchina])], [] se non serve niente, None se non si può dire
+        (nessuna zona, lavoro che verrebbe rifiutato). Con la testa in un punto non noto (macchina non collegata)
+        si parte dallo 0 della macchina, dove la testa sta dopo l'homing."""
+        guard = self.zone_guard()
+        if guard is None:
+            return None
+        from .core import zona
+
+        orig, _idx = _clean_lines_index(list(lines))
+        pos = self.head_mpos() if self.connected else None
+        if pos is None:
+            pos = (0.0, 0.0)
+        alza = self._zone_lift_ok(guard)[0] if self.connected else False
+        try:
+            es = zona.controlla(orig, guard, pos, lettore=self._lettore_iniziale(pos), alza=alza)
+        except Exception:  # noqa: BLE001 — l'anteprima non deve mai fermare la preparazione del lavoro
+            return None
+        if not es:
+            return None
+        return list(es.strade)
+
     def _zone_job(self, orig):
         """0.23.9: il lavoro (righe pulite) controllato con le zone vietate -> (righe da mandare, origine) oppure
         (None, None) se non parte (job_finished è già partito). origine None = righe com'erano."""
         self._zg_pos = None
         self._zone_es = None
         self._zone_let_job = None
+        if self.zone_guard() is not None and not self._zone_zero_check():
+            msg = tr("Lavoro annullato: con le zone vietate serve sapere che la testa è partita dallo 0")
+            self.job_finished.emit(False, msg)
+            return None, None
         sent, origin, rif = self._zone_plan(orig)
         if rif is not None:
             self.zone_refused.emit(rif)
             self.job_finished.emit(False, rif["msg"])
             return None, None
         es = self._zone_es
+        self.zone_path.emit(list(es.strade) if es is not None else [])  # 0.23.10: sul piano le strade vere
         # i comandi mandati da soli dopo il lavoro: dallo stato in cui il lavoro lascia la scheda, se lo si è seguito;
         # altrimenti da quello di una scheda appena ripartita (i lavori di FreeLaserCut finiscono in G90)
         self._zg_let = None
@@ -1382,6 +1486,18 @@ class GrblController(QObject):
                                  "e potenza comprese fra quelle controllate.", *quick))
         self.send_line("$C", tag="check_enter")  # le righe partono solo dopo il suo «ok» (vedi _finish)
         return True
+
+    def _lid_job(self):
+        """Coperchio aperto durante un lavoro: un avviso solo, finché il lavoro non riparte."""
+        if self._job_active and not getattr(self, "_lid_told", False):
+            self._lid_told = True
+            self.box.mark("coperchio")
+            self.lid_paused.emit()
+
+    def _door_seen(self):
+        """0.23.10: la scheda ha detto da poco che il coperchio è aperto (messaggio o stato Door)."""
+        st = str(self.last_status.get("state") or "")
+        return st.startswith("Door") or time.time() - getattr(self, "_door_t", 0.0) < 5.0
 
     def check_size(self, lines):
         """0.23.9: quante righe andranno alla scheda nella verifica (rapida o completa), senza mandare niente."""
@@ -1851,6 +1967,8 @@ class GrblController(QObject):
                     self._watch_job_stall(st)  # 0.23.9: risposte perse a metà lavoro
             elif self._job_active:
                 self._job_idle = 0
+            if st["state"] == "Run":
+                self._lid_told = False  # ripartito: un'altra apertura del coperchio si dice di nuovo
             self.status_changed.emit(st)
             return
 
@@ -1937,9 +2055,11 @@ class GrblController(QObject):
             self.realtime(0x18)  # reset: la scheda torna in coordinate assolute (G90), resta da sbloccare
         if line.startswith("ALARM"):
             code = _code(line)
+            alarm_txt = alarm_text(line, self._door_seen())
             with self._lock:
                 homing = any(c.line.strip().upper().replace(" ", "") == "$H" for c in list(self._inflight) + list(self._pending))
             self._last_alarm = (code, time.time())
+            self._last_alarm_txt = alarm_txt
             if homing or self._check_space:
                 # homing non riuscito (es. 6 = reset durante l'homing, 8/9 = finecorsa non trovato): la posizione letta
                 # dopo non è lo zero della macchina e non deve decidere come sono le coordinate
@@ -1953,7 +2073,7 @@ class GrblController(QObject):
                     head = next((c for c in self._inflight if c.tag == "check"), None)
                     self._pending.clear()
                     self._inflight.clear()
-                text = ALARMS.get(code, "Allarme sconosciuto")
+                text = alarm_txt
                 errs = list(check["errors"])
                 errs.append((int(head.data) if head is not None else -1, head.line if head is not None else "",
                              f"ALARM:{code}", text))
@@ -1974,9 +2094,8 @@ class GrblController(QObject):
                 # senza arrivare mai alla scheda: si usciva solo con Stop
                 self._clear_queues()
                 self._job_active = False
-                self.job_finished.emit(False, tr("Lavoro interrotto dall'allarme {0}: {1}", code,
-                                                 ALARMS.get(code, "Allarme sconosciuto")))
-            self.alarm_raised.emit(code, ALARMS.get(code, "Allarme sconosciuto"))
+                self.job_finished.emit(False, tr("Lavoro interrotto dall'allarme {0}: {1}", code, alarm_txt))
+            self.alarm_raised.emit(code, alarm_txt)
             if check is not None:
                 self.check_finished.emit(errs)
             return
@@ -2006,7 +2125,8 @@ class GrblController(QObject):
                 code, t = self._last_alarm
                 if code and time.time() - t < 3.0:  # la scheda si è riavviata da sola dopo un allarme: dico quale
                     self.job_finished.emit(False, tr("Lavoro interrotto dall'allarme {0}: {1}", code,
-                                                     ALARMS.get(code, "Allarme sconosciuto")))
+                                                     getattr(self, "_last_alarm_txt", None)
+                                                     or ALARMS.get(code, "Allarme sconosciuto")))
                 else:
                     self.job_finished.emit(False, tr("La scheda si è riavviata durante il lavoro: lavoro interrotto"))
             if not asked:
@@ -2014,7 +2134,16 @@ class GrblController(QObject):
             self.message.emit(line)
             return
         if line.startswith("[MSG:"):
+            if "door" in line.lower():
+                self._door_t = time.time()  # 0.23.10: «[MSG:Check door]» (coperchio aperto)
+                self._lid_job()
             self.message.emit(line[5:].rstrip("]"))
+        elif _lid_text(line):
+            # 0.23.10 (rapporto 7A1E, Creality Falcon A1): aprendo il coperchio la scheda scrive «ERROR:24.», «The
+            # machine is in an unsealed state.» e «Please close the protective cover…» e si mette in Hold (non si
+            # riavvia). Non sono risposte a una riga (niente «error:» minuscolo): solo il coperchio da spiegare
+            self._door_t = time.time()
+            self._lid_job()
 
         with self._lock:
             head = self._inflight[0] if self._inflight else None
@@ -2172,6 +2301,13 @@ def _clean_lines_index(lines):
             out.append(line)
             idx.append(i)
     return out, idx
+
+
+def _lid_text(line):
+    """Riga di una scheda che dice «coperchio o cassetto aperti» con parole sue (Creality Falcon: «The machine is in
+    an unsealed state», «Please close the protective cover and drawer…»)."""
+    low = str(line).lower()
+    return "unsealed" in low or "protective cover" in low
 
 
 def _is_g55(line):

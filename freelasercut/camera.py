@@ -1054,6 +1054,23 @@ class BoardRebooted(RuntimeError):
                             "l'alimentazione del laser, poi rifai l'homing e riprova"))
 
 
+def disc_lines(ux, uy, s, feed):
+    """Un disco pieno Ø 4 mm (quattro cerchi) centrato in (ux, uy), in coordinate di lavoro assolute."""
+    out = []
+    for r in (2.0, 1.5, 1.0, 0.5):
+        out += [f"G0 X{ux + r:.3f} Y{uy:.3f}", f"G1 F{feed:.0f} S{s:.0f}", f"G2 X{ux + r:.3f} Y{uy:.3f} I{-r:.3f} J0",
+                "S0"]
+    return out
+
+
+def test_disc_lines(s, feed):
+    """0.23.10: un disco di prova dove sta la testa adesso (in relativo, la testa torna al punto di partenza)."""
+    out = ["G91 G21", "M4 S0"]
+    for r in (2.0, 1.5, 1.0, 0.5):
+        out += [f"G0 X{r:.3f}", f"G1 F{feed:.0f} S{s:.0f}", f"G2 X0 Y0 I{-r:.3f} J0", "S0", f"G0 X{-r:.3f}"]
+    return out + ["M5 S0", "G90"]
+
+
 class AutoCam(QObject):
     progress = Signal(int, int, str)  # passo, totale, testo
     detected = Signal(object)  # lista di (u, v) trovati finora, per disegnarli sull'anteprima
@@ -1081,6 +1098,10 @@ class AutoCam(QObject):
         self.guess = {}  # {indice del disco: (u, v)} trovati da soli, anche quelli scartati
         self._reboots0 = getattr(ctl, "reboots", 0)  # 0.21.2: riavvii della scheda già visti prima di cominciare
         self._spot_failed = False  # 0.21.2: il puntino non è bastato e si passa al bersaglio inciso
+        # 0.23.10 (Mauro): potenza e velocità dei dischi incisi, scelte nel pannello (prima: 40% e 1000 fissi)
+        tp, tf = getattr(profile, "target_power", None), getattr(profile, "target_speed", None)
+        self.target_pct = float(tp()) if callable(tp) else 40.0
+        self.target_feed = float(tf()) if callable(tf) else 1000.0
 
     # ---- controllo dall'interfaccia
     def start(self):
@@ -1342,10 +1363,7 @@ class AutoCam(QObject):
         wx, wy = self.ctl.wco
         mx, my = self.profile.to_machine(x, y)
         ux, uy = mx - wx, my - wy
-        s = self._s(40)
-        job = ["G90 G21", "M4 S0"]
-        for r in (2.0, 1.5, 1.0, 0.5):  # disco pieno Ø 4 mm
-            job += [f"G0 X{ux + r:.3f} Y{uy:.3f}", f"G1 F1000 S{s:.0f}", f"G2 X{ux + r:.3f} Y{uy:.3f} I{-r:.3f} J0", "S0"]
+        job = ["G90 G21", "M4 S0"] + disc_lines(ux, uy, self._s(self.target_pct), self.target_feed)
         job += ["M5 S0"]
         done = threading.Event()
         result = {}
@@ -1374,7 +1392,7 @@ class AutoCam(QObject):
         disco si riconosce senza ambiguità. Funziona anche se la camera vede solo una parte del piano o se
         trave e testa coprono l'inquadratura."""
         bx, by = self.profile.bed_x, self.profile.bed_y
-        ask = tr("Metti sul piano un cartone o un compensato chiaro, ben piatto e a fuoco, il più grande possibile.\nFreeLaserCut inciderà fino a {0} dischi (Ø 4 mm, 40%) uno alla volta e dopo ognuno farà una foto con la testa parcheggiata: i dischi fuori dall'inquadratura vengono semplicemente ignorati.\n\nOcchiali protettivi indossati e aspirazione accesa?", n * n)
+        ask = tr("Metti sul piano un cartone o un compensato chiaro, ben piatto e a fuoco, il più grande possibile, e sotto qualcosa che si può segnare.\nFreeLaserCut inciderà fino a {0} dischi (Ø 4 mm, {1:g}%) uno alla volta e dopo ognuno farà una foto con la testa parcheggiata: i dischi fuori dall'inquadratura vengono semplicemente ignorati.\n\nOcchiali protettivi indossati e aspirazione accesa?", n * n, self.target_pct)
         if self._spot_failed:  # 0.21.2 (rapporto 44A1): i lampi senza cartone erano il primo tentativo, non un errore
             ask = tr("La camera non ha visto bene il puntino: i lampi appena fatti erano il primo metodo, senza "
                      "cartone. Ora passo al secondo metodo, il bersaglio inciso.") + "\n\n" + ask
@@ -1490,9 +1508,10 @@ class AutoCam(QObject):
     def _target_method(self, grid):
         n = self.grid_n
         self._ask(tr("Metti sul piano un foglio di cartone o compensato chiaro, ben piatto e a fuoco, nella zona "
-                  "inquadrata dalla camera.\nPrima la testa farà un giro del piano a laser spento per capire cosa "
-                  "vede la camera, poi inciderà piccoli dischi (Ø 4 mm) al 40% di potenza solo dove la camera "
-                  "arriva.\n\nOcchiali protettivi indossati e aspirazione accesa?"))
+                  "inquadrata dalla camera, e sotto qualcosa che si può segnare.\nPrima la testa farà un giro del "
+                  "piano a laser spento per capire cosa vede la camera, poi inciderà piccoli dischi (Ø 4 mm) al "
+                  "{0:g}% di potenza e a {1:g} mm/min solo dove la camera arriva.\n\nOcchiali protettivi indossati e "
+                  "aspirazione accesa?", self.target_pct, self.target_feed))
         pts, shots, bg, heads = self._scan_view(5)
         seen = [(p, h) for p, h in zip(pts, heads) if h is not None]
         if len(seen) < 4:
@@ -1515,14 +1534,12 @@ class AutoCam(QObject):
         self.progress.emit(len(pts), len(pts) + total, tr("Incido {0} cerchi nella zona vista dalla camera…", len(grid)))
         wx, wy = self.ctl.wco
         job = ["G90 G21", "M4 S0"]
-        s = self._s(40)
+        s = self._s(self.target_pct)
         for (x, y) in grid:
             mx, my = self.profile.to_machine(x, y)
             ux, uy = mx - wx, my - wy  # coordinate di lavoro del G-code
             # disco pieno Ø 4 mm: ben visibile anche su cartone scuro o con la camera lontana
-            for r in (2.0, 1.5, 1.0, 0.5):
-                job += [f"G0 X{ux + r:.3f} Y{uy:.3f}", f"G1 F1000 S{s:.0f}",
-                        f"G2 X{ux + r:.3f} Y{uy:.3f} I{-r:.3f} J0", "S0"]
+            job += disc_lines(ux, uy, s, self.target_feed)
         job += ["M5 S0"]
         done = threading.Event()
         result = {}

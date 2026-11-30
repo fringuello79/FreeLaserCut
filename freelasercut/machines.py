@@ -240,6 +240,12 @@ CATALOG = (
     # [VER:V1.055.Oct 13 2023:], [OPT:HLSW,512,2048], $130=365, $131=305, $110=35000, $111=20000 (qui il più basso
     # dei due), $120=4000, $121=1000, $30=1000, 100 passi/mm. L'area 365 × 305 è anche quella delle recensioni.
     ("SWIITOL E18 PRO 18W", "SWIITOL", 365, 305, "18 W", 20000),
+    # 0.23.10: chiesta da un utente (LASER-B4B7, 30/11/2026). Ortur R2 Smart, chiusa, con camera; moduli 10 W, 20 W e
+    # 1,3 W IR (1064 nm). Pagina ufficiale (SOURCES, letta il 30/11/2026): 300 × 210 mm con il 10 W e l'IR, 300 × 190
+    # con il 20 W (come scritto nella richiesta), 20 000 mm/min. Che la scheda parli GRBL lo dicono i negozi
+    # («compatibile con LightBurn e LaserGRBL»), non la pagina ufficiale: lo conferma «Riconosci la macchina».
+    ("Ortur R2 Smart 10W / 1.3W IR", "Ortur", 300, 210, "10 W · 1,3 W IR", 20000),
+    ("Ortur R2 Smart 20W", "Ortur", 300, 190, "20 W", 20000),
 )
 # area dichiarata dal produttore, quando è stata ridotta per prudenza (vedi sopra)
 AREA_NOTE = {
@@ -270,6 +276,8 @@ SOURCES = {
     "Creality CR-Laser Falcon 5W": "https://www.crealityfalcon.com/products/cr-laser-falcon-5w-laser-engraver",
     "Atomstack A70 Max": "https://atomstack.com/products/atomstack-a70-max",
     "Atomstack X30 Pro / S30 Pro / A30 Pro": "https://atomstack.com/products/refurbished-atomstack-x30-pro-laser-engraver",
+    "Ortur R2 Smart 10W / 1.3W IR": "https://ortur.net/products/ortur-r2-smart-laser-engraver",
+    "Ortur R2 Smart 20W": "https://ortur.net/products/ortur-r2-smart-laser-engraver",
     "Ortur Aufero Laser 1 (AL1)": "https://ortur.net/pages/support-al1",
     "Ortur Aufero Laser 2 (AL2)": "https://ortur.net/pages/support-al2",
     "Sculpfun SF-A9 40W": "https://www.sculpfun.com/products/sculpfun-sf-a9-40w-laser-engraver-cutting-machine",

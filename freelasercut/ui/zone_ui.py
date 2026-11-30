@@ -7,7 +7,7 @@ della testa) e sul piano come si vede per disegnarle; c'è la finestra per aggiu
 """
 import time
 
-from PySide6.QtCore import QObject, QTimer
+from PySide6.QtCore import QObject, QPointF, Qt, QTimer
 from PySide6.QtWidgets import (
     QCheckBox, QComboBox, QDialog, QMessageBox, QDialogButtonBox, QDoubleSpinBox, QFormLayout, QGridLayout, QGroupBox, QHBoxLayout, QLabel,
     QLineEdit, QListWidget, QListWidgetItem, QPushButton, QVBoxLayout,
@@ -78,18 +78,29 @@ def guardia(win):
     p = win.profile
     zs = zone_attive(win)
     g = None
-    if zs:
+    idx = []  # 0.23.10: indice nella Guardia -> indice in zone_attive (le zone spente non entrano)
+    if any(not z.get("spenta") for z, _d in zs):
         polys, nomi, sopra = [], [], []
         for k, (z, _d) in enumerate(zs):
+            if z.get("spenta"):
+                continue
             polys.append([_telaio_a_macchina(p, x, y) for x, y in zona.vietata_nel_telaio(z, p.head_box)])
             nomi.append(_nome(z, k))
             sopra.append(z.get("sopra") is True)
+            idx.append(k)
         tx, ty = p.travel()
         cs = [_telaio_a_macchina(p, x, y) for x in (0.0, tx) for y in (0.0, ty)]
         limiti = (min(c[0] for c in cs), min(c[1] for c in cs), max(c[0] for c in cs), max(c[1] for c in cs))
         g = zona.Guardia(polys, limiti, nomi, sopra=sopra, alzata=alzata(win))
     win._zg_cache = (key, g)
+    win._zg_idx = idx
     return g
+
+
+def indice_zona(win, k):
+    """Indice della Guardia -> indice in zone_attive."""
+    idx = getattr(win, "_zg_idx", None) or []
+    return idx[k] if k is not None and 0 <= k < len(idx) else k
 
 
 def disegno(win):
@@ -103,7 +114,7 @@ def disegno(win):
         out.append({"poly": [p.frame_to_plane(x, y) for x, y in zona.poligono(z)],
                     "allargata": [p.frame_to_plane(x, y) for x, y in zona.vietata_nel_telaio(z, p.head_box)],
                     "nome": _nome(z, k) + (" ⇧" if z.get("sopra") is True and alzata(win) else ""),
-                    "acceso": acceso})
+                    "acceso": acceso, "spenta": z.get("spenta") is True, "box": _riquadro_piano(p, z)})
     return out
 
 
@@ -120,6 +131,8 @@ def salva(win, zs):
     if proj != zona.pulisci(getattr(win.editor.doc, "zones", None) or []):
         win.editor.doc.zones = proj
         win.editor.dirty = True
+    if proj and not getattr(win.editor.doc, "zones_machine", ""):
+        win.editor.doc.zones_machine = str(getattr(win.profile, "name", "") or "")
     win._zg_cache = None
     win.canvas.viewport().update()
 
@@ -128,17 +141,122 @@ def accendi(win, rif):
     """Una zona ha fermato un movimento o un lavoro: si accende sul piano per qualche secondo. Un lavoro che non
     parte lo dice anche con un avviso che resta (la barra di stato da sola passa inosservata)."""
     rif = rif or {}
+    k = indice_zona(win, rif.get("zona"))
     if rif.get("lavoro"):
         if "z" in rif:
             z_rimasta(win, rif["z"] or None)
         else:
-            win.show_banner("⛔  " + rif.get("msg", ""), "warn")
-    k = rif.get("zona")
+            zs = zone_attive(win)
+            bottoni = ()
+            if k is not None and 0 <= k < len(zs) and zs[k][1] == PROGETTO:
+                # 0.23.10 (Ale, 30/11): una zona del PROGETTO si può spegnere da qui, con conferma; una della
+                # macchina no (si spegne solo nella finestra delle zone); «ignora e parti» mai
+                bottoni = ((tr("Spegni la zona «{0}» in questo progetto", _nome(zs[k][0], k)),
+                            lambda _c=False, kk=k: spegni_zona(win, kk)),)
+            win.show_banner("⛔  " + rif.get("msg", ""), "warn", bottoni)
     if k is None:
         return
     win._zone_hot = (k, time.monotonic() + ACCESA_S)
     win.canvas.viewport().update()
     QTimer.singleShot(int(ACCESA_S * 1000) + 100, win.canvas.viewport().update)
+
+
+def spegni_zona(win, k, chiedi=True):
+    """0.23.10: spegne una zona del progetto (resta nel progetto, grigia, e non conta più). -> True se spenta."""
+    zs = zone_attive(win)
+    if not 0 <= k < len(zs) or zs[k][1] != PROGETTO:
+        return False
+    z, d = zs[k]
+    if chiedi and QMessageBox.question(
+            win, tr("Zona vietata"),
+            tr("Spengo la zona «{0}» in questo progetto?\n\nResta nel progetto (grigia sul piano) ma la testa ci può "
+               "passare e il laser ci può incidere. Si riaccende dalla finestra delle zone.", _nome(z, k)),
+            QMessageBox.Yes | QMessageBox.No, QMessageBox.No) != QMessageBox.Yes:
+        return False
+    zs[k] = (dict(z, spenta=True), d)
+    salva(win, zs)
+    win.statusBar().showMessage(tr("Zona «{0}» spenta in questo progetto", _nome(z, k)), 6000)
+    try:
+        win._dismiss_banner()
+    except AttributeError:
+        pass
+    return True
+
+
+def conferma(win, tipo):
+    """0.23.10: le domande della scheda con le zone vietate attive (ctl.zone_confirm). -> True per andare avanti."""
+    from PySide6.QtCore import QThread
+    from PySide6.QtWidgets import QApplication
+
+    app = QApplication.instance()
+    if app is None or QThread.currentThread() is not app.thread():
+        return True  # da un filo di lavoro non si può chiedere: decide chi ha avviato
+    if tipo == "home":
+        testo = tr("Ci sono zone vietate attive: l'homing va dritto verso l'angolo e non le evita.\n\nControlla che "
+                   "la strada sia libera. Faccio l'homing?")
+    elif tipo == "jog":
+        testo = tr("Ci sono zone vietate attive, ma finché non fai l'homing non so dov'è la testa: le frecce non le "
+                   "evitano.\n\nMuovo lo stesso? (Non te lo richiedo fino al prossimo collegamento.)")
+    elif tipo == "zero":
+        p = win.profile
+        if getattr(p, "zone_zero_noask", False) is True:
+            return True
+        box = QMessageBox(win)
+        box.setWindowTitle(tr("Zone vietate"))
+        box.setIcon(QMessageBox.Question)
+        box.setText(tr("Questa macchina non ha i finecorsa: per FreeLaserCut la testa è nello 0 dove era quando hai "
+                       "acceso la macchina. Le zone vietate contano su questo.\n\nLa testa era nello 0 della macchina "
+                       "all'accensione?"))
+        cb = QCheckBox(tr("Non chiedere più per questa macchina"))
+        box.setCheckBox(cb)
+        box.setStandardButtons(QMessageBox.Yes | QMessageBox.No)
+        box.setDefaultButton(QMessageBox.No)
+        ok = box.exec() == QMessageBox.Yes
+        if ok and cb.isChecked():
+            p.zone_zero_noask = True
+            try:
+                p.save()
+            except OSError:
+                pass
+        return ok
+    else:
+        return True
+    return QMessageBox.question(win, tr("Zone vietate"), testo, QMessageBox.Yes | QMessageBox.No,
+                                QMessageBox.No) == QMessageBox.Yes
+
+
+def progetto_aperto(win):
+    """0.23.10: un progetto con zone vietate fatte con un'altra macchina: si chiede se valgono anche qui."""
+    doc = win.editor.doc
+    zs = zona.pulisci(getattr(doc, "zones", None) or [])
+    attive = [z for z in zs if not z.get("spenta")]
+    altra = str(getattr(doc, "zones_machine", "") or "")
+    qui = str(getattr(win.profile, "name", "") or "")
+    if not attive or not altra or altra == qui:
+        return
+    r = QMessageBox.question(
+        win, tr("Zone vietate"),
+        tr("Questo progetto ha {0} zone vietate fatte con la macchina «{1}». Valgono anche su questa («{2}»)?\n\n"
+           "Sì: valgono. No: restano nel progetto ma spente (si riaccendono dalla finestra delle zone).",
+           len(attive), altra, qui), QMessageBox.Yes | QMessageBox.No, QMessageBox.Yes)
+    if r == QMessageBox.Yes:
+        doc.zones_machine = qui
+    else:
+        doc.zones = [dict(z, spenta=True) for z in zs]
+    win.editor.dirty = True
+    win._zg_cache = None
+    win.canvas.viewport().update()
+
+
+def avviso_partenza(win, start_from):
+    """0.23.10: testo dell'avviso da mettere nella finestra di avvio, o "" (zone del progetto + partenza dalla testa
+    o dall'origine: le zone restano ferme sul piano, il disegno no)."""
+    if start_from not in ("current", "origin"):
+        return ""
+    if not any(d == PROGETTO and not z.get("spenta") for z, d in zone_attive(win)):
+        return ""
+    return tr("Le zone vietate del progetto restano dove sono sul piano, mentre il disegno parte dalla testa: "
+              "controlla che proteggano ancora quello che vuoi.")
 
 
 def disegnata(win, r, forma):
@@ -180,6 +298,9 @@ class _Ponte(QObject):
     def z_ok(self):
         z_a_posto(self.win)
 
+    def strade(self, strade):
+        mostra_strade(self.win, strade)
+
 
 def attach(win):
     """Collega le zone alla scheda e al piano."""
@@ -188,10 +309,34 @@ def attach(win):
     ctl.zone_need_home = lambda: bool(getattr(win.profile, "homing", True))
     cv.zone_provider = lambda: disegno(win)
     ponte = win._zone_ponte = _Ponte(win)
+    ctl.zone_confirm = lambda tipo: conferma(win, tipo)  # 0.23.10
     ctl.zone_refused.connect(ponte.rifiutata)
     cv.zone_drawn.connect(ponte.disegnata)
     ctl.zone_z_left.connect(ponte.z_rimasta)
     ctl.zone_z_ok.connect(ponte.z_ok)
+    ctl.zone_path.connect(ponte.strade)
+    win._zone_trascina = cv.zone_editor = Trascina(win)  # 0.23.10: zone spostate e allargate con il mouse
+
+
+def mostra_strade(win, strade):
+    """0.23.10: le strade intorno/sopra le zone (coordinate macchina) sul piano, con l'anteprima del lavoro."""
+    p = win.profile
+    win.canvas.set_zone_path([(k, [p.to_bed(x, y) for x, y in pts]) for k, pts in (strade or ())])
+
+
+def anteprima(win, lines, assoluto=True):
+    """0.23.10 (Ale, 30/11): l'anteprima del lavoro mostra anche i giri intorno alle zone vietate e le alzate, come
+    li farà la testa. assoluto False = il lavoro parte dalla testa: senza la scheda collegata non si sa da dove.
+    -> quante strade nuove (0 = nessuna, None = non si può dire)."""
+    if not assoluto and not win.ctl.connected:
+        mostra_strade(win, [])
+        return None
+    try:
+        strade = win.ctl.zone_preview(lines)
+    except Exception:  # noqa: BLE001 — l'anteprima resta quella del lavoro com'è scritto
+        strade = None
+    mostra_strade(win, strade or [])
+    return None if strade is None else len(strade)
 
 
 def testo_z(dz):
@@ -343,6 +488,11 @@ class ZoneDialog(QDialog):
                                    "si alza, passa sopra e si riabbassa, invece di girare intorno"))
         self.c_sopra.toggled.connect(self._modifica)
         f.addRow(self.c_sopra)
+        self.c_attiva = QCheckBox(tr("Attiva"))  # 0.23.10: una zona si può tenere ma spenta
+        self.c_attiva.setToolTip(tr("Spenta: la zona resta (grigia sul piano) ma non conta: la testa ci passa e il "
+                                    "laser ci incide"))
+        self.c_attiva.toggled.connect(self._modifica)
+        f.addRow(self.c_attiva)
 
         tb = QGroupBox(tr("Ingombro della testa"))
         lay.addWidget(tb)
@@ -388,8 +538,16 @@ class ZoneDialog(QDialog):
         self._prova = None  # prova dell'alzata in corso
         self.chiedi = self._chiedi  # le prove automatiche mettono qui le risposte
 
-        note = QLabel(tr("L'homing va dritto verso l'angolo: non si può deviare. Con una zona vietata i lavori e "
-                         "«Vai a» partono solo dopo l'homing (le frecce sì)."))
+        self.c_zero = QCheckBox(tr("Macchina senza finecorsa: chiedi a ogni collegamento se la testa è nello 0"))
+        self.c_zero.setToolTip(tr("Senza homing la posizione della testa è quella dell'accensione: le zone contano "
+                                  "su questo"))
+        self.c_zero.setChecked(getattr(win.profile, "zone_zero_noask", False) is not True)
+        self.c_zero.toggled.connect(self._zero)
+        self.c_zero.setVisible(not bool(getattr(win.profile, "homing", True)))
+        lay.addWidget(self.c_zero)
+        note = QLabel(tr("L'homing va dritto verso l'angolo e non si può deviare: con una zona attiva chiedo conferma "
+                         "prima di farlo. Prima dell'homing i lavori e «Vai a» non partono; per le frecce chiedo una "
+                         "volta per collegamento."))
         note.setWordWrap(True)
         note.setStyleSheet("color: #868E96;")
         lay.addWidget(note)
@@ -424,6 +582,8 @@ class ZoneDialog(QDialog):
             mis = tr("rettangolo {0:g} × {1:g} mm", z["w"], z["h"])
         dove = tr("macchina") if d == PROFILO else tr("progetto")
         su = " · " + tr("si passa sopra") if z.get("sopra") is True else ""
+        if z.get("spenta") is True:
+            return f"◌ {_nome(z, k)} · {mis} · {dove}{su} · " + tr("spenta")
         return f"⛔ {_nome(z, k)} · {mis} · {dove}{su}"
 
     def _piano(self, z):
@@ -448,6 +608,7 @@ class ZoneDialog(QDialog):
         self.s_w.setValue(zp["w"])
         self.s_h.setValue(zp["h"])
         self.c_sopra.setChecked(z.get("sopra") is True)
+        self.c_attiva.setChecked(z.get("spenta") is not True)
         self._etichette()
         self._busy = False
 
@@ -480,9 +641,18 @@ class ZoneDialog(QDialog):
         z = zona.converti(zp, self.win.profile.plane_to_frame)
         z["nome"] = zp["nome"]
         z["sopra"] = self.c_sopra.isChecked()
+        if not self.c_attiva.isChecked():
+            z["spenta"] = True
         self._zs[row] = (z, self.c_dove.currentData())
         salva(self.win, self._zs)
         self.ricarica(self._riga_dopo(z))
+
+    def _zero(self, on):
+        self.win.profile.zone_zero_noask = not bool(on)
+        try:
+            self.win.profile.save()
+        except OSError:
+            pass
 
     def _riga_dopo(self, z):
         """Dopo un salvataggio le zone si rimettono in ordine (prima la macchina): la riga della zona appena toccata."""
@@ -762,3 +932,170 @@ class ZoneDialog(QDialog):
         self.win._zone_sel = None
         self.win.canvas.viewport().update()
         super().hideEvent(e)
+
+
+# ---------------------------------------------------------------------------------------------------------------
+# 0.23.10 (Ale, 30/11 18:38–18:45): una zona già fatta si sposta sul piano con il mouse, e si allarga o stringe con le
+# maniglie agli angoli. Niente calamita (Ale: «no»). Solo con lo strumento Selezione, mai durante un lavoro o una
+# verifica. Dentro la zona il clic prende la zona solo se lì sotto non c'è una forma del disegno (la forma vince).
+MANIGLIA_PX = 7
+
+
+def _riquadro_piano(p, z):
+    """(x0, y0, x1, y1) della zona sul piano come si vede."""
+    x0, y0, x1, y1 = zona.riquadro(z)
+    a, b = p.frame_to_plane(x0, y0), p.frame_to_plane(x1, y1)
+    return min(a[0], b[0]), min(a[1], b[1]), max(a[0], b[0]), max(a[1], b[1])
+
+
+def _da_piano(p, z, r):
+    """La zona z con il riquadro r (sul piano come si vede) -> zona nel telaio, con nome, «sopra» e «spenta»."""
+    x0, y0, x1, y1 = r
+    if z["forma"] == zona.CERCHIO:
+        d = max(x1 - x0, y1 - y0)
+        zp = {"forma": zona.CERCHIO, "x": (x0 + x1) / 2, "y": (y0 + y1) / 2, "w": d, "h": d}
+    else:
+        zp = {"forma": zona.RETT, "x": x0, "y": y0, "w": x1 - x0, "h": y1 - y0}
+    out = dict(z)
+    out.update(zona.converti(zp, p.plane_to_frame))
+    for k in ("x", "y", "w", "h"):
+        out[k] = round(out[k], 3) + 0.0
+    return out
+
+
+def metti(win, zs, salva_ora, prima=None):
+    """Mette le zone [(zona, dove)] nel profilo e nel progetto. salva_ora: il profilo si scrive sul disco e il
+    progetto risulta da salvare, se sono cambiati rispetto a prima (le zone [(zona, dove)] di prima del trascinamento;
+    None = rispetto a come sono adesso)."""
+    prof = [z for z, d in zs if d == PROFILO]
+    proj = [z for z, d in zs if d == PROGETTO]
+    if prima is None:
+        prima = zone_attive(win)
+    win.profile.zones = prof
+    win.editor.doc.zones = proj
+    if salva_ora:
+        if proj != [z for z, d in prima if d == PROGETTO]:
+            win.editor.dirty = True
+            if proj and not getattr(win.editor.doc, "zones_machine", ""):
+                win.editor.doc.zones_machine = str(getattr(win.profile, "name", "") or "")
+        if prof != [z for z, d in prima if d == PROFILO]:
+            try:
+                win.profile.save()
+            except OSError:
+                pass
+    win._zg_cache = None
+    win.canvas.viewport().update()
+
+
+class Trascina:
+    """Il piano (canvas.zone_editor) chiede qui se un clic prende una zona, e le passa movimento e rilascio."""
+
+    def __init__(self, win):
+        self.win = win
+        self.presa = None  # {"k", "modo": "sposta" | (angolo fisso x, y), "da": punto piano, "r": riquadro, "zs"}
+        self.annulla = None  # (zone prima, nome)
+
+    def _zone(self):
+        return zone_attive(self.win)
+
+    def libero(self):
+        ctl = self.win.ctl
+        return not (ctl.job_active or getattr(ctl, "checking", False))
+
+    def trova(self, view_pt):
+        """-> (k, "maniglia" con l'angolo opposto | "dentro") o None. Le zone disegnate dopo stanno sopra."""
+        cv, p = self.win.canvas, self.win.profile
+        tf = cv.bed_to_view_tf()
+        zs = self._zone()
+        for k in range(len(zs) - 1, -1, -1):
+            x0, y0, x1, y1 = r = _riquadro_piano(p, zs[k][0])
+            for cx, cy, ox, oy in ((x0, y0, x1, y1), (x1, y0, x0, y1), (x0, y1, x1, y0), (x1, y1, x0, y0)):
+                v = tf.map(QPointF(cx, cy))
+                if abs(v.x() - view_pt.x()) <= MANIGLIA_PX and abs(v.y() - view_pt.y()) <= MANIGLIA_PX:
+                    return k, (ox, oy), r
+        bed = cv.to_bed(view_pt)
+        for k in range(len(zs) - 1, -1, -1):
+            x0, y0, x1, y1 = r = _riquadro_piano(p, zs[k][0])
+            if x0 <= bed.x() <= x1 and y0 <= bed.y() <= y1:
+                if cv.hit_shape(bed) is not None:
+                    return None  # sopra c'è una forma del disegno: il clic è suo
+                return k, "sposta", r
+        return None
+
+    def cursore(self, view_pt):
+        h = self.trova(view_pt) if self.libero() else None
+        if h is None:
+            return None
+        if h[1] == "sposta":
+            return Qt.SizeAllCursor
+        k, (ox, oy), r = h
+        v = self.win.canvas.to_bed(view_pt)
+        # angolo in basso a sinistra o in alto a destra sullo schermo: diagonale «/»
+        return Qt.SizeBDiagCursor if (v.x() > ox) == (v.y() > oy) else Qt.SizeFDiagCursor
+
+    def press(self, view_pt):
+        h = self.trova(view_pt)
+        if h is None:
+            return False
+        if not self.libero():
+            self.win.statusBar().showMessage(tr("Durante un lavoro o una verifica le zone vietate non si spostano"),
+                                             5000)
+            return True  # il clic resta alla zona: niente selezione per sbaglio sotto
+        k, modo, r = h
+        zs = self._zone()
+        self.presa = {"k": k, "modo": modo, "da": self.win.canvas.to_bed(view_pt), "r": r, "zs": zs,
+                      "prima": [(dict(z), d) for z, d in zs], "mosso": False}
+        self.win._zone_sel = k
+        return True
+
+    def move(self, view_pt):
+        g = self.presa
+        if g is None:
+            return
+        p = self.win.profile
+        b = self.win.canvas.to_bed(view_pt)
+        x0, y0, x1, y1 = g["r"]
+        if g["modo"] == "sposta":
+            dx, dy = b.x() - g["da"].x(), b.y() - g["da"].y()
+            r = (x0 + dx, y0 + dy, x1 + dx, y1 + dy)
+        else:
+            ox, oy = g["modo"]
+            mn = zona.MIN_MM
+            nx = b.x() if abs(b.x() - ox) >= mn else ox + (mn if b.x() >= ox else -mn)
+            ny = b.y() if abs(b.y() - oy) >= mn else oy + (mn if b.y() >= oy else -mn)
+            if g["zs"][g["k"]][0]["forma"] == zona.CERCHIO:  # il cerchio resta un cerchio: lato più lungo
+                d = max(abs(nx - ox), abs(ny - oy))
+                nx, ny = ox + (d if nx >= ox else -d), oy + (d if ny >= oy else -d)
+            r = (min(ox, nx), min(oy, ny), max(ox, nx), max(oy, ny))
+        zs = [(dict(z), d) for z, d in g["prima"]]
+        zs[g["k"]] = (_da_piano(p, zs[g["k"]][0], r), zs[g["k"]][1])
+        g["mosso"] = True
+        metti(self.win, zs, False)
+
+    def release(self, view_pt):
+        g, self.presa = self.presa, None
+        if g is None:
+            return
+        self.win._zone_sel = None
+        if not g["mosso"]:
+            self.win.canvas.viewport().update()
+            return
+        metti(self.win, self._zone(), True, g["prima"])
+        self.win.canvas.set_zone_path([])  # le strade dell'anteprima erano per la zona di prima
+        nome = _nome(g["prima"][g["k"]][0], g["k"])
+        self.annulla = (g["prima"], nome)
+        self.win.show_banner(tr("Zona vietata «{0}» cambiata", nome), "info",
+                             [(tr("Annulla"), self.annulla_ultima)])
+
+    def annulla_ultima(self):
+        if self.annulla is None:
+            return False
+        prima, nome = self.annulla
+        self.annulla = None
+        metti(self.win, [(dict(z), d) for z, d in prima], True, self._zone())
+        self.win.canvas.set_zone_path([])
+        self.win.statusBar().showMessage(tr("Zona vietata «{0}» rimessa com'era", nome), 5000)
+        hide = getattr(self.win, "_dismiss_banner", None)
+        if hide is not None:
+            hide()
+        return True

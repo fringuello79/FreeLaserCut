@@ -101,6 +101,27 @@ ALARMS = {
     10: tr("Homing fallito: finecorsa doppio"),
 }
 
+# 0.23.10 (rapporto 0CB6, Atomstack Hurricane): con il coperchio aperto la scheda dice «[MSG:Check door]», è nello
+# stato Door, e se si accende il laser manda «ALARM:13» seguito da «ALARM:Door Open» e si riavvia. 13 non è un
+# allarme di GRBL 1.1 (in grblHAL vuol dire un'altra cosa): vale come porta aperta solo con la porta vista
+DOOR_ALARM = tr("Coperchio o porta della macchina aperti: chiudili. Con il coperchio aperto la scheda non accende il "
+                "laser e si ferma")
+
+
+def alarm_text(line, door_seen=False):
+    """Testo di una riga «ALARM:…» della scheda."""
+    body = line.split(":", 1)[1].strip() if ":" in line else ""
+    try:
+        code = int(body)
+    except ValueError:
+        code = None
+    if code in ALARMS:
+        return ALARMS[code]
+    if "door" in body.lower() or (code == 13 and door_seen):
+        return DOOR_ALARM
+    return tr("Allarme sconosciuto")
+
+
 ERRORS = {
     1: tr("Lettera di comando mancante"),
     2: tr("Valore numerico non valido"),

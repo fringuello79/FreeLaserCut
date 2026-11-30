@@ -512,6 +512,11 @@ class LaserPanel(QWidget):
         fx.setBlurRadius(38 if bright else 14)
 
     def _pause(self, paused):
+        if getattr(self, "_pause_sync", False):  # 0.23.10: la pausa l'ha decisa la macchina, il pulsante la segue
+            self.b_pause.setText(tr("Riprendi") if paused else tr("Pausa"))
+            self.b_pause.setIcon(style.icon("play" if paused else "pause"))
+            return
+        self._pause_t = time.monotonic()
         if paused:
             self.ctl.feed_hold()
             self.b_pause.setText(tr("Riprendi"))
@@ -562,6 +567,17 @@ class LaserPanel(QWidget):
                  "Jog": (tr("In movimento"), C["accent_hi"]), "Alarm": (tr("In allarme: sblocca o fai l'homing"), C["danger"]),
                  "Home": (tr("Homing in corso"), C["accent_hi"]), "Check": (tr("Verifica in corso"), C["warn"]),
                  "Door": (tr("Porta aperta"), C["warn"])}
+        if self.ctl.job_active and not self.ctl.user_paused:
+            # 0.23.10 (Roberto C., Falcon A1): la macchina si mette in pausa da sola (coperchio aperto) o riparte dal
+            # suo pulsante: il pulsante Pausa/Riprendi segue, così basta un clic per riprendere
+            held = s.startswith("Hold") or s.startswith("Door")
+            recent = time.monotonic() - getattr(self, "_pause_t", 0.0) < 1.5  # la scheda non ha ancora eseguito il clic
+            if held != self.b_pause.isChecked() and (held or s == "Run") and not recent:
+                self._pause_sync = True
+                try:
+                    self.b_pause.setChecked(held)
+                finally:
+                    self._pause_sync = False
         txt, col = names.get(s, (s, C["muted"]))
         self.state.setText(f"● {txt}")
         self.state.setStyleSheet(f"color:{col}; font-weight:600;")

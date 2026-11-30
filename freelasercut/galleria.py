@@ -685,7 +685,9 @@ def disegna_anteprima(doc, lato=800):
             q.setTransform(vista)
             pen = QPen(colore)
             pen.setCosmetic(True)
-            pen.setWidthF(1.5)
+            # 0.23.10 (Ale: anteprime «bruttine»): con 1,5 pixel su 800 le linee sparivano nelle miniature della
+            # Galleria (ridotte a 110 pixel, un settimo). Ora lo spessore va con la grandezza dell'immagine
+            pen.setWidthF(max(1.5, lato / 280.0))
             q.setPen(pen)
             path = tf.map(leaf.local_path())
             if doc.layer(leaf.layer).mode in ("fill", "offset_fill"):

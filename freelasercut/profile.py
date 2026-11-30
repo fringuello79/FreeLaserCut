@@ -149,6 +149,13 @@ class MachineProfile:
     zone_lift: float = 0.0
     zone_lift_tested: float = 0.0
     zone_lift_sign: int = 0
+    # 0.23.10 (Mauro, 30/11): potenza (%) e velocità dei dischi incisi dalla calibrazione della camera dall'alto.
+    # 0 = scelta da FreeLaserCut secondo la potenza del laser (prima era sempre il 40%: su un laser forte passava il
+    # cartone e incideva il piano)
+    # 0.23.10: macchina senza finecorsa con zone vietate: «Non chiedere più» se la testa è nello 0
+    zone_zero_noask: bool = False
+    target_pct: float = 0.0
+    target_feed: float = 1000.0
 
     def travel_speed(self):
         """0.21.2: velocità degli spostamenti a vuoto se «Spostamenti a vuoto più lenti» è acceso, altrimenti None.
@@ -163,6 +170,35 @@ class MachineProfile:
             v = 3000.0
         vmax = min(float(self.max_rate_x or 6000.0), float(self.max_rate_y or 6000.0))
         return float(round(min(max(v, 100.0), max(vmax, 100.0))))
+
+    def laser_watts(self):
+        """0.23.10: la potenza ottica più alta scritta nel profilo, in W («20–40 W» → 40), None se non c'è."""
+        import re
+
+        txt = str(self.optical_power or "").replace(",", ".")
+        vals = [float(v) for v in re.findall(r"(\d+(?:\.\d+)?)\s*(?=W)", txt)]
+        vals += [float(b) for _a, b in re.findall(r"(\d+(?:\.\d+)?)\s*[–-]\s*(\d+(?:\.\d+)?)\s*W", txt)]
+        return max(vals) if vals else None
+
+    def target_power(self):
+        """0.23.10: potenza (%) dei dischi della calibrazione: quella scelta, o una prudente secondo il laser."""
+        try:
+            v = float(self.target_pct)
+        except (TypeError, ValueError):
+            v = 0.0
+        if 1.0 <= v <= 100.0:
+            return v
+        w = self.laser_watts()
+        if w is None:
+            return 40.0
+        return 12.0 if w >= 40 else 20.0 if w >= 20 else 30.0 if w >= 10 else 40.0
+
+    def target_speed(self):
+        try:
+            v = float(self.target_feed)
+        except (TypeError, ValueError):
+            v = 1000.0
+        return min(max(v, 100.0), 20000.0)
 
     def approach_speed(self):
         """0.23.9: velocità dell'avvicinamento al disegno (prima del primo tratto acceso), None = veloce.

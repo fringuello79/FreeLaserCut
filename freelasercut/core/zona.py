@@ -64,6 +64,8 @@ def pulisci(zone):
         nome = str(z.get("nome") or "")[:60]
         out.append({"forma": forma, "x": round(x, 3) + 0.0, "y": round(y, 3) + 0.0, "w": round(w, 3) + 0.0,
                     "h": round(h, 3) + 0.0, "nome": nome, "sopra": z.get("sopra") is True})
+        if z.get("spenta") is True:  # 0.23.10: zona tenuta ma che non conta (solo True la spegne)
+            out[-1]["spenta"] = True
         if len(out) >= MAX_ZONE:
             break
     return out
@@ -746,6 +748,9 @@ class Esito:
         self.pos = None  # posizione alla fine
         self.dentro = None  # zona in cui la testa si trova già all'inizio, o None
         self.lettore = None  # lo stato del G-code alla fine del lavoro (per i comandi mandati dopo)
+        # 0.23.10 (Ale: «l'anteprima deve mostrare il percorso vero»): le strade nuove, in coordinate macchina:
+        # [("giro" | "alzata", [punto di partenza, …, arrivo])]
+        self.strade = []
 
     def __bool__(self):
         return self.rifiuto is None
@@ -840,6 +845,7 @@ def controlla(lines, guardia, pos, g54=(0.0, 0.0), lettore=None, alza=True, lase
             if su is not None:
                 rimpiazzi[t.riga] = riscrivi_alzata(lines[t.riga], t, su, guardia.alzata, mm)
                 es.alzate += 1
+                es.strade.append(("alzata", [t.a] + list(su)))
                 return None
         strada = guardia.strada(t.a, t.b)
         if strada is None:
@@ -847,6 +853,7 @@ def controlla(lines, guardia, pos, g54=(0.0, 0.0), lettore=None, alza=True, lase
                                    "del piano?): il lavoro non parte", t.riga + 1, nome), t.riga, k, t.a)
         rimpiazzi[t.riga] = riscrivi(lines[t.riga], t, strada, mm)
         es.giri += 1
+        es.strade.append(("giro", [t.a] + list(strada)))
         return None
 
     prima = None  # l'ultimo tratto (Tratto, o la tupla della via breve)

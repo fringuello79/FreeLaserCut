@@ -117,7 +117,10 @@ HELP = {
     "redo": (tr("Ripeti"), tr("Rifà l'azione appena annullata."), None),
     "cut": (tr("Taglia"), tr("Sposta la selezione negli appunti."), None),
     "copy": (tr("Copia"), tr("Copia la selezione negli appunti."), None),
-    "paste": (tr("Incolla"), tr("Incolla gli appunti dove si trova il cursore sulla tela."), None),
+    "paste": (tr("Incolla"), tr("Incolla gli appunti dove si trova il cursore sulla tela. Funziona anche con quello "
+                                "copiato fuori da FreeLaserCut: un'immagine copiata nel browser (tasto destro → «Copia "
+                                "immagine») arriva come foto, un disegno SVG copiato da un programma di disegno arriva "
+                                "come disegno, i file copiati in una cartella si importano."), None),
     "paste_in_place": (tr("Incolla sul posto"), tr("Incolla gli appunti alle stesse coordinate dell'originale."), None),
     "duplicate": (tr("Duplica"), tr("Crea una copia della selezione sovrapposta all'originale."), None),
     "delete": (tr("Elimina"), tr("Cancella le forme selezionate (si annulla con Ctrl+Z)."), None),
@@ -671,7 +674,9 @@ HELP = {
     "tool:special": (tr("Galleria forme (F)"), tr("22 forme parametriche: frecce, cuore, scudo, medaglia, ingranaggio, "
                      "targa, etichetta e altre, modificabili anche dopo."), None),
     "tool:text": (tr("Testo (T)"), tr("Clic sulla tela e scrivi. Font di Windows e font a linea singola, testo curvo e variabili."), None),
-    "tool:measure": (tr("Misura (M)"), tr("Passa sopra una forma per leggerne le misure, trascina per misurare una distanza."), None),
+    "tool:measure": (tr("Misura (M)"), tr("Passa sopra una forma per leggerne le misure; passa sopra un lato per leggerne la lunghezza (il lato si "
+                                                "colora, una curva o un cerchio danno la lunghezza lungo la curva). Trascina per "
+                                                "misurare una distanza."), None),
     "tool:position": (tr("Posiziona laser (Q)"), tr("Clic sulla tela: la testa va in quel punto. Serve l'homing."), None),
     "tools_menu": (tr("Strumenti"), tr("Raccoglie gli strumenti del menu Strumenti che non servono a disegnare a mano: "
                    "forma con misure esatte, codice QR o a barre, testo su tracciato, puzzle, scultura a strati, testo "

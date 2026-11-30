@@ -10,12 +10,12 @@ import os
 import struct
 import tempfile
 
-from PySide6.QtCore import QObject, QSize, Qt, Signal
-from PySide6.QtGui import QIcon, QImage, QPixmap
+from PySide6.QtCore import QObject, QPoint, QRect, QSize, Qt, QTimer, Signal
+from PySide6.QtGui import QColor, QIcon, QImage, QPainter, QPixmap
 from PySide6.QtWidgets import (
     QApplication, QCheckBox, QComboBox, QDialog, QDoubleSpinBox, QFileDialog, QFormLayout, QHBoxLayout, QLabel,
     QLineEdit, QListWidget, QListWidgetItem, QMenu, QMessageBox, QPlainTextEdit, QProgressBar, QPushButton,
-    QScrollArea, QTabBar, QToolButton, QVBoxLayout, QWidget,
+    QFrame, QScrollArea, QSlider, QTabBar, QToolButton, QVBoxLayout, QWidget,
 )
 
 from .. import galleria
@@ -24,6 +24,82 @@ from . import bg
 from freelasercut import fontscale  # noqa: E402
 
 MAX_LATO_IMMAGINE = 2400  # un'immagine arrivata dalla Galleria più grande di così non si apre
+
+
+# ====================================================================== miniature (0.23.10)
+# Ale (30/11 19:25): «anteprime bruttine, disordinate». Le anteprime in Galleria hanno formati diversi e spesso
+# tanto bianco intorno: qui si toglie il bianco, poi la casella quadrata si riempie tagliando quello che avanza (come
+# le foto sui telefoni). L'anteprima intera, senza tagli, si vede fermandosi con il mouse e cliccando.
+LATO_MIN, LATO_MAX, LATO_DI_SOLITO = 80, 220, 110
+KEY_LATO = "galleria/lato_caselle"
+BIANCO = 236  # un pixel con rosso, verde e blu tutti sopra questo è «bianco» (anche il grigio chiarissimo dei JPEG)
+
+
+def senza_bianco(img):
+    """L'immagine senza il bianco (o il trasparente) intorno, con un filo di margine. Tutta bianca: com'è."""
+    if img is None or img.isNull():
+        return img
+    import numpy as np
+
+    im = img.convertToFormat(QImage.Format_ARGB32)
+    w, h = im.width(), im.height()
+    a = np.frombuffer(im.constBits(), np.uint8, count=im.sizeInBytes()).reshape(h, im.bytesPerLine())[:, :w * 4]
+    a = a.reshape(h, w, 4)  # B, G, R, A
+    pieno = (a[..., 3] > 16) & (a[..., :3] < BIANCO).any(axis=2)
+    righe, colonne = np.flatnonzero(pieno.any(axis=1)), np.flatnonzero(pieno.any(axis=0))
+    if not len(righe):
+        return img
+    y0, y1, x0, x1 = int(righe[0]), int(righe[-1]), int(colonne[0]), int(colonne[-1])
+    m = max(2, int(round(max(x1 - x0, y1 - y0) * 0.03)))
+    x0, y0, x1, y1 = max(0, x0 - m), max(0, y0 - m), min(w - 1, x1 + m), min(h - 1, y1 + m)
+    return img.copy(QRect(x0, y0, x1 - x0 + 1, y1 - y0 + 1))
+
+
+def casella(img, lato):
+    """Miniatura quadrata lato × lato: senza bianco intorno e tagliata al centro per riempire il quadrato."""
+    pix = QPixmap(lato, lato)
+    pix.fill(QColor("#FFFFFF"))
+    t = senza_bianco(img)
+    if t is None or t.isNull():
+        return pix
+    s = t.scaled(lato, lato, Qt.KeepAspectRatioByExpanding, Qt.SmoothTransformation)
+    q = QPainter(pix)
+    q.drawImage(QPoint(0, 0), s, QRect((s.width() - lato) // 2, (s.height() - lato) // 2, lato, lato))
+    q.end()
+    return pix
+
+
+class _Fumetto(QFrame):
+    """L'anteprima intera di un lavoro, fermandosi con il mouse su una casella: immagine senza bianco intorno, titolo,
+    materiale e misure. Si chiude da sola quando il mouse va via."""
+
+    def __init__(self, parent):
+        super().__init__(parent, Qt.ToolTip | Qt.FramelessWindowHint)
+        self.setObjectName("galleria_fumetto")
+        self.setStyleSheet("#galleria_fumetto { background: #FFFFFF; border: 1px solid #8892A6; }"
+                           " QLabel { color: #1B1F27; background: transparent; }")
+        v = QVBoxLayout(self)
+        v.setContentsMargins(8, 8, 8, 8)
+        self.img = QLabel()
+        self.img.setAlignment(Qt.AlignCenter)
+        v.addWidget(self.img)
+        self.testo = _semplice(QLabel())
+        self.testo.setMaximumWidth(320)
+        v.addWidget(self.testo)
+        self.ident = None
+
+    def mostra(self, ident, img, testo, dove):
+        self.ident = ident
+        t = senza_bianco(img)
+        if t is not None and not t.isNull():
+            self.img.setPixmap(QPixmap.fromImage(t.scaled(320, 320, Qt.KeepAspectRatio, Qt.SmoothTransformation)))
+        else:
+            self.img.clear()
+        self.testo.setText(testo)
+        self.adjustSize()
+        self.move(dove)
+        self.show()
+        self.raise_()
 
 
 # ====================================================================== attrezzi
@@ -173,6 +249,17 @@ class ShareDialog(QDialog):
         self.misure = QLabel()
         self.misure.setObjectName("muted")
         sx.addWidget(self.misure)
+        # 0.23.10: come si vedrà la casella nella Galleria (quadrata, senza il bianco intorno)
+        r = QHBoxLayout()
+        self.casella = QLabel()
+        self.casella.setFixedSize(LATO_DI_SOLITO + 2, LATO_DI_SOLITO + 2)
+        self.casella.setStyleSheet("border:1px solid #8892A6;")
+        r.addWidget(self.casella)
+        nota = QLabel(tr("Così si vedrà la casella nella Galleria. Fermandosi sopra con il mouse si vede intera."))
+        nota.setObjectName("muted")
+        nota.setWordWrap(True)
+        r.addWidget(nota, 1)
+        sx.addLayout(r)
         self.b_foto = QPushButton(tr("Aggiungi una foto del pezzo finito…"))
         self.b_foto.clicked.connect(self.scegli_foto)
         sx.addWidget(self.b_foto)
@@ -285,6 +372,7 @@ class ShareDialog(QDialog):
         img = immagine_sicura(png, "PNG")
         if img is not None:
             self.vista.setPixmap(QPixmap.fromImage(img).scaled(296, 296, Qt.KeepAspectRatio, Qt.SmoothTransformation))
+            self.casella.setPixmap(casella(img, LATO_DI_SOLITO))
         self.misure.setText(tr("Misure del lavoro: {0:.0f} × {1:.0f} mm", w, h))
 
     def metti_foto(self, percorsi):
@@ -426,7 +514,9 @@ class GalleryDialog(QDialog):
         self.resize(1040, 680)
         self.ultimo_avviso, self.lavori, self.scelto, self.pagina, self.altre = "", {}, None, 0, False
         self.in_corso, self._giro, self._chiusa, self.aperto = 0, 0, False, None
-        self._pix = {}
+        self._pix = {}  # id -> anteprima intera senza bianco intorno (scheda a destra)
+        self._img = {}  # id -> anteprima com'è arrivata
+        self._caselle = {}  # (id, lato) -> miniatura quadrata
         v = QVBoxLayout(self)
         self.schede = QTabBar()
         self.schede.addTab(tr("Tutti i lavori"))
@@ -473,12 +563,19 @@ class GalleryDialog(QDialog):
         centro = QHBoxLayout()
         self.lista = QListWidget()
         self.lista.setViewMode(QListWidget.IconMode)
-        self.lista.setIconSize(QSize(170, 170))
-        self.lista.setGridSize(QSize(196, 232))
         self.lista.setResizeMode(QListWidget.Adjust)
         self.lista.setMovement(QListWidget.Static)
-        self.lista.setWordWrap(True)
+        self.lista.setWordWrap(False)
         self.lista.setTextElideMode(Qt.ElideRight)
+        self.lista.setMouseTracking(True)  # 0.23.10: anteprima intera fermandosi con il mouse
+        self.lista.itemEntered.connect(self._entra)
+        self.lista.viewport().installEventFilter(self)
+        self.fumetto = _Fumetto(self)
+        self._sopra = None
+        self._attesa = QTimer(self)
+        self._attesa.setSingleShot(True)
+        self._attesa.setInterval(500)
+        self._attesa.timeout.connect(self._fumetto)
         self.lista.currentItemChanged.connect(lambda cur, _old: self.mostra(cur.data(Qt.UserRole) if cur else None))
         self.lista.itemDoubleClicked.connect(lambda *_: self.apri())
         centro.addWidget(self.lista, 1)
@@ -538,6 +635,21 @@ class GalleryDialog(QDialog):
         r = QHBoxLayout()
         self.stato = _semplice(QLabel(), a_capo=False)
         r.addWidget(self.stato, 1)
+        # 0.23.10 (Ale: «il cursore della grandezza lo voglio»): grandezza delle caselle, ricordata
+        r.addWidget(QLabel(tr("Caselle")))
+        self.grandezza = QSlider(Qt.Horizontal)
+        self.grandezza.setRange(LATO_MIN, LATO_MAX)
+        self.grandezza.setSingleStep(10)
+        self.grandezza.setPageStep(30)
+        self.grandezza.setFixedWidth(150)
+        self.grandezza.setToolTip(tr("Grandezza delle caselle: piccole a sinistra, grandi a destra"))
+        try:
+            lato = int(win.qs.value(KEY_LATO, LATO_DI_SOLITO))
+        except (TypeError, ValueError):
+            lato = LATO_DI_SOLITO
+        self.grandezza.setValue(min(LATO_MAX, max(LATO_MIN, lato)))
+        self.grandezza.valueChanged.connect(self._metti_lato)
+        r.addWidget(self.grandezza)
         self.b_altri = QPushButton(tr("Altri lavori"))
         self.b_altri.clicked.connect(lambda: self.carica(self.pagina + 1))
         r.addWidget(self.b_altri)
@@ -545,8 +657,86 @@ class GalleryDialog(QDialog):
         b.clicked.connect(self.reject)
         r.addWidget(b)
         v.addLayout(r)
+        self._metti_lato(self.grandezza.value(), salva=False)
         self.mostra(None)
         self.carica()
+
+    # ------------------------------------------------------------------ caselle (0.23.10)
+    def lato(self):
+        return int(self.grandezza.value())
+
+    def _metti_lato(self, lato, salva=True):
+        lato = min(LATO_MAX, max(LATO_MIN, int(lato)))
+        riga = self.lista.fontMetrics().height()
+        self.lista.setIconSize(QSize(lato, lato))
+        # 0.23.10: caselle tutte uguali le fa la griglia (setUniformItemSizes no: prende la misura della prima casella,
+        # che all'inizio non ha ancora l'immagine, e taglia tutte le altre)
+        self.lista.setGridSize(QSize(lato + 16, lato + 2 * riga + 16))
+        for i in range(self.lista.count()):
+            it = self.lista.item(i)
+            ident = it.data(Qt.UserRole)
+            if ident in self.lavori:
+                it.setText(self._riga(self.lavori[ident]))
+            it.setIcon(QIcon(self._casella(ident) if ident in self._img else self._vuota()))
+        if salva:
+            self.win.qs.setValue(KEY_LATO, lato)
+
+    def _vuota(self):
+        pix = QPixmap(self.lato(), self.lato())
+        pix.fill(QColor("#F1F3F5"))
+        return pix
+
+    def _casella(self, ident):
+        k = (ident, self.lato())
+        if k not in self._caselle:
+            if len(self._caselle) > 600:  # cursore mosso tante volte: si rifanno quelle che servono
+                self._caselle.clear()
+            self._caselle[k] = casella(self._img[ident], self.lato())
+        return self._caselle[k]
+
+    def _entra(self, it):
+        ident = it.data(Qt.UserRole) if it is not None else None
+        if ident != self._sopra:
+            self.fumetto.hide()
+        self._sopra = ident
+        self._attesa.start()
+
+    def _fumetto(self):
+        ident = self._sopra
+        d = self.lavori.get(ident)
+        if d is None or self._chiusa or not self.isVisible():
+            return
+        it = next((self.lista.item(i) for i in range(self.lista.count())
+                   if self.lista.item(i).data(Qt.UserRole) == ident), None)
+        if it is None:
+            return
+        righe = [d.get("titolo") or ""]
+        mat = d.get("materiale") or ""
+        if d.get("spessore_mm"):
+            mat += " {0:g} mm".format(d["spessore_mm"])
+        if mat:
+            righe.append(tr("Materiale: {0}", mat))
+        if d.get("larghezza_mm") and d.get("altezza_mm"):
+            righe.append(tr("Misure: {0:.0f} × {1:.0f} mm", d["larghezza_mm"], d["altezza_mm"]))
+        r = self.lista.visualItemRect(it)
+        dove = self.lista.viewport().mapToGlobal(r.topRight()) + QPoint(6, 0)
+        self.fumetto.mostra(ident, self._img.get(ident), "\n".join(righe), dove)
+
+    def eventFilter(self, obj, ev):
+        from PySide6.QtCore import QEvent
+
+        if obj is self.lista.viewport():
+            t = ev.type()
+            if t == QEvent.MouseMove and self.lista.itemAt(ev.position().toPoint()) is None:
+                self._via_fumetto()
+            elif t in (QEvent.Leave, QEvent.MouseButtonPress, QEvent.Wheel, QEvent.Hide):
+                self._via_fumetto()
+        return super().eventFilter(obj, ev)
+
+    def _via_fumetto(self):
+        self._attesa.stop()
+        self._sopra = None
+        self.fumetto.hide()
 
     # ------------------------------------------------------------------ elenco
     def miei(self):
@@ -603,9 +793,11 @@ class GalleryDialog(QDialog):
             it.setData(Qt.UserRole, d["id"])
             it.setTextAlignment(Qt.AlignHCenter | Qt.AlignTop)
             self.lista.addItem(it)
-            if d["id"] in self._pix:
-                it.setIcon(QIcon(self._pix[d["id"]]))
-            elif d.get("stato") in ("", "pubblico") or (self.miei() and d.get("stato") in ("attesa", "nascosto")):
+            if d["id"] in self._img:
+                it.setIcon(QIcon(self._casella(d["id"])))
+                continue
+            it.setIcon(QIcon(self._vuota()))  # 0.23.10: casella vuota finché l'anteprima non arriva: tutte allineate
+            if d.get("stato") in ("", "pubblico") or (self.miei() and d.get("stato") in ("attesa", "nascosto")):
                 da_caricare.append(d["id"])
         self.b_altri.setVisible(self.altre)
         n = self.lista.count()
@@ -629,12 +821,18 @@ class GalleryDialog(QDialog):
             avvia(self, lavoro, fine, self._miniatura)
 
     def _riga(self, d):
+        """Due righe sotto la casella: titolo (tagliato con «…» se non sta) e stelle o stato."""
         stato = {"attesa": tr("in attesa del controllo"), "nascosto": tr("nascosto"), "rifiutato": tr("non accettato"),
                  "caricamento": tr("invio non finito")}.get(d.get("stato") or "")
+        fm = self.lista.fontMetrics()
+        largo = self.lato() + 8
+
+        def corta(t):
+            return fm.elidedText(str(t), Qt.ElideRight, largo)
         if stato:
-            return f"{d['titolo']}\n{stato}"
+            return corta(d["titolo"]) + "\n" + corta(stato)
         sotto = _stelle(d) + (" · " + tr("fatto da {0}", d["fatti_n"]) if d.get("fatti_n") else "")
-        return ("● " if d.get("nuovo") else "") + f"{d['titolo']}\n{sotto}"
+        return corta(("● " if d.get("nuovo") else "") + d["titolo"]) + "\n" + corta(sotto)
 
     def _miniatura(self, ident, dati):
         if self._chiusa:
@@ -642,11 +840,12 @@ class GalleryDialog(QDialog):
         img = immagine_sicura(dati, "PNG")
         if img is None:
             return
-        self._pix[ident] = QPixmap.fromImage(img)
+        self._img[ident] = img
+        self._pix[ident] = QPixmap.fromImage(senza_bianco(img))  # 0.23.10: intera, senza il bianco intorno
         for i in range(self.lista.count()):
             it = self.lista.item(i)
             if it.data(Qt.UserRole) == ident:
-                it.setIcon(QIcon(self._pix[ident]))
+                it.setIcon(QIcon(self._casella(ident)))
         if self.scelto == ident:
             self.mostra(ident)
 
@@ -768,4 +967,5 @@ class GalleryDialog(QDialog):
 
     def done(self, r):
         self._chiusa = True
+        self._via_fumetto()
         super().done(r)

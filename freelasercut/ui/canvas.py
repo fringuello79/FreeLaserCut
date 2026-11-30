@@ -594,6 +594,13 @@ class Canvas(QGraphicsView):
         # 0.23.9: zone vietate alla testa da disegnare: funzione -> [{"poly", "allargata", "nome", "acceso"}] (mm sul
         # piano come si vede). La imposta la finestra principale (ui/zone_ui.py)
         self.zone_provider = None
+        # 0.23.10 (Ale: «la traiettoria di anteprima deve tenere conto delle zone vietate»): le strade che la testa fa
+        # davvero intorno (giro) o sopra (alzata) una zona, in mm sul piano: [("giro" | "alzata", [(x, y), …])]
+        self.zone_path = []
+        # 0.23.10: chi sposta e allarga le zone con il mouse (ui/zone_ui.Trascina): press/move/release/cursore
+        self.zone_editor = None
+        self._zone_drag = False
+        self._zone_cur = False
         self.tool_lock = None  # 0.19.0: strumento di disegno bloccato con il doppio clic (resta attivo dopo ogni forma)
         self._snap_cache = None
         self._pan = None
@@ -1221,6 +1228,11 @@ class Canvas(QGraphicsView):
         self.setFocus()
         if e.button() == Qt.LeftButton and self.guide_press(e.position()):
             return
+        if (e.button() == Qt.LeftButton and self.zone_editor is not None and self.tool is self.tools.get("select")
+                and self.zone_editor.press(e.position())):
+            self._zone_drag = True
+            self.viewport().update()
+            return
         if e.button() == Qt.RightButton and self.tool in (self.tools.get("select"), self.tools.get("nodes")):
             from . import ties_ui
 
@@ -1270,6 +1282,10 @@ class Canvas(QGraphicsView):
         if self._guide_drag is not None:
             self.guide_move(e.position())
             return
+        if self._zone_drag:
+            self.touch_burst()
+            self.zone_editor.move(e.position())
+            return
         self._update_marker_hint(e.position() if e.buttons() == Qt.NoButton and self._pan is None else None)
         if self._pan is not None or e.buttons() != Qt.NoButton:
             self.touch_burst()
@@ -1282,6 +1298,14 @@ class Canvas(QGraphicsView):
             return
         had_hint = self.snap_hint is not None
         self.tool.move(e, bed)
+        if e.buttons() == Qt.NoButton and self.zone_editor is not None:
+            cur = self.zone_editor.cursore(e.position()) if self.tool is self.tools.get("select") else None
+            if cur is not None:
+                self.viewport().setCursor(cur)
+                self._zone_cur = True
+            elif self._zone_cur:
+                self._zone_cur = False
+                self.viewport().setCursor(self.tool.cursor())
         if e.buttons() == Qt.NoButton and not had_hint and self.snap_hint is None and self.tool.static_hover():
             # il mouse passa sul piano e lo strumento non disegna nulla che lo segua (Selezione senza tasti premuti):
             # cambiano solo i segni del cursore sui righelli, quindi ridisegno solo le due strisce
@@ -1298,6 +1322,11 @@ class Canvas(QGraphicsView):
         self.end_burst()  # ci si è fermati: il piano torna subito quello vero
         if self._guide_drag is not None and e.button() == Qt.LeftButton:
             self.guide_release(e.position())
+            return
+        if self._zone_drag and e.button() == Qt.LeftButton:
+            self._zone_drag = False
+            self.zone_editor.release(e.position())
+            self.viewport().update()
             return
         if self._pan is not None and e.button() in (Qt.MiddleButton, Qt.LeftButton):
             self._pan = None
@@ -1852,6 +1881,7 @@ class Canvas(QGraphicsView):
         if self.plane_rot:
             self._draw_machine_axes(p, tf)
         self._draw_zones(p, tf)
+        self._draw_zone_path(p, tf)
         self._draw_preview_note(p)
         self._draw_guides(p, tf)
         self._draw_rulers(p, tf)
@@ -1873,10 +1903,26 @@ class Canvas(QGraphicsView):
         from PySide6.QtGui import QPolygonF
 
         p.setFont(style.ui_font(8))
+        handles = self.zone_editor is not None and self.tool is self.tools.get("select")
         for z in zones:
+            if handles and z.get("box"):  # 0.23.10: maniglie agli angoli per allargare (si trascina da dentro)
+                x0, y0, x1, y1 = z["box"]
+                p.setPen(cpen("#868E96" if z.get("spenta") else "#E03131", 1.0))
+                p.setBrush(QColor("#FFFFFF"))
+                for hx, hy in ((x0, y0), (x1, y0), (x0, y1), (x1, y1)):
+                    v = tf.map(QPointF(hx, hy))
+                    p.drawRect(QRectF(v.x() - 3.5, v.y() - 3.5, 7, 7))
             big = QPolygonF([tf.map(QPointF(x, y)) for x, y in z.get("allargata") or ()])
             poly = QPolygonF([tf.map(QPointF(x, y)) for x, y in z["poly"]])
             hot = bool(z.get("acceso"))
+            if z.get("spenta"):  # 0.23.10: zona tenuta ma spenta: grigia, senza riempimento
+                p.setPen(cpen("#868E96", 1.0, Qt.DashLine))
+                p.setBrush(Qt.NoBrush)
+                p.drawPolygon(poly)
+                r = poly.boundingRect()
+                p.setPen(QColor("#868E96"))
+                p.drawText(QPointF(r.left() + 3, r.top() - 4), "◌ " + (z.get("nome") or "") + " · " + tr("spenta"))
+                continue
             if len(big) >= 3:
                 p.setPen(cpen("#E03131", 1.0, Qt.DotLine, 150))
                 p.setBrush(QColor(224, 49, 49, 22))
@@ -2324,8 +2370,39 @@ class Canvas(QGraphicsView):
         p.setPen(QColor("#1B1B1B"))
         p.drawText(box, Qt.AlignCenter, self.preview_note)
 
+    def set_zone_path(self, strade):
+        """0.23.10: le strade intorno/sopra le zone vietate da mostrare con l'anteprima (mm sul piano)."""
+        self.zone_path = [(str(k), [(float(x), float(y)) for x, y in pts]) for k, pts in (strade or ()) if len(pts) >= 2]
+        self.viewport().update()
+
+    def _draw_zone_path(self, p, tf):
+        """Giri intorno: viola, tratto pieno con le frecce di direzione. Alzate: azzurro a puntini, con «⇧» dove la
+        testa sale e «⇩» dove scende. Sopra l'anteprima (che resta quella del lavoro com'è scritto)."""
+        if not self.zone_path or not self._job_overlay:
+            return
+        p.setFont(style.ui_font(9))
+        for kind, pts in self.zone_path:
+            vp = [tf.map(QPointF(x, y)) for x, y in pts]
+            col = QColor("#7048E8") if kind == "giro" else QColor("#1098AD")
+            p.setPen(cpen(col.name(), 2.0, Qt.SolidLine if kind == "giro" else Qt.DotLine))
+            p.setBrush(Qt.NoBrush)
+            for a, b in zip(vp, vp[1:]):
+                p.drawLine(a, b)
+                d = b - a
+                n = math.hypot(d.x(), d.y())
+                if n > 24:  # freccia a metà del tratto
+                    ux, uy = d.x() / n, d.y() / n
+                    m = QPointF(a.x() + d.x() / 2, a.y() + d.y() / 2)
+                    for sgn in (1, -1):
+                        p.drawLine(m, QPointF(m.x() - 7 * ux + sgn * 4 * uy, m.y() - 7 * uy - sgn * 4 * ux))
+            if kind == "alzata":
+                p.setPen(col)
+                p.drawText(QPointF(vp[0].x() + 4, vp[0].y() - 4), "⇧")
+                p.drawText(QPointF(vp[-1].x() + 4, vp[-1].y() - 4), "⇩")
+
     def clear_preview(self):
         self.preview_note = ""
+        self.zone_path = []
         self._anchor.setVisible(False)
         for it in self._preview_items:
             self.scene().removeItem(it)

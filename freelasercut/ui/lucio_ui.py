@@ -66,6 +66,21 @@ def posa(nome, lato=96):
     return pm.scaled(lato, lato, Qt.KeepAspectRatio, Qt.SmoothTransformation) if not pm.isNull() else None
 
 
+# guance di ogni posa, in pixel della figura da 192 (le pose in volo non ci sono)
+GUANCE = {
+    "evviva": ((62, 103), (127, 104)),
+    "fermo": ((62, 103), (127, 104)),
+    "indica_dx": ((51, 105), (116, 106)),
+    "indica_giu_dx": ((55, 105), (120, 106)),
+    "indica_giu_sx": ((69, 102), (134, 103)),
+    "indica_su_dx": ((56, 105), (121, 106)),
+    "indica_su_sx": ((68, 103), (133, 104)),
+    "indica_sx": ((71, 102), (136, 103)),
+    "non_so": ((62, 104), (127, 105)),
+    "saluta": ((57, 105), (122, 106)),
+}
+
+
 def faccia(lato=22):
     """La testa di Lucio (monocolo e papillon), ritagliata dalla posa «fermo»: riempie il pulsante, così si riconosce
     anche piccola. Se la figura manca, l'icona disegnata."""
@@ -376,14 +391,59 @@ class Pannello(QFrame):
 
     def di(self, html, faccia="fermo"):
         self.fumetto.setText(html)
+        self._posa = faccia
         pm = posa(faccia, 84)
         if pm is not None:
             self._pm_faccia = pm
             if not getattr(self, "_in_volo", False):
-                self.faccia.setPixmap(pm)
+                self.faccia.setPixmap(self._con_guance(pm))
         larg = self.width() - 84 - 20 - 6 - 18  # pannello − faccia − margini − spazio − barra di scorrimento
         self.area.setFixedHeight(int(min(250, max(84, self.fumetto.heightForWidth(larg) + 6))))
         self.area.verticalScrollBar().setValue(0)
+
+    def arrossisci(self, ms=2600):
+        """Un po' di rosa sulle guance, che sale e poi se ne va."""
+        anim = getattr(self, "_anim_guance", None)
+        if anim is None:
+            anim = self._anim_guance = QVariantAnimation(self)
+            anim.setStartValue(0.0)
+            anim.setEndValue(1.0)
+            anim.valueChanged.connect(self._guance_passo)
+        anim.stop()
+        anim.setDuration(int(ms))
+        anim.start()
+
+    def _guance_passo(self, t):
+        t = float(t)
+        self._rosa = min(1.0, t / 0.12) if t < 0.12 else (1.0 if t < 0.65 else max(0.0, (1.0 - t) / 0.35))
+        pm = getattr(self, "_pm_faccia", None)
+        if pm is not None and not getattr(self, "_in_volo", False):
+            self.faccia.setPixmap(self._con_guance(pm))
+
+    def _con_guance(self, pm):
+        a = getattr(self, "_rosa", 0.0)
+        g = GUANCE.get(getattr(self, "_posa", "fermo"))
+        if a <= 0.01 or g is None or pm is None or pm.isNull():
+            return pm
+        out = QPixmap(pm)
+        k = pm.width() / pm.devicePixelRatio() / 192.0
+        p = QPainter(out)
+        p.setRenderHint(QPainter.Antialiasing)
+        p.setCompositionMode(QPainter.CompositionMode_SourceAtop)  # solo sopra la figura, mai sullo sfondo
+        p.setPen(Qt.NoPen)
+        for cx, cy in g:
+            grad = QRadialGradient(QPointF(cx * k, cy * k), 11 * k)
+            grad.setColorAt(0.0, QColor(255, 90, 110, int(150 * a)))
+            grad.setColorAt(1.0, QColor(255, 90, 110, 0))
+            p.setBrush(grad)
+            p.save()
+            p.translate(cx * k, cy * k)
+            p.scale(1.0, 0.62)
+            p.translate(-cx * k, -cy * k)
+            p.drawEllipse(QPointF(cx * k, cy * k), 11 * k, 11 * k)
+            p.restore()
+        p.end()
+        return out
 
     def togli_tasti(self):
         def svuota(lay):
@@ -640,6 +700,10 @@ class LucioUI(QObject):
         esito, schede = m.rispondi(domanda)
         self._ultima = (domanda, esito, [s["titolo"] for s in schede])
         self._mostra_esito(domanda, esito, schede)
+        from ..lucio import reazioni
+
+        if reazioni.arrossisce(domanda) and self.pannello is not None:
+            self.pannello.arrossisci()
         return esito, [s["id"] for s in schede]
 
     def _mostra_esito(self, domanda, esito, schede):

@@ -50,6 +50,26 @@ SCHEDE = [
         "probestuecke neben dem bett und es startet nicht", "der auftrag geht ueber das bett hinaus",
         "rahmen falsch zu gross", "nur die auswahl ausfuehren", "wie graviere ich nur eine form",
         "objekte ausserhalb des arbeitsbereichs", "trotz objekten ausserhalb gravieren", "auftrag ausserhalb der grenzen"]),
+    _s("solo_una_parte", "Nur eine Linie oder einen Teil der Zeichnung gravieren",
+       "Wähle die Linie oder den Teil aus, den du gravieren willst, und setze dann im Laser-Tab das Häkchen bei «Nur "
+       "ausgewählte Objekte»: Der Rest bleibt auf der Arbeitsfläche, wird aber nicht graviert (auch der Rahmen umfasst "
+       "nur diesen Teil). Ist die Zeichnung ein einziges Stück und lässt sich keine einzelne Linie wählen, nutze zuerst "
+       "«Gruppierung aufheben» (Strg+U) oder das Knoten-Werkzeug, um sie zu trennen. Sind es immer dieselben Linien, "
+       "lege sie auf eine andere Ebene und entferne das Häkchen bei «Ausgabe».",
+       ["nur eine Linie gravieren und den Rest der Zeichnung weglassen", "nur eine Linie gravieren",
+        "nur einen Teil der Zeichnung gravieren", "einige Linien vom Auftrag ausschließen",
+        "ich will nicht die ganze Zeichnung gravieren", "nur das Ausgewählte gravieren", "einige Linien überspringen",
+        "nur eine Kontur der Zeichnung schneiden"]),
+    _s("macro", "Ein Makro anlegen (eine Schaltfläche mit eigenen Befehlen)",
+       "Ja: im Reiter Bewegung «Makros…» drücken, dann «Neu». Gib der Schaltfläche einen Namen und schreib die "
+       "G-Code- oder GRBL-Zeilen, die gesendet werden sollen (zum Beispiel M8 für die Luftunterstützung, oder G90 und "
+       "G0 X0 Y0, um den Kopf zu parken). Die Schaltfläche erscheint im Reiter Bewegung und sendet die Zeilen mit "
+       "einem Klick. Wenn ein Makro den Laser einschaltet oder Einstellungen der Steuerung ändert, fragt es jedes Mal "
+       "nach.",
+       ["kann man Makros anlegen?", "wie erstelle ich ein Makro", "Makro", "eigene Schaltfläche",
+        "Schaltfläche mit Befehlen erstellen", "Befehle mit einer Schaltfläche senden", "eigene Befehle",
+        "oft benutzte G-Code-Befehle speichern", "eine Taste für die Luftunterstützung",
+        "eine Schaltfläche zum Parken des Kopfes", "eigene gcode Befehle schreiben"]),
     _s("partenza", "Dort starten, wo der Kopf steht",
        "Im Laser-Reiter unter «Positionierung» → «Starten ab»: «Absolute Koordinaten» (Standard) setzt den Auftrag "
        "dorthin, wo er im Arbeitsbereich auf dem Bildschirm liegt; «Aktuelle Position des Laserkopfs» startet ihn "

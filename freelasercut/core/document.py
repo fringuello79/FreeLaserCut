@@ -1158,6 +1158,7 @@ class Document:
         # 0.23.9: zone vietate alla testa solo per questo progetto (core/zona.py: nel telaio della macchina, come nel
         # file; il piano ruotato non le sposta)
         self.zones = []
+        self.zones_machine = ""  # 0.23.10: nome della macchina con cui sono state fatte le zone del progetto
 
     # ---- piani di lavoro
     @property
@@ -1418,6 +1419,8 @@ class Document:
             from . import zona
 
             meta["zones"] = zona.pulisci(self.zones)
+            if getattr(self, "zones_machine", ""):  # 0.23.10: con quale macchina sono state fatte
+                meta["zones_machine"] = str(self.zones_machine)[:120]
         notes = getattr(self, "notes", "") or ""
         if notes.strip():  # 0.23.5: solo se c'è (le versioni precedenti ignorano la chiave)
             meta["notes"] = notes[:NOTES_MAX]
@@ -1484,6 +1487,8 @@ class Document:
         from . import zona
 
         doc.zones = zona.pulisci(meta.get("zones") if isinstance(meta.get("zones"), list) else [])
+        zm = meta.get("zones_machine")
+        doc.zones_machine = zm[:120] if isinstance(zm, str) else ""
         doc.from_frame()  # 0.19.3: il file è nelle coordinate della macchina; con il piano ruotato si gira qui
         doc.path = path
         return doc

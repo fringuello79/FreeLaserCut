@@ -1516,12 +1516,14 @@ class MeasureTool(Tool):
         self.info = None
         self.prop = None  # 0.23.0: (riferimento, chi segue, legame | motivo) per «Fissa questa distanza»
         self.btn = None  # rettangolo del pulsante sulla vista
+        self.hover = None  # 0.23.10: il lato sotto il mouse (core.lati.Lato), con la sua lunghezza
 
     def press(self, e, p):
         if self.btn is not None and self.prop is not None and self.btn.contains(e.position()):
             self.fix()
             return
         self.prop = self.btn = None
+        self.hover = None
         self.a = self.cv.snap(p)
         self.b = self.a
 
@@ -1574,25 +1576,93 @@ class MeasureTool(Tool):
                                 f"{math.degrees(math.atan2(dy, dx)):.2f}°")
         else:
             s = self.cv.hit_shape(p)
+            prima = self.hover
+            self.hover = self.lato_sotto(s, p)
+            if self.hover is not None or prima is not None:
+                self.cv.viewport().update()
             if s is not None:
                 inf = ops.info([s])
                 b = s.bounds()
                 self.cv.status.emit(
-                    tr("{0}  ·  {1:.2f} × {2:.2f} mm  ·  perimetro {3:.2f} mm", s.describe(), b.width(), b.height(), inf['perimeter'])
+                    (self.testo_lato(self.hover) + "  ·  " if self.hover is not None else "")
+                    + tr("{0}  ·  {1:.2f} × {2:.2f} mm  ·  perimetro {3:.2f} mm", s.describe(), b.width(), b.height(), inf['perimeter'])
                     + (tr("  ·  area {0:.1f} mm²", inf['area']) if inf["closed"] else "")
                     + tr("  ·  {0} nodi  ·  ", inf['nodes']) + (tr("chiusa") if not inf["open"] else tr("{0} aperte", inf['open'])))
+
+    def deactivate(self):
+        self.hover = None  # cambiando strumento il lato evidenziato non resta sul piano
+        super().deactivate()
+
+    # ---------------------------------------------------------------- 0.23.10: lunghezza del lato sotto il mouse
+    def lato_sotto(self, s, p):
+        """Il lato della forma s più vicino al mouse (entro 6 pixel), oppure None. Le foto non hanno lati."""
+        if s is None:
+            return None
+        from ..core import lati
+
+        paths = []
+        for leaf, tf in s.leaves():
+            if isinstance(leaf, ImageShape):
+                continue
+            paths.append(tf.map(leaf.local_path()))
+        return lati.lato_vicino(paths, p.x(), p.y(), self.cv.px(6))
+
+    @staticmethod
+    def testo_lato(lt):
+        if lt.chiuso:
+            return tr("circonferenza {0:.2f} mm", lt.lunghezza())
+        return tr("lato {0:.2f} mm", lt.lunghezza()) if lt.dritto else tr("curva {0:.2f} mm", lt.lunghezza())
 
     def release(self, e, p):
         self.propose()
 
     def key(self, e):
         if e.key() == Qt.Key_Escape:
-            self.a = self.b = self.prop = self.btn = None
+            self.a = self.b = self.prop = self.btn = self.hover = None
             self.cv.set_tool("select")
             return True
         return False
 
+    def _draw_lato(self, p, tf):
+        """0.23.10: il lato sotto il mouse ripassato in arancio, con la sua lunghezza accanto."""
+        lt = self.hover
+        pts = [tf.map(QPointF(x, y)) for x, y in lt.pts]
+        if lt.chiuso:
+            pts.append(pts[0])
+        if len(pts) < 2:
+            return
+        p.save()
+        p.setRenderHint(p.RenderHint.Antialiasing, True)
+        halo = QColor(MEASURE_HALO)
+        halo.setAlpha(200)
+        for pen in (_pen(halo, 6.0), _pen(MEASURE_LINE, 3.0)):
+            p.setPen(pen)
+            for i in range(len(pts) - 1):
+                p.drawLine(pts[i], pts[i + 1])
+        txt = self.testo_lato(lt)
+        f1 = style.ui_font(10, style.QFont.Weight.Bold)
+        from PySide6.QtGui import QFontMetricsF
+
+        m1 = QFontMetricsF(f1)
+        w, h = m1.horizontalAdvance(txt) + 14, m1.height() + 6
+        mid = pts[len(pts) // 2] if not lt.dritto else (pts[0] + pts[-1]) / 2
+        box = QRectF(mid.x() + 12, mid.y() - h - 10, w, h)
+        vp = QRectF(p.viewport())
+        if box.right() > vp.right() - 4:
+            box.moveRight(mid.x() - 12)
+        if box.top() < vp.top() + 22:
+            box.moveTop(mid.y() + 10)
+        p.setPen(_pen(MEASURE_LINE, 1.2))
+        p.setBrush(QColor(MEASURE_LABEL_BG))
+        p.drawRoundedRect(box, 5, 5)
+        p.setPen(QColor("#FFFFFF"))
+        p.setFont(f1)
+        p.drawText(box, Qt.AlignCenter, txt)
+        p.restore()
+
     def draw(self, p, tf):
+        if self.hover is not None:
+            self._draw_lato(p, tf)
         if self.a is None or self.b is None:
             return
         # 0.17.3: prima giallo chiaro sottile, sul piano chiaro si vedeva appena. Ora linea arancio scuro con un bordo

@@ -91,7 +91,8 @@ else:
              "Atomstack X30 Pro / S30 Pro / A30 Pro",  # 0.22.4
              "Atomstack Hurricane 55W CO2",  # 0.22.9
              "Sculpfun S30 Ultra 11W", "Sculpfun S30 Ultra 22W", "Sculpfun S30 Ultra 33W",  # 0.23.7
-             "OMTech K40+ 40W CO2", "SWIITOL E18 PRO 18W"}  # 0.23.9
+             "OMTech K40+ 40W CO2", "SWIITOL E18 PRO 18W",  # 0.23.9
+             "Ortur R2 Smart 10W / 1.3W IR", "Ortur R2 Smart 20W"}  # 0.23.10
     # valori cambiati apposta dopo la 0.20.1: qui si confrontano con quelli di allora
     CHANGED = {"Sculpfun S30 / S30 Pro / S30 Pro Max": 25000}  # 0.23.7: velocità di fabbrica della scheda, 6000
     cat_now = [c[:5] + (CHANGED.get(c[0], c[5]),) for c in machines.CATALOG if c[0] not in LATER]

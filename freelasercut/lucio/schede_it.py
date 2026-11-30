@@ -72,6 +72,31 @@ SCHEDE = [{'id': 'livello_spento',
               'incidere lo stesso con oggetti fuori dal piatto',
               'oggetti fuori dal piatto',
               'non incide se ho cose fuori']},
+ {'id': 'solo_una_parte',
+  'titolo': 'Incidere solo una linea o una parte del disegno',
+  'risposta': 'Seleziona la linea o la parte che vuoi incidere, poi nella scheda Laser metti la spunta «Solo gli '
+              'oggetti selezionati»: il resto resta sul piano ma non viene inciso (anche il Contorno fa solo quella '
+              'parte). Se il disegno è un pezzo unico e non riesci a prendere una sola linea, prima usa «Separa» '
+              '(Ctrl+U), oppure lo strumento Nodi per spezzarla. Se le linee da lasciare fuori sono sempre le '
+              'stesse, mettile su un altro livello e togli la spunta «Incidi».',
+  'refs': ['T:Solo gli oggetti selezionati', 'H:ungroup', 'H:layers:col:5'],
+  'domande': ['selezionare solo una linea da incidere escludendo il resto delle linee del disegno',
+              'incidere solo una linea', 'incidere solo una parte del disegno',
+              'voglio laserare solo una linea', 'escludere alcune linee dal lavoro',
+              'non voglio incidere tutto il disegno ma solo un pezzo',
+              'come faccio a fare solo una parte', 'lavorare solo una linea del disegno',
+              'incido solo quello che ho selezionato', 'saltare alcune linee', 'tagliare solo un contorno del disegno']},
+ {'id': 'macro',
+  'titolo': 'Creare una macro (un pulsante con i tuoi comandi)',
+  'risposta': 'Sì: nella scheda Movimento premi «Macro…», poi «Nuova». Dai un nome al pulsante e scrivi le righe di '
+              'G-code o di GRBL da mandare (per esempio M8 per accendere l\'aria, oppure G90 e G0 X0 Y0 per portare '
+              'la testa al parcheggio). Il pulsante compare nella scheda Movimento e manda quelle righe con un clic. '
+              'Se una macro accende il laser o cambia le impostazioni della scheda, chiede conferma ogni volta.',
+  'refs': ['T:Macro…'],
+  'domande': ['possibile creare macro?', 'come creo una macro', 'macro', 'pulsante personalizzato',
+              'creare un pulsante con dei comandi', 'mandare dei comandi con un pulsante', 'comandi personalizzati',
+              'salvare dei comandi g-code da usare spesso', 'un tasto per accendere l\'aria',
+              'un pulsante per portare la testa al parcheggio', 'scrivere i miei comandi gcode']},
  {'id': 'partenza',
   'titolo': 'Partire dal punto dove ho messo la testa',
   'risposta': 'Nella scheda Laser, in «Posizionamento → Partenza»: «Coordinate assolute» (di partenza) mette il '
@@ -1455,6 +1480,9 @@ SINONIMI = {'3d': 'scultura',
  'basetta': 'circuito',
  'baud': 'velocita seriale',
  'brucia': 'incide',
+ 'laserare': 'incidere',
+ 'laserato': 'inciso',
+ 'lasera': 'incide',
  'cad': 'dxf',
  'cam': 'camera',
  'combinare': 'unire',

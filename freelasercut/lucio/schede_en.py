@@ -51,6 +51,22 @@ SCHEDE = [
         "run only the selection", "how do I engrave just one shape", "the frame doesn't follow the shape",
         "engrave anyway with objects off the bed", "objects outside the bed", "it won't engrave if I have things outside",
         "job out of bounds"]),
+    _s("solo_una_parte", "Engraving only one line or part of the design",
+       "Select the line or part you want to engrave, then in the Laser tab tick «Selected objects only»: the rest "
+       "stays on the canvas but is not engraved (the Frame also covers only that part). If the design is all one piece "
+       "and you can't pick a single line, use «Ungroup» (Ctrl+U) first, or the Nodes tool to break it. If the lines "
+       "to leave out are always the same, put them on another layer and untick «Output».",
+       ["select only one line to engrave and leave out the rest of the design", "engrave only one line",
+        "engrave only part of the design", "exclude some lines from the job", "I don't want to engrave the whole design",
+        "burn just one part", "only engrave what I selected", "skip some lines", "cut only one outline of the design"]),
+    _s("macro", "Creating a macro (a button with your own commands)",
+       "Yes: in the Movement tab press «Macros…», then «New». Name the button and write the G-code or GRBL lines to "
+       "send (for example M8 to switch the air on, or G90 and G0 X0 Y0 to park the head). The button appears in the "
+       "Movement tab and sends those lines with one click. If a macro turns the laser on or changes the board "
+       "settings, it asks for confirmation every time.",
+       ["can I create macros?", "how do I make a macro", "macro", "custom button", "create a button with commands",
+        "send commands with a button", "custom commands", "save g-code commands I use often",
+        "a button to turn the air on", "a button to park the head", "write my own gcode commands"]),
     _s("partenza", "Starting from where I put the head",
        "In the Laser tab, under «Positioning» → «Start from»: «Absolute coords» (the default) puts the job where it sits "
        "on the bed on screen; «Current laser head position» starts it from where you moved the head, with the 9 dots to "
