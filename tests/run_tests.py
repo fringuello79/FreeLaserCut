@@ -765,6 +765,7 @@ if __name__ == "__main__":
     run_suite("test_v239_zona.py", "Zona vietata alla testa, nell'interfaccia Banco", "banco")
     run_suite("test_v239_anteprima_spostata.py", "Oggetti «doppi con un offset» dopo il Contorno (rapporti 750D e 202D): è l'anteprima arancione del lavoro; con la partenza dalla testa o dall'origine sta dove il laser inciderà e ora ha il cartellino «qui verrà inciso»; trascinando le forme sparisce subito, durante un lavoro resta; guasti messi apposta")
     run_suite("test_v239_anteprima_spostata.py", "Anteprima spostata, nell'interfaccia Banco", "banco")
+    run_suite("test_v239_ok_persi.py", "Lavoro fermo a metà «senza allarmi» (rapporto 1D26, Falcon2): «ok» persi fino a riempire la finestra → scheda ferma, testa dove porta l'ultima riga → righe contate come confermate e il lavoro prosegue (tutte le righe arrivano una volta sola); più stalli; fine lavoro con più di 3 risposte perse; righe perse (testa altrove): nessun recupero e lo si dice; posizione non nota; pausa della persona; campo Bf:; guasti messi apposta")
     if "--camera" in sys.argv:
         print("Camera AutoCam (circa 6 minuti)");  test_camera()
     flush()

@@ -5280,5 +5280,8 @@
  "{0} spostamenti passano sopra una zona vietata con la testa alzata di {1:g} mm": "{0} déplacements passent au-dessus d'une zone interdite avec la tête levée de {1:g} mm",
  "È salita": "Elle est montée",
  "È scesa": "Elle est descendue",
- "qui verrà inciso": "sera gravé ici"
+ "qui verrà inciso": "sera gravé ici",
+ "La scheda non ha confermato {0} righe (risposte perse), ma le ha eseguite: il lavoro prosegue": "La carte n'a pas confirmé {0} lignes (réponses perdues), mais elle les a exécutées : le travail continue",
+ "La scheda è ferma e non risponde, e la testa non è arrivata dove doveva: il lavoro non può proseguire da solo. Premi Stop; poi puoi riprenderlo da dove si era fermato.": "La carte est à l'arrêt et ne répond pas, et la tête n'est pas arrivée où elle devait : le travail ne peut pas continuer tout seul. Appuie sur Stop ; ensuite tu peux le reprendre là où il s'est arrêté.",
+ "La scheda è ferma e non conferma più nessuna riga: il lavoro non può proseguire da solo. Premi Stop; poi puoi riprenderlo da dove si era fermato.": "La carte est à l'arrêt et ne confirme plus aucune ligne : le travail ne peut pas continuer tout seul. Appuie sur Stop ; ensuite tu peux le reprendre là où il s'est arrêté."
 }

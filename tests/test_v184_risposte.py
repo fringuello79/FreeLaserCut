@@ -138,8 +138,16 @@ check("…tutte le righe risultano confermate (nessuna ripresa da proporre)",
 check("…la macchina ha davvero finito (testa a X0 Y0 come l'ultimo G0)",
       abs(c.sim.pos[0]) < 0.01 and abs(c.sim.pos[1]) < 0.01, c.sim.pos)
 
+# 0.23.9 (rapporto 1D26): con più di LOST_OK_MAX risposte perse il lavoro si chiude solo se la testa è dove porta
+# l'ultima riga mandata (la scheda le ha eseguite); senza quella prova resta la regola di prima
+f, dt = run_job(range(N - LOST_OK_MAX, N + 1), timeout=12)
+check(f"lavoro con {LOST_OK_MAX + 1} risposte perse e la testa dove porta l'ultima riga: completato (0.23.9)",
+      f and f[0] is True and "risposte perse" in f[1] and c.job_acked == N, f)
+_vero_li = type(c)._lettore_iniziale
+type(c)._lettore_iniziale = lambda self, pos=None: None  # come se non si sapesse dov'è la testa
 f, dt = run_job(range(N - LOST_OK_MAX, N + 1), timeout=8)
-check(f"lavoro con {LOST_OK_MAX + 1} risposte perse: non si dichiara finito da solo",
+type(c)._lettore_iniziale = _vero_li
+check(f"lavoro con {LOST_OK_MAX + 1} risposte perse senza conoscere la posizione: non si dichiara finito da solo",
       f is None and c.job_active, f)
 c.stop_job()
 until(lambda: not c.job_active and fin, 5)

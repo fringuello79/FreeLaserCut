@@ -1,7 +1,7 @@
 # Prove automatiche di FreeLaserCut, per area
 
 Generato da `tests/run_tests.py` (non modificare a mano): ogni suite sta nell'area della sua descrizione.
-Suite: 374. Lancio completo: `python tests/run_tests.py`; una sola: `python tests/<file> [banco]`.
+Suite: 375. Lancio completo: `python tests/run_tests.py`; una sola: `python tests/<file> [banco]`.
 
 ## Wi-Fi, rete e telefono (27)
 
@@ -199,7 +199,7 @@ Suite: 374. Lancio completo: `python tests/run_tests.py`; una sola: `python test
 - `test_v239_anteprima_spostata.py`: Oggetti «doppi con un offset» dopo il Contorno (rapporti 750D e 202D): è l'anteprima arancione del lavoro; con la partenza dalla testa o dall'origine sta dove il laser inciderà e ora ha il cartellino «qui verrà inciso»; trascinando le forme sparisce subito, durante un lavoro resta; guasti messi apposta
 - `test_v239_anteprima_spostata.py` (Banco): Anteprima spostata, nell'interfaccia Banco
 
-## Macchina, connessione e profili (74)
+## Macchina, connessione e profili (75)
 
 - `test_v104.py`: Rapporto per l'assistenza, registro della comunicazione, installatore
 - `test_v122.py`: Assi invertibili, velocità in mm/s, MKS DLC32
@@ -275,6 +275,7 @@ Suite: 374. Lancio completo: `python tests/run_tests.py`; una sola: `python test
 - `test_v238_gdrive.py`: Google Drive (in prova, sotto password): aprire e salvare i file sul Drive della persona con un Google finto; nomi dei file ostili, client, collegamento dal browser con ascolto locale, vita delle chiavi, elenco, scaricare, salvare e aggiornare, cartelle scelte e collegate, «Salva» che aggiorna il file sul Drive, risposte ostili e rinvii, finestre, che cosa resta sul disco e nel rapporto, informativa privacy
 - `test_v239_catalogo.py`: OMTech K40+ e SWIITOL E18 PRO nel catalogo (richieste degli utenti): area, velocità, G55, fonti, note tradotte con i nomi veri dei comandi, riconoscimento dalle schede vere, guasto messo apposta
 - `test_v239_zona.py` (Banco): Zona vietata alla testa, nell'interfaccia Banco
+- `test_v239_ok_persi.py`: Lavoro fermo a metà «senza allarmi» (rapporto 1D26, Falcon2): «ok» persi fino a riempire la finestra → scheda ferma, testa dove porta l'ultima riga → righe contate come confermate e il lavoro prosegue (tutte le righe arrivano una volta sola); più stalli; fine lavoro con più di 3 risposte perse; righe perse (testa altrove): nessun recupero e lo si dice; posizione non nota; pausa della persona; campo Bf:; guasti messi apposta
 
 ## Disegno e modifica (34)
 

@@ -90,6 +90,19 @@ def glow_limits(optical_power):
 LOST_OK_MAX = 3
 LOST_OK_CHECK_S = 2.0  # in verifica le risposte arrivano in millesimi di secondo
 LOST_OK_JOB_S = 3.0
+# 0.23.9 (rapporto FLC-20261129-1320-1D26, Creality Falcon2: foto ferma al 48 % «senza allarmi»): ogni «ok» perso
+# durante il lavoro toglie per sempre un posto dalla finestra di invio; dopo 7 persi la finestra da 127 byte era piena
+# e il programma aspettava all'infinito una scheda ferma che aveva già fatto tutto. Ora, a metà lavoro: scheda ferma
+# (Idle), nessuna risposta da LOST_OK_JOB_S, righe in viaggio e la testa esattamente dove porta l'ultima riga mandata
+# (entro STALL_POS_MM) → quelle righe sono state eseguite, i loro «ok» sono persi: si contano come confermate e il
+# lavoro prosegue. La posizione è una prova solo se le righe in viaggio la spostano di almeno STALL_MOVED_MM rispetto
+# all'ultima riga confermata: un giro chiuso, o righe che non muovono niente, lasciano la testa dov'era anche su una
+# scheda che non ha fatto niente. Senza prova (o senza conoscere la posizione) si aspetta STALL_BLIND_S, e si recupera
+# una volta sola finché non arriva un «ok» vero: una scheda muta non viene «recuperata» all'infinito. Se la testa è
+# altrove non si decide niente (allora sono le righe a non essere arrivate) e lo si dice.
+STALL_POS_MM = 0.05
+STALL_MOVED_MM = 0.2
+STALL_BLIND_S = 8.0
 # 0.20.6 (rapporto FLC-20261117-1408-E933, Creality con firmware «CV50-Pro»): la scheda interrompe le risposte lunghe
 # ($$ si ferma a $13…$25) e l'«ok» finale non arriva. Prima l'«ok» del comando dopo veniva preso per quello di $$: da lì
 # ogni risposta era sfasata di uno e FreeLaserCut credeva la scheda sempre occupata (la calibrazione della camera
@@ -128,10 +141,11 @@ def list_serial_ports():
 
 
 class _Cmd:
-    __slots__ = ("line", "tag", "length", "data", "t")
+    __slots__ = ("line", "tag", "length", "data", "t", "pos")
 
     def __init__(self, line, tag=None):
         self.t = 0.0  # 0.20.6: quando è partita verso la scheda
+        self.pos = None  # 0.23.9: righe del lavoro: dove porta la testa (coordinate macchina), None = non si sa
         self.line = line
         self.tag = tag
         self.length = len(line) + 1
@@ -321,6 +335,14 @@ class GrblController(QObject):
         self._zl_own_z = False
         self._zl_watch_t = 0.0  # ora della fine del lavoro interrotto: il primo stato dopo dice dov'è la Z
         self.zone_z_pending = None  # mm di cui la Z è rimasta spostata (0.0 = non si sa quanto); None = a posto
+        self._job_let = None  # 0.23.9: segue la posizione riga per riga, mentre le righe partono (vedi _job_track)
+        self._job_sent_pos = None  # dove porta l'ultima riga del lavoro mandata (coordinate macchina), None = non si sa
+        self._stall_idle = 0  # report «Idle» di fila con righe in viaggio e scheda muta (vedi _watch_job_stall)
+        self._stall_told = False
+        self._job_acked_pos = None  # dove porta l'ultima riga confermata (o da dove è partito il lavoro)
+        self._stall_blind = False  # c'è stato un recupero senza prova e da allora nessun «ok» vero
+        self._bf_max = None  # massimo visto del campo Bf: dei report (posti liberi, byte liberi): scheda vuota
+        self.stall_recoveries = 0  # quante volte, in questo lavoro, le risposte perse sono state recuperate
         self._job_sent = []  # 0.23.9: le righe mandate davvero (job_lines sono quelle del lavoro com'era)
         self._job_origin = None  # per ogni riga mandata, l'indice della riga del lavoro da cui viene
 
@@ -356,6 +378,7 @@ class GrblController(QObject):
         self._travel_retry = False
         self.rx_buffer = RX_BUFFER  # prudente finché $I non dice quanto è grande
         self.homed = False
+        self._bf_max = None  # 0.23.9: un'altra scheda, altri posti
         self.homed_once = False
         self._check_space = False
         self.board_settings = {}
@@ -708,6 +731,7 @@ class GrblController(QObject):
                         break
                     self._write_raw((cmd.line + "\n").encode())
                 if cmd.tag == "job":
+                    self._job_track(cmd)
                     self.box.sent(cmd.data, cmd.length, len(self._inflight), used)
                 # 0.19.5: i pezzetti del joystick non riempiono la console. 0.23.2 (Evoluzione2, rapporto 5831): nemmeno
                 # le righe della verifica: con una foto da 27 000 righe la finestra restava ferma due volte per 29 s
@@ -903,6 +927,10 @@ class GrblController(QObject):
         # 0.23.9: zone vietate alla testa. `orig` è il lavoro com'era (serve alla ripresa e al lavoro salvato sul
         # disco: ripartendo, le strade intorno alle zone si rifanno dalla posizione di quel momento); `clean` sono le
         # righe mandate davvero, con le strade intorno e le alzate
+        try:
+            track = self._lettore_iniziale()  # prima di _zone_job, che azzera lo stato delle righe mandate a mano
+        except Exception:  # noqa: BLE001 — seguire la posizione è un aiuto, non deve fermare un lavoro
+            track = None
         clean, origin = self._zone_job(orig)
         if clean is None:
             return
@@ -925,6 +953,10 @@ class GrblController(QObject):
         self.job_lines = orig
         self._job_sent = clean
         self._job_origin = origin
+        self._job_let = track
+        self._job_sent_pos = track.pos if track is not None else None
+        self._stall_idle, self._stall_told, self.stall_recoveries = 0, False, 0
+        self._job_acked_pos, self._stall_blind = self._job_sent_pos, False
         self.job_acked = 0
         self.lost_replies = 0
         self._g55_told = False
@@ -997,6 +1029,119 @@ class GrblController(QObject):
                              abs(alzata))
         return True, ""
 
+    def _lettore_iniziale(self, pos=None):
+        """0.23.9: un lettore del G-code (core/zona.py) che parte dalla testa e dallo stato in vigore sulla scheda
+        adesso (un G91 o un G55 mandati a mano prima restano). None se non si sa dov'è la testa."""
+        pos = self.head_mpos() if pos is None else pos
+        if pos is None:
+            return None
+        from .core import zona
+
+        if self._zg_let is not None:
+            return self._zg_let.continua(pos, self._wco[:2], self._laser_mode())
+        return zona.Lettore(pos, self._wco[:2], self._laser_mode())
+
+    def _job_track(self, cmd):
+        """Una riga del lavoro è appena partita: dove porterà la testa. Costa un milionesimo di secondo a riga."""
+        let = self._job_let
+        if let is None:
+            return
+        try:
+            if let.veloce(cmd.line) is None:
+                let.passo(cmd.line)
+            cmd.pos = self._job_sent_pos = let.pos
+        except Exception:  # noqa: BLE001 — riga che porta non si sa dove (G28…): da qui la posizione non si conosce
+            self._job_let = None
+            self._job_sent_pos = None
+
+    def _at_sent_pos(self, st):
+        """Le righe in viaggio sono state eseguite, a giudicare da dov'è la testa?
+        True: la testa è dove porta l'ultima riga mandata, e quel punto è diverso da quello dell'ultima riga confermata
+        (quindi la scheda si è mossa lungo le righe in viaggio). False: la testa è altrove. None: non si può dire
+        (posizione non nota, oppure le righe in viaggio non spostano la testa)."""
+        exp, before, mp = self._job_sent_pos, self._job_acked_pos, st.get("MPos")
+        if exp is None or not mp or len(mp) < 2:
+            return None
+        if abs(float(mp[0]) - exp[0]) > STALL_POS_MM or abs(float(mp[1]) - exp[1]) > STALL_POS_MM:
+            return False
+        if before is None or (abs(before[0] - exp[0]) < STALL_MOVED_MM and abs(before[1] - exp[1]) < STALL_MOVED_MM):
+            return None
+        return True
+
+    def _board_empty(self, st):
+        """Dal campo Bf: del report (se la scheda lo manda): False se la scheda ha ancora righe o movimenti in corpo."""
+        bf, top = st.get("buffer"), self._bf_max
+        if not bf or len(bf) < 2 or top is None:
+            return True  # non lo dice: valgono lo stato Idle e il tempo
+        return bf[0] >= top[0] and bf[1] >= top[1]
+
+    def _watch_job_stall(self, st):
+        """0.23.9: a metà lavoro la scheda è ferma (Idle) e muta con righe in viaggio (vedi STALL_POS_MM). Chiamata
+        dal filo che legge la scheda, a ogni report Idle: nessun «ok» può arrivare nel frattempo."""
+        now = time.time()
+        with self._lock:
+            n = len(self._inflight)
+            newest = self._inflight[-1] if n else None
+            # non è il mio caso: una pausa G4 fra le righe in viaggio (la scheda aspetta e risulta Idle), oppure G55
+            # prima riga senza risposta (scheda senza G55: se ne occupa _watch_g55)
+            waiting = (bool(self._pending) and n > 0 and not self.user_paused
+                       and all(c.tag == "job" for c in self._inflight)
+                       and not any(_DWELL_RE.search(c.line) for c in self._inflight)
+                       and not _is_g55(self._inflight[0].line))
+            quiet = min(now - self.last_reply, now - (newest.t or now)) if newest is not None else 0.0
+        if not waiting or quiet < LOST_OK_JOB_S or not self._board_empty(st):
+            self._stall_idle = 0
+            return
+        there = self._at_sent_pos(st)
+        if there is False:
+            self._stall_idle = 0
+            if not self._stall_told:  # le righe non sono arrivate, o la testa è stata fermata da altro: non decido io
+                self._stall_told = True
+                self.note.emit(f"lavoro fermo: scheda Idle e muta da {quiet:.0f} s con {n} righe in viaggio, ma la "
+                               f"testa non è dove porta l'ultima riga mandata: {self._job_sent_pos} contro "
+                               f"{st.get('MPos')}")
+                self.message.emit(tr("La scheda è ferma e non risponde, e la testa non è arrivata dove doveva: il "
+                                     "lavoro non può proseguire da solo. Premi Stop; poi puoi riprenderlo da dove si "
+                                     "era fermato."))
+            return
+        if there is None:
+            if quiet < STALL_BLIND_S:
+                return
+            if self._stall_blind:
+                # già recuperato una volta senza prova, e da allora la scheda non ha confermato niente: è muta
+                if not self._stall_told:
+                    self._stall_told = True
+                    self.note.emit(f"lavoro fermo: scheda Idle e muta da {quiet:.0f} s anche dopo un recupero senza "
+                                   f"prova: non recupero più")
+                    self.message.emit(tr("La scheda è ferma e non conferma più nessuna riga: il lavoro non può "
+                                         "proseguire da solo. Premi Stop; poi puoi riprenderlo da dove si era fermato."))
+                return
+        self._stall_idle += 1
+        if self._stall_idle < 2:  # due report Idle di fila, come per la fine del lavoro
+            return
+        with self._lock:
+            if not self._inflight or self._inflight[-1] is not newest or not self._job_active:
+                self._stall_idle = 0
+                return
+            lost = list(self._inflight)
+            self._inflight.clear()
+        self._stall_idle = 0
+        self._stall_blind = there is not True
+        self._job_acked_pos = lost[-1].pos
+        self.lost_replies += len(lost)
+        self.stall_recoveries += 1
+        self._job_done += len(lost)
+        self.job_acked = self._acked_orig(lost[-1].data)
+        self.last_reply = now
+        self.box.mark("ok_persi", len(lost))
+        self.note.emit(f"risposte perse a metà lavoro: scheda Idle e muta da {quiet:.0f} s, {len(lost)} righe in "
+                       f"viaggio, testa {'sul punto' if there else 'in posizione non nota'}: contate come confermate, "
+                       f"il lavoro prosegue (riga {self._job_done} di {self._job_total})")
+        self.message.emit(tr("La scheda non ha confermato {0} righe (risposte perse), ma le ha eseguite: il lavoro "
+                             "prosegue", len(lost)))
+        self.job_progress.emit(self._job_done, self._job_total)
+        self._pump()
+
     def _zone_plan(self, orig):
         """0.23.9: le righe pulite di un lavoro passate dalle zone vietate.
         -> (righe da mandare, origine, None) oppure (None, None, rifiuto {"msg", "riga", "zona", "punto"}).
@@ -1023,9 +1168,7 @@ class GrblController(QObject):
                                 "lavoro": True}
         alza, why = self._zone_lift_ok(guard)
         # il lavoro parte dallo stato in vigore sulla scheda (un G91 o un G55 mandati a mano prima restano)
-        let = (self._zg_let.continua(pos, self._wco[:2], self._laser_mode()) if self._zg_let is not None
-               else zona.Lettore(pos, self._wco[:2], self._laser_mode()))
-        es = zona.controlla(orig, guard, pos, lettore=let, alza=alza)
+        es = zona.controlla(orig, guard, pos, lettore=self._lettore_iniziale(pos), alza=alza)
         if not es:
             rif = dict(es.rifiuto, lavoro=True)
             if guard.alzata and not alza and why:
@@ -1555,16 +1698,21 @@ class GrblController(QObject):
             self.check_finished.emit(errs)
             self.exit_stale_check()
 
-    def _watch_job_end(self):
+    def _watch_job_end(self, st=None):
         """0.18.4: tutte le righe sono partite, la macchina è ferma (Idle) e la scheda è muta da qualche secondo,
-        ma mancano al massimo LOST_OK_MAX conferme: le risposte si sono perse e il lavoro è finito."""
+        ma mancano al massimo LOST_OK_MAX conferme: le risposte si sono perse e il lavoro è finito.
+        0.23.9: anche più di LOST_OK_MAX, se la testa è esattamente dove porta l'ultima riga (le ha eseguite tutte)."""
+        proved = st is not None and self._at_sent_pos(st) is True and self._board_empty(st)
+        with self._lock:
+            if self._inflight and _is_g55(self._inflight[0].line):
+                proved = False  # scheda senza G55 (vedi _watch_g55): non sono risposte perse
         with self._lock:
             n = len(self._inflight)
             # le conferme arrivano in ordine: quelle che mancano sono sempre delle ultime righe, ma la risposta persa
             # può essere di una riga poco prima. Con una pausa G4 fra le ultime righe la scheda potrebbe essere
             # ancora ferma ad aspettare (in pausa risulta Idle): lì non decido io
             tail = self._job_sent[-(n + LOST_OK_MAX):] if n else []
-            ok = (not self._pending and 0 < n <= LOST_OK_MAX
+            ok = (not self._pending and 0 < n and (n <= LOST_OK_MAX or proved)
                   and all(c.tag == "job" for c in self._inflight)
                   and not any(_DWELL_RE.search(l) for l in tail)
                   and time.time() - self.last_reply > LOST_OK_JOB_S)
@@ -1576,7 +1724,7 @@ class GrblController(QObject):
                 return
             lost = list(self._inflight)
             self._inflight.clear()
-        self.lost_replies = len(lost)
+        self.lost_replies += len(lost)  # 0.23.9: insieme a quelle già recuperate a metà lavoro
         self._job_done = self._job_total
         self.job_acked = len(self.job_lines)
         self.job_progress.emit(self._job_done, self._job_total)
@@ -1644,6 +1792,10 @@ class GrblController(QObject):
                     and time.time() - self._check_end_t > 3.0):  # subito dopo una verifica il report può essere vecchio
                 self.exit_stale_check()
             self.status_time = time.time()
+            bf = st.get("buffer")
+            if bf and len(bf) >= 2:
+                top = self._bf_max
+                self._bf_max = (bf[0], bf[1]) if top is None else (max(top[0], bf[0]), max(top[1], bf[1]))
             if self._zl_ref is not None:
                 self._zone_z_status(st)
             if self._job_active:
@@ -1665,7 +1817,8 @@ class GrblController(QObject):
                     self.job_finished.emit(True, f"Lavoro completato: {self._job_total} righe")
             elif self._job_active and st["state"] == "Idle":
                 if not self._maybe_user_pause():
-                    self._watch_job_end()
+                    self._watch_job_end(st)
+                    self._watch_job_stall(st)  # 0.23.9: risposte perse a metà lavoro
             elif self._job_active:
                 self._job_idle = 0
             self.status_changed.emit(st)
@@ -1938,6 +2091,8 @@ class GrblController(QObject):
             if ok:
                 self.autofocus_done.emit(True, tr("Autofocus fatto: la testa è alla distanza di fuoco."), z)
         elif cmd.tag == "job" and self._job_active:
+            self._job_acked_pos = cmd.pos
+            self._stall_blind = False  # un «ok» vero: la scheda risponde
             self.job_acked = self._acked_orig(cmd.data)
             self._job_done += 1
             self.job_progress.emit(self._job_done, self._job_total)

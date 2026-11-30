@@ -5280,5 +5280,8 @@
  "{0} spostamenti passano sopra una zona vietata con la testa alzata di {1:g} mm": "{0} deslocamentos passam sobre uma zona proibida com a cabeça levantada {1:g} mm",
  "È salita": "Subiu",
  "È scesa": "Desceu",
- "qui verrà inciso": "será gravado aqui"
+ "qui verrà inciso": "será gravado aqui",
+ "La scheda non ha confermato {0} righe (risposte perse), ma le ha eseguite: il lavoro prosegue": "A placa não confirmou {0} linhas (respostas perdidas), mas as executou: o trabalho continua",
+ "La scheda è ferma e non risponde, e la testa non è arrivata dove doveva: il lavoro non può proseguire da solo. Premi Stop; poi puoi riprenderlo da dove si era fermato.": "A placa está parada e não responde, e a cabeça não chegou aonde devia: o trabalho não pode continuar sozinho. Pressione Parar; depois você pode retomá-lo de onde parou.",
+ "La scheda è ferma e non conferma più nessuna riga: il lavoro non può proseguire da solo. Premi Stop; poi puoi riprenderlo da dove si era fermato.": "A placa está parada e não confirma mais nenhuma linha: o trabalho não pode continuar sozinho. Pressione Parar; depois você pode retomá-lo de onde parou."
 }
