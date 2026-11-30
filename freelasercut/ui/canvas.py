@@ -462,6 +462,7 @@ class Canvas(QGraphicsView):
     context_requested = Signal(object, object)  # tasto destro senza trascinare: punto nella vista, punto sullo schermo
     guides_edited = Signal()  # 0.20.9: guide aggiunte, spostate o tolte
     view_changed = Signal()  # zoom, spostamento, misure o colore del piano: le linguette dei piani si riposizionano
+    zone_drawn = Signal(object, str)  # 0.23.9: zona vietata disegnata con lo strumento: QRectF sul piano, forma
 
     def __init__(self, editor, bed=(450.0, 440.0), parent=None):
         super().__init__(parent)
@@ -582,6 +583,9 @@ class Canvas(QGraphicsView):
         self.cursor_bed = QPointF(0, 0)
         self.snap_hint = None  # (QPointF piano, etichetta)
         self.overlay_paths = []  # 0.20.5: tracciati provvisori (mm sul piano) di una finestra, es. anteprima dell'offset
+        # 0.23.9: zone vietate alla testa da disegnare: funzione -> [{"poly", "allargata", "nome", "acceso"}] (mm sul
+        # piano come si vede). La imposta la finestra principale (ui/zone_ui.py)
+        self.zone_provider = None
         self.tool_lock = None  # 0.19.0: strumento di disegno bloccato con il doppio clic (resta attivo dopo ogni forma)
         self._snap_cache = None
         self._pan = None
@@ -1837,10 +1841,41 @@ class Canvas(QGraphicsView):
             p.drawText(box, Qt.AlignCenter, text)
         if self.plane_rot:
             self._draw_machine_axes(p, tf)
+        self._draw_zones(p, tf)
         self._draw_guides(p, tf)
         self._draw_rulers(p, tf)
         p.restore()
         self._paint_end()
+
+    def _draw_zones(self, p, tf):
+        """0.23.9: zone vietate alla testa: rosso tratteggiato, con un bordo chiaro dove arriva l'ingombro della testa.
+        Non sono forme: non si selezionano e non si incidono."""
+        src = self.zone_provider
+        if src is None:
+            return
+        try:
+            zones = src()
+        except Exception:  # noqa: BLE001 — un disegno in più non deve rompere il piano
+            return
+        if not zones:
+            return
+        from PySide6.QtGui import QPolygonF
+
+        p.setFont(style.ui_font(8))
+        for z in zones:
+            big = QPolygonF([tf.map(QPointF(x, y)) for x, y in z.get("allargata") or ()])
+            poly = QPolygonF([tf.map(QPointF(x, y)) for x, y in z["poly"]])
+            hot = bool(z.get("acceso"))
+            if len(big) >= 3:
+                p.setPen(cpen("#E03131", 1.0, Qt.DotLine, 150))
+                p.setBrush(QColor(224, 49, 49, 22))
+                p.drawPolygon(big)
+            p.setPen(cpen("#FF6B6B" if hot else "#E03131", 2.6 if hot else 1.6, Qt.DashLine))
+            p.setBrush(QColor(224, 49, 49, 110 if hot else 45))
+            p.drawPolygon(poly)
+            r = poly.boundingRect()
+            p.setPen(QColor("#E03131"))
+            p.drawText(QPointF(r.left() + 3, r.top() - 4), "⛔ " + (z.get("nome") or ""))
 
     def machine_axes_view(self, tf=None):
         """[(lettera, punto di partenza, punta)] in pixel della vista: le freccette degli assi della macchina."""

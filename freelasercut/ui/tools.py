@@ -1782,6 +1782,46 @@ class TrimTool(Tool):
 
 
 # ======================================================================= posiziona laser
+class ZoneTool(ShapeTool):
+    """0.23.9: disegna una zona vietata alla testa (rettangolo; con Maiusc un quadrato, che con l'opzione «rotonda»
+    diventa un cerchio). Non crea una forma: la finestra principale apre le zone vietate con quella nuova."""
+    name = "zone"
+    label = tr("Zona vietata")
+
+    def release(self, e, p):
+        if self.a is None:
+            return
+        shift, ctrl, _ = _mods(e)
+        r = self._rect(shift, ctrl)
+        self.a = self.b = None
+        if r.width() < self.cv.px(4) and r.height() < self.cv.px(4):
+            r = QRectF(r.left() - 10, r.top() - 10, 20, 20)  # clic semplice: zona da 20 mm attorno al punto
+        forma = self.cv.tool_options.get("zone_shape", "rett")
+        self.cv.tool_done()
+        self.cv.zone_drawn.emit(r, forma)
+
+    def make(self, r):
+        from ..core.document import EllipseShape
+
+        if self.cv.tool_options.get("zone_shape", "rett") == "cerchio":
+            d = max(r.width(), r.height(), 0.01)
+            return EllipseShape(d, d, layer=self.ed.current_layer)
+        return RectShape(max(r.width(), 0.01), max(r.height(), 0.01), 0.0, layer=self.ed.current_layer)
+
+    def draw(self, p, tf):
+        if self.a is None:
+            return
+        from PySide6.QtWidgets import QApplication
+
+        mods = QApplication.keyboardModifiers()
+        r = self._rect(bool(mods & Qt.ShiftModifier), bool(mods & Qt.ControlModifier))
+        s = self.make(r)
+        s.apply(QTransform.fromTranslate(r.left(), r.top()))
+        p.setPen(_pen("#E03131", 1.6))
+        p.setBrush(Qt.NoBrush)
+        p.drawPath(tf.map(s.path()))
+
+
 class PositionTool(Tool):
     name = "position"
     label = tr("Posiziona laser")
@@ -2010,4 +2050,5 @@ class DeformTool(Tool):
 
 def make_tools(cv):
     return {t.name: t(cv) for t in (SelectTool, NodeTool, TrimTool, PenTool, FreehandTool, RectTool, EllipseTool, PolygonTool, StarTool,
-                                     SpecialTool, TextTool, MeasureTool, PositionTool, DeformTool)}
+                                     SpecialTool, TextTool, MeasureTool, PositionTool, DeformTool,
+                                     ZoneTool)}

@@ -1155,6 +1155,9 @@ class Document:
         self.path = None
         self.notes = ""  # 0.23.5: note del progetto (testo libero, mai inciso; ui/notes_tab.py)
         self.guides = []  # 0.20.9: guide del piano [("h", y) | ("v", x)] in mm sul piano come si vede (core/guides.py)
+        # 0.23.9: zone vietate alla testa solo per questo progetto (core/zona.py: nel telaio della macchina, come nel
+        # file; il piano ruotato non le sposta)
+        self.zones = []
 
     # ---- piani di lavoro
     @property
@@ -1411,6 +1414,10 @@ class Document:
         if self.guides:  # 0.20.9: solo se ci sono (i file senza guide restano come prima)
             gl = _map_guides(self.guides, to_frame) if to_frame is not None else self.guides
             meta["guides"] = [[k, p] for k, p in gl]
+        if getattr(self, "zones", None):  # 0.23.9: solo se ci sono
+            from . import zona
+
+            meta["zones"] = zona.pulisci(self.zones)
         notes = getattr(self, "notes", "") or ""
         if notes.strip():  # 0.23.5: solo se c'è (le versioni precedenti ignorano la chiave)
             meta["notes"] = notes[:NOTES_MAX]
@@ -1474,6 +1481,9 @@ class Document:
         doc.guides = gd.clean(meta.get("guides") if isinstance(meta.get("guides"), list) else [])
         notes = meta.get("notes")
         doc.notes = notes[:NOTES_MAX] if isinstance(notes, str) else ""
+        from . import zona
+
+        doc.zones = zona.pulisci(meta.get("zones") if isinstance(meta.get("zones"), list) else [])
         doc.from_frame()  # 0.19.3: il file è nelle coordinate della macchina; con il piano ruotato si gira qui
         doc.path = path
         return doc

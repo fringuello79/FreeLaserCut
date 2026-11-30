@@ -599,6 +599,10 @@ class MainWindow(QMainWindow):
             "camera_calib": A(tr("Calibrazione delle telecamere…"), lambda *_: self.camera_calibration(), None, None,
                               tr("Le due telecamere in una finestra sola, ognuna con i suoi passi: prima quella della "
                                  "testa, poi quella che guarda il piano dall'alto")),
+            # 0.23.9 (Ale, 30/11): aree del piano dove la testa non deve passare (un perno alto che tiene il pezzo)
+            "zones": A(tr("Zone vietate alla testa…"), lambda *_: self.zones_dialog(), None, None,
+                       tr("Aree del piano dove la testa non passa: a laser spento ci gira intorno, a laser acceso il "
+                          "lavoro non parte")),
             "head_laser_here": A(tr("Porta il laser qui"), lambda *_: self.head_here("laser"), None, None,
                                  tr("La testa va con il laser nel punto del piano dove hai fatto clic")),
             "head_camera_here": A(tr("Porta la camera della testa qui"), lambda *_: self.head_here("camera"), None,
@@ -859,7 +863,7 @@ class MainWindow(QMainWindow):
         self.m_laser = menu(tr("&Laser"), [
             "connect", "-", "home", "unlock_m", "-", "frame", "verify", "preview", "-", "start", "pause", "stop", "-",
             "materials", "material_test", "learned", "layers_as_default", "layers_factory", "-",
-            "fire_guard", "head_cam", "camera_calib", "phone", "rotary",
+            "fire_guard", "head_cam", "camera_calib", "zones", "phone", "rotary",
             ("§", tr("Configurazione della macchina")), "identify", "serial_speed", "k40_connect", "scan_offset",
             "autofocus", "board_backup", "profile_export", "profile_import"])
         self.m_view = menu(tr("&Visualizza"), ["zoom_in", "zoom_out", "fit", "fit_sel", "-", "filled", "grid", "light_bed",
@@ -933,6 +937,7 @@ class MainWindow(QMainWindow):
         m.addAction(self.acts["wifi_wizard"])
         m.addAction(self.acts["head_cam_setup"])  # 0.20.0: scelta e calibrazione della camera della testa
         m.addAction(self.acts["camera_calib"])  # 0.23.9: le due telecamere in una finestra
+        m.addAction(self.acts["zones"])  # 0.23.9: zone vietate alla testa
         m.addAction(self.acts["admin_code"])
         m.addSeparator()
         sub = m.addMenu(tr("Interfaccia"))
@@ -1578,6 +1583,9 @@ class MainWindow(QMainWindow):
         ctl.message.connect(lambda m: self.statusBar().showMessage(m, 5000))
         ctl.homed_changed.connect(self.on_homed)
         ctl.home_guard = self._home_guard  # 0.22.6: rotativo sulla Z
+        from . import zone_ui
+
+        zone_ui.attach(self)  # 0.23.9: zone vietate alla testa (controllo della scheda e disegno sul piano)
         ctl.settings_ready.connect(self._auto_identify)
         ctl.settings_ready.connect(self._check_board_travel)  # 0.21.2
         ctl.travel_suspect.connect(self._travel_suspect)
@@ -4335,6 +4343,12 @@ class MainWindow(QMainWindow):
             self.statusBar().showMessage(tr("Scegli la camera della testa in Impostazioni → Camera della testa…"), 8000)
             return None
         return card_.open_window()
+
+    def zones_dialog(self, select=None):
+        """0.23.9: Laser (o Impostazioni) → Zone vietate alla testa…"""
+        from . import zone_ui
+
+        return zone_ui.apri(self, select)
 
     def camera_calibration(self, area=None):
         """0.23.9: Laser (o Impostazioni) → Calibrazione delle telecamere…: le due camere in una finestra sola."""

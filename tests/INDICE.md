@@ -1,7 +1,7 @@
 # Prove automatiche di FreeLaserCut, per area
 
 Generato da `tests/run_tests.py` (non modificare a mano): ogni suite sta nell'area della sua descrizione.
-Suite: 370. Lancio completo: `python tests/run_tests.py`; una sola: `python tests/<file> [banco]`.
+Suite: 372. Lancio completo: `python tests/run_tests.py`; una sola: `python tests/<file> [banco]`.
 
 ## Wi-Fi, rete e telefono (27)
 
@@ -129,7 +129,7 @@ Suite: 370. Lancio completo: `python tests/run_tests.py`; una sola: `python test
 - `test_v236_foto_misure.py` (Banco): Prepara foto che non cambia le misure, nell'interfaccia Banco
 - `test_v238_invio_ridisegno.py`: Il ridisegno del piano non ferma l'invio (Evoluzione2, foto Stella): niente paintEvent in Python sul piano, lavoro a tratti corti al simulatore con la finestra aperta, anteprima riusata come immagine mentre la testa si muove, misura dei disegni, meccanismo in piccolo
 
-## Lavoro e G-code (64)
+## Lavoro e G-code (65)
 
 - `test_gcode.py`: Generatore G-code (eseguito sul simulatore)
 - `test_controller.py`: Controller: verifica, errori, override, ripresa, fire
@@ -195,8 +195,9 @@ Suite: 370. Lancio completo: `python tests/run_tests.py`; una sola: `python test
 - `test_v237_integrita.py`: Verifica di integrità: lavoro fuori area bloccato in ogni lingua, numeri dei livelli dentro i limiti (progetti aperti, importati, assistente), salvataggio che non rovina il progetto di prima, allarme a metà lavoro, nessuna riga dopo Stop, ripresa con lo stato com'era, disegno smisurato rifiutato, nomi con un «a capo», guasti messi apposta
 - `test_v237_integrita.py` (Banco): Verifica di integrità nell'interfaccia Banco
 - `test_v237_sculpfun_s30_ultra.py`: Sculpfun S30 Ultra 11, 22 e 33 W nel catalogo (Michele V.): area vera e corsa della scheda, velocità e accelerazione di fabbrica, aria, riconoscimento di una scheda senza marca dall'area e dalle impostazioni di fabbrica, avviso sull'area, gli altri modelli com'erano, traduzioni, difetti rimessi apposta
+- `test_v239_zona.py`: Zona vietata alla testa (Ale): zone pulite, cerchio e ingombro della testa, strade intorno a una o più zone, G-code seguito come GRBL (G53, G55, G92, archi, laser acceso), lavori fatti girare o rifiutati (laser acceso, overscan, arrivo dentro, nessuna strada), lavoro vero, scheda simulata (frecce, «Vai a», lavori, Contorno, homing), finestra, progetto e profilo salvati, guasti messi apposta
 
-## Macchina, connessione e profili (73)
+## Macchina, connessione e profili (74)
 
 - `test_v104.py`: Rapporto per l'assistenza, registro della comunicazione, installatore
 - `test_v122.py`: Assi invertibili, velocità in mm/s, MKS DLC32
@@ -271,6 +272,7 @@ Suite: 370. Lancio completo: `python tests/run_tests.py`; una sola: `python test
 - `test_v237_rilevatore.py` (Banco): Rilevatore in testa, nell'interfaccia Banco
 - `test_v238_gdrive.py`: Google Drive (in prova, sotto password): aprire e salvare i file sul Drive della persona con un Google finto; nomi dei file ostili, client, collegamento dal browser con ascolto locale, vita delle chiavi, elenco, scaricare, salvare e aggiornare, cartelle scelte e collegate, «Salva» che aggiorna il file sul Drive, risposte ostili e rinvii, finestre, che cosa resta sul disco e nel rapporto, informativa privacy
 - `test_v239_catalogo.py`: OMTech K40+ e SWIITOL E18 PRO nel catalogo (richieste degli utenti): area, velocità, G55, fonti, note tradotte con i nomi veri dei comandi, riconoscimento dalle schede vere, guasto messo apposta
+- `test_v239_zona.py` (Banco): Zona vietata alla testa, nell'interfaccia Banco
 
 ## Disegno e modifica (34)
 

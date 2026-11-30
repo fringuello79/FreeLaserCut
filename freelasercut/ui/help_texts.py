@@ -281,6 +281,15 @@ HELP = {
         "calibrarla, controllo) e il passo dopo si apre quando quello prima è fatto; le regolazioni di fino restano "
         "chiuse finché non le apri. Conviene calibrare prima la camera della testa. I comandi delle schede Camera e "
         "Camera della testa restano dove sono."), None),
+    "zones": (tr("Zone vietate alla testa"), tr(
+        "Aree del piano dove la testa non deve passare, per esempio un perno alto che tiene il pezzo. Si disegnano sul "
+        "piano (rettangolo o cerchio) o si mettono dove si trova la testa, e si misurano con i numeri. Una zona vale "
+        "per la macchina (in ogni progetto) o solo per il progetto. L'ingombro della testa (quanto sporge dal punto "
+        "del laser a sinistra, a destra, davanti e dietro) allarga la zona. Gli spostamenti a laser spento le girano "
+        "intorno; se un tratto a laser acceso, o la corsa di lancio prima e dopo una riga incisa, entra in una zona, "
+        "il lavoro non parte e la zona si accende sul piano. Vale per frecce, «Vai a», Contorno, ritorno a fine "
+        "lavoro, ripresa ed «Esegui un file G-code». Con l'homing della macchina i lavori partono solo dopo averlo "
+        "fatto; l'homing stesso va dritto verso l'angolo e non si può deviare."), None),
     "head_cam_setup": (tr("Camera della testa"), tr("Scelta e calibrazione della telecamera fissata alla testa del "
                        "laser. Dopo la calibrazione la vista della testa è in Laser → Vista della testa…"), None),
     "head_cam": (tr("Vista della testa"), tr("Una telecamera fissata alla testa del laser che guarda il piano da "

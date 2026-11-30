@@ -134,6 +134,11 @@ class MachineProfile:
     # velocità massima della scheda (G0): per le macchine che vibrano, o se il pezzo si sposta
     slow_travel: bool = False
     travel_feed: float = 3000.0  # mm/min
+    # 0.23.9 (Ale): zone vietate alla testa che valgono per questa macchina (un perno fisso, un morsetto): nel TELAIO
+    # della macchina (core/zona.py), così restano dove sono anche con il piano ruotato. E l'ingombro della testa:
+    # quanto sporge dal punto del laser a sinistra, a destra, davanti e dietro (mm)
+    zones: list = field(default_factory=list)
+    head_box: list = field(default_factory=lambda: [0.0, 0.0, 0.0, 0.0])
 
     def travel_speed(self):
         """0.21.2: velocità degli spostamenti a vuoto se «Spostamenti a vuoto più lenti» è acceso, altrimenti None.

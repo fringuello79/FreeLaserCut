@@ -213,6 +213,8 @@ class GrblController(QObject):
     board_rebooted = Signal()  # 0.21.2: la scheda si è riavviata da sola (banner senza un reset chiesto da noi)
     note = Signal(str)  # 0.21.2: un fatto da scrivere nel registro della comunicazione («#»), da qualsiasi filo
     air_changed = Signal(bool)  # 0.23.0: la scheda dice che l'aria (M7/M8) è accesa o spenta
+    # 0.23.9: un movimento o un lavoro non è partito per una zona vietata alla testa: {"msg", "riga", "zona", "punto"}
+    zone_refused = Signal(object)
 
     def __init__(self):
         super().__init__()
@@ -297,6 +299,13 @@ class GrblController(QObject):
         self._fire_timer = None
         self.fire_active = False
         self._af = None  # autofocus in corso: {"z": Z del tocco}
+        # 0.23.9: zone vietate alla testa (core/zona.py). zone_source() -> Guardia (coordinate macchina) o None; la
+        # imposta la finestra principale. zone_need_home() True = la macchina ha l'homing e le zone valgono solo dopo
+        self.zone_source = None
+        self.zone_need_home = None
+        self._zg_let = None  # stato del G-code delle righe mandate da sole (G90/G91, unità, laser)
+        self._zg_pos = None  # dove sarà la testa dopo l'ultima riga accodata (coordinate macchina)
+        self._zg_told = ("", 0.0)
 
     # ------------------------------------------------------------------ porta
     @property
@@ -496,6 +505,7 @@ class GrblController(QObject):
             self.disconnect_port(tr("Errore di scrittura: {0}", exc))
 
     def _clear_queues(self):
+        self._zg_pos = None
         with self._lock:
             self._epoch += 1  # 0.23.7: le righe già prese da _pump e non ancora scritte non devono più partire
             self._pending.clear()
@@ -517,9 +527,125 @@ class GrblController(QObject):
                                                      tr("prima della modifica {0}", _mask(line)), self.port or "")
             except (OSError, ValueError):
                 self.last_backup = None
+        lines = [line]
+        if not str(tag or "").startswith("check") and tag not in QUERY_TAGS:
+            lines = self._zone_line(line)
+            if not lines:
+                return
         with self._lock:
-            self._pending.append(_Cmd(line, tag))
+            for one in lines:
+                self._pending.append(_Cmd(one, tag))
         self._pump()
+
+    # ------------------------------------------------------- 0.23.9: zone vietate alla testa
+    def zone_guard(self):
+        """La Guardia delle zone vietate in uso, o None."""
+        src = self.zone_source
+        if src is None:
+            return None
+        try:
+            g = src()
+        except Exception:  # noqa: BLE001 — un errore qui non deve fermare la macchina: niente zone
+            return None
+        return g if g else None
+
+    def head_mpos(self):
+        """Posizione macchina (x, y) dell'ultimo report, o None."""
+        st = self.last_status
+        if st.get("MPos"):
+            return float(st["MPos"][0]), float(st["MPos"][1])
+        if st.get("WPos"):
+            w, o = st["WPos"], st.get("WCO") or self._wco
+            return float(w[0]) + float(o[0]), float(w[1]) + float(o[1])
+        return None
+
+    def _zone_unhomed(self):
+        need = self.zone_need_home
+        try:
+            return bool(need()) and not self.homed_once if need is not None else False
+        except Exception:  # noqa: BLE001
+            return False
+
+    def _zone_start(self):
+        with self._lock:
+            busy = bool(self._pending or self._inflight)
+        if busy and self._zg_pos is not None:
+            return self._zg_pos
+        return self.head_mpos()
+
+    def _zone_tell(self, rif):
+        """Messaggio di una zona (al massimo uno uguale ogni 3 s: il joystick ne chiederebbe a raffica)."""
+        msg = rif.get("msg", "")
+        last, t = self._zg_told
+        if msg != last or time.time() - t > 3.0:
+            self._zg_told = (msg, time.time())
+            self.message.emit(msg)
+            self.zone_refused.emit(rif)
+
+    def _zone_line(self, line):
+        """Una riga mandata da sola, controllata con le zone -> righe da accodare ([] = non parte)."""
+        guard = self.zone_guard()
+        if guard is None:
+            return [line]
+        from .core import zona
+
+        if self._zg_let is None:
+            self._zg_let = zona.Lettore(g54=self._wco[:2])
+        let = self._zg_let
+        let.offs[54] = (float(self._wco[0]), float(self._wco[1]))
+        up = line.upper().replace(" ", "")
+        if up.startswith("$H"):
+            self._zg_pos = None
+            self.message.emit(tr("Homing: la testa va dritta verso l'angolo, la zona vietata non si può evitare. "
+                                 "Controlla che la strada sia libera."))
+            return [line]
+        start = self._zone_start()
+        if self._zone_unhomed() or start is None:
+            try:
+                moving = zona.Lettore(start or (0.0, 0.0), self._wco[:2]).passo(line)
+            except zona.Ignoto:
+                moving = [None]
+            if not moving or all(t is not None and t.jog and t.relativo for t in moving):
+                return [line]  # le frecce vanno sempre (servono per arrivare all'homing); il resto no
+            if start is None:
+                msg = tr("C'è una zona vietata alla testa e non so ancora dov'è la testa: aspetta un momento e riprova")
+            else:
+                msg = tr("C'è una zona vietata alla testa: fai prima l'homing, se no non so dove sia la testa sul "
+                         "piano")
+            self._zone_tell({"msg": msg, "riga": 0, "zona": None, "punto": start})
+            return []
+        out, rif = zona.una_riga(let, line, guard, start)
+        if rif is not None:
+            self._zone_tell(rif)
+            return []
+        self._zg_pos = let.pos
+        if len(out) > 1:
+            self.note.emit(f"zona vietata: «{_mask(line)}» gira intorno ({len(out)} righe)")
+        return out
+
+    def zone_check_points(self, points, laser_on):
+        """0.23.9: una spezzata in coordinate macchina (Contorno) prima di mandarla. Con il laser acceso nessun pezzo
+        può entrare in una zona -> True se si può mandare (altrimenti il messaggio è già partito)."""
+        guard = self.zone_guard()
+        if guard is None or not points:
+            return True
+        if self._zone_unhomed():
+            self._zone_tell({"msg": tr("C'è una zona vietata alla testa: fai prima l'homing, se no non so dove sia la "
+                                       "testa sul piano"), "riga": 0, "zona": None, "punto": None})
+            return False
+        if not laser_on:
+            return True  # a laser spento ogni riga gira da sola intorno alle zone (send_line)
+        pts = [(float(x), float(y)) for x, y in points]
+        for a, b in zip(pts, pts[1:]):
+            k = guard.taglia(a, b)
+            if k is None:
+                k = guard.zona_di(a)
+            if k is not None:
+                self._zone_tell({"msg": tr("Il contorno con il laser acceso passerebbe nella zona vietata {0}: non "
+                                           "parte. Fallo a laser spento, o sposta il disegno", guard.nome(k)),
+                                 "riga": 0, "zona": k, "punto": a})
+                return False
+        return True
 
     def window(self):
         """0.20.6: quanto si manda alla scheda prima delle sue risposte -> (byte, righe; None = senza limite di righe).
@@ -656,6 +782,7 @@ class GrblController(QObject):
         if tag is not None:
             with self._lock:
                 self._pending = collections.deque(c for c in self._pending if c.tag != tag)
+        self._zg_pos = None  # 0.23.9: la testa si ferma dove si trova, non dove sarebbe arrivata
         self.realtime(0x85)
 
     def queued(self, tag):
@@ -748,7 +875,14 @@ class GrblController(QObject):
             self.job_finished.emit(False, tr("La scheda era ancora in modalità di prova: la sto facendo uscire. "
                                              "Riprova tra qualche secondo."))
             return
+        lines, origin = self._zone_job(lines)
+        if lines is None:
+            return
         clean, raw_index = _clean_lines_index(lines)
+        if origin is not None:
+            from array import array
+
+            raw_index = array("q", (origin[i] for i in raw_index))  # gli indici restano quelli delle righe ricevute
         if not clean:
             self.job_finished.emit(False, tr("Il file non contiene comandi G-code"))
             return
@@ -785,6 +919,40 @@ class GrblController(QObject):
                 self._pending.append(c)
         self.job_progress.emit(0, self._job_total)
         self._pump()
+
+    def _zone_job(self, lines):
+        """0.23.9: il lavoro controllato con le zone vietate -> (righe, origine) oppure (None, None) se non parte
+        (job_finished è già partito). origine None = righe com'erano."""
+        guard = self.zone_guard()
+        self._zg_let = None  # dopo un lavoro le righe da sole ripartono da G90 G21
+        self._zg_pos = None
+        if guard is None:
+            return lines, None
+        from .core import zona
+
+        if self._zone_unhomed():
+            msg = tr("C'è una zona vietata alla testa: fai prima l'homing, se no non so dove sia la testa sul piano")
+            self.zone_refused.emit({"msg": msg, "riga": None, "zona": None, "punto": None})
+            self.job_finished.emit(False, msg)
+            return None, None
+        pos = self.head_mpos()
+        if pos is None:
+            msg = tr("C'è una zona vietata alla testa e non so ancora dov'è la testa: aspetta un momento e riprova")
+            self.job_finished.emit(False, msg)
+            return None, None
+        es = zona.controlla(lines, guard, pos, self._wco[:2])
+        if not es:
+            self.zone_refused.emit(es.rifiuto)
+            self.job_finished.emit(False, es.rifiuto["msg"])
+            return None, None
+        if es.homing:
+            self.message.emit(tr("Il lavoro contiene un homing: la testa va dritta verso l'angolo, la zona vietata "
+                                 "non si può evitare. Controlla che la strada sia libera."))
+        if not es.giri:
+            return lines, None
+        self.note.emit(f"zona vietata: {es.giri} spostamenti a laser spento girano intorno")
+        self.message.emit(tr("{0} spostamenti a laser spento girano intorno alla zona vietata", es.giri))
+        return es.righe, es.origine
 
     def set_job_estimate(self, preview):
         """0.23.5: la stima dei tempi delle righe del lavoro appena partito (`gcode_preview.parse` delle stesse righe
@@ -981,6 +1149,9 @@ class GrblController(QObject):
         a, b = axes[0], axes[1]
         if travel_feed:
             feed = min(feed, travel_feed)
+        zone_ok = getattr(self, "zone_check_points", None)  # 0.23.9: zone vietate alla testa
+        if zone_ok is not None and not zone_ok(list(points), laser_pct > 0):
+            return
         if laser_pct <= 0 and self.port == K40_PORT:
             # 0.22.9 (Evo): sulla K40 ogni freccia è uno spostamento veloce con la sua attesa, e il contorno si fermava a
             # ogni angolo. Qui: uno spostamento veloce fino al primo punto, poi il giro come un lavoro solo a laser
