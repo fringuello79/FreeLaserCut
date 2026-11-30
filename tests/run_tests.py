@@ -759,6 +759,8 @@ if __name__ == "__main__":
     run_suite("test_v239_catalogo.py", "OMTech K40+ e SWIITOL E18 PRO nel catalogo (richieste degli utenti): area, velocità, G55, fonti, note tradotte con i nomi veri dei comandi, riconoscimento dalle schede vere, guasto messo apposta")
     run_suite("test_v239_lucio_tedesco.py", "Lucio in tedesco: stesse schede dell'italiano con i nomi veri dei comandi in tedesco, dieresi e ß in tutti i modi, comandi trovati per nome, domande con parole proprie, «non lo so» alle parole a caso, pannello e «guardo io» in tedesco, nessuna frase senza traduzione, nelle altre lingue niente Lucio, guasti messi apposta")
     run_suite("test_v239_lucio_tedesco.py", "Lucio in tedesco, nell'interfaccia Banco", "banco")
+    run_suite("test_v239_calibrazione.py", "Calibrazione delle telecamere in una finestra sola (Ale): due colonne, camera della testa e camera dall'alto, passi che si aprono uno dopo l'altro secondo camera, laser e calibrazione valida; i pulsanti chiamano i comandi di sempre, che restano dove sono; regolazioni di fino chiuse; traduzioni; guasti messi apposta")
+    run_suite("test_v239_calibrazione.py", "Calibrazione delle telecamere, nell'interfaccia Banco", "banco")
     if "--camera" in sys.argv:
         print("Camera AutoCam (circa 6 minuti)");  test_camera()
     flush()

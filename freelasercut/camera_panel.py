@@ -148,6 +148,12 @@ class CameraPanel(QWidget):
 
         # --- calibrazione
         kc, kl = card(tr("Calibrazione AutoCam"))
+        # 0.23.9: le due telecamere in una finestra sola, passo per passo (i comandi qui sotto restano)
+        self.btn_both = QPushButton(tr("Calibrazione delle telecamere…"))
+        self.btn_both.setToolTip(tr("Le due telecamere in una finestra sola, ognuna con i suoi passi: prima quella della "
+                                    "testa, poi quella che guarda il piano dall'alto"))
+        self.btn_both.clicked.connect(lambda: self.win.camera_calibration("alto"))
+        kl.addWidget(self.btn_both)
         kl.addWidget(muted(tr("Un solo pulsante: la testa visita 25 punti del piano e accende il laser all'1% per un "
                            "istante, la camera misura i puntini e FreeLaserCut corregge lente e prospettiva. Se il "
                            "puntino non si vede, passa da sola al bersaglio inciso su cartone.")))

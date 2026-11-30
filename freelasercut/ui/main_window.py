@@ -595,6 +595,10 @@ class MainWindow(QMainWindow):
                                        "rifare quando vuoi)")),
             "head_cam_setup": A(tr("Camera della testa…"), lambda *_: self.head_camera_setup(), None, None,
                                 tr("Scelta e calibrazione della telecamera fissata alla testa del laser")),
+            # 0.23.9 (Ale, 30/11): una finestra sola, due aree (camera della testa e camera dall'alto), passo per passo
+            "camera_calib": A(tr("Calibrazione delle telecamere…"), lambda *_: self.camera_calibration(), None, None,
+                              tr("Le due telecamere in una finestra sola, ognuna con i suoi passi: prima quella della "
+                                 "testa, poi quella che guarda il piano dall'alto")),
             "head_laser_here": A(tr("Porta il laser qui"), lambda *_: self.head_here("laser"), None, None,
                                  tr("La testa va con il laser nel punto del piano dove hai fatto clic")),
             "head_camera_here": A(tr("Porta la camera della testa qui"), lambda *_: self.head_here("camera"), None,
@@ -855,7 +859,7 @@ class MainWindow(QMainWindow):
         self.m_laser = menu(tr("&Laser"), [
             "connect", "-", "home", "unlock_m", "-", "frame", "verify", "preview", "-", "start", "pause", "stop", "-",
             "materials", "material_test", "learned", "layers_as_default", "layers_factory", "-",
-            "fire_guard", "head_cam", "phone", "rotary",
+            "fire_guard", "head_cam", "camera_calib", "phone", "rotary",
             ("§", tr("Configurazione della macchina")), "identify", "serial_speed", "k40_connect", "scan_offset",
             "autofocus", "board_backup", "profile_export", "profile_import"])
         self.m_view = menu(tr("&Visualizza"), ["zoom_in", "zoom_out", "fit", "fit_sel", "-", "filled", "grid", "light_bed",
@@ -928,6 +932,7 @@ class MainWindow(QMainWindow):
         m.addAction(self.acts["setup_wizard"])
         m.addAction(self.acts["wifi_wizard"])
         m.addAction(self.acts["head_cam_setup"])  # 0.20.0: scelta e calibrazione della camera della testa
+        m.addAction(self.acts["camera_calib"])  # 0.23.9: le due telecamere in una finestra
         m.addAction(self.acts["admin_code"])
         m.addSeparator()
         sub = m.addMenu(tr("Interfaccia"))
@@ -4330,6 +4335,12 @@ class MainWindow(QMainWindow):
             self.statusBar().showMessage(tr("Scegli la camera della testa in Impostazioni → Camera della testa…"), 8000)
             return None
         return card_.open_window()
+
+    def camera_calibration(self, area=None):
+        """0.23.9: Laser (o Impostazioni) → Calibrazione delle telecamere…: le due camere in una finestra sola."""
+        from . import dialogs_calibrazione
+
+        return dialogs_calibrazione.apri(self, area)
 
     def head_camera_setup(self):
         """0.20.0: Impostazioni → Camera della testa…: scelta della telecamera, stato e calibrazione. Il riquadro è lo

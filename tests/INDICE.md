@@ -1,7 +1,7 @@
 # Prove automatiche di FreeLaserCut, per area
 
 Generato da `tests/run_tests.py` (non modificare a mano): ogni suite sta nell'area della sua descrizione.
-Suite: 368. Lancio completo: `python tests/run_tests.py`; una sola: `python tests/<file> [banco]`.
+Suite: 370. Lancio completo: `python tests/run_tests.py`; una sola: `python tests/<file> [banco]`.
 
 ## Wi-Fi, rete e telefono (27)
 
@@ -33,7 +33,7 @@ Suite: 368. Lancio completo: `python tests/run_tests.py`; una sola: `python test
 - `test_v236_wifi_ray5.py` (Banco): Wi-Fi guidato con la Longer Ray5 Mini, nell'interfaccia Banco
 - `test_v237_richiesta_laser.py`: «Il tuo laser non c'è? Chiedi di aggiungerlo…» (Michele V.): richiesta di un modello nuovo dall'elenco dei modelli e dal menu Aiuto, testo che parte mostrato prima, dati della scheda senza rete né porte, invio con il ricevitore dei rapporti, mail già scritta, traduzioni, difetti rimessi apposta
 
-## Telecamera e guardia fiamme (18)
+## Telecamera e guardia fiamme (20)
 
 - `test_v107.py`: Telecamera: la scelta si ricorda, «Nessuna» non accende la webcam
 - `test_v111.py`: Fiamma con il cuore bianco, nomi sotto i comandi
@@ -53,6 +53,8 @@ Suite: 368. Lancio completo: `python tests/run_tests.py`; una sola: `python test
 - `test_v236_camera_spenta.py`: Camera: su un'installazione nuova si parte con «Nessuna telecamera» e la webcam del PC non si accende; chi usava già il programma non cambia niente; ⟳ cerca lo stesso, guasto messo apposta
 - `test_v236_camera_spenta.py` (Banco): Camera spenta di partenza su un'installazione nuova, nell'interfaccia Banco
 - `test_v237_rilevatore.py`: Rilevatore in testa, prova e taratura dentro FreeLaserCut (in prova, sotto password): scheda e camera finte con le foto in ritardo, taratura in due passi, consiglio sull'altezza della testa e spessore, linea girata rifiutata, telecamere di FreeLaserCut chiuse e riaperte, rapporto senza porte, traduzioni, difetti rimessi apposta
+- `test_v239_calibrazione.py`: Calibrazione delle telecamere in una finestra sola (Ale): due colonne, camera della testa e camera dall'alto, passi che si aprono uno dopo l'altro secondo camera, laser e calibrazione valida; i pulsanti chiamano i comandi di sempre, che restano dove sono; regolazioni di fino chiuse; traduzioni; guasti messi apposta
+- `test_v239_calibrazione.py` (Banco): Calibrazione delle telecamere, nell'interfaccia Banco
 
 ## Nesting e piani di lavoro (15)
 

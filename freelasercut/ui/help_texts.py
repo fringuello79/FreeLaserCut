@@ -275,6 +275,12 @@ HELP = {
     "zoom_out": (tr("Riduci"), tr("Rimpicciolisce la tela."), None),
     "fit": (tr("Adatta al piano"), tr("Mostra tutto il piano di lavoro."), None),
     "fit_sel": (tr("Adatta alla selezione"), tr("Ingrandisce sulla selezione."), None),
+    "camera_calib": (tr("Calibrazione delle telecamere"), tr(
+        "Le due telecamere in una finestra sola, ognuna nella sua colonna: a sinistra la telecamera fissata alla "
+        "testa, a destra quella che guarda il piano dall'alto. Per ognuna i passi sono in ordine (quale camera, come "
+        "calibrarla, controllo) e il passo dopo si apre quando quello prima è fatto; le regolazioni di fino restano "
+        "chiuse finché non le apri. Conviene calibrare prima la camera della testa. I comandi delle schede Camera e "
+        "Camera della testa restano dove sono."), None),
     "head_cam_setup": (tr("Camera della testa"), tr("Scelta e calibrazione della telecamera fissata alla testa del "
                        "laser. Dopo la calibrazione la vista della testa è in Laser → Vista della testa…"), None),
     "head_cam": (tr("Vista della testa"), tr("Una telecamera fissata alla testa del laser che guarda il piano da "
