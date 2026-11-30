@@ -314,6 +314,9 @@ class GrblController(QObject):
         self._check_end_t = 0.0
         self.last_line_t = 0.0  # 0.20.6: ora dell'ultima riga ricevuta che non sia un report di stato
         self._settings_retry = False  # 0.20.6: $$ rimasto senza risposta già riletto una volta
+        # 0.23.9 (Evoluzione2: verifica lenta): alla scheda vanno solo le righe che decidono il risultato
+        # (core/verifica.py). True = tutte le righe, come prima
+        self.check_full = False
         self.net_prudent = True  # 0.20.6: invio a pacchi piccoli sulle porte di rete (vedi NET_BYTES)
         self.net_lines = NET_LINES  # scende a 1 dopo una riga arrivata rovinata (fino alla prossima connessione)
         self.garbled_lines = 0  # righe del lavoro arrivate rovinate alla scheda in questa connessione
@@ -1348,6 +1351,14 @@ class GrblController(QObject):
             self.zone_refused.emit(rif)
             return False
         clean = [(i if origin is None else origin[i], l) for i, l in enumerate(sent)]
+        quick = None
+        if not self.check_full:
+            from .core import verifica
+
+            keep = verifica.riduci([l for _, l in clean])
+            if len(keep) < len(clean):
+                quick = (len(keep), len(clean))
+                clean = [clean[k] for k in keep]
         state = self.last_status.get("state")
         if state == "Check" or self.stale_check_exit:
             return False  # scheda ancora in modalità di prova: un altro $C la farebbe uscire e partire davvero
@@ -1366,8 +1377,20 @@ class GrblController(QObject):
         self._check = {"total": len(clean), "done": 0, "errors": [], "exiting": False, "lines": clean}
         self.lost_replies = 0
         self.last_reply = time.time()
+        if quick is not None:
+            self.message.emit(tr("Verifica rapida: la scheda controlla {0} righe su {1}. Le altre hanno solo coordinate "
+                                 "e potenza comprese fra quelle controllate.", *quick))
         self.send_line("$C", tag="check_enter")  # le righe partono solo dopo il suo «ok» (vedi _finish)
         return True
+
+    def check_size(self, lines):
+        """0.23.9: quante righe andranno alla scheda nella verifica (rapida o completa), senza mandare niente."""
+        clean = _clean_lines(lines)
+        if self.check_full:
+            return len(clean)
+        from .core import verifica
+
+        return len(verifica.riduci(clean))
 
     def _too_long(self, lines):
         """Una riga più lunga del buffer della scheda non partirebbe mai e il lavoro resterebbe fermo in silenzio."""

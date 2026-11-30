@@ -1,7 +1,7 @@
 # Prove automatiche di FreeLaserCut, per area
 
 Generato da `tests/run_tests.py` (non modificare a mano): ogni suite sta nell'area della sua descrizione.
-Suite: 378. Lancio completo: `python tests/run_tests.py`; una sola: `python tests/<file> [banco]`.
+Suite: 379. Lancio completo: `python tests/run_tests.py`; una sola: `python tests/<file> [banco]`.
 
 ## Wi-Fi, rete e telefono (27)
 
@@ -87,7 +87,7 @@ Suite: 378. Lancio completo: `python tests/run_tests.py`; una sola: `python test
 - `test_v236_materiali_lingue.py` (Banco): Libreria materiali nella lingua dell'interfaccia, nell'interfaccia Banco
 - `test_v239_mosaico_luce.py`: Mosaico omogeneo (Ale): la mappa della luce dentro l'immagine e il guadagno di ogni foto (per colore) ricavati dalle zone in comune; materiale uguale piatto sotto l'1,5 % (prima oltre il 5 %), toni lenti come il vero, dettagli e righe al loro posto senza linee doppie, differenze vere del materiale conservate, riflesso bruciato, una foto sola, foto senza zone in comune, tempi, guasti messi apposta
 
-## Foto e immagini (40)
+## Foto e immagini (41)
 
 - `test_v10.py`: Foto veloci, Prepara foto, foto in linee e riempimento, prova foto
 - `test_v102.py`: Anteprima che non copre la foto, zoom a punti veri in Prepara foto
@@ -129,6 +129,7 @@ Suite: 378. Lancio completo: `python tests/run_tests.py`; una sola: `python test
 - `test_v236_foto_misure.py`: Prepara foto (Evoluzione2, con video): toccando solo contrasto o gamma la foto resta grande com'è e dov'è, anche stirata, girata, ritagliata con una forma e con il contorno da tagliare; larghezza scritta, ritaglio nuovo, rotazione, Annulla, linee e riempimenti, guasto messo apposta
 - `test_v236_foto_misure.py` (Banco): Prepara foto che non cambia le misure, nell'interfaccia Banco
 - `test_v238_invio_ridisegno.py`: Il ridisegno del piano non ferma l'invio (Evoluzione2, foto Stella): niente paintEvent in Python sul piano, lavoro a tratti corti al simulatore con la finestra aperta, anteprima riusata come immagine mentre la testa si muove, misura dei disegni, meccanismo in piccolo
+- `test_v239_verifica_rapida.py`: Verifica rapida (Evoluzione2: verifica lenta): alla scheda solo le righe che decidono il risultato; confronto con un modello della modalità di prova di GRBL 1.1h su 3000 lavori a caso con e senza guasti (stesso esito della verifica completa, stesso primo codice), foto vere da 133 000 righe → 1 800, simulatore (limiti software, errore alla riga giusta, verifica completa a richiesta, file senza G90), guasti voluti
 
 ## Lavoro e G-code (68)
 

@@ -4761,7 +4761,7 @@ class MainWindow(QMainWindow):
         box.setWindowTitle(tr("Avvio del lavoro"))
         box.setTextFormat(Qt.RichText)
         box.setText(txt)
-        verify = self.laser.verify_first.isChecked() and len(job.lines) <= 40000
+        verify = self.laser.verify_first.isChecked() and self._check_fits(job.lines)
         squeeze = None
         if can_compact:
             squeeze = box.addButton(tr("Compatta, verifica e avvia") if self.laser.verify_first.isChecked()
@@ -4779,7 +4779,7 @@ class MainWindow(QMainWindow):
             job = self.build_job(compact=True)
             if job is None or not job.lines:
                 return
-            verify = self.laser.verify_first.isChecked() and len(job.lines) <= 40000
+            verify = self.laser.verify_first.isChecked() and self._check_fits(job.lines)
             still = job.choppy(baud)
             if still:
                 self.statusBar().showMessage(tr("Anche compattato, oltre circa {0:g} mm/min la testa può andare a scatti: "
@@ -4894,6 +4894,14 @@ class MainWindow(QMainWindow):
         n = len(self.job.lines) if self.job else 0
         self.laser.eta.setText(tr("Verifica superata") if not errors else tr("Verifica: {0} errori", len(errors)))
         CheckResultDialog(errors, n, self).exec()
+
+    CHECK_MAX_LINES = 40000  # oltre, la verifica (a circa 480 righe al secondo su un GRBL vero) non si fa
+
+    def _check_fits(self, lines):
+        """0.23.9: conta le righe che andranno davvero alla scheda (verifica rapida), non quelle del lavoro."""
+        if len(lines) <= self.CHECK_MAX_LINES:
+            return True
+        return self.ctl.check_size(lines) <= self.CHECK_MAX_LINES
 
     CHECK_START_WAIT_S = 10.0  # 0.22.6: al massimo così, dopo la verifica, si aspetta che la scheda sia ripartita
 
