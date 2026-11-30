@@ -58,7 +58,9 @@ VENDORS = (
     ("Acmer", ("ACMER",)),
     ("AlgoLaser", ("ALGO_LASER", "ALGOLASER", "ALGO LASER")),
     ("SainSmart", ("GENMITSU", "SAINSMART", "JINSOKU")),
-    ("Makerbase", ("MKS DLC", "MKS_DLC", "MKSDLC", "DLC32")),  # scheda montata su tanti laser e telai fai-da-te
+    ("Makerbase", ("MKS DLC", "MKS_DLC", "MKSDLC", "DLC32")),
+    ("OMTech", ("OMTECH",)),  # 0.23.9
+    ("SWIITOL", ("SWIITOL",)),  # 0.23.9  # scheda montata su tanti laser e telai fai-da-te
     ("Mecpow", ("MECPOW",)),
 )
 
@@ -226,6 +228,18 @@ CATALOG = (
     ("Sculpfun S30 Ultra 11W", "Sculpfun", 590, 595, "11 W", 6000),
     ("Sculpfun S30 Ultra 22W", "Sculpfun", 590, 595, "22 W", 6000),
     ("Sculpfun S30 Ultra 33W", "Sculpfun", 590, 595, "33 W", 6000),
+    # 0.23.9: chiesta da un utente con il modulo «Chiedi di aggiungere il tuo laser» (LASER-ECAD, 29/11/2026). OMTech
+    # K40+, CO2 da 40 W con scheda GRBL (non la M2 Nano delle K40 classiche). Pagina ufficiale OMTech (SOURCES, letta
+    # il 30/11/2026): area 200 × 300 mm, 300 mm/s (= 18.000 mm/min). La scheda vera della richiesta risponde
+    # [VER:1.1h.24-01-15:], [OPT:VZHL,35,254], $130=300, $131=200 (X è il lato lungo), $110/$111=18000,
+    # $120=2000, $121=1500, $30=1000. È la stessa scheda dei rapporti 0A9C e 104A (novembre 2026), che rifiuta G55:
+    # per questo sta in NO_G55.
+    ("OMTech K40+ 40W CO2", "OMTech", 300, 200, "40 W (CO2)", 18000),
+    # 0.23.9: chiesta da un utente (LASER-9085, 29/11/2026, senza contatto). SWIITOL E18 PRO, diodo da 18 W. Nessuna
+    # pagina ufficiale SWIITOL trovata il 30/11/2026: niente in SOURCES. Valori dalla scheda vera della richiesta:
+    # [VER:V1.055.Oct 13 2023:], [OPT:HLSW,512,2048], $130=365, $131=305, $110=35000, $111=20000 (qui il più basso
+    # dei due), $120=4000, $121=1000, $30=1000, 100 passi/mm. L'area 365 × 305 è anche quella delle recensioni.
+    ("SWIITOL E18 PRO 18W", "SWIITOL", 365, 305, "18 W", 20000),
 )
 # area dichiarata dal produttore, quando è stata ridotta per prudenza (vedi sopra)
 AREA_NOTE = {
@@ -300,9 +314,10 @@ SOURCES = {
     "Sculpfun E1 Pro 21W": "https://www.sculpfun.com/products/sculpfun-e1-pro-enclosed-laser-engraving-machine",
     "Sculpfun E1 3W IR": "https://www.sculpfun.com/products/sculpfun-ir3-3w-infrared-laser-module-for-e1-enclosed-laser-engraver",
     "Carverall JL9 (X1 Pro) 20W": "https://www.carverall.com/products/x1pro-laser-engraver",
+    "OMTech K40+ 40W CO2": "https://omtech.com/products/40w-usb-032r-us",  # 0.23.9
 }
 # firmware che rispondono error:20 a G55 (visto nel registro di un Acmer S1, firmware 1.0.4 del 2025)
-NO_G55 = {"Acmer S1 (2,5W / 3,5W / 6W)"}
+NO_G55 = {"Acmer S1 (2,5W / 3,5W / 6W)", "OMTech K40+ 40W CO2"}  # 0.23.9: OMTech K40+ (rapporti 0A9C, 104A, ECAD)
 # note da mostrare quando si sceglie il modello
 NOTES = {
     "Genmitsu Jinsoku LC-40": tr("Il LC-40 esce dalla fabbrica con il firmware per l'app: per usarlo con FreeLaserCut "
@@ -406,6 +421,11 @@ for _n in S30U:
         "limita la velocità a 6000 mm/min (100 mm/s): collegando la macchina, «Leggi dalla macchina» legge i "
         "valori veri. Non ancora provata su una S30 Ultra vera: alla prima connessione fai la configurazione "
         "guidata, che controlla l'angolo dello 0 e il verso delle frecce.")
+# 0.23.9
+NOTES["OMTech K40+ 40W CO2"] = tr(
+    "OMTech K40+ (CO2 da 40 W): ha una scheda GRBL, quindi si collega con «Collega» come un laser normale, non con «Collega una K40 (scheda M2 Nano)». Area 300 × 200 mm, fino a 18.000 mm/min. Questa scheda non conosce il comando G55: scegliendo questo modello FreeLaserCut non lo usa. Il raggio di un laser CO2 non si vede: qui il Puntino non serve da puntatore, tienilo spento. Per comandare la potenza dal programma OMTech indica di girare la manopola della corrente tutta in senso orario. Valori dalla pagina ufficiale e dalla scheda di una K40+ vera.")
+NOTES["SWIITOL E18 PRO 18W"] = tr(
+    "SWIITOL E18 PRO (diodo da 18 W): valori letti dalla scheda di una macchina vera. Area 365 × 305 mm, la scheda accetta 35.000 mm/min in X e 20.000 in Y. Collegando la macchina, «Leggi dalla macchina» legge i valori della tua scheda.")
 NOTES["Carverall JL9 (X1 Pro) 20W"] = tr(
     "Carverall JL9 (venduto anche come X1 Pro): scheda GRBL con chip USB CH340, area 300 × 300 mm e origine davanti a "
     "sinistra (dal manuale Carverall). Prima di collegare installa il driver CH340 e chiudi CutLabX o gli altri programmi "
@@ -469,6 +489,7 @@ ACCEL.update({n: 1000.0 for n in E1})  # $120/$121 di fabbrica (tabella di diode
 # un altro programma di incisione, non della scheda): serve solo alla stima dei tempi
 ACCEL.update({n: 500.0 for n in ("Sculpfun iCube Ultra 12W",) + ICUBE_DUAL})
 ACCEL.update({n: 1000.0 for n in S30U})  # 0.23.7: $120/$121 di fabbrica (vedi CATALOG)
+ACCEL.update({"OMTech K40+ 40W CO2": 1500.0, "SWIITOL E18 PRO 18W": 1000.0})  # 0.23.9: il più basso di $120/$121
 # 0.23.7: aree con cui una S30 Ultra si presenta ($130 × $131): quella vera dichiarata da Sculpfun, anche con X e Y
 # scambiati, e la corsa di fabbrica della scheda. 600 × 600 è anche l'area di un altro modello del catalogo: lì la
 # S30 Ultra si propone da sola soltanto se la scheda ha ancora velocità e passi di fabbrica (_S30U_FACTORY).

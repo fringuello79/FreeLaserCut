@@ -755,6 +755,8 @@ if __name__ == "__main__":
     run_suite("test_v238_gdrive.py", "Google Drive, nell'interfaccia Banco", "banco")
     run_suite("test_v238_lucio_inglese.py", "Lucio in inglese (Ale): stesse schede dell'italiano con i nomi veri dei comandi in inglese; con l'interfaccia in inglese Lucio c'è, trova i comandi per nome, risponde a domande scritte con parole proprie, dice «non lo so» alle parole a caso; pannello, Show me e domanda anonima in inglese; nessuna frase senza traduzione; l'italiano com'era, nelle altre lingue niente Lucio; guasti messi apposta")
     run_suite("test_v238_lucio_inglese.py", "Lucio in inglese, nell'interfaccia Banco", "banco")
+    # 0.23.9
+    run_suite("test_v239_catalogo.py", "OMTech K40+ e SWIITOL E18 PRO nel catalogo (richieste degli utenti): area, velocità, G55, fonti, note tradotte con i nomi veri dei comandi, riconoscimento dalle schede vere, guasto messo apposta")
     if "--camera" in sys.argv:
         print("Camera AutoCam (circa 6 minuti)");  test_camera()
     flush()

@@ -90,8 +90,11 @@ else:
              "Sculpfun iCube Ultra Dual 1.2W IR",  # 0.21.2
              "Atomstack X30 Pro / S30 Pro / A30 Pro",  # 0.22.4
              "Atomstack Hurricane 55W CO2",  # 0.22.9
-             "Sculpfun S30 Ultra 11W", "Sculpfun S30 Ultra 22W", "Sculpfun S30 Ultra 33W"}  # 0.23.7
-    cat_now = [c for c in machines.CATALOG if c[0] not in LATER]
+             "Sculpfun S30 Ultra 11W", "Sculpfun S30 Ultra 22W", "Sculpfun S30 Ultra 33W",  # 0.23.7
+             "OMTech K40+ 40W CO2", "SWIITOL E18 PRO 18W"}  # 0.23.9
+    # valori cambiati apposta dopo la 0.20.1: qui si confrontano con quelli di allora
+    CHANGED = {"Sculpfun S30 / S30 Pro / S30 Pro Max": 25000}  # 0.23.7: velocità di fabbrica della scheda, 6000
+    cat_now = [c[:5] + (CHANGED.get(c[0], c[5]),) for c in machines.CATALOG if c[0] not in LATER]
     check("tutte le voci di prima identiche e nello stesso ordine, più la JL9 in fondo",
           tuple(cat_now[:-1]) == tuple(old) and cat_now[-1][0] == JL9,
           (len(old), len(machines.CATALOG)))

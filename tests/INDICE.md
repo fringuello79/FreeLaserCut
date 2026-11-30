@@ -1,7 +1,7 @@
 # Prove automatiche di FreeLaserCut, per area
 
 Generato da `tests/run_tests.py` (non modificare a mano): ogni suite sta nell'area della sua descrizione.
-Suite: 365. Lancio completo: `python tests/run_tests.py`; una sola: `python tests/<file> [banco]`.
+Suite: 366. Lancio completo: `python tests/run_tests.py`; una sola: `python tests/<file> [banco]`.
 
 ## Wi-Fi, rete e telefono (27)
 
@@ -194,7 +194,7 @@ Suite: 365. Lancio completo: `python tests/run_tests.py`; una sola: `python test
 - `test_v237_integrita.py` (Banco): Verifica di integrità nell'interfaccia Banco
 - `test_v237_sculpfun_s30_ultra.py`: Sculpfun S30 Ultra 11, 22 e 33 W nel catalogo (Michele V.): area vera e corsa della scheda, velocità e accelerazione di fabbrica, aria, riconoscimento di una scheda senza marca dall'area e dalle impostazioni di fabbrica, avviso sull'area, gli altri modelli com'erano, traduzioni, difetti rimessi apposta
 
-## Macchina, connessione e profili (72)
+## Macchina, connessione e profili (73)
 
 - `test_v104.py`: Rapporto per l'assistenza, registro della comunicazione, installatore
 - `test_v122.py`: Assi invertibili, velocità in mm/s, MKS DLC32
@@ -268,6 +268,7 @@ Suite: 365. Lancio completo: `python tests/run_tests.py`; una sola: `python test
 - `test_v237_lucio_cerchio.py`: Lucio e il cerchio (Ale): le domande sul cerchio portano allo strumento «Ellisse e cerchio» e non alla Serie circolare; copie, testo in cerchio e gli altri strumenti restano dov'erano; ovale e linea; con Mostrami Lucio parte dal suo riquadro nel pannello, che resta vuoto, e ci ritorna; difetti rimessi apposta
 - `test_v237_rilevatore.py` (Banco): Rilevatore in testa, nell'interfaccia Banco
 - `test_v238_gdrive.py`: Google Drive (in prova, sotto password): aprire e salvare i file sul Drive della persona con un Google finto; nomi dei file ostili, client, collegamento dal browser con ascolto locale, vita delle chiavi, elenco, scaricare, salvare e aggiornare, cartelle scelte e collegate, «Salva» che aggiorna il file sul Drive, risposte ostili e rinvii, finestre, che cosa resta sul disco e nel rapporto, informativa privacy
+- `test_v239_catalogo.py`: OMTech K40+ e SWIITOL E18 PRO nel catalogo (richieste degli utenti): area, velocità, G55, fonti, note tradotte con i nomi veri dei comandi, riconoscimento dalle schede vere, guasto messo apposta
 
 ## Disegno e modifica (34)
 
