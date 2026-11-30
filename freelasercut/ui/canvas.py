@@ -36,6 +36,7 @@ SEL_HALO_MAX = 400  # oltre questo numero di forme selezionate solo la linea pie
 # vera si rifà appena ci si ferma: PLANE_IDLE_MS dopo l'ultimo movimento, di più se il disegno è molto pesante.
 PLANE_SLOW_S = 0.045
 PLANE_IDLE_MS = (130, 900)
+PREVIEW_CUT_W = 1.0  # tratti accesi dell'anteprima del lavoro: oltre 1 pixel Qt li disegna molto più lentamente
 HEAD_MOVING_S = 3.0  # per quanto tempo dopo l'ultimo spostamento della testa vale ancora «la testa si muove»
 PLANE_BURST_S = 0.35  # per quanto tempo dopo un movimento vale ancora «sto trascinando»
 # Disegni con tantissimi punti (SVG complessi, foto vettorializzate): contorni larghi 1 pixel invece di 1,25 e zone
@@ -2226,7 +2227,10 @@ class Canvas(QGraphicsView):
         t = QGraphicsPathItem(travel)
         t.setPen(cpen(C["muted"], 1, Qt.DashLine, 90))
         c = QGraphicsPathItem(cut)
-        c.setPen(cpen("#FF8A3D", 1.2, alpha=220))
+        # 0.23.9 (Evoluzione2: «lo zoom mentre lavora ha dei ritardi»): 1 pixel, non 1,2. Qt disegna le linee cosmetiche
+        # fino a 1 pixel per una strada veloce: con il lavoro «Stella» (43 000 righe) un passo di zoom costava da 0,4 a
+        # 2,8 s con 1,2 e costa 15-30 ms con 1 (misurato, test_v239_zoom_lavoro). A vista la differenza non si nota.
+        c.setPen(cpen("#FF8A3D", PREVIEW_CUT_W, alpha=220))
         for it in (t, c):
             it.setZValue(800)
             it.setVisible(self._job_overlay)

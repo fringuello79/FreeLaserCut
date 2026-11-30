@@ -1,7 +1,7 @@
 # Prove automatiche di FreeLaserCut, per area
 
 Generato da `tests/run_tests.py` (non modificare a mano): ogni suite sta nell'area della sua descrizione.
-Suite: 379. Lancio completo: `python tests/run_tests.py`; una sola: `python tests/<file> [banco]`.
+Suite: 381. Lancio completo: `python tests/run_tests.py`; una sola: `python tests/<file> [banco]`.
 
 ## Wi-Fi, rete e telefono (27)
 
@@ -131,7 +131,7 @@ Suite: 379. Lancio completo: `python tests/run_tests.py`; una sola: `python test
 - `test_v238_invio_ridisegno.py`: Il ridisegno del piano non ferma l'invio (Evoluzione2, foto Stella): niente paintEvent in Python sul piano, lavoro a tratti corti al simulatore con la finestra aperta, anteprima riusata come immagine mentre la testa si muove, misura dei disegni, meccanismo in piccolo
 - `test_v239_verifica_rapida.py`: Verifica rapida (Evoluzione2: verifica lenta): alla scheda solo le righe che decidono il risultato; confronto con un modello della modalità di prova di GRBL 1.1h su 3000 lavori a caso con e senza guasti (stesso esito della verifica completa, stesso primo codice), foto vere da 133 000 righe → 1 800, simulatore (limiti software, errore alla riga giusta, verifica completa a richiesta, file senza G90), guasti voluti
 
-## Lavoro e G-code (68)
+## Lavoro e G-code (69)
 
 - `test_gcode.py`: Generatore G-code (eseguito sul simulatore)
 - `test_controller.py`: Controller: verifica, errori, override, ripresa, fire
@@ -201,6 +201,7 @@ Suite: 379. Lancio completo: `python tests/run_tests.py`; una sola: `python test
 - `test_v239_anteprima_spostata.py`: Oggetti «doppi con un offset» dopo il Contorno (rapporti 750D e 202D): è l'anteprima arancione del lavoro; con la partenza dalla testa o dall'origine sta dove il laser inciderà e ora ha il cartellino «qui verrà inciso»; trascinando le forme sparisce subito, durante un lavoro resta; guasti messi apposta
 - `test_v239_anteprima_spostata.py` (Banco): Anteprima spostata, nell'interfaccia Banco
 - `test_v239_svg_migliorie.py`: Sfumature SVG, tre migliorie misurate contro rsvg-convert: regola di riempimento nonzero (foro pieno con i sottopercorsi nello stesso verso, stella intrecciata; evenodd quando il file lo dice), contorno sfumato come fascia (prima: figura riempita di nero) con tratteggio, angoli, punte, scala diversa in X e Y, trasparenza, troppo sottile → linea su C01; grigio trasparente sopra un grigio pieno mescolato; file normali identici a prima; guasti messi apposta
+- `test_v239_zoom_lavoro.py`: Zoom durante il lavoro (Evoluzione2): tratti accesi dell'anteprima a 1 pixel (Qt li disegna per la strada veloce); passi della rotella con il lavoro «Stella» da 43 000 righe e la testa che si muove: da 0,4-2,8 s a 15-40 ms; guasto voluto con la penna da 1,2
 
 ## Macchina, connessione e profili (75)
 
@@ -317,7 +318,7 @@ Suite: 379. Lancio completo: `python tests/run_tests.py`; una sola: `python test
 - `test_v233_scala_percento.py`: Barra delle misure, casella della scala in percentuale: scala uniforme attorno al punto di riferimento, un passo di Annulla, di nuovo 100 % (anche con il cursore dentro), limiti, «150%» in L e A ma non negli altri campi, posto nella barra
 - `test_v235_salva_dxf.py`: Salvare il disegno in DXF (Modesto): forme in polilinee e spline esatte, un layer per livello con il suo colore, millimetri e coordinate del piano; andata e ritorno, menu File, nomi dei layer, guasti messi apposta
 
-## Interfaccia (77)
+## Interfaccia (78)
 
 - `test_v06.py`: Lingue: inglese, italiano, spagnolo, francese, portoghese, tedesco
 - `test_v07.py`: Interfaccia Banco: ricerca comandi, strati, percorso, menu radiale, cabina, Officina
@@ -396,6 +397,7 @@ Suite: 379. Lancio completo: `python tests/run_tests.py`; una sola: `python test
 - `test_v239_lucio_tedesco.py`: Lucio in tedesco: stesse schede dell'italiano con i nomi veri dei comandi in tedesco, dieresi e ß in tutti i modi, comandi trovati per nome, domande con parole proprie, «non lo so» alle parole a caso, pannello e «guardo io» in tedesco, nessuna frase senza traduzione, nelle altre lingue niente Lucio, guasti messi apposta
 - `test_v239_lucio_tedesco.py` (Banco): Lucio in tedesco, nell'interfaccia Banco
 - `test_v239_svg_migliorie.py` (Banco): Sfumature SVG, tre migliorie, nell'interfaccia Banco
+- `test_v239_zoom_lavoro.py` (Banco): Zoom durante il lavoro, nell'interfaccia Banco
 
 ## Avvio, installazione, aggiornamenti e assistenza (12)
 
