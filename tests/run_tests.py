@@ -781,6 +781,8 @@ if __name__ == "__main__":
     run_suite("test_v2310_galleria_caselle.py", "Galleria, caselle ordinate, nell'interfaccia Banco", "banco")
     run_suite("test_v2310_coperchio_falcon.py", "Coperchio aperto durante il lavoro sul Creality Falcon A1 (rapporto 7A1E, Roberto C.): «ERROR:24.» e «unsealed state» con la scheda in Hold → avviso con «Riprendi» una volta per apertura, pulsante Pausa/Riprendi che segue la macchina (Classica e Banco), ripresa dal pulsante della macchina, nessun errore del lavoro, pausa della persona non annullata; guasti voluti")
     run_suite("test_v2310_coperchio_falcon.py", "Coperchio aperto sul Falcon A1, nell'interfaccia Banco", "banco")
+    run_suite("test_v2310_lucchetto.py", "Lucchetto delle proporzioni (Ale): un po' più grande (20 pixel, icona 14), tutto verde quando è aperto e com'era quando è chiuso (colore vero dei pixel); chiuso L e A cambiano insieme, aperto no")
+    run_suite("test_v2310_lucchetto.py", "Lucchetto delle proporzioni, nell'interfaccia Banco", "banco")
     run_suite("test_v2310_coperchio.py", "Coperchio aperto (rapporto 0CB6, Atomstack Hurricane): «ALARM:13» con «Check door» e «ALARM:Door Open» spiegati invece di «Allarme sconosciuto»; calibrazione e disco di prova non partono e lo dicono; guasto voluto")
     run_suite("test_v2310_catalogo.py", "Catalogo: Ortur R2 Smart (10 W / 1,3 W IR e 20 W), chiesta con «Il tuo laser non c'è?»: aree e velocità dalla pagina ufficiale, guasto voluto")
     run_suite("test_v2310_lucio_reazioni.py", "Piccole reazioni di Lucio: regole sulla parola, faccia nel pannello (solo sulla figura, sale e se ne va, risposta uguale), guasto voluto")

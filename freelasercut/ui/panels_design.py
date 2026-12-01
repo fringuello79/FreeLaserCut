@@ -132,8 +132,8 @@ class NumericBar(QToolBar):
         self.lock.setObjectName("minilock")
         self.lock.setCheckable(True)
         self.lock.setChecked(True)
-        self.lock.setFixedSize(18, 18)
-        self.lock.setIconSize(QSize(12, 12))
+        self.lock.setFixedSize(20, 20)  # 0.23.10 (Ale): un po' più grande (prima 18 e 12)
+        self.lock.setIconSize(QSize(14, 14))
         self.lock.setProperty("help_key", "num:lock")
         self.lock.toggled.connect(self._lock_icon)
         self._lock_icon(True)
@@ -197,8 +197,14 @@ class NumericBar(QToolBar):
         self.refresh()
 
     def _lock_icon(self, on):
-        self.lock.setIcon(style.icon("lock" if on else "unlock", C["accent_hi"] if on else C["muted"], 14,
+        # 0.23.10 (Ale): chiuso come prima; aperto tutto verde (fondo verde, lucchetto bianco), che si veda subito
+        self.lock.setIcon(style.icon("lock" if on else "unlock", C["accent_hi"] if on else "#FFFFFF", 16,
                                      active=C["accent_hi"]))
+        self.lock.setProperty("aperto", not on)
+        # sul pulsante stesso: vale in Classica e nel Banco, con il tema scuro e chiaro
+        self.lock.setStyleSheet("" if on else
+                                f"QToolButton {{ background: {C['success']}; border: 1px solid {C['success']}; "
+                                f"border-radius: 3px; padding: 0px; }} QToolButton:hover {{ border-color: #FFFFFF; }}")
         self.lock.setToolTip(tr("Proporzioni bloccate: larghezza e altezza cambiano insieme (clic per sbloccare)") if on
                              else tr("Proporzioni libere: larghezza e altezza indipendenti (clic per bloccare)"))
 

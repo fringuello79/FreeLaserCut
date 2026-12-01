@@ -1,7 +1,7 @@
 # Prove automatiche di FreeLaserCut, per area
 
 Generato da `tests/run_tests.py` (non modificare a mano): ogni suite sta nell'area della sua descrizione.
-Suite: 401. Lancio completo: `python tests/run_tests.py`; una sola: `python tests/<file> [banco]`.
+Suite: 403. Lancio completo: `python tests/run_tests.py`; una sola: `python tests/<file> [banco]`.
 
 ## Wi-Fi, rete e telefono (27)
 
@@ -329,7 +329,7 @@ Suite: 401. Lancio completo: `python tests/run_tests.py`; una sola: `python test
 - `test_v233_scala_percento.py`: Barra delle misure, casella della scala in percentuale: scala uniforme attorno al punto di riferimento, un passo di Annulla, di nuovo 100 % (anche con il cursore dentro), limiti, «150%» in L e A ma non negli altri campi, posto nella barra
 - `test_v235_salva_dxf.py`: Salvare il disegno in DXF (Modesto): forme in polilinee e spline esatte, un layer per livello con il suo colore, millimetri e coordinate del piano; andata e ritorno, menu File, nomi dei layer, guasti messi apposta
 
-## Interfaccia (85)
+## Interfaccia (86)
 
 - `test_v06.py`: Lingue: inglese, italiano, spagnolo, francese, portoghese, tedesco
 - `test_v07.py`: Interfaccia Banco: ricerca comandi, strati, percorso, menu radiale, cabina, Officina
@@ -414,10 +414,11 @@ Suite: 401. Lancio completo: `python tests/run_tests.py`; una sola: `python test
 - `test_v2310_zone_mouse.py` (Banco): Zone vietate spostate e allargate con il mouse, nell'interfaccia Banco
 - `test_v2310_galleria_caselle.py` (Banco): Galleria, caselle ordinate, nell'interfaccia Banco
 - `test_v2310_coperchio_falcon.py` (Banco): Coperchio aperto sul Falcon A1, nell'interfaccia Banco
+- `test_v2310_lucchetto.py` (Banco): Lucchetto delle proporzioni, nell'interfaccia Banco
 - `test_v2310_lucio_reazioni.py` (Banco): Piccole reazioni di Lucio, nell'interfaccia Banco
 - `test_v2310_rotella_incolla.py` (Banco): Rotella, Incolla e Misura del lato, nell'interfaccia Banco
 
-## Avvio, installazione, aggiornamenti e assistenza (13)
+## Avvio, installazione, aggiornamenti e assistenza (14)
 
 - `test_v104_aggiorna.py`: Aggiornamento dal programma: Release di GitHub, SHA-256, installatore /AGGIORNA
 - `test_v178.py`: Ricevitore dei rapporti attivo: pulsante Invia
@@ -431,6 +432,7 @@ Suite: 401. Lancio completo: `python tests/run_tests.py`; una sola: `python test
 - `test_v226_veste_grafica.py`: Nuova veste grafica: icona con una misura per ogni uso e angoli trasparenti, logo nuovo in finestra, sito e installatori, schermata di avvio blu e arancio con il motto nella lingua del programma, almeno 4 secondi, nomi che scorrono a righe alternate
 - `test_v229_avvio.py`: Schermata d'avvio fluida: le librerie pesanti si caricano a parte mentre la schermata si ridisegna di continuo
 - `test_v236_usb_registratore.py`: Registratore USB dell'incisore (in prova): lettura delle registrazioni, riconoscimento dell'incisore, file che tiene solo i suoi pacchetti, tempi fra righe e conferme, avvio e arresto con un programma finto, file grezzi cancellati
+- `test_v2310_lucchetto.py`: Lucchetto delle proporzioni (Ale): un po' più grande (20 pixel, icona 14), tutto verde quando è aperto e com'era quando è chiuso (colore vero dei pixel); chiuso L e A cambiano insieme, aperto no
 - `test_v2310_coperchio.py`: Coperchio aperto (rapporto 0CB6, Atomstack Hurricane): «ALARM:13» con «Check door» e «ALARM:Door Open» spiegati invece di «Allarme sconosciuto»; calibrazione e disco di prova non partono e lo dicono; guasto voluto
 
 ## Altro (1)

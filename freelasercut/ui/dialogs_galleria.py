@@ -676,7 +676,7 @@ class GalleryDialog(QDialog):
             it = self.lista.item(i)
             ident = it.data(Qt.UserRole)
             if ident in self.lavori:
-                it.setText(self._riga(self.lavori[ident]))
+                self._scrivi(it, self.lavori[ident])
             it.setIcon(QIcon(self._casella(ident) if ident in self._img else self._vuota()))
         if salva:
             self.win.qs.setValue(KEY_LATO, lato)
@@ -710,7 +710,7 @@ class GalleryDialog(QDialog):
                    if self.lista.item(i).data(Qt.UserRole) == ident), None)
         if it is None:
             return
-        righe = [d.get("titolo") or ""]
+        righe = self._riga_piena(d).split("\n")
         mat = d.get("materiale") or ""
         if d.get("spessore_mm"):
             mat += " {0:g} mm".format(d["spessore_mm"])
@@ -820,19 +820,25 @@ class GalleryDialog(QDialog):
                 self.in_corso -= 1
             avvia(self, lavoro, fine, self._miniatura)
 
-    def _riga(self, d):
-        """Due righe sotto la casella: titolo (tagliato con «…» se non sta) e stelle o stato."""
+    def _riga_piena(self, d):
+        """Le due righe intere: titolo e stelle (con «fatto da») o stato. Per la scheda a destra e il suggerimento."""
         stato = {"attesa": tr("in attesa del controllo"), "nascosto": tr("nascosto"), "rifiutato": tr("non accettato"),
                  "caricamento": tr("invio non finito")}.get(d.get("stato") or "")
+        if stato:
+            return d["titolo"] + "\n" + stato
+        sotto = _stelle(d) + (" · " + tr("fatto da {0}", d["fatti_n"]) if d.get("fatti_n") else "")
+        return ("● " if d.get("nuovo") else "") + d["titolo"] + "\n" + sotto
+
+    def _riga(self, d):
+        """Due righe sotto la casella: le righe intere tagliate con «…» se non stanno (0.23.10, caselle quadrate)."""
         fm = self.lista.fontMetrics()
         largo = self.lato() + 8
+        return "\n".join(fm.elidedText(t, Qt.ElideRight, largo) for t in self._riga_piena(d).split("\n"))
 
-        def corta(t):
-            return fm.elidedText(str(t), Qt.ElideRight, largo)
-        if stato:
-            return corta(d["titolo"]) + "\n" + corta(stato)
-        sotto = _stelle(d) + (" · " + tr("fatto da {0}", d["fatti_n"]) if d.get("fatti_n") else "")
-        return corta(("● " if d.get("nuovo") else "") + d["titolo"]) + "\n" + corta(sotto)
+    def _scrivi(self, it, d):
+        """Testo della casella (tagliato con «…»). Le righe intere stanno nella scheda a destra e nell'anteprima che
+        compare fermandosi con il mouse: niente si perde con le caselle piccole."""
+        it.setText(self._riga(d))
 
     def _miniatura(self, ident, dati):
         if self._chiusa:
@@ -854,7 +860,7 @@ class GalleryDialog(QDialog):
         for i in range(self.lista.count()):
             it = self.lista.item(i)
             if it.data(Qt.UserRole) == d["id"]:
-                it.setText(self._riga(self.lavori[d["id"]]))
+                self._scrivi(it, self.lavori[d["id"]])
         if self.scelto == d["id"]:
             self.mostra(d["id"])
 
@@ -899,7 +905,7 @@ class GalleryDialog(QDialog):
         righe.append(_stelle(d) + " · " + tr("fatto da {0}", d.get("fatti_n") or 0) + " · " + tr("scaricato {0} volte", d.get("scaricati_n") or 0))
         righe.append(tr("Licenza: {0}", galleria.nomi_licenze().get(d.get("licenza"), "").split(":")[0]))
         if d.get("stato") not in ("", "pubblico"):
-            righe.append(self._riga(d).split("\n")[-1])
+            righe.append(self._riga_piena(d).split("\n")[-1])
         self.t_dati.setText("\n".join(r for r in righe if r.strip(" ·")))
         self.t_descr.setText(d.get("descrizione") or "")
 

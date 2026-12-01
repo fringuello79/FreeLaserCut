@@ -522,7 +522,10 @@ check("voto dalla finestra: registrato e riga aggiornata", finta.lavori[altrui][
       and "★ 4.0 (1)" in gd.lista.item(ids.index(altrui)).text(), gd.lista.item(ids.index(altrui)).text())
 gd.ho_fatto()
 spin(lambda: gd.in_corso == 0)
-check("«L'ho fatto anch'io» dalla finestra", len(finta.lavori[altrui]["fatti"]) == 1 and "fatto da 1" in gd.lista.item(ids.index(altrui)).text())
+# 0.23.10: sotto le caselle quadrate le righe si tagliano con «…» se non stanno (su Linux «fatto da 1» non sta in 110
+# pixel): le righe intere sono nella scheda a destra e nell'anteprima che compare fermandosi con il mouse
+check("«L'ho fatto anch'io» dalla finestra", len(finta.lavori[altrui]["fatti"]) == 1
+      and "fatto da 1" in gd._riga_piena(gd.lavori[altrui]) and "fatto da 1" in gd.t_dati.text(), gd.t_dati.text())
 gd.lista.setCurrentRow(ids.index(ident))
 check("su un lavoro mio: niente voto né segnalazione, c'è «Togli dalla Galleria»",
       not gd.b_stelle[0].isEnabled() and not gd.b_segnala.isEnabled() and not gd.b_togli.isHidden())
