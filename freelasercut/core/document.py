@@ -735,9 +735,12 @@ class TextPathShape(TextShape):
     def local_path(self):
         p = textmod.text_path(self.shown_text(), self.family, self.size, self.bold, self.italic, "left",
                               self.letter_spacing, self.line_spacing, self.upper, self.spacing_legacy)
+        # 0.23.11: prima si mettono le lettere sulla curva (rigide, una per una), poi si saldano: saldate prima
+        # sarebbero un contorno solo e si muoverebbero tutte insieme come una lettera unica
+        p = textmod.follow_path(p, self.curve_path(), self.start, self.align, self.offset, self.reverse)
         if self.weld and not self.single_line:
             p = geom.polys_to_path(geom.union_all(geom.flatten(p, 0.02)))
-        return textmod.follow_path(p, self.curve_path(), self.start, self.align, self.offset, self.reverse)
+        return p
 
     def params(self):
         d = super().params()

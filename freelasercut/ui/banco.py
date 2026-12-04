@@ -1862,7 +1862,7 @@ class Banco(QObject):
                               (tr("salvato") if d.path else tr("nuovo progetto")))
 
     def _status(self, st):
-        from .main_window import STATE_IT
+        from .main_window import sul_simulatore, stato_testo
 
         ctl = self.win.ctl
         if self.cockpit_on and ctl.job_active:  # 0.23.5: il tempo che manca scende anche fra una riga e l'altra
@@ -1875,7 +1875,7 @@ class Banco(QObject):
         state = st.get("state", "Idle") if isinstance(st, dict) else "Idle"
         pos = st.get("MPos") if isinstance(st, dict) else None
         name = getattr(self.win.profile, "name", "")
-        txt = f"●  {name} · {STATE_IT.get(state, state)}"
+        txt = f"●  {name} · {stato_testo(ctl, state)}"  # 0.23.11: «· simulatore» quando non è il laser vero
         if pos:
             try:
                 bx, by = self.win.profile.to_bed(pos[0], pos[1])
@@ -1885,6 +1885,8 @@ class Banco(QObject):
         self.pill.setText(txt)
         col = {"Alarm": ("#3A1418", "#E5484D", "#FFD9DA"), "Run": ("#3A1D08", ORANGE, "#FFD3B3"),
                "Hold": ("#3A2A0A", "#F5A524", "#FFE8B8")}.get(state, ("#0F2A1E", "#1D5A3C", "#BFF2D6"))
+        if sul_simulatore(ctl) and state == "Idle":
+            col = ("#3A2A0A", "#F5A524", "#FFE8B8")
         col = tuple(tc(x) for x in col)
         self.pill.setStyleSheet(f"QPushButton#bcPill {{ background: {col[0]}; border: 1px solid {col[1]}; color: {col[2]}; }}")
 

@@ -46,6 +46,14 @@ PLANE_BURST_S = 0.35  # per quanto tempo dopo un movimento vale ancora «sto tra
 MANY_POINTS = 20000
 
 
+def etichetta_aggancio(kind):
+    """0.23.11: la scritta accanto al rombo dell'aggancio, nella lingua scelta. I tipi restano in italiano dentro il
+    programma («nodo», «angolo»…); prima la scritta si vedeva in italiano in tutte le lingue."""
+    nomi = {"nodo": tr("nodo"), "angolo": tr("angolo"), "centro": tr("centro"), "metà": tr("metà"), "lato": tr("lato"),
+            "guida": tr("guida"), "griglia": tr("griglia"), "sul bordo": tr("sul bordo"), "a squadra": tr("a squadra")}
+    return nomi.get(kind, kind)
+
+
 class PlaneLayer:
     """Un'immagine pronta di una parte del piano (forme, oppure contorno della selezione), grande come la vista."""
 
@@ -1866,7 +1874,7 @@ class Canvas(QGraphicsView):
             p.drawPolygon([QPointF(v.x(), v.y() - d), QPointF(v.x() + d, v.y()), QPointF(v.x(), v.y() + d), QPointF(v.x() - d, v.y())])
             p.setFont(style.ui_font(8))
             p.setPen(QColor("#FFD43B"))
-            p.drawText(QPointF(v.x() + 9, v.y() - 8), label)
+            p.drawText(QPointF(v.x() + 9, v.y() - 8), etichetta_aggancio(label))
         if self.tool_lock is not None:  # un cartellino accanto al cursore dice che lo strumento è bloccato
             v = tf.map(self.cursor_bed)
             text = tr("bloccato · Esc per finire")
@@ -2399,6 +2407,10 @@ class Canvas(QGraphicsView):
                 p.setPen(col)
                 p.drawText(QPointF(vp[0].x() + 4, vp[0].y() - 4), "⇧")
                 p.drawText(QPointF(vp[-1].x() + 4, vp[-1].y() - 4), "⇩")
+
+    def has_preview(self):
+        """C'è un'anteprima del lavoro sul piano?"""
+        return bool(self._preview_items)
 
     def clear_preview(self):
         self.preview_note = ""

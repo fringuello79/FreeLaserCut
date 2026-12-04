@@ -44,6 +44,8 @@ NAMES = (
     "Valerio P.",  # 0.23.6: donazione (Ale, 28/11)
     "Schivo",  # 0.23.6: Allinea sulla prima forma selezionata, webcam del PC all'avvio (Ale, 28/11)
     "Michele V.",  # 0.23.7: Sculpfun S30 Ultra e richiesta di un laser nuovo dall'elenco dei modelli (Ale, 29/11)
+    "Sergio P.",  # 0.23.11: donazione (Ale, 1/12)
+    "Mamdoh",  # 0.23.11 (Ale, 2/12)
 )
 # 0.22.2 (Ale, 22/11): i co-sviluppatori. L'UNICO posto in cui stanno; li mostrano Aiuto → Informazioni, la targa dei
 # ringraziamenti, il README e il sito (una prova controlla che siano gli stessi). Restano anche nell'elenco qui sopra.

@@ -1,7 +1,41 @@
 # FreeLaserCut — © 2026 fringuello79 — GPL-3.0-or-later
 """Avvio: prima la guardia (errori d'avvio scritti e mostrati anche senza Qt), poi la finestra d'avvio con il logo,
 poi le librerie pesanti e la finestra principale."""
+import os
 import sys
+
+
+def _senza_cartella_corrente(path=None, cwd=None, here=None):
+    """0.23.11 (difetto D1): con «python -m freelasercut» Python cerca i moduli prima di tutto nella cartella corrente.
+    Con il doppio clic su un progetto la cartella corrente è quella del progetto: un serial.py, numpy.py o json.py lì
+    accanto veniva caricato al posto di quello vero (FreeLaserCut non partiva, oppure eseguiva codice estraneo).
+    Gli avvii di Windows usano già «-P»; questa è la difesa anche per i collegamenti e le associazioni vecchie:
+    la cartella corrente esce dai percorsi, salvo quando è quella che contiene il programma (avvio dal codice sorgente).
+    -> il nuovo elenco dei percorsi"""
+    path = sys.path if path is None else path
+
+    def norm(p):
+        return os.path.normcase(os.path.realpath(p))
+
+    try:
+        cwd = norm(os.getcwd() if cwd is None else cwd)
+        here = norm(os.path.dirname(os.path.dirname(os.path.abspath(__file__))) if here is None else here)
+    except (OSError, ValueError):
+        return list(path)
+    if cwd == here:
+        return list(path)
+    out = []
+    for p in path:
+        try:
+            if p in ("", ".") or norm(p) == cwd:
+                continue
+        except (OSError, ValueError, TypeError):
+            pass
+        out.append(p)
+    return out
+
+
+sys.path[:] = _senza_cartella_corrente()
 
 
 def _heavy_libs():

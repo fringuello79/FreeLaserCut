@@ -312,4 +312,25 @@ if C.get("light"):  # tema chiaro: il pulsante bianco «Sostieni» ha bisogno di
 QToolButton#supportbtn {{ border-color: {C['border']}; }}
 QDockWidget::title {{ color: {C['text']}; }}
 """
+# 0.23.11 (Ale, 2/12 06:13, stile «B»): pulsanti con più corpo ma sobri. Un leggero rilievo (più chiaro in alto),
+# il bordo che si vede (più chiaro sopra, più scuro sotto), angoli di 6 px. Misure e margini interni NON cambiano
+# (stessa altezza e larghezza di prima: nessuna scritta o icona tagliata, nessuna finestra che cambia). Premuto:
+# l'azzurro di prima. Solo i QPushButton: i pulsanti delle barre (QToolButton) e quelli con un nome loro (Banco,
+# primary, danger…) restano come sono.
+_BTN = ({"top": "#FFFFFF", "bot": "#EEF1F6", "bd": "#C3CBD9", "bdt": "#D5DCE7", "bdb": "#A8B3C5",
+         "ht": "#F7FAFF", "hb": "#E6EDF8"} if C.get("light") else
+        {"top": "#22314F", "bot": "#1A2741", "bd": "#2F4168", "bdt": "#3C5282", "bdb": "#18233A",
+         "ht": "#283A5E", "hb": "#1F2E4C"})
+QSS_EXTRA += f"""
+QPushButton {{ background: qlineargradient(x1:0, y1:0, x2:0, y2:1, stop:0 {_BTN['top']}, stop:1 {_BTN['bot']});
+    border: 1px solid {_BTN['bd']}; border-top-color: {_BTN['bdt']}; border-bottom-color: {_BTN['bdb']};
+    border-radius: 6px; }}
+QPushButton:hover {{ background: qlineargradient(x1:0, y1:0, x2:0, y2:1, stop:0 {_BTN['ht']}, stop:1 {_BTN['hb']});
+    border-color: {C['accent']}; }}
+QPushButton:pressed {{ background: {C['accent_lo']}; border-color: {C['accent']}; }}
+QPushButton:checked {{ background: {C['accent']}; border-color: {C['accent_hi']}; color: white; }}
+QPushButton:disabled {{ color: #55627E; border-color: #1A253C; background: #111A2B; }}
+QStatusBar QPushButton {{ background: transparent; border: none; padding: 1px 8px; min-height: 0; }}
+QStatusBar QPushButton:hover {{ background: {C['panel2']}; }}
+"""
 QSS_EXTRA = css(QSS_EXTRA)  # colori scritti a mano per il tema scuro → tema in uso

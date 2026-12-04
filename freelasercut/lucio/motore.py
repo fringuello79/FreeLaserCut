@@ -65,6 +65,10 @@ class Lingua:
         self.aperture, self.aperture_sfogo = v("APERTURE"), v("APERTURE_SFOGO")
         self.aperture_non_so, self.aperture_forse = v("APERTURE_NON_SO"), v("APERTURE_FORSE")
         self.modelli = v("MODELLI")
+        # 0.23.11: le battute sulle parolacce (per ora solo in italiano; senza, valgono le APERTURE_SFOGO)
+        self.parolacce = [(n, re.compile(e, re.I), b) for n, e, b in (getattr(mod, "PAROLACCE", None) or ())]
+        self.raccordi = getattr(mod, "RACCORDI", ("",))
+        self.solo_parolaccia = getattr(mod, "SOLO_PAROLACCIA", "")
         self.frasi = getattr(mod, "FRASI", {})
 
     def f(self, testo):
@@ -263,7 +267,7 @@ class Lucio:
         return esito, schede
 
     def rispondi(self, q):
-        q = (q or "").strip()
+        q = senza_parolacce((q or "").strip(), self.L).strip()  # 0.23.11
         if not q:
             return "non_so", []
         esito, schede = self._uno(q)
@@ -296,6 +300,90 @@ APERTURE_NON_SO = (
 APERTURE_FORSE = ("Non sono sicuro di aver capito. Forse cerchi una di queste:",
                   "Ho qualche idea, ma preferisco chiedere. Intendevi:")
 
+# 0.23.11 (idea di Ale): una battuta diversa per ogni parolaccia. Lucio ammonisce con garbo, ammette che le dice anche
+# lui, ironia all'inglese e un filo di malizia; mai contro la persona e mai la parolaccia ripetuta tale e quale.
+# Ogni gruppo: (nome, espressione, battute). Vince la parolaccia che compare per prima nella domanda; le bestemmie
+# stanno prima di «porco/porca», che altrimenti le prenderebbe. Le battute sono solo la battuta: la frase che porta
+# alla risposta (RACCORDI) o alle proposte e al «non lo so» la aggiunge apertura().
+PAROLACCE = (
+    ("bestemmia", r"\b(?:porc[oa]|dio|zio)\s+(?:dio|cane|porco|boia|bestia|maiale|ladro|madonna|cristo)\b|"
+                  r"\bmadonna\s+(?:ladra|maiala|puttana|troia|porca)\b|\bcristo\b",
+     ("Lasciamo stare i piani alti: io ho già il mio da fare con i piani di lavoro.",
+      "Anch'io ogni tanto alzo gli occhi al cielo, ma senza nominare nessuno: ho già un monocolo a rischio.",
+      "I santi non c'entrano: di solito la colpa è di un cavo.")),
+    ("cazzo", r"\b(?:in)?cazz\w*",
+     ("Ah, la parola più versatile della lingua italiana. La uso anch'io, ma solo quando la testa sbatte sul "
+      "finecorsa.",
+      "Linguaggio colorito, signore. La dico anch'io, eh: sottovoce e con l'accento di Oxford.",
+      "È la stessa che dico io quando qualcuno prova a tagliare il PVC. Ma fra gentiluomini, risolviamo.",
+      "La prendo come un modo affettuoso di chiamarmi. Ricambio a modo mio.")),
+    ("minchia", r"\bminchi\w*",
+     ("Nobile esclamazione di stupore. La dico anch'io davanti ai G-code da ottanta mega.",
+      "La capisco: l'ho detta anch'io la prima volta che ho visto un riempimento a 0,01 mm.",
+      "Esclamazione registrata, con tutto il rispetto per la Trinacria.")),
+    ("merda", r"\bmerd\w*",
+     ("A volte è proprio così, lo ammetto: la dico anch'io quando il compensato è pieno di colla.",
+      "Messaggio ricevuto e, per igiene, già passato all'aspiratore.",
+      "Parola da stalla, ma confesso che la uso anch'io nei giorni di fumo nero.")),
+    ("vaffa", r"\bvaffa\w*|\ba?f+ancul\w*",
+     ("Ci andrei volentieri, ma ho solo alette, niente gambe.",
+      "Molto gentile. Anch'io ci mando qualcuno ogni tanto: di solito i cavi USB che servono solo a caricare.",
+      "Destinazione presa nota. Prima sistemiamo questo, poi semmai parto.")),
+    ("stronzo", r"\bstronz\w*",
+     ("Me lo dico anch'io, quando sbaglio una risposta. Stavolta spero di no.",
+      "Parola forte: la riservo a chi lascia il laser acceso da solo. Tu non sei fra quelli, vero?",
+      "Accolto con aplomb britannico.")),
+    ("coglione", r"\b(?:rompi)?coglion\w*",
+     ("Termine anatomico, e io di anatomia ho solo alette e un ugello. Lo dico anch'io, però, a chi mi chiede di "
+      "incidere il PVC.",
+      "Ricevuto. Prometto di non romperli oltre.",
+      "La dico anch'io, ma solo ai driver USB che spariscono.")),
+    ("porca", r"\bporc[oa]\b|\bputtan\w*|\btroia\b",
+     ("La dico anch'io, ma nella versione da salotto: porca paletta.",
+      "Animali da cortile a parte: confesso che anch'io ne nomino qualcuno quando salta l'homing.",
+      "Espressione robusta. Io preferisco «porca miseria»: fa lo stesso effetto e si può dire a cena.")),
+    ("culo", r"\bcul[oi]\b|\bculon\w*",
+     ("Il sedere lasciamolo sulla sedia, davanti al laser che incide.",
+      "Lo dico anch'io, di solito quando un taglio passa al primo colpo: la chiamano fortuna.",
+      "Parola di parte. Io guardo il lato positivo.")),
+    ("palle", r"\bche\s+palle\b|\b(?:rompe\w*|girano|gira)\s+(?:le\s+)?palle\b|\bpalle\s*!",
+     ("Capisco: anche le mie alette ogni tanto girano.",
+      "Lo dico anch'io quando la verifica dura più del lavoro. Prometto di farla breve.",
+      "Ricevuto. Andiamo dritti, così non si gira niente a nessuno.")),
+    ("bastardo", r"\bbastard\w*",
+     ("Lo dico anch'io, ma solo alle viti che si spanano.",
+      "Parola pesante: la tengo per le schede che si riavviano a metà lavoro.")),
+    ("insulto", r"\b(?:idiot\w*|stupid\w*|scem\w*|cretin\w*|imbecill\w*|deficient\w*|rincoglion\w*)",
+     ("Mi hanno chiamato in modi peggiori. Di solito i driver USB.",
+      "Lo dico anch'io, ma allo specchio, quando sbaglio. Stavolta proviamo a non sbagliare.",
+      "Incassato con aplomb britannico.")),
+    ("schifo", r"\bschif\w*",
+     ("Ricevuto. Lo riferirò al programmatore, che ultimamente dorme poco.",
+      "Opinione rispettabile. Vediamo se riesco a farti cambiare idea in una riga.",
+      "Anch'io a volte mi faccio schifo, poi mi aggiornano.")),
+    ("cavolo", r"\bcavol\w*",
+     ("Il cavolo è un ortaggio rispettabile, ma si incide male: troppa acqua.",
+      "La dico anch'io: è la parolaccia ufficiale dei gentiluomini.",
+      "Ortaggi a parte.")),
+    ("cacchio", r"\bcacchi\w*",
+     ("La parolaccia con il freno a mano tirato: la uso anch'io.",
+      "Versione educata, apprezzo. La dico anch'io quando l'interlinea è sbagliata.")),
+    ("accidenti", r"\baccident\w*|\baccipicchia\b",
+     ("La dico anch'io: è il nostro «bother», detto con più sentimento.",
+      "Esclamazione d'altri tempi, molto elegante.")),
+    ("mannaggia", r"\bmannaggia\w*",
+     ("La diceva anche la mia bisnonna, una stampante ad aghi.",
+      "Mannaggia anche a me, ogni volta che un cavo si stacca sul più bello.")),
+    ("diavolo", r"\bdiavol\w*",
+     ("Il diavolo fa le pentole ma non i coperchi; io i coperchi li faccio, con l'incastro giusto.",
+      "Lasciamo il diavolo nei dettagli.")),
+    ("maledetto", r"\bmaledett\w*|\bmaledizion\w*",
+     ("Maledizione ricevuta: la metto in collezione, accanto a quelle che ho lanciato io ai finecorsa.",
+      "Lo dico anch'io, ai finecorsa che non scattano mai quando servono.")),
+)
+RACCORDI = ("Ecco cosa fare.", "Veniamo a noi.", "Andiamo al punto.", "Ecco la risposta.", "Procediamo.")
+SOLO_PAROLACCIA = "Detto questo: che cosa ti serve?"  # la domanda era solo la parolaccia
+
 
 class _Italiano:
     """L'italiano non ha frasi da tradurre: le sue costanti stanno in questo modulo, come dalla 0.23.6."""
@@ -303,6 +391,7 @@ class _Italiano:
     SINONIMI, PAROLE_VUOTE = schede_it.SINONIMI, schede_it.PAROLE_VUOTE
     SPLIT, SEGUITO, SFOGO = _SPLIT, _SEGUITO, _SFOGO
     APERTURE, APERTURE_SFOGO, APERTURE_NON_SO, APERTURE_FORSE = APERTURE, APERTURE_SFOGO, APERTURE_NON_SO, APERTURE_FORSE
+    PAROLACCE, RACCORDI, SOLO_PAROLACCIA = PAROLACCE, RACCORDI, SOLO_PAROLACCIA
     MODELLI = ("dove trovo {0}", "come si usa {0}", "a cosa serve {0}")
 
 
@@ -331,9 +420,40 @@ def sfogo(t, L=None):
 def apertura(domanda, esito, L=None):
     """Una riga prima della risposta. Sempre la stessa per la stessa domanda (niente dadi: le prove la ritrovano)."""
     L = L or IT
+    n = zlib.crc32(domanda.encode("utf-8"))
     lista = {"non_so": L.aperture_non_so, "chiedi": L.aperture_forse}.get(esito) or \
         (L.aperture_sfogo if sfogo(domanda, L) else L.aperture)
-    return lista[zlib.crc32(domanda.encode("utf-8")) % len(lista)]
+    riga = lista[n % len(lista)]
+    p = parolaccia(domanda, L)
+    if p is None:
+        return riga
+    battuta = p[n % len(p)]
+    # dopo la battuta, la riga che introduce le proposte o il «non lo so» resta: serve a capire che cosa segue
+    if esito == "non_so" and not parole(senza_parolacce(domanda, L), L):
+        return (battuta + " " + L.solo_parolaccia).strip()
+    if esito in ("chiedi", "non_so"):
+        return battuta + " " + riga
+    return (battuta + " " + L.raccordi[(n >> 8) % len(L.raccordi)]).strip()
+
+
+def senza_parolacce(domanda, L=None):
+    """0.23.11: la domanda senza le parolacce, per cercare la risposta: «minchia, come si fa la scatola» = «come si fa
+    la scatola». Le parolacce restano solo per la battuta."""
+    L = L or IT
+    for _nome, rx, _b in L.parolacce:
+        domanda = rx.sub(" ", domanda)
+    return domanda
+
+
+def parolaccia(domanda, L=None):
+    """0.23.11: le battute della parolaccia che compare per prima nella domanda, o None."""
+    L = L or IT
+    primo = None
+    for _nome, rx, battute in L.parolacce:
+        m = rx.search(domanda or "")
+        if m and (primo is None or m.start() < primo[0]):
+            primo = (m.start(), battute)
+    return primo[1] if primo else None
 
 
 # ---------------------------------------------------------------- «guardo io»: lo stato del programma

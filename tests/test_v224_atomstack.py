@@ -108,8 +108,10 @@ check("stessa versione con il telaio lungo (400 × 850): nessun modello scelto",
 i = ident(bx=401.5, by=399)
 check("area scritta un po' diversa (401,5 × 399): riconosciuto", i.model == X30)
 i = ident(info=["[VER:1.1h.2022070601:ATOMSTACK]", "[OPT:VZ,15,128]"])
-check("scheda che scrive la marca: strada di sempre, i tre modelli da 400 × 400 fra cui scegliere, nessuno scelto da solo",
-      i.vendor == "Atomstack" and i.model == "" and set(i.candidates) == {X20, X30, X40}, (i.model, i.candidates))
+MAKER = {"Atomstack Maker A10 V2", "Atomstack Maker A5 V2"}  # 0.23.11: anche loro 400 × 400
+check("scheda che scrive la marca: strada di sempre, i modelli Atomstack da 400 × 400 fra cui scegliere, nessuno scelto "
+      "da solo", i.vendor == "Atomstack" and i.model == "" and set(i.candidates) == {X20, X30, X40} | MAKER,
+      (i.model, i.candidates))
 i = ident(info=["[VER:1.1h.2022070601:]", "[OPT:VZ,15,128]", "[MSG:FW:LGT V1.2.3|MB:LS_ESP32]"], bx=450, by=440)
 check("un Longer B1 resta un Longer B1", i.vendor == "Longer" and i.model == "Longer B1 40W", (i.vendor, i.model))
 i = ident(info=["[VER:1.1h.2022070601:ORTUR]", "[OPT:VZ,15,128]"])

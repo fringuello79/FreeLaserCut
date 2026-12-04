@@ -135,6 +135,17 @@ def salva(win, zs):
         win.editor.doc.zones_machine = str(getattr(win.profile, "name", "") or "")
     win._zg_cache = None
     win.canvas.viewport().update()
+    rinfresca(win)
+
+
+def rinfresca(win):
+    """0.23.10 (Ale, 1/12): cambiate le zone, l'anteprima del lavoro sul piano si rifà subito con le zone nuove."""
+    f = getattr(win, "rinfresca_anteprima", None)
+    if callable(f):
+        try:
+            f()
+        except Exception:  # noqa: BLE001 — un'anteprima che non si rifà non deve fermare il cambio delle zone
+            win.canvas.set_zone_path([])
 
 
 def accendi(win, rif):
@@ -321,22 +332,65 @@ def attach(win):
 def mostra_strade(win, strade):
     """0.23.10: le strade intorno/sopra le zone (coordinate macchina) sul piano, con l'anteprima del lavoro."""
     p = win.profile
-    win.canvas.set_zone_path([(k, [p.to_bed(x, y) for x, y in pts]) for k, pts in (strade or ())])
+    win.canvas.set_zone_path([(st[0], [p.to_bed(x, y) for x, y in st[1]]) for st in (strade or ())])
+
+
+def reale(win, lines, pv, assoluto=True, rotativo=False):
+    """0.23.10 (Ale, 1/12: «L'anteprima deve essere sempre legata alla realtà del progetto, fai in modo che questi
+    errori non accadano»). L'UNICA strada per tutte le anteprime di un lavoro (piano, «Anteprima…», G-code da file,
+    test dei materiali): l'anteprima pv (coordinate del lavoro) diventa quella del percorso vero, con i trasferimenti
+    sostituiti dalle strade intorno/sopra le zone vietate calcolate come quando il lavoro parte, e con una nota
+    quando il lavoro non partirebbe o la strada non si può sapere. Non tocca pv (resta per ricalcolare dopo un
+    cambio delle zone). -> (anteprima, strade in coordinate macchina per il piano)."""
+    from .. import gcode_preview
+
+    if pv is None:
+        return pv, []
+    try:
+        info = win.ctl.zone_preview(lines)
+    except Exception as e:  # noqa: BLE001 — l'anteprima resta quella del lavoro com'è scritto, con la nota
+        info = {"strade": [], "rifiuto": None, "errore": str(e)}
+    if info is None:  # nessuna zona attiva
+        return pv, []
+    if rotativo:
+        q = gcode_preview.con_strade(pv, [], win.profile)
+        q.zone_nota = tr("Con il rotativo l'anteprima mostra il disegno com'è, senza le strade intorno alle zone "
+                         "vietate")
+        return q, []
+    if not assoluto and not win.ctl.connected:
+        q = gcode_preview.con_strade(pv, [], win.profile)
+        q.zone_nota = tr("Il lavoro parte dalla testa: le strade intorno alle zone vietate si vedono quando la "
+                         "macchina è collegata")
+        return q, []
+    if info.get("rifiuto"):
+        q = gcode_preview.con_strade(pv, [], win.profile)
+        q.zone_rifiuto = True
+        q.zone_nota = tr("Con le zone vietate di adesso questo lavoro non parte: {0}", info["rifiuto"])
+        return q, []
+    q = gcode_preview.con_strade(pv, info.get("strade") or [], win.profile)
+    if info.get("errore") or q.saltate:
+        q.zone_nota = tr("Attenzione: una parte del percorso intorno alle zone vietate non si è potuta mostrare. "
+                         "Quando il lavoro parte il controllo delle zone vale lo stesso")
+    elif q.strade:
+        q.zone_nota = tr("Percorso vero con le zone vietate: {0} giri intorno o passaggi sopra", len(q.strade))
+    return q, list(info.get("strade") or [])
 
 
 def anteprima(win, lines, assoluto=True):
-    """0.23.10 (Ale, 30/11): l'anteprima del lavoro mostra anche i giri intorno alle zone vietate e le alzate, come
-    li farà la testa. assoluto False = il lavoro parte dalla testa: senza la scheda collegata non si sa da dove.
-    -> quante strade nuove (0 = nessuna, None = non si può dire)."""
+    """0.23.10 (Ale, 30/11): sul piano, sopra l'anteprima, i giri intorno alle zone vietate e le alzate. Usa
+    reale(). -> quante strade nuove (0 = nessuna, None = non si può dire)."""
     if not assoluto and not win.ctl.connected:
         mostra_strade(win, [])
         return None
     try:
-        strade = win.ctl.zone_preview(lines)
-    except Exception:  # noqa: BLE001 — l'anteprima resta quella del lavoro com'è scritto
-        strade = None
-    mostra_strade(win, strade or [])
-    return None if strade is None else len(strade)
+        info = win.ctl.zone_preview(lines)
+    except Exception:  # noqa: BLE001
+        info = None
+    if info is None or info.get("rifiuto"):
+        mostra_strade(win, [])
+        return None
+    mostra_strade(win, info.get("strade") or [])
+    return len(info.get("strade") or [])
 
 
 def testo_z(dz):
@@ -985,6 +1039,8 @@ def metti(win, zs, salva_ora, prima=None):
                 pass
     win._zg_cache = None
     win.canvas.viewport().update()
+    if salva_ora:
+        rinfresca(win)
 
 
 class Trascina:
@@ -1080,8 +1136,7 @@ class Trascina:
         if not g["mosso"]:
             self.win.canvas.viewport().update()
             return
-        metti(self.win, self._zone(), True, g["prima"])
-        self.win.canvas.set_zone_path([])  # le strade dell'anteprima erano per la zona di prima
+        metti(self.win, self._zone(), True, g["prima"])  # rifà anche l'anteprima con la zona nuova
         nome = _nome(g["prima"][g["k"]][0], g["k"])
         self.annulla = (g["prima"], nome)
         self.win.show_banner(tr("Zona vietata «{0}» cambiata", nome), "info",
@@ -1093,7 +1148,6 @@ class Trascina:
         prima, nome = self.annulla
         self.annulla = None
         metti(self.win, [(dict(z), d) for z, d in prima], True, self._zone())
-        self.win.canvas.set_zone_path([])
         self.win.statusBar().showMessage(tr("Zona vietata «{0}» rimessa com'era", nome), 5000)
         hide = getattr(self.win, "_dismiss_banner", None)
         if hide is not None:

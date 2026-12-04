@@ -420,6 +420,14 @@ HELP = {
     "material_test": (tr("Test materiale"), tr("Incide una griglia potenza × velocità con le etichette per trovare i valori giusti. Nei quadrati puoi "
                                                    "mettere anche la forma selezionata sul piano, o il pezzo di una foto con più grigi: "
                                                    "così vedi subito quali valori rendono meglio proprio quella foto."), None),
+    "taratura": (tr("Tara il materiale (in prova)"), tr(
+        "Trova la potenza giusta del livello sul tuo pezzo. Vale per l'incisione: il livello deve essere in Riempimento "
+        "o Immagine (si cambia nel pannello Livelli, «Impostazioni rapide» → Modalità). «In un colpo»: scegli il "
+        "livello e il materiale, FreeLaserCut "
+        "incide una piccola tessera (celle a potenze diverse, alla velocità e interlinea del livello) e la legge con la "
+        "camera del piano calibrata prima e dopo ogni giro; due o tre giri, poi «Applica al livello». Serve l'homing; "
+        "non spostare il pezzo e non aprire il coperchio fra le foto. Senza camera: «Con il telefono», «A occhio» o "
+        "«Dalla tabella»."), None),
     "relief": (tr("Rilievo 3D su tavola (in prova)"), tr(
         "Scolpisce la tavola intera a strati, a testa ferma: da un'immagine in grigi (bianco o nero in alto) o da un "
         "modello .stl/.obj visto dall'alto. Prima del lavoro c'è il test di profondità obbligatorio: una piccola scala "
@@ -676,7 +684,10 @@ HELP = {
     "tool:text": (tr("Testo (T)"), tr("Clic sulla tela e scrivi. Font di Windows e font a linea singola, testo curvo e variabili."), None),
     "tool:measure": (tr("Misura (M)"), tr("Passa sopra una forma per leggerne le misure; passa sopra un lato per leggerne la lunghezza (il lato si "
                                                 "colora, una curva o un cerchio danno la lunghezza lungo la curva). Trascina per "
-                                                "misurare una distanza."), None),
+                                                "misurare una distanza: i capi si attaccano a nodi, angoli e centri e, se non ce "
+                                                "ne sono vicini, a un punto del bordo. Arrivando su un lato, la misura si attacca "
+                                                "anche dove lo incontra ad angolo retto («a squadra»): è la distanza più corta. "
+                                                "Con Alt premuto non si attacca."), None),
     "tool:position": (tr("Posiziona laser (Q)"), tr("Clic sulla tela: la testa va in quel punto. Serve l'homing."), None),
     "tools_menu": (tr("Strumenti"), tr("Raccoglie gli strumenti del menu Strumenti che non servono a disegnare a mano: "
                    "forma con misure esatte, codice QR o a barre, testo su tracciato, puzzle, scultura a strati, testo "

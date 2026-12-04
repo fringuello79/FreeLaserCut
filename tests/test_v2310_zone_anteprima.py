@@ -151,7 +151,7 @@ c.job_finished.connect(lambda ok, msg: fin.append((ok, msg)))
 c.stream_job(job)
 until(lambda: fin, 60)
 check("C1 il lavoro con la scheda finisce", fin and fin[-1][0], fin)
-vere = [[p.to_bed(x, y) for x, y in pts] for _k, pts in mandate[-1]] if mandate else None
+vere = [[p.to_bed(x, y) for x, y in st[1]] for st in mandate[-1]] if mandate else None
 check("C2 le strade dell'anteprima sono quelle partite verso la scheda (stessi punti)",
       vere is not None and len(vere) == len(prima) == 1 and len(vere[0]) == len(prima[0])
       and all(abs(u[0] - v[0]) < 1e-6 and abs(u[1] - v[1]) < 1e-6 for u, v in zip(vere[0][1:], prima[0][1:])),

@@ -1003,3 +1003,236 @@ FRASI = {
     "Non sono riuscito a spedirla ({0}). Nessun dato è partito.":
         "Ich konnte sie nicht senden ({0}). Es wurden keine Daten gesendet.",
 }
+
+# ---------------------------------------------------------------- 0.23.11: dieselben Karten wie schede_it, gleiche Reihenfolge
+SCHEDE += [
+ {'id': 'porta_non_vista',
+  'titolo': 'Der PC findet den Laser nicht (Kabel, USB-Treiber)',
+  'risposta': "1) Nimm ein USB-Datenkabel: viele Kabel laden nur. 2) Schließ andere Programme, die den Laser benutzen: "
+              "den Anschluss kann immer nur ein Programm belegen. 3) Laser → «Maschine erkennen…»: zeigt die Anschlüsse "
+              "mit Chip und Treiber, und von dort installierst du einen USB-Treiber, den du auf dem PC hast (viele "
+              "Gravierer haben den Chip CH340). Unter Linux muss der Benutzer in der Gruppe dialout sein.",
+  'refs': ['H:identify', 'H:connect'],
+  'domande': ['das programm sieht den com port nicht', 'der pc findet den laser nicht', 'der usb anschluss erscheint nicht',
+              'kein com port', 'ch340 treiber', 'der laser wird nicht erkannt', 'keine anschluesse in der liste',
+              'windows sieht den laser am usb nicht', 'der angeschlossene laser wird nicht gefunden']},
+ {'id': 'ruotare',
+  'titolo': 'Ein Objekt drehen',
+  'risposta': "Wähl das Objekt aus und schreib die Grad in das Feld «Drehung (Grad)» der Maßleiste (positiv = gegen den "
+              "Uhrzeigersinn), zum Beispiel 45. Für eine Vierteldrehung: Anordnen → «Um 90° im Uhrzeigersinn drehen» "
+              "oder «Um 90° gegen den Uhrzeigersinn drehen».",
+  'refs': ['H:num:rot', 'A:rot_cw', 'A:rot_ccw'],
+  'domande': ['wie drehe ich ein objekt', 'die zeichnung drehen', 'den text um 45 grad drehen',
+              'die zeichnung um 90 grad drehen', 'ein objekt drehen', 'drehung einer form', 'den text schraeg stellen',
+              'die zeichnung auf die seite legen', 'schrift schief stellen']},
+ {'id': 'recupero',
+  'titolo': 'Ohne Speichern geschlossen: lässt es sich retten?',
+  'risposta': "FreeLaserCut legt beim Arbeiten selbst eine Kopie an. Wenn es unsauber beendet wurde (Absturz, PC aus, "
+              "Stromausfall), fragt es beim nächsten Start, ob du das automatisch gespeicherte Projekt wiederherstellen "
+              "willst: antworte mit Ja und speichere es dann unter einem Namen. Hast du es selbst geschlossen und "
+              "Nicht speichern gewählt, ist diese Kopie weg.",
+  'refs': ['T:Vuoi recuperare il progetto salvato in automatico?'],
+  'domande': ['ich habe ohne speichern geschlossen', 'wo sind die automatischen sicherungen',
+              'ein nicht gespeichertes projekt wiederherstellen', 'der computer ist ausgegangen und die arbeit ist weg',
+              'das programm ist abgestuerzt und die zeichnung ist weg', 'gibt es eine automatische speicherung',
+              'projekt wiederherstellen', 'ich habe das projekt verloren']},
+ {'id': 'area_lavoro',
+  'titolo': 'Falscher Arbeitsbereich (Größe der Arbeitsfläche)',
+  'risposta': "Laser → «Maschine erkennen…»: unten steht «Arbeitsbereich», Breite × Höhe in mm; mit verbundenem Laser "
+              "liest FreeLaserCut ihn auch aus der Steuerung. Wählst du dein Modell in der geführten Einrichtung "
+              "(Einstellungen → «Geführte Maschineneinrichtung…»), kommt der Bereich von selbst.",
+  'refs': ['H:identify', 'T:Area di lavoro', 'H:setup_wizard'],
+  'domande': ['wie stelle ich den arbeitsbereich ein', 'groesse der arbeitsflaeche aendern',
+              'die flaeche am bildschirm ist kleiner als mein laser', 'groesse des arbeitsbereichs',
+              'mein laser ist 400x400 aber das programm zeigt weniger', 'groesse der maschine einstellen',
+              'die arbeitsflaeche ist zu klein', 'falscher gravierbereich', 'meine maschine ist 300x200 aber die flaeche ist anders']},
+ {'id': 'senza_finecorsa',
+  'titolo': 'Laser ohne Endschalter (keine Referenzfahrt)',
+  'risposta': "Ohne Endschalter gibt es keine «Referenzfahrt». Die Steuerung nimmt als 0 den Punkt, an dem der Kopf "
+              "beim Einschalten steht: schieb den Kopf vor dem Einschalten von Hand in die Ecke der 0. Oder wähl im "
+              "Laser-Reiter als Start «Aktuelle Position des Laserkopfs» und fahr den Kopf dorthin, wo du anfangen "
+              "willst. Kommt ein Alarm: «Maschine entsperren ($X)».",
+  'refs': ['H:home', 'T:Posizione attuale della testa', 'A:unlock_m'],
+  'domande': ['mein laser hat keine endschalter', 'mein laser kann keine referenzfahrt', 'maschine ohne endschalter',
+              'keine endschalter was tun', 'nullpunkt ohne referenzfahrt setzen', 'mein laser macht kein homing']},
+ {'id': 'allarmi_errori',
+  'titolo': 'ALARM und error mit einer Nummer',
+  'risposta': "FreeLaserCut schreibt daneben, was die Nummer bedeutet. Die häufigsten: ALARM:1 Endschalter während der "
+              "Bewegung ausgelöst (neue Referenzfahrt); ALARM:2 ein Befehl geht über den Arbeitsbereich hinaus "
+              "(Zeichnung außerhalb der Fläche oder falscher Startpunkt); ALARM:8 und 9 Referenzfahrt gescheitert "
+              "(Endschalter nicht frei oder nicht gefunden: prüf die Kabel der Endschalter); error:9 Maschine durch "
+              "einen Alarm gesperrt («Maschine entsperren ($X)» oder «Referenzfahrt»); error:15 Pfeilbewegung über den "
+              "Arbeitsbereich hinaus.",
+  'refs': ['H:home', 'A:unlock_m', 'T:Bloccato da allarme', 'T:Jog oltre l'],
+  'domande': ['was bedeutet alarm 2', 'was ist fehler 9', 'ich bekomme error 15', 'alarm 1 erscheint',
+              'alarm 9 referenzfahrt', 'was bedeutet alarm', 'error 9', 'fehlercode der maschine', 'alarm 8',
+              'soft limits', 'fehler der steuerung mit nummer']},
+ {'id': 'sistemi',
+  'titolo': 'Windows, Mac und Linux',
+  'risposta': "FreeLaserCut gibt es für Windows, für Linux (AppImage) und als Vorschau für den Mac, Apple Silicon und "
+              "Intel: der Mac braucht macOS 14.4 oder neuer. Herunterladen auf der Releases-Seite des Projekts. Unter "
+              "Linux und auf dem Mac machen die Tests mit einem echten Laser die Leute, die es benutzen: Probleme "
+              "meldest du mit Hilfe → «Supportbericht senden…».",
+  'refs': ['H:linux_info', 'H:send_report'],
+  'domande': ['laeuft es auf dem mac', 'laeuft es unter linux', 'gibt es eine macbook version',
+              'laeuft es unter ubuntu', 'version fuer apple', 'kann ich es auf dem mac installieren',
+              'laeuft es auf dem raspberry', 'welche betriebssysteme']},
+ {'id': 'gratis',
+  'titolo': 'Ist es kostenlos? Wer hat es gemacht?',
+  'risposta': "Ja: FreeLaserCut ist kostenlos und quelloffen, vollständig, ohne Abo. Wer möchte, kann spenden (Hilfe "
+              "→ «FreeLaserCut unterstützen…»), das schaltet nichts frei. Version, Autor und Lizenzen: Hilfe → «Über "
+              "FreeLaserCut»; wer geholfen hat, steht unter Hilfe → «Danksagungen».",
+  'refs': ['A:support', 'A:about', 'A:thanks'],
+  'domande': ['ist das programm kostenlos', 'was kostet das programm', 'ist es kostenpflichtig',
+              'wer hat das programm gemacht', 'brauche ich eine lizenz', 'gibt es ein abo', 'wer ist der autor',
+              'muss ich etwas bezahlen']},
+ {'id': 'tema',
+  'titolo': 'Dunkles oder helles Design',
+  'risposta': "Einstellungen → «Erscheinungsbild» → «Dunkles Design», «Helles Design» oder «Wie Windows (hell oder "
+              "dunkel)»: gilt ab dem nächsten Start. Nur den Hintergrund der Arbeitsfläche änderst du mit Ansicht → "
+              "«Heller Arbeitsbereich».",
+  'refs': ['T:Tema scuro', 'A:light_bed'],
+  'domande': ['wie stelle ich das dunkle design ein', 'schwarzer hintergrund fuer das programm', 'dunkelmodus',
+              'helles design', 'farben des programms aendern', 'das programm ist zu dunkel']},
+ {'id': 'lavoro_lungo',
+  'titolo': 'Der Auftrag dauert zu lange',
+  'risposta': "1) Die Geschwindigkeit ist in mm/min: 6000 mm/min sind 100 mm/s; eine aus Versehen kleine Zahl bremst "
+              "alles. 2) Bei Füllungen halbiert ein größerer «Zeilenabstand» (zum Beispiel 0,1 statt 0,05 mm) die "
+              "Zeilen. 3) «Bidirektional» graviert auch auf dem Rückweg. Die erwartete Zeit siehst du vor dem Start in "
+              "«Vorschau…».",
+  'refs': ['H:cs:interval', 'T:Bidirezionale', 'A:preview'],
+  'domande': ['der auftrag ist sehr langsam', 'wie mache ich den auftrag schneller', 'es dauert stunden',
+              'die fuellung ist zu langsam', 'gravierzeit verkuerzen', 'er graviert zu langsam',
+              'der auftrag dauert zu lange', 'das foto dauert ewig']},
+ {'id': 'misure_sbagliate',
+  'titolo': 'Das gravierte Teil hat nicht die richtigen Maße',
+  'risposta': "Prüf es zuerst am Bildschirm mit dem Werkzeug «Messen». Ist es schon dort falsch, kommt es aus der Datei "
+              "(SVGs können in einem anderen Maßstab ankommen): korrigier es mit Breite und Höhe und geschlossenem "
+              "Schloss. Stimmt es am Bildschirm, aber nicht auf dem Holz, hat die Steuerung falsche Schritte pro mm "
+              "($100 für X, $101 für Y): schick uns einen Bericht. Beim Schneiden nimmt der Strahl ein paar Zehntel "
+              "Millimeter weg: für genaue Steckverbindungen hilft «Formen versetzen…».",
+  'refs': ['H:tool:measure', 'H:num:lock', 'H:send_report', 'A:offset'],
+  'domande': ['die masse stimmen nicht', 'die zeichnung wird kleiner als erwartet',
+              'der gravierte kreis hat 48 statt 50', 'das geschnittene teil ist kleiner', 'die masse auf dem holz sind falsch',
+              'die zeichnung wird groesser', 'schritte pro mm', 'importiertes svg ist winzig',
+              'die box passt nicht zusammen die teile sind kleiner']},
+ {'id': 'materiali',
+  'titolo': 'Welche Materialien man gravieren oder schneiden kann',
+  'risposta': "Nie PVC, Vinyl, Kunstleder oder synthetisches Gummi: beim Verbrennen entstehen giftige, ätzende Gase, "
+              "auch schlecht für die Maschine. Mit einem Diodenlaser: Holz, Sperrholz, Karton, Papier, Kork, echtes "
+              "Leder und dunkles oder farbiges Acryl ja; klares Acryl nein (das Licht geht hindurch). Glas und blankes "
+              "Metall markiert eine Diode nicht: Glas deckst du mit Farbe oder Klebeband ab, Stahl mit einem "
+              "Markierspray; eloxiertes oder lackiertes Aluminium lässt sich gravieren. Schiefer und dunkler Stein "
+              "gravieren gut. Die richtigen Werte findest du mit dem «Materialtest».",
+  'refs': ['A:material_test'],
+  'domande': ['kann ich pvc schneiden', 'kann ich leder gravieren', 'kann ich plexiglas schneiden', 'kann ich glas gravieren',
+              'kann ich metall gravieren', 'kann man stahl gravieren', 'klares acryl schneidet nicht',
+              'kann ich kunstleder gravieren', 'welche materialien kann ich nehmen', 'wie graviere ich eine glasflasche',
+              'gefaehrliche materialien', 'pvc hartschaum', 'kann man marmor gravieren', 'gummi schneiden',
+              'stein gravieren']},
+ {'id': 'bordi_bruciati',
+  'titolo': 'Verbrannte oder schwarze Ränder',
+  'risposta': "Schalte in der Ebene die Luft ein (Spalte «Luft»): sie löscht die Flamme und nimmt den Rauch mit. Dann "
+              "mehr Geschwindigkeit und weniger Leistung, auch mit mehreren leichten Durchgängen; die Werte findest du "
+              "mit dem «Materialtest». Auf Holz hilft Malerkrepp obendrauf, das du danach abziehst. Prüf auch den "
+              "Fokus: unscharf wird die Spur breiter und brennt.",
+  'refs': ['H:layers:col:7', 'A:material_test'],
+  'domande': ['das holz verbrennt an den raendern', 'die schnittkanten sind schwarz', 'verbrannte raender',
+              'das holz wird um die buchstaben schwarz', 'schwarze ringe um die gravur', 'der schnitt ist ganz verbrannt']},
+ {'id': 'fumo',
+  'titolo': 'Zu viel Rauch',
+  'risposta': "Der Rauch muss nach draußen: eine Absaugung oder ein offenes Fenster, nie ein geschlossener Raum. Luft am "
+              "Kopf (Spalte «Luft» der Ebene) hält Linse und Werkstück sauber. Viel schwarzer Rauch heißt meistens zu "
+              "viel Leistung oder zu wenig Geschwindigkeit. Gibt das Material gelben Rauch oder stechenden Geruch ab, "
+              "hör auf: es kann ein Kunststoff sein, der nicht gelasert werden darf.",
+  'refs': ['H:layers:col:7'],
+  'domande': ['es gibt zu viel rauch', 'es raucht sehr stark', 'der rauch verschmutzt das holz', 'rauchabsaugung',
+              'es riecht verbrannt', 'schwarzer rauch kommt raus', 'der raum fuellt sich mit rauch']},
+ {'id': 'scatti_lavoro',
+  'titolo': 'Der Kopf ruckelt während des Auftrags',
+  'risposta': "Das passiert öfter bei schnellen Fotos und Füllungen: viele kurze Befehle kommen schneller bei der "
+              "Steuerung an, als sie sie aufnehmen kann. Versuch etwas weniger Geschwindigkeit oder einen größeren "
+              "«Zeilenabstand» und, wenn du im WLAN bist, das USB-Kabel. Schick gleich nach einem ruckelnden Auftrag "
+              "einen Bericht (Hilfe → «Supportbericht senden…»): darin steckt die Aufzeichnung des Sendens, die uns "
+              "zeigt, wo es gehakt hat.",
+  'refs': ['H:cs:interval', 'H:send_report'],
+  'domande': ['der laser ruckelt', 'beim foto haelt der kopf an und faehrt wieder los', 'der auftrag ruckelt',
+              'der kopf stoppt und faehrt wieder an', 'er haelt ab und zu kurz an', 'ruckelnde gravur',
+              'der kopf haelt bei jeder zeile an']},
+ {'id': 'salva_materiale',
+  'titolo': 'Die Werte eines Materials speichern',
+  'risposta': "Im «Materialtest» das beste Quadrat wählen, dann «In Bibliothek speichern». Oder Laser → "
+              "«Materialbibliothek…»: Werte einstellen und «Als eigenen Eintrag speichern» drücken. Danach wählst du "
+              "das Material und wendest es mit einem Klick auf die Ebene an.",
+  'refs': ['A:material_test', 'A:materials', 'T:Salva in libreria', 'T:Salva come voce mia'],
+  'domande': ['wie speichere ich die einstellungen eines materials', 'wie speichere ich die werte aus dem test',
+              'wie kommt mein material in die bibliothek', 'wo sind die materialeinstellungen',
+              'leistung und geschwindigkeit eines materials merken', 'ein material hinzufuegen']},
+]
+
+# weitere Arten zu fragen für vorhandene Karten (wie _PIU_DOMANDE_0_23_11 in schede_it)
+_PIU_DOMANDE_0_23_11 = {
+    'piani': ['das projekt auf mehrere bogen aufteilen', 'kleiner arbeitsbereich das projekt passt nicht',
+              'muss ich mehrere dateien machen', 'projekt groesser als die arbeitsflaeche',
+              'die teile passen nicht alle auf die flaeche', 'mehrere bogen im selben projekt',
+              'den auftrag auf mehrere brettchen aufteilen', 'mehrere platten in einer datei',
+              'die zeichnung passt nicht in den arbeitsbereich', 'das projekt passt nicht in den laser wie teile ich es'],
+    'contorno': ['wie fahre ich vor dem gravieren den umriss ab', 'vor dem gravieren den rand abfahren',
+                 'die grenzen des auftrags auf dem holz sehen'],
+    'testo_curvo': ['wie biege ich eine schrift', 'auf einen kreis schreiben', 'gebogene schrift', 'text krumm machen'],
+    'homing': ['der kopf faehrt in die andere richtung', 'der kopf faehrt falsch herum'],
+    'homing_cosa': ['wie entsperre ich die maschine', 'die maschine ist gesperrt'],
+    'calibra_camera': ['die kamera stimmt nicht mit dem gravierten punkt ueberein', 'das kamerabild ist verschoben'],
+    'solo_una_parte': ['wie graviere ich nur einen teil der zeichnung'],
+    'scultura': ['wie graviere ich in 3d', '3d gravur'],
+    'direzione_scansione': ['wie mache ich eine kreuzschraffur', 'kreuzschraffur fuellung'],
+    'modo_linea': ['wie fuelle ich eine schrift', 'eine form fuellen', 'den text fuellen'],
+    'schizzo': ['wie entferne ich den hintergrund eines fotos', 'fotohintergrund loeschen'],
+    'partenza': ['den laser dort starten wo der kopf steht'],
+    'importa': ['wie importiere ich ein svg', 'ein svg importieren'],
+    'gcode': ['die gcode datei exportieren'],
+    'specchio': ['die rueckseite von acryl gravieren'],
+    'non_incide': ['der laser startet nicht', 'nichts startet'],
+}
+for _s in SCHEDE:
+    if _s['id'] in _PIU_DOMANDE_0_23_11:
+        _s['domande'] = list(_s['domande']) + _PIU_DOMANDE_0_23_11[_s['id']]
+
+for _k, _q in {
+    'difference': ['eine form von einer anderen abziehen', 'ein loch in eine form machen',
+                   'eine form aus einer anderen ausschneiden', 'loch in der mitte eines kreises'],
+    'offset': ['umriss um eine zeichnung', 'rand um die zeichnung in festem abstand'],
+    'fav_bar': ['einen befehl zur leiste hinzufuegen', 'obere leiste anpassen'],
+    'guides_show': ['eine hilfslinie setzen', 'bezugslinien'],
+    'guides_add': ['hilfslinie bei 50 mm', 'hilfslinie an einer genauen stelle'],
+    'layers:select': ['die objekte einer ebene auswaehlen', 'alle formen einer farbe auswaehlen',
+                      'nur die roten schriften auswaehlen'],
+    'select_all': ['wie waehle ich alles aus'],
+    'node_delete': ['einen knoten loeschen', 'einen knoten entfernen', 'einen punkt der kurve loeschen'],
+    'close_paths': ['einen offenen pfad schliessen', 'die form ist nicht geschlossen'],
+    'duplicates': ['doppelte linien entfernen', 'uebereinanderliegende linien'],
+    'fire_guard': ['den laser vor flammen schuetzen'],
+    'num:x': ['die zeichnung an eine genaue stelle schieben'],
+}.items():
+    DOMANDE_COMANDI[_k] = list(DOMANDE_COMANDI.get(_k, [])) + _q
+
+# 0.23.11: Google Drive für alle und Parkposition nach der Referenzfahrt (gleiche Reihenfolge wie schede_it)
+SCHEDE += [
+ {'id': 'google_drive',
+  'titolo': 'Auf Google Drive öffnen und speichern',
+  'risposta': "Datei → «Von Google Drive öffnen…» oder «Auf Google Drive speichern…». Beim ersten Mal öffnet sich der "
+              "Browser: Wähl dein Konto und stimm zu. FreeLaserCut sieht nur die Dateien, die es selbst anlegt oder die "
+              "du ihm zeigst, nicht den Rest deines Drive. Dann wählst du Ordner und Datei im Drive-Fenster.",
+  'refs': ['A:drive_open', 'A:drive_save'],
+  'domande': ['wie speichere ich auf google drive', 'eine datei von google drive oeffnen', 'projekt in der cloud speichern',
+              'google drive verbinden', 'mein drive', 'projekt online speichern', 'google drive wird nicht angezeigt']},
+ {'id': 'parcheggio',
+  'titolo': 'Wohin der Kopf nach der Referenzfahrt fährt',
+  'risposta': "Reiter Maschine → «Nach der Referenzfahrt»: eine der vier Ecken, die Mitte oder «der Kopf bleibt, "
+              "wo er ist». Gilt für die Referenzfahrt über den Knopf. Nützlich, wenn die Kamera im Deckel sitzt wie beim "
+              "Falcon A1: Der Kopf verdeckt die Fläche nicht.",
+  'refs': ["T:Dopo l'homing", 'A:home'],
+  'domande': ['nach der referenzfahrt steht der kopf vor der kamera', 'kopf nach der referenzfahrt parken',
+              'der kopf verdeckt die kamera', 'kopf nach der referenzfahrt wegfahren', 'wohin faehrt der kopf nach dem homing',
+              'falcon a1 kopf hinten links']},
+]

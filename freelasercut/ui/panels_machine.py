@@ -579,6 +579,12 @@ class LaserPanel(QWidget):
                 finally:
                     self._pause_sync = False
         txt, col = names.get(s, (s, C["muted"]))
+        from ..grbl import SIM_PORT
+
+        if getattr(self.ctl, "port", None) == SIM_PORT and self.ctl.connected:  # 0.23.11 (rapporto A04F)
+            txt += " · " + tr("simulatore: il laser vero non si muove")
+            if s == "Idle":
+                col = C["warn"]
         self.state.setText(f"● {txt}")
         self.state.setStyleSheet(f"color:{col}; font-weight:600;")
 
@@ -692,6 +698,15 @@ def _hms(sec):
 class MovePanel(QWidget):
     goto_bed = Signal(float, float)
 
+    def _home(self, *_):
+        """0.23.11: homing chiesto dall'utente: passa dalla finestra principale (parcheggio dopo l'homing)."""
+        w = self.window()
+        f = getattr(w, "home_user", None)
+        if callable(f):
+            f()
+        else:
+            self.ctl.home()
+
     def __init__(self, ctl, settings: QSettings, get_profile, get_head):
         super().__init__()
         self.ctl = ctl
@@ -715,7 +730,7 @@ class MovePanel(QWidget):
         top.addWidget(self.pad.stack, 0, Qt.AlignTop)
         side = QVBoxLayout()
         self.b_home = _btn(tr("Homing"), "home", tip=tr("Ciclo di homing ($H)"))
-        self.b_home.clicked.connect(self.ctl.home)
+        self.b_home.clicked.connect(lambda *_: self._home())
         self.b_unlock = _btn(tr("Sblocca"), "unlock", tip=tr("Sblocca dopo un allarme ($X)"))
         self.b_unlock.clicked.connect(self.ctl.unlock)
         # 0.19.5: era nella casella centrale della croce (ora Puntino e Lucciola)
@@ -733,7 +748,7 @@ class MovePanel(QWidget):
         self.pjoy = PhysicalJoystick(ctl, settings, get_profile, get_head, self.feed.value,
                                      {"step_up": lambda: self._step_by(+1), "step_down": lambda: self._step_by(-1),
                                       "z_up": lambda: self._jog_z(+1), "z_down": lambda: self._jog_z(-1),
-                                      "home": self.ctl.home,
+                                      "home": self._home,
                                       "goto0": lambda: self.ctl.go_to_origin(self.feed.value())},
                                      self, user_busy=self._user_jogging)
         self.pjoy_box = PhysicalJoystickBox(self.pjoy)

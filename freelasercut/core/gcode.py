@@ -1255,6 +1255,9 @@ def _generate(doc: Document, profile, opts: JobOptions = None) -> GcodeJob:
     w.raw(f"; partenza: {opts.start_from}" + ("" if opts.start_from == "absolute" else f" · ancoraggio {ANCHOR_NAMES[opts.anchor]}"))
     # 0.18.5: i comandi dell'aria sono quelli del profilo (M8, M7 o nessuno), non più M8/M9 fissi
     air_cmd_on, air_cmd_off = profile.air_cmds() if hasattr(profile, "air_cmds") else ("M8", "M9")
+    # 0.23.11 (galvo in prova): righe che il firmware vuole all'inizio di ogni lavoro (Nano Duo: «M98»)
+    for line in _job_lines(getattr(profile, "job_start", "")):
+        w.raw(line)
     w.raw("G90 G21")
     w.raw("M5 S0")
     if air_cmd_off:
@@ -1474,6 +1477,8 @@ def _generate(doc: Document, profile, opts: JobOptions = None) -> GcodeJob:
         job.warnings.append(tr("{0} pause fra i livelli: il tempo stimato non le conta. Nei file salvati la pausa è "
                                "M0: si riprende con il pulsante di avvio della macchina (o ~); provala prima a vuoto, "
                                "non tutte le schede la rispettano", len(job.pauses)))
+    for line in _job_lines(getattr(profile, "job_end", "")):  # 0.23.11: e alla fine (Nano Duo: «M99»)
+        w.raw(line)
     w.raw("; fine")
     job.lines = w.lines
     b, m = w.burn, w.motion
@@ -1495,6 +1500,17 @@ def _generate(doc: Document, profile, opts: JobOptions = None) -> GcodeJob:
         # Anteprima, tempi e limiti restano quelli letti prima, con la Y: una riga per riga, stesse posizioni
         job.lines = [y_to_z(l) for l in job.lines]
     return job
+
+
+def _job_lines(text):
+    """0.23.11: le righe di inizio o fine lavoro del profilo, pulite: niente righe vuote né commenti. Le lettere
+    restano come sono: i comandi propri di Longer («$nano/…») sono in minuscolo."""
+    out = []
+    for raw in str(text or "").replace("\r", "\n").split("\n"):
+        line = raw.split(";", 1)[0].strip()
+        if line:
+            out.append(line)
+    return out
 
 
 def write_file(path, lines, crlf=False):

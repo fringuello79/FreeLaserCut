@@ -39,6 +39,24 @@ ASSETS = style.ASSETS
 STOP_KEYS = ("Ctrl+Pause", "Ctrl+Cancel", "Shift+Esc")  # Stop del lavoro: vedi _build_actions
 STATE_IT = {"Idle": tr("Pronta"), "Run": tr("In lavoro"), "Jog": "Jog", "Hold": tr("In pausa"), "Door": tr("Porta aperta"),
             "Home": tr("Homing"), "Alarm": tr("Allarme"), "Check": tr("Verifica"), "Sleep": tr("Riposo"), "Disconnesso": tr("Disconnessa")}
+
+
+PARK_VALE_S = 180.0  # 0.23.11: per quanto vale «dopo questo homing parcheggia» (un homing dura al più un paio di minuti)
+
+
+def sul_simulatore(ctl):
+    """0.23.11 (rapporto A04F, 1/12/2026): collegati al simulatore, non a un laser vero?"""
+    return bool(getattr(ctl, "connected", False)) and getattr(ctl, "port", None) == SIM_PORT
+
+
+def stato_testo(ctl, state, lungo=False):
+    """0.23.11 (rapporto A04F: un utente era collegato al simulatore senza saperlo, vedeva «Pronta» e la testa che
+    si muoveva sullo schermo, ma il suo laser restava fermo). Lo stato della macchina, con il simulatore detto chiaro."""
+    t = STATE_IT.get(state, state)
+    if state != "Disconnesso" and sul_simulatore(ctl):
+        t += " · " + (tr("simulatore: il laser vero non si muove") if lungo else tr("simulatore"))
+    return t
+
 FILE_FILTER = tr("Progetto FreeLaserCut (*.flcut)")
 OPEN_FILTER = (tr("Tutti i progetti (*.flcut *.fbrn *.lbrn2 *.lbrn)") + ";;"
                + tr("Progetto FreeLaserCut (*.flcut *.fbrn)") + ";;" + tr("Progetti .lbrn2 e .lbrn (*.lbrn2 *.lbrn)"))
@@ -502,7 +520,7 @@ class MainWindow(QMainWindow):
                             tr("Una guida orizzontale o verticale nel punto esatto che scrivi")),
             "guides_clear": A(tr("Togli tutte le guide"), lambda: self.clear_guides(), None, None),
             "connect": A(tr("Connetti / disconnetti la macchina"), lambda: self.toggle_connection(), "Ctrl+K", "connect"),
-            "home": A(tr("Homing"), self.ctl.home, "Ctrl+H", "home"),
+            "home": A(tr("Homing"), self.home_user, "Ctrl+H", "home"),
             "unlock_m": A(tr("Sblocca macchina ($X)"), self.ctl.unlock, None, "unlock"),
             # 0.21.0 (richiesta di un utente Linux): la testa si muove con la tastiera anche con oggetti selezionati e
             # con la finestra Stampa e taglia davanti; passo, Z e origine senza il mouse
@@ -569,6 +587,10 @@ class MainWindow(QMainWindow):
             "materials": A(tr("Libreria materiali…"), self.material_library, "Ctrl+M", "library"),
             "material_test": A(tr("Test materiale…"), self.material_test, None, "grid",
                                tr("Griglia potenza × velocità per trovare i valori giusti di un materiale")),
+            # 0.23.11 (funzione in prova): i quattro modi di tarare in una finestra, con «In un colpo» (camera)
+            "taratura": A(tr("Tara il materiale…"), self.taratura_dialog, None, "grid",
+                          tr("Trova la potenza giusta del livello sul tuo pezzo: in un colpo con la camera, con il "
+                             "telefono, a occhio o dalla tabella")),
             # 0.23.4 (Richmond): i livelli di questo progetto diventano quelli di partenza dei progetti nuovi
             "layers_as_default": A(tr("Usa questi livelli per i progetti nuovi"), self.layers_as_default, None, None,
                                    tr("I progetti nuovi e i file importati partono con le impostazioni dei livelli di "
@@ -865,7 +887,7 @@ class MainWindow(QMainWindow):
         # fanno una volta; «Salva G-code» ed «Esegui un file G-code» restano solo nel menu File (erano in due menu)
         self.m_laser = menu(tr("&Laser"), [
             "connect", "-", "home", "unlock_m", "-", "frame", "verify", "preview", "-", "start", "pause", "stop", "-",
-            "materials", "material_test", "learned", "layers_as_default", "layers_factory", "-",
+            "materials", "taratura", "material_test", "learned", "layers_as_default", "layers_factory", "-",
             "fire_guard", "head_cam", "camera_calib", "zones", "phone", "rotary",
             ("§", tr("Configurazione della macchina")), "identify", "serial_speed", "k40_connect", "scan_offset",
             "autofocus", "board_backup", "profile_export", "profile_import"])
@@ -1587,9 +1609,12 @@ class MainWindow(QMainWindow):
         ctl.status_changed.connect(self.on_status)
         ctl.air_changed.connect(self._air_from_board)  # 0.23.0: il pulsante Aria segue la scheda
         ctl.alarm_raised.connect(lambda code, t: self.show_banner(f"⚠  Allarme {code}: {t}", "alarm",
-                                                                  [(tr("Sblocca"), ctl.unlock), (tr("Homing"), ctl.home)]))
+                                                                  [(tr("Sblocca"), ctl.unlock), (tr("Homing"), self.home_user)]))
         ctl.message.connect(lambda m: self.statusBar().showMessage(m, 5000))
         ctl.homed_changed.connect(self.on_homed)
+        # 0.23.11: un allarme (homing fallito) o lo stacco annullano il parcheggio chiesto per quell'homing
+        ctl.alarm_raised.connect(lambda *_: setattr(self, "_park_dopo_homing", 0.0))
+        ctl.connection_changed.connect(lambda ok, *_: None if ok else setattr(self, "_park_dopo_homing", 0.0))
         ctl.lid_paused.connect(self.on_lid_paused)  # 0.23.10: coperchio aperto durante il lavoro (Falcon A1)
         ctl.home_guard = self._home_guard  # 0.22.6: rotativo sulla Z
         from . import zone_ui
@@ -2953,6 +2978,11 @@ class MainWindow(QMainWindow):
         ports += [(d, tr("{0} (scritta a mano)", d), False) for d in self.manual_ports() if d not in have]
         ports += self._k40_ports()
         ports.append((SIM_PORT, tr("Simulatore (senza macchina)"), False))
+        # 0.23.11 (rapporto A04F): le porte dove c'è con buona probabilità un laser. Il simulatore usato l'ultima volta
+        # non viene più riproposto prima di un laser vero (l'utente premeva Connetti e finiva sul simulatore)
+        self._porte_laser = [(dev, label) for dev, label, likely in ports if likely and dev != SIM_PORT]
+        if last == SIM_PORT and self._porte_laser:
+            last = self._porte_laser[0][0]
         for dev, label, likely in ports:
             self.port_combo.addItem(("★  " if likely else "") + label, dev)
             if dev == last:
@@ -3191,11 +3221,13 @@ class MainWindow(QMainWindow):
     def _after_connect(self):
         if not self.ctl.connected:
             return
+        if self._avviso_simulatore():
+            return
         if self._corner_check():
             return
         if self._interrupted:
             lines, at = self._interrupted
-            self.show_banner(tr("Un lavoro si è interrotto alla riga {0} di {1}. Fai l'homing, poi puoi riprenderlo da dove si era fermato.", at, len(lines)), "warn", [(tr("Homing"), self.ctl.home), (tr("Riprendi"), self.resume_job),
+            self.show_banner(tr("Un lavoro si è interrotto alla riga {0} di {1}. Fai l'homing, poi puoi riprenderlo da dove si era fermato.", at, len(lines)), "warn", [(tr("Homing"), self.home_user), (tr("Riprendi"), self.resume_job),
                                                                  (tr("Scarta"), self._drop_interrupted)])
         elif not self.ctl.homed and not self.banner.isVisible():
             if not self.profile.homing:
@@ -3206,14 +3238,17 @@ class MainWindow(QMainWindow):
                                  [(tr("Configurazione guidata"), self.setup_wizard), (tr("Ok"), self.banner.hide)], hint=True)
             else:
                 self.show_banner(tr("Fai l'homing: così testa, piano di lavoro e camera usano le stesse coordinate."), "info",
-                                 [(tr("Homing"), self.ctl.home)], hint=True)
+                                 [(tr("Homing"), self.home_user)], hint=True)
 
     def set_pill(self, state):
-        if state == getattr(self, "_pill_state", None):  # lo stato arriva più volte al secondo: niente da rifare
+        sim = sul_simulatore(self.ctl)
+        if (state, sim) == getattr(self, "_pill_state", None):  # lo stato arriva più volte al secondo: niente da rifare
             return
-        self._pill_state = state
+        self._pill_state = (state, sim)
         color = STATE_COLORS.get(state, "#4E5C7A")
-        text = STATE_IT.get(state, state)
+        if sim and state == "Idle":  # 0.23.11: «Pronta» in verde faceva pensare al laser vero
+            color = C["warn"]
+        text = stato_testo(self.ctl, state)
         self.pill.setText(text)
         self.pill.setStyleSheet(fontscale.css(
             f"background:{color}; border-radius:9px; padding:1px 8px; font-weight:600; font-size:8pt; color:white;"))
@@ -3222,7 +3257,8 @@ class MainWindow(QMainWindow):
         # e a ogni stato la pastiglia (con tutto il pannello Laser) si allargava di qualche pixel
         self.pill.setMinimumWidth(max(64, self.pill.fontMetrics().horizontalAdvance(text) + 24))
         if hasattr(self, "sb_machine"):
-            self.sb_machine.setText(("●  " + STATE_IT.get(state, state)) if state != "Disconnesso" else tr("○  Laser non connesso"))
+            self.sb_machine.setText(("●  " + stato_testo(self.ctl, state, lungo=True)) if state != "Disconnesso"
+                                    else tr("○  Laser non connesso"))
             self.sb_machine.setStyleSheet(f"color:{color if state != 'Disconnesso' else C['muted']}; font-weight:600;")
 
     def on_status(self, st):
@@ -3251,7 +3287,7 @@ class MainWindow(QMainWindow):
         self.lbl_fs.setText(tr("F {0} · potenza {1:.0f}%", units.fmt(st.get('feed', 0) or 0), pw))
         if state == "Alarm" and (not self.banner.isVisible() or self._banner_kind == "info") and not self._alarm_dismissed:
             self.show_banner(tr("⚠  La macchina è bloccata (allarme): fai l'homing oppure sblocca."), "alarm",
-                             [(tr("Sblocca"), self.ctl.unlock), (tr("Homing"), self.ctl.home)])
+                             [(tr("Sblocca"), self.ctl.unlock), (tr("Homing"), self.home_user)])
         elif state != "Alarm":
             self._alarm_dismissed = False
             if self._banner_kind == "alarm" and self.banner.isVisible() and state in ("Idle", "Run", "Jog"):
@@ -3271,7 +3307,30 @@ class MainWindow(QMainWindow):
             self.ctl.resume()
         self._dismiss_banner()
 
+    def home_user(self, *_):
+        """0.23.11: homing chiesto dall'utente (pulsante, menu, avviso): dopo, se il profilo lo dice, la testa va al
+        parcheggio. Gli homing fatti dentro altre procedure (calibrazione della camera, configurazione guidata) non
+        parcheggiano: quelle procedure muovono la testa da sé."""
+        # la richiesta vale solo per QUESTO homing: se non parte (guardia), se fallisce (allarme) o se non arriva
+        # entro PARK_VALE_S, un homing fatto più tardi da un'altra procedura non deve parcheggiare la testa
+        self._park_dopo_homing = time.monotonic()
+        if self.ctl.home() is False:
+            self._park_dopo_homing = 0.0
+
+    def _park_after_home(self):
+        """0.23.11 (Falcon A1: testa dietro a sinistra dopo l'homing, fuori dalla vista della camera sul coperchio)."""
+        pt = self.profile.park_point() if hasattr(self.profile, "park_point") else None
+        if pt is None or not self.ctl.connected or self.ctl.job_active or self.ctl.checking or not self.ctl.homed:
+            return False
+        self.goto_bed(*pt)
+        self.statusBar().showMessage(tr("Testa al parcheggio dopo l'homing (Macchina → Dopo l'homing)"), 5000)
+        return True
+
     def on_homed(self, homed, negative):
+        chiesto = float(getattr(self, "_park_dopo_homing", 0.0) or 0.0)
+        if homed and chiesto and time.monotonic() - chiesto <= PARK_VALE_S:
+            QTimer.singleShot(250, self._park_after_home)
+        self._park_dopo_homing = 0.0
         if homed:
             p = self.profile
             if p.negative_space != negative:
@@ -3658,8 +3717,11 @@ class MainWindow(QMainWindow):
         self.acts["study_machine"].setVisible(admin.unlocked(self.qs))  # 0.22.3: Studia la macchina, in prova
         self.acts["usb_recorder"].setVisible(admin.unlocked(self.qs))  # 0.23.6: registratore USB, in prova
         self.acts["rilevatore"].setVisible(admin.unlocked(self.qs))  # 0.23.7: rilevatore in testa, in prova
-        for k in ("drive_open", "drive_save"):  # 0.23.8: Google Drive, in prova
-            self.acts[k].setVisible(admin.unlocked(self.qs))
+        self.acts["taratura"].setVisible(admin.unlocked(self.qs))  # 0.23.11: Tara il materiale, in prova
+        from .. import gdrive
+
+        for k in ("drive_open", "drive_save"):  # 0.23.8: Google Drive, in prova; 0.23.11: per tutti con l'app verificata
+            self.acts[k].setVisible(admin.unlocked(self.qs) or gdrive.per_tutti())
         # 0.23.0: distanze fisse, in prova. Senza codice non si creano, ma quelle di un progetto aperto guidano e si
         # vedono lo stesso (si possono anche cambiare o togliere dal tasto destro sulla quota)
         for k in ("ties_clear", "ties_show"):
@@ -4060,6 +4122,37 @@ class MainWindow(QMainWindow):
         self._serial_dlg = dlg
         dlg.exec()
         self._serial_dlg = None
+
+    def _avviso_simulatore(self):
+        """0.23.11 (rapporto A04F, 1/12/2026: «a video la testa va, ma fisicamente non fa homing»): collegati al
+        simulatore mentre al PC c'è una porta con un laser. Lo si dice e si offre di passare al laser con un clic."""
+        if not sul_simulatore(self.ctl):
+            return False
+        vere = list(getattr(self, "_porte_laser", []) or [])
+        if not vere:
+            return False
+        dev, label = vere[0]
+        self.show_banner(tr("Sei collegato al simulatore: sullo schermo si muove tutto, ma il laser vero resta fermo. "
+                            "Il laser sembra collegato a {0}.", label), "warn",
+                         [(tr("Collega il laser su {0}", dev), lambda _c=False, d=dev: self.passa_al_laser(d)),
+                          (tr("Resta sul simulatore"), self.banner.hide)])
+        return True
+
+    def passa_al_laser(self, dev):
+        """Dal simulatore alla porta del laser vero."""
+        if self.ctl.connected:
+            if self.ctl.job_active:
+                return
+            self.ctl.disconnect_port()
+        i = self.port_combo.findData(dev)
+        if i < 0:
+            self.refresh_ports()
+            i = self.port_combo.findData(dev)
+        if i < 0:
+            return
+        self.port_combo.setCurrentIndex(i)
+        self.banner.hide()
+        self.toggle_connection()
 
     def _check_silent(self, t0):
         """Collegato ma la scheda non ha mai risposto: quasi sempre velocità sbagliata (o non è una scheda GRBL)."""
@@ -4600,6 +4693,8 @@ class MainWindow(QMainWindow):
             if work is not None:
                 work.close()
         self.job, self.job_preview, self.job_preview_off = job, pv, pv_off
+        # 0.23.10: come parte il lavoro, per mostrare sempre il percorso vero con le zone vietate (zone_ui.reale)
+        job.zone_assoluto, job.zone_rotativo = opts.start_from == "absolute", bool(opts.rotary)
         if show:
             # durante un lavoro sul piano resta il percorso del lavoro in corso (si può preparare un altro piano
             # e guardarne l'anteprima, ma il segno arancione sulla tela è quello che il laser sta facendo)
@@ -4610,10 +4705,7 @@ class MainWindow(QMainWindow):
                 # o dall'origine utente l'anteprima sta dove il laser inciderà, non sopra il disegno. Sembrava una
                 # copia sbagliata degli oggetti: ora ha il suo cartellino
                 note = "" if opts.start_from == "absolute" else tr("qui verrà inciso")
-                self.canvas.set_preview(pv, pv_off, note)
-                from . import zone_ui
-
-                zone_ui.anteprima(self, job.lines, opts.start_from == "absolute")  # 0.23.10: giri intorno e alzate per le zone vietate
+                self.mostra_anteprima(job, pv, pv_off, note)
             self.laser.show_job(job, self.profile)
             if not busy:
                 self._update_anchor_marker(opts)
@@ -5384,6 +5476,7 @@ class MainWindow(QMainWindow):
             pv = self.job_preview  # già letta da build_job (per il rotativo è il disegno com'è sul piano)
         else:
             pv = job.preview if job.preview is not None else gcode_preview.parse(job.lines, profile=self.profile)
+        pv = self.anteprima_reale(job, pv)  # 0.23.10: il percorso vero, con le zone vietate di adesso
         ox, oy = self._preview_offset(job) if job is self.job else job.out_to_bed
         pv = gcode_preview.shifted(pv, ox, oy)  # anteprima in coordinate piano; l'originale resta per il piano
         dlg = PreviewDialog(pv, job, self.profile, (self.profile.bed_x, self.profile.bed_y), self)
@@ -5426,10 +5519,7 @@ class MainWindow(QMainWindow):
         pv = gcode_preview.parse(lines, profile=self.profile)
         gcode.unmap_preview(pv, self.profile)  # assi invertiti: piano = origine - uscita; 0.19.3: piano ruotato
         off = self.work_origin_on_bed()
-        self.canvas.set_preview(pv, off)
-        from . import zone_ui
-
-        zone_ui.anteprima(self, lines)
+        self.mostra_anteprima(None, pv, off, "", lines=lines, assoluto=True)
         if not self.ctl.connected:
             self.statusBar().showMessage(tr("Anteprima di {0}: connetti la macchina per eseguirlo", os.path.basename(path)), 6000)
             return
@@ -5482,9 +5572,51 @@ class MainWindow(QMainWindow):
         """Un lavoro generato fuori dal documento (test materiale): anteprima sul piano e riepilogo."""
         pv = job.preview if job.preview is not None else gcode_preview.parse(job.lines, profile=self.profile)
         self.job, self.job_preview, self.job_preview_off = job, pv, job.out_to_bed
-        self.canvas.set_preview(pv, job.out_to_bed)
+        self.mostra_anteprima(job, pv, job.out_to_bed, "")
         self.laser.show_job(job, self.profile)
         return pv
+
+    # ------------------------------------------------------------------ anteprima vera (0.23.10)
+    # Ale, 1/12: «L'anteprima deve essere sempre legata alla realtà del progetto, fai in modo che questi errori non
+    # accadano!». Ogni anteprima di un lavoro (piano e «Anteprima…») passa da qui e da zone_ui.reale: la prova
+    # test_v2310_zone_anteprima_vera controlla anche che nel codice non ci siano altre strade.
+    def anteprima_reale(self, job, pv, lines=None, assoluto=None):
+        from . import zone_ui
+
+        if assoluto is None:
+            assoluto = bool(getattr(job, "zone_assoluto", False))
+        q, _strade = zone_ui.reale(self, lines if lines is not None else job.lines, pv, assoluto,
+                                   bool(getattr(job, "zone_rotativo", False)))
+        return q
+
+    def mostra_anteprima(self, job, pv, off, note, lines=None, assoluto=None):
+        """L'anteprima sul piano, con il percorso vero (zone vietate comprese) e le strade evidenziate."""
+        from . import zone_ui
+
+        if assoluto is None:
+            assoluto = bool(getattr(job, "zone_assoluto", False))
+        lines = lines if lines is not None else job.lines
+        rot = bool(getattr(job, "zone_rotativo", False))
+        q, strade = zone_ui.reale(self, lines, pv, assoluto, rot)
+        self._pv_sul_piano = {"pv": pv, "off": off, "note": note, "lines": lines, "assoluto": assoluto, "rot": rot}
+        self.canvas.set_preview(q, off, note)
+        zone_ui.mostra_strade(self, strade)
+        if getattr(q, "zone_nota", ""):
+            self.statusBar().showMessage(q.zone_nota, 10000)
+        return q
+
+    def rinfresca_anteprima(self):
+        """Le zone vietate sono cambiate: l'anteprima sul piano (se c'è e non è quella di un lavoro in corso) si
+        rifà con le zone nuove, così non mostra mai un percorso che la testa non farà."""
+        ctx = getattr(self, "_pv_sul_piano", None)
+        if not ctx or self.ctl.job_active or self.ctl.checking or not self.canvas.has_preview():
+            return False
+        from . import zone_ui
+
+        q, strade = zone_ui.reale(self, ctx["lines"], ctx["pv"], ctx["assoluto"], ctx["rot"])
+        self.canvas.set_preview(q, ctx["off"], ctx["note"])
+        zone_ui.mostra_strade(self, strade)
+        return True
 
     def _preview_offset(self, job):
         """Spostamento dell'anteprima salvata (con il rotativo è quella del disegno piatto, che ha il suo)."""
@@ -5658,6 +5790,22 @@ class MainWindow(QMainWindow):
         if m.defocus:
             msg += tr(" — ricordati di abbassare il fuoco di {0:g} mm", m.defocus)
         self.statusBar().showMessage(msg, 10000)
+
+    def taratura_dialog(self, *_):
+        """0.23.11 (funzione in prova): Tara il materiale (in un colpo con la camera, telefono, a occhio, tabella)."""
+        if getattr(self, "_tar_dlg", None) is not None:
+            self._tar_dlg.raise_()
+            self._tar_dlg.activateWindow()
+            return self._tar_dlg
+        from .dialogs_taratura import TaraturaDialog
+
+        dlg = TaraturaDialog(self)
+        dlg.setModal(False)
+        dlg.setAttribute(Qt.WA_DeleteOnClose)
+        dlg.destroyed.connect(lambda *_: setattr(self, "_tar_dlg", None))
+        self._tar_dlg = dlg
+        dlg.show()
+        return dlg
 
     def learned_materials(self, *_):
         from .dialogs_curves import CurvesDialog

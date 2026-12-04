@@ -1524,7 +1524,7 @@ class MeasureTool(Tool):
             return
         self.prop = self.btn = None
         self.hover = None
-        self.a = self.cv.snap(p)
+        self.a = self.aggancia(p)  # 0.23.11: anche sul bordo (prima solo self.cv.snap)
         self.b = self.a
 
     # ---------------------------------------------------------------- 0.23.0: dalla misura alla distanza fissa
@@ -1563,8 +1563,11 @@ class MeasureTool(Tool):
 
     def move(self, e, p):
         shift, _, alt = _mods(e)
-        q = p if alt else self.cv.snap(p)
-        if self.a is not None and e.buttons() & Qt.LeftButton:
+        trascina = self.a is not None and bool(e.buttons() & Qt.LeftButton)
+        # 0.23.11: oltre a nodi, angoli e centri, il bordo e il piede a squadra. Con Maiusc (angoli di 45°) resta
+        # l'aggancio di prima: il punto poi si sposta sulla direzione bloccata
+        q = p if alt else (self.cv.snap(p) if (trascina and shift) else self.aggancia(p, self.a if trascina else None))
+        if trascina:
             if shift:
                 dx, dy = q.x() - self.a.x(), q.y() - self.a.y()
                 ang = round(math.atan2(dy, dx) / (math.pi / 4)) * (math.pi / 4)
@@ -1592,6 +1595,58 @@ class MeasureTool(Tool):
     def deactivate(self):
         self.hover = None  # cambiando strumento il lato evidenziato non resta sul piano
         super().deactivate()
+
+    # ---------------------------------------------------------------- 0.23.11: aggancio sul bordo e a squadra
+    PUNTI = ("nodo", "angolo", "centro", "metà")  # gli agganci di sempre, che vincono sul bordo
+
+    def aggancia(self, p, da=None):
+        """Il punto dove va la misura. Prima nodi, angoli, centri e metà (come in tutto il programma); se nessuno è
+        vicino e l'aggancio agli oggetti è acceso: il piede a squadra da «da» (mentre si trascina), poi il punto più
+        vicino del contorno. Altrimenti guide e griglia, come prima. Richiesta di un utente via Ale, 1/12/2026."""
+        q = self.cv.snap(p)
+        h = self.cv.snap_hint
+        if (h is not None and h[1] in self.PUNTI) or not self.cv.snap_objects:
+            return q
+        from ..core import lati
+
+        tol = self.cv.px(9)
+        paths = self.contorni(p, tol)
+        if not paths:
+            return q
+        if da is not None:
+            f = lati.piede_a_squadra(paths, da.x(), da.y(), p.x(), p.y(), tol)
+            if f is not None:
+                r = QPointF(*f)
+                self.cv.snap_hint = (r, "a squadra")
+                return r
+        f = lati.punto_sul_bordo(paths, p.x(), p.y(), tol)
+        if f is not None:
+            r = QPointF(*f)
+            self.cv.snap_hint = (r, "sul bordo")
+            return r
+        return q
+
+    def contorni(self, p, tol):
+        """I contorni delle forme vicine al punto, in coordinate del piano. Le foto non hanno contorni; come per
+        l'aggancio ai nodi, si saltano le forme nascoste e quelle con più di 4000 elementi (foto vettorizzate)."""
+        out = []
+        for s in self.cv.editor.doc.shapes:
+            if s.hidden or isinstance(s, ImageShape):
+                continue
+            if not s.bounds().adjusted(-tol, -tol, tol, tol).contains(p):
+                continue
+            if isinstance(s, GroupShape):
+                for leaf, tf in s.leaves():
+                    if isinstance(leaf, ImageShape):
+                        continue
+                    lp = tf.map(leaf.local_path())
+                    if lp.elementCount() <= 4000:
+                        out.append(lp)
+                continue
+            path = s.path()
+            if path.elementCount() <= 4000:
+                out.append(path)
+        return out
 
     # ---------------------------------------------------------------- 0.23.10: lunghezza del lato sotto il mouse
     def lato_sotto(self, s, p):

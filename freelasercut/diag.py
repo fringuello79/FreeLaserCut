@@ -80,10 +80,18 @@ def _home_variants():
     return sorted(out, key=len, reverse=True)
 
 
+# 0.23.11 (rapporto FDBB): la risposta di $I dei Longer porta in chiaro la rete Wi-Fi di casa, l'indirizzo e il MAC
+# della scheda e la password della rete del laser («[MSG:Mode=STA:SSID=…:IP=…:MAC=…]», «…:password=…]»): nel
+# rapporto restano solo i nomi dei campi
+_NET_FIELDS = re.compile(r"(\b(?:SSID|SSDI|IP|MAC|password)=)[^:\]\s]+", re.IGNORECASE)
+
+
 def sanitize(text):
-    """Toglie dai testi la cartella dell'utente (che contiene il suo nome): diventa «~»."""
+    """Toglie dai testi la cartella dell'utente (che contiene il suo nome): diventa «~». 0.23.11: e i dati della
+    rete (nome della rete, indirizzo, MAC, password) che alcune schede scrivono in $I."""
     if not text:
         return text
+    text = _NET_FIELDS.sub(r"\1***", text)
     for h in _home_variants():
         text = re.sub(re.escape(h), "~", text, flags=re.IGNORECASE)
     try:
@@ -586,7 +594,7 @@ def make_report(path, win=None, comm=None, extra=None, user=None, screenshot=Non
             z.writestr("finestra.png", screenshot)
             names.append("finestra.png")
         if comm is not None:
-            z.writestr("comunicazione-ora.log", comm.text())
+            z.writestr("comunicazione-ora.log", sanitize(comm.text()))  # 0.23.11: anche qui i dati della rete
             names.append("comunicazione-ora.log")
             if comm.settings or comm.info:
                 from .wifi_setup import mask_settings  # 0.18.17: la password del Wi-Fi non entra nel rapporto

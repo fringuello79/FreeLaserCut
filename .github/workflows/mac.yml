@@ -45,6 +45,10 @@ jobs:
         with:
           path: build/cache
           key: python-mac-${{ matrix.arch }}-${{ steps.py.outputs.rel }}
+      - name: Client di Google Drive (dal segreto del repository, se c'è)
+        env:
+          GDRIVE_CLIENT_SECRET: ${{ secrets.GDRIVE_CLIENT_SECRET }}
+        run: python build/scrivi_gdrive.py
       - name: FreeLaserCut.app e .dmg
         run: python build/prepara_mac.py --arch ${{ matrix.arch }}
       - name: Firma (ad hoc) e controlli del pacchetto

@@ -1041,6 +1041,29 @@ class SimCamera(_FrameSource):
 
 
 # ======================================================================= AutoCam
+PERSO_STOP = 1.0  # mm: oltre, la macchina ha perso passi e la calibrazione non vale (0.23.11)
+PERSO_AVVISO = 0.5
+
+
+def posizione_persa(model, controllo):
+    """0.23.11: di quanti mm il disco di controllo non è dove dovrebbe rispetto al primo disco, o None.
+    controllo = (primo sul piano, primo nella foto, controllo sul piano, controllo nella foto). Si confronta lo scarto
+    nella foto con quello atteso dal modello vicino al primo disco (la prospettiva locale si conosce bene anche se il
+    modello, adattato a dischi spostati, è un po' storto): (scarto misurato − atteso), riportato in mm."""
+    if model is None or not controllo:
+        return None
+    (b0, i0, b1, i1) = controllo
+    p = model.bed_to_img(np.array([b0, b1, (b0[0] + 1.0, b0[1]), (b0[0], b0[1] + 1.0)], float))
+    atteso = p[1] - p[0]
+    misurato = np.array(i1, float) - np.array(i0, float)
+    J = np.stack([p[2] - p[0], p[3] - p[0]], axis=1)  # pixel per mm in X e in Y
+    try:
+        err = np.linalg.solve(J, misurato - atteso)
+    except np.linalg.LinAlgError:
+        return None
+    return float(np.hypot(*err))
+
+
 class CalibrationCancelled(Exception):
     pass
 
@@ -1236,13 +1259,26 @@ class AutoCam(QObject):
         if len(pairs) < 9:
             return None, (tr("Trovati solo {0} cerchi su {1}: controlla che il cartone sia nella zona inquadrata e ben illuminato", len(pairs), tot))
         model = cc.fit_with_validation([p[0] for p in pairs], [p[1] for p in pairs], (bx, by), self.cam.size or size)
+        perso = posizione_persa(model, getattr(self, "controllo", None))
+        self.perso_mm = perso
+        if perso is not None and perso > PERSO_STOP:
+            self._note(f"calibrazione della camera: disco di controllo spostato di {perso:.2f} mm")
+            return None, tr("Durante l'incisione la macchina ha perso la posizione di circa {0:.1f} mm: il disco di "
+                            "controllo, inciso vicino al primo, non è dove dovrebbe. La camera non c'entra: controlla "
+                            "le cinghie (soprattutto quella dell'asse avanti-indietro), che le pulegge non slittino e "
+                            "la corrente dei motori, poi rifai la calibrazione. Prova semplice: incidi un rettangolo "
+                            "grande e guarda se l'ultimo lato si chiude sul primo punto.", perso)
         if self.visible is not None:
             # oltre l'ultimo cerchio la correzione vale ancora per poco
             vis = cc.limit_to_points(model, [p[0] for p in pairs], bx, by)
             if vis is not None:
                 self.visible = vis
         self.used_method = "bersaglio inciso"
-        return model, self._result_text(model, len(pairs), tot)
+        txt = self._result_text(model, len(pairs), tot)
+        if perso is not None and perso > PERSO_AVVISO:
+            txt += tr("\nAttenzione: durante l'incisione la macchina si è spostata di {0:.1f} mm da sola (disco di "
+                      "controllo). Se la precisione non basta, controlla le cinghie.", perso)
+        return model, txt
 
     def _result_text(self, model, found, total):
         txt = (f"Calibrazione riuscita ({self.used_method}): {found}/{total} punti, "
@@ -1357,7 +1393,28 @@ class AutoCam(QObject):
         cover = [float((cv2.cvtColor(np.clip(np.abs(sh - bg), 0, 255).astype(np.uint8), cv2.COLOR_BGR2GRAY) > 25).mean())
                  for sh in shots]
         k = int(np.argmin(cover))
+        # 0.23.11: i parcheggi dal più libero al meno libero, per la foto finale senza testa (vedi _foto_senza_testa)
+        self._parks = [cands[i] for i in np.argsort(cover)]
         return cands[k], cover[k]
+
+    def _foto_senza_testa(self, park, n=3):
+        """0.23.11 (Jens, Ortur R2: nella foto finale la testa parcheggiata copriva l'ultimo disco inciso): la foto
+        finale è la mediana di tre foto con la testa in tre parcheggi diversi, quelli che coprono meno; in ogni punto
+        del piano almeno due foto su tre la vedono senza testa. Con meno di tre parcheggi noti: la foto al parcheggio."""
+        parks = [pk for pk in (getattr(self, "_parks", None) or []) if pk is not None][:n]
+        if len(parks) < 3:
+            self._goto_bed(*park)
+            self._wait_idle()
+            return cc._avg(self.cam.frames(3, after=time.time() + 0.25))
+        shots = []
+        for pk in parks:
+            self._check()
+            self._goto_bed(*pk)
+            self._wait_idle()
+            shots.append(cc._avg(self.cam.frames(3, after=time.time() + 0.25)))
+        self._goto_bed(*park)
+        self._wait_idle()
+        return np.median(np.stack(shots), axis=0)
 
     def _burn_disc(self, x, y):
         wx, wy = self.ctl.wco
@@ -1428,6 +1485,26 @@ class AutoCam(QObject):
             self.guess[i] = (u, v)
             pairs.append(((x, y), (u, v)))
             self.detected.emit([p[1] for p in pairs])
+        # 0.23.11 (Jens, Ortur R2, calibrazione ferma a «±3,94 mm»: le file di dischi storte a serpentina dicevano che
+        # la macchina perdeva passi a ogni disco): un disco di controllo inciso a 8 mm dal primo, alla fine. Se nella
+        # foto non sta a 8 mm dal primo, la macchina ha perso la posizione durante l'incisione: lo si dice chiaro invece
+        # di dare la colpa a «un disco sbagliato» (vedi _calibrate)
+        self.controllo = None
+        if grid and 0 in self.guess:
+            x0, y0 = grid[0]
+            dx = 8.0 if x0 + 8.0 < bx - 5 else -8.0
+            self._check()
+            self.progress.emit(len(grid), len(grid), tr("Disco di controllo vicino al primo…"))
+            self._burn_disc(x0 + dx, y0)
+            self._goto_bed(*park)
+            self._wait_idle()
+            cur = cc._avg(self.cam.frames(3, after=time.time() + 0.25))
+            blobs = cc.find_dark_blobs([prev], [cur], min_area=6)
+            prev = cur
+            if blobs:
+                blobs.sort(key=lambda b: -b[2])
+                if len(blobs) == 1 or blobs[1][2] <= 0.5 * blobs[0][2]:
+                    self.controllo = ((x0, y0), self.guess[0], (x0 + dx, y0), (blobs[0][0], blobs[0][1]))
         if len(pairs) >= 6:  # scarto le associazioni sbagliate (riflessi, polvere): devono stare su una prospettiva
             bp = np.float32([p[0] for p in pairs])
             ip = np.float32([p[1] for p in pairs])
@@ -1436,7 +1513,8 @@ class AutoCam(QObject):
                 pairs = [p for p, k in zip(pairs, inl.ravel()) if k]
                 keep = {p[0] for p in pairs}
                 self.guess = {i: uv for i, uv in self.guess.items() if grid[i] in keep}
-        self.last_photo = prev  # foto finale, testa parcheggiata: serve per correggere i punti a mano
+        # foto finale senza testa (0.23.11): serve per correggere i punti a mano
+        self.last_photo = self._foto_senza_testa(park)
         self.visible = (0.0, 0.0, bx, by)  # attiva il calcolo della zona vista in _calibrate
         self.progress.emit(len(grid), len(grid), "Calcolo lente e prospettiva…")
         return pairs

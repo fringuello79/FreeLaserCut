@@ -67,6 +67,7 @@ SHORT = {
     "variables": ("Variabili", "Variables", "Variables", "Variables", "Variáveis", "Variablen"),
     "materials": ("Materiali", "Materials", "Mater.", "Matér.", "Materiais", "Material"),
     "material_test": ("Test", "Test", "Prueba", "Test", "Teste", "Test"),
+    "taratura": ("Tara", "Calibrate", "Calibrar", "Étalonner", "Calibrar", "Kalibr."),
     "learned": ("Imparati", "Learned", "Aprendidos", "Appris", "Aprendidos", "Gelernt"),
     "identify": ("Riconosci", "Identify", "Detectar", "Identif.", "Detectar", "Erkenn."),
     "help_mode": ("Guida", "Help", "Ayuda", "Aide", "Ajuda", "Hilfe"),

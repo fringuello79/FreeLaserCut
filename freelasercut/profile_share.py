@@ -8,6 +8,7 @@ del catalogo verificati sulle pagine dei produttori. Niente viene scritto nella 
 """
 import json
 import math
+import re
 from dataclasses import asdict, fields
 
 from . import __version__
@@ -19,6 +20,12 @@ FORMAT = 1
 COMMUNITY = tr("dalla comunità (importato)")
 # comandi dell'aria ammessi: un profilo condiviso non deve poter mandare alla scheda altro (es. accendere il laser)
 AIR_OK = ("", "M7", "M8", "M9", "M106", "M107")
+# 0.23.11: le righe di inizio e fine lavoro (profile.job_start / job_end) vanno alla macchina così come sono, a ogni
+# lavoro. In un profilo condiviso passano solo quelle che servono davvero ai laser del catalogo (Nano Duo: «M98»,
+# «G4 P1», «M99»): con qualunque altra riga (per esempio «M3 S1000» alla fine, o «$RST=*» all'inizio) il profilo
+# di uno sconosciuto potrebbe accendere il laser a testa ferma o cancellare le impostazioni della scheda
+JOB_LINE_OK = re.compile(r"^(M98|M99|G4 ?P\d{1,2}(\.\d{1,3})?)$", re.IGNORECASE)
+JOB_LINES_MAX = 4
 # intervalli accettati: fuori da qui il profilo è rifiutato (meglio un errore chiaro che una macchina contro il telaio)
 RANGES = {
     "bed_x": (10.0, 3000.0), "bed_y": (10.0, 3000.0),
@@ -31,6 +38,10 @@ RANGES = {
     "rx_buffer": (64, 4096), "planner_blocks": (1, 512), "baud": (9600, 2000000),
     "af_distance": (0.0, 100.0), "af_travel": (1.0, 200.0), "af_feed": (1.0, 3000.0), "af_slow": (1.0, 1000.0),
 }
+# 0.23.11: un galvo (specchi al posto della testa) ha velocità e accelerazioni molto più alte di una macchina a
+# carrello (Nano Duo del catalogo: 300 000 mm/min e 800 000 mm/s²): con «galvo» vero valgono questi massimi, altrimenti
+# il profilo di un galvo del catalogo, esportato, non si poteva più importare
+RANGES_GALVO = {"max_rate_x": 1000000.0, "max_rate_y": 1000000.0, "accel_x": 2000000.0, "accel_y": 2000000.0}
 TEXT_MAX = 120
 # legati alla singola macchina di chi esporta: si riparte da zero
 RESET = {"tested_x": False, "tested_y": False, "axes_tested": False, "negative_space": None, "origin_corner": "",
@@ -51,7 +62,7 @@ def export_profile(profile, path):
     return path
 
 
-def _num(name, v, kind):
+def _num(name, v, kind, galvo=False):
     try:
         x = kind(v)
     except (TypeError, ValueError):
@@ -59,6 +70,8 @@ def _num(name, v, kind):
     if isinstance(x, float) and not math.isfinite(x):
         raise ValueError(tr("valore non valido per «{0}»: {1}", name, v))
     lo, hi = RANGES[name]
+    if galvo:
+        hi = RANGES_GALVO.get(name, hi)
     if not lo <= x <= hi:
         raise ValueError(tr("«{0}» fuori dai limiti ({1}): {2:g}", name, f"{lo:g}–{hi:g}", x))
     return x
@@ -82,7 +95,8 @@ def read_profile(path):
             continue
         default = getattr(base, k)
         if k in RANGES:
-            out[k] = _num(k, v, int if isinstance(default, int) and not isinstance(default, bool) else float)
+            out[k] = _num(k, v, int if isinstance(default, int) and not isinstance(default, bool) else float,
+                          galvo=src.get("galvo") is True)
         elif isinstance(default, bool):
             if not isinstance(v, bool):
                 raise ValueError(tr("valore non valido per «{0}»: {1}", k, v))
@@ -92,6 +106,13 @@ def read_profile(path):
             if v not in AIR_OK:
                 raise ValueError(tr("comando dell'aria non ammesso in un profilo condiviso: {0}", v))
             out[k] = v
+        elif k in ("job_start", "job_end"):
+            lines = [ln.split(";", 1)[0].strip() for ln in str(v).replace("\r", "\n").split("\n")]
+            lines = [ln for ln in lines if ln]
+            if len(lines) > JOB_LINES_MAX or any(not JOB_LINE_OK.match(ln) for ln in lines):
+                raise ValueError(tr("comando di inizio o fine lavoro non ammesso in un profilo condiviso: {0}",
+                                    " | ".join(lines)[:60]))
+            out[k] = "\n".join(lines)
         elif k == "raw_settings":
             if not isinstance(v, dict):
                 raise ValueError(tr("valore non valido per «{0}»: {1}", k, "…"))

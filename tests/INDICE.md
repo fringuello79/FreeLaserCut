@@ -1,9 +1,9 @@
 # Prove automatiche di FreeLaserCut, per area
 
 Generato da `tests/run_tests.py` (non modificare a mano): ogni suite sta nell'area della sua descrizione.
-Suite: 403. Lancio completo: `python tests/run_tests.py`; una sola: `python tests/<file> [banco]`.
+Suite: 433. Lancio completo: `python tests/run_tests.py`; una sola: `python tests/<file> [banco]`.
 
-## Wi-Fi, rete e telefono (27)
+## Wi-Fi, rete e telefono (28)
 
 - `test_v110.py`: Guardia fiamme, taratura da foto del test, controllo dal telefono
 - `test_v120.py`: Laser in Wi-Fi, copie delle impostazioni della scheda, 39 modelli pronti
@@ -32,8 +32,9 @@ Suite: 403. Lancio completo: `python tests/run_tests.py`; una sola: `python test
 - `test_v236_wifi_ray5.py`: Wi-Fi guidato con la Longer Ray5 Mini (rapporto 0A95, dBM): scheda con la sua rete e quella di casa insieme, indirizzo letto da $I, porta 8847, password sbagliata, le schede di prima non cambiano
 - `test_v236_wifi_ray5.py` (Banco): Wi-Fi guidato con la Longer Ray5 Mini, nell'interfaccia Banco
 - `test_v237_richiesta_laser.py`: «Il tuo laser non c'è? Chiedi di aggiungerlo…» (Michele V.): richiesta di un modello nuovo dall'elenco dei modelli e dal menu Aiuto, testo che parte mostrato prima, dati della scheda senza rete né porte, invio con il ricevitore dei rapporti, mail già scritta, traduzioni, difetti rimessi apposta
+- `test_v2311_nano_duo.py`: Galvo in prova: Longer Nano Duo (rapporto FDBB): voce solo con le funzioni in prova, riconoscimento dalla scheda, M98/M99, avviso infrarosso, dati della rete nascosti nel rapporto, guasti voluti
 
-## Telecamera e guardia fiamme (21)
+## Telecamera e guardia fiamme (24)
 
 - `test_v107.py`: Telecamera: la scelta si ricorda, «Nessuna» non accende la webcam
 - `test_v111.py`: Fiamma con il cuore bianco, nomi sotto i comandi
@@ -56,6 +57,9 @@ Suite: 403. Lancio completo: `python tests/run_tests.py`; una sola: `python test
 - `test_v239_calibrazione.py`: Calibrazione delle telecamere in una finestra sola (Ale): due colonne, camera della testa e camera dall'alto, passi che si aprono uno dopo l'altro secondo camera, laser e calibrazione valida; i pulsanti chiamano i comandi di sempre, che restano dove sono; regolazioni di fino chiuse; traduzioni; guasti messi apposta
 - `test_v239_calibrazione.py` (Banco): Calibrazione delle telecamere, nell'interfaccia Banco
 - `test_v2310_calibrazione_potenza.py`: Calibrazione della camera dall'alto (Mauro): potenza e velocità dei dischi scelte nel pannello, partenza secondo la potenza del laser, ricordate nel profilo; disco di prova dove sta la testa (relativo, torna al punto, laser spento); guasti voluti
+- `test_v2311_taratura.py`: Tara il materiale, in un colpo (in prova): il calcolo su tessere sintetiche con la risposta nota (legno, MDF senza trama, ardesia che schiarisce, materiale che scava, laser debole e forte, alone): ginocchio entro ±10 %, celle e ordine mescolati, cella zero e ripetuta, stesso generatore del livello (cambia solo la potenza), esposizione, rumore, camera da 2 a 8 px/mm, camera mossa o ruotata (si ferma), mai «alta» con una foto guasta, materiali vietati, archivio e dominio di validità; guasti voluti
+- `test_v2311_taratura_ui.py`: Tara il materiale (in prova): la finestra con la macchina simulata e la camera finta: quattro modi, casi esclusi con il motivo, due giri veri (segni solo nelle celle, cella zero intatta), risultato entro ±10 %, Applica con Annulla, Salva; Stop a metà giro; guasti voluti
+- `test_v2311_ortur_r2.py`: Ortur R2 (Jens): riconosciuta da «[MODEL:Ortur R2]»; calibrazione della camera con il disco di controllo (passi persi detti chiaramente: cinghie) e foto finale senza la testa; guasto voluto
 
 ## Nesting e piani di lavoro (15)
 
@@ -75,7 +79,7 @@ Suite: 403. Lancio completo: `python tests/run_tests.py`; una sola: `python test
 - `test_v195_varie.py`: Nesting manuale che sporge dai pannelli, elenco delle scorciatoie, Sculpfun E1 dalla scheda e tabella Sculpfun, Riconosci → Applica che tiene angolo e assi
 - `test_v195_varie.py` (Banco): Nesting manuale e scorciatoie nell'interfaccia Banco
 
-## Materiali (10)
+## Materiali (13)
 
 - `test_v03.py`: Materiali, test materiale, vettorizzazione, testo variabile e curvo
 - `test_v160.py`: Materiali imparati: la curva del tuo legno dalle foto dei test, toni e anteprima
@@ -86,9 +90,12 @@ Suite: 403. Lancio completo: `python tests/run_tests.py`; una sola: `python test
 - `test_v225_test_forma.py` (Banco): Test materiale con la forma o la foto nell'interfaccia Banco
 - `test_v236_materiali_lingue.py`: Libreria materiali nella lingua dell'interfaccia (PeterZ): nomi, note e operazione tradotti, dati in italiano, niente doppioni salvando, nome del livello
 - `test_v236_materiali_lingue.py` (Banco): Libreria materiali nella lingua dell'interfaccia, nell'interfaccia Banco
+- `test_v2311_taratura_ui.py` (Banco): Tara il materiale, nell'interfaccia Banco
+- `test_v2311_pulsanti.py`: Pulsanti con più corpo e Tara il materiale con il foglio di stile vero: nessuna misura cambia, nessun pulsante troppo basso, i quattro modi su due righe; guasti voluti
+- `test_v2311_lucio_parolacce.py`: Lucio e le parolacce (Ale): una battuta per ogni parolaccia, sempre la stessa per la stessa domanda, mai offensiva; la parolaccia non cambia la risposta; schede nuove dalle domande girate da Ale (più fogli, porta USB, ruotare, recupero, area di lavoro, finecorsa, allarmi, sistemi, gratis, tema, lavoro lungo, misure, materiali, bordi bruciati, fumo, scatti, salvare un materiale); inglese e tedesco come prima; guasti voluti
 - `test_v239_mosaico_luce.py`: Mosaico omogeneo (Ale): la mappa della luce dentro l'immagine e il guadagno di ogni foto (per colore) ricavati dalle zone in comune; materiale uguale piatto sotto l'1,5 % (prima oltre il 5 %), toni lenti come il vero, dettagli e righe al loro posto senza linee doppie, differenze vere del materiale conservate, riflesso bruciato, una foto sola, foto senza zone in comune, tempi, guasti messi apposta
 
-## Foto e immagini (43)
+## Foto e immagini (45)
 
 - `test_v10.py`: Foto veloci, Prepara foto, foto in linee e riempimento, prova foto
 - `test_v102.py`: Anteprima che non copre la foto, zoom a punti veri in Prepara foto
@@ -125,16 +132,18 @@ Suite: 403. Lancio completo: `python tests/run_tests.py`; una sola: `python test
 - `test_v232_verifica_console.py`: Lavoro e G-code, verifica ($C): le righe e i loro «ok» non vanno uno per uno nella console (la finestra restava ferma con le foto grandi)
 - `test_v233_k40.py`: Macchina K40 (scheda M2 Nano): joystick come un movimento continuo a laser spento (niente scatti; chiuso al rilascio, dopo un silenzio, a un cambio di direzione o di velocità), ritorno al punto di partenza a fine lavoro, scala di grigi che diventa un retino, file di prova degli impulsi
 - `test_v234_k40_righe_un_verso.py`: Macchina K40 (scheda M2 Nano): righe in un verso solo (file degli impulsi, riempimenti e foto non bidirezionali) nel modo raster con due «G» come MeerK40t, niente giro della scheda a ogni riga; stessi punti bruciati, guasti messi apposta, 300 G-code a caso, ponte con FLC_K40_SENZA_GIRI e FLC_K40_RASTER
+- `test_v2311_k40_spostamenti_lenti.py`: Macchina K40 (scheda M2 Nano): foto e riempimenti nel modo raster anche con «Spostamenti a vuoto più lenti» (rapporti 5554 e 8F10): stessi punti bruciati, nessuna inversione a piena velocità, matrice lavori × spostamenti lenti, bordo, casi costruiti, G-code GRBL invariato, 200 G-code a caso, guasti messi apposta
 - `test_v235_ritaglio_foto.py`: Foto ritagliata a forma (rapporto 3536, Daniel Z.): una foto già ritagliata più una forma nuova prende la forma nuova e non la somma delle due; «Ritaglia con la forma» con una foto e una forma ritaglia la foto; Annulla, Togli il ritaglio, disegni come prima, guasti messi apposta
 - `test_v235_ritaglio_foto.py` (Banco): Foto ritagliata a forma, una forma nuova su una foto già ritagliata, nell'interfaccia Banco
 - `test_v236_foto_misure.py`: Prepara foto (Evoluzione2, con video): toccando solo contrasto o gamma la foto resta grande com'è e dov'è, anche stirata, girata, ritagliata con una forma e con il contorno da tagliare; larghezza scritta, ritaglio nuovo, rotazione, Annulla, linee e riempimenti, guasto messo apposta
 - `test_v236_foto_misure.py` (Banco): Prepara foto che non cambia le misure, nell'interfaccia Banco
 - `test_v238_invio_ridisegno.py`: Il ridisegno del piano non ferma l'invio (Evoluzione2, foto Stella): niente paintEvent in Python sul piano, lavoro a tratti corti al simulatore con la finestra aperta, anteprima riusata come immagine mentre la testa si muove, misura dei disegni, meccanismo in piccolo
+- `test_v2311_misura_aggancio.py`: Misura che si attacca al bordo e a squadra (un utente, via Ale): se nessun nodo, angolo o centro è vicino il capo va sul contorno; trascinando, sul punto dove la misura incontra il lato ad angolo retto (anche sui cerchi, sulla curva vera); nodi e angoli vincono sempre; Alt, Maiusc, aggancio spento, gruppi, foto, forme pesanti, tempi; scritte dell'aggancio tradotte in cinque lingue; guasti messi apposta
 - `test_v2310_rotella_incolla.py`: Rotella, Incolla e Misura del lato (Francesco, Valerio, un utente): passando sopra un lato con lo strumento Misura se ne legge la lunghezza (dritto, curva, circonferenza; lato spezzato in fila = uno; angoli arrotondati separati); la rotella non cambia i menu a scelta e le caselle con le frecce non cliccati e fa scorrere il pannello; Ctrl+V incolla un'immagine copiata nel browser come foto (misure di un file scaricato, nel punto del mouse), un SVG copiato come disegno, i file copiati; le forme di FreeLaserCut hanno la precedenza; niente da Internet; guasti messi apposta
 - `test_v239_avvicinamento.py`: Avvicinamento lento al disegno (Evoluzione2): la strada fino al primo tratto acceso a G1 S0 alla velocità scelta, dentro il lavoro G0 come prima, stessi tratti accesi; forme e foto, assoluto e posizione attuale; Contorno sul cavo, col puntino e sulla K40; caselle «Avvicinamento lento» e «Verifica completa» nella finestra; guasti voluti
 - `test_v239_verifica_rapida.py`: Verifica rapida (Evoluzione2: verifica lenta): alla scheda solo le righe che decidono il risultato; confronto con un modello della modalità di prova di GRBL 1.1h su 3000 lavori a caso con e senza guasti (stesso esito della verifica completa, stesso primo codice), foto vere da 133 000 righe → 1 800, simulatore (limiti software, errore alla riga giusta, verifica completa a richiesta, file senza G90), guasti voluti
 
-## Lavoro e G-code (74)
+## Lavoro e G-code (78)
 
 - `test_gcode.py`: Generatore G-code (eseguito sul simulatore)
 - `test_controller.py`: Controller: verifica, errori, override, ripresa, fire
@@ -206,12 +215,16 @@ Suite: 403. Lancio completo: `python tests/run_tests.py`; una sola: `python test
 - `test_v239_svg_migliorie.py`: Sfumature SVG, tre migliorie misurate contro rsvg-convert: regola di riempimento nonzero (foro pieno con i sottopercorsi nello stesso verso, stella intrecciata; evenodd quando il file lo dice), contorno sfumato come fascia (prima: figura riempita di nero) con tratteggio, angoli, punte, scala diversa in X e Y, trasparenza, troppo sottile → linea su C01; grigio trasparente sopra un grigio pieno mescolato; file normali identici a prima; guasti messi apposta
 - `test_v239_zoom_lavoro.py`: Zoom durante il lavoro (Evoluzione2): tratti accesi dell'anteprima a 1 pixel (Qt li disegna per la strada veloce); passi della rotella con il lavoro «Stella» da 43 000 righe e la testa che si muove: da 0,4-2,8 s a 15-40 ms; guasto voluto con la penna da 1,2
 - `test_v2310_zone_conferme.py`: Zone vietate, conferme e casi (Ale): homing con conferma ogni volta, frecce senza homing una conferma per collegamento, posizione persa, macchina senza finecorsa con «Non chiedere più», rotativo sul Y (zone spente) e sulla Z, zona spenta, spegnere una zona del progetto dal rifiuto, progetto di un'altra macchina, avviso con la partenza dalla testa
+- `test_v2311_segnalazioni.py`: Segnalazioni del 1/12: Carverall K15 Pro nel catalogo (LASER-8E0D: valori della scheda vera, fonte, nota tradotta, riconoscimento dalla scheda); collegati al simulatore senza saperlo (rapporto A04F): il simulatore non viene più proposto prima della porta con il laser, lo stato dice «simulatore» e non è verde, avviso con «Collega il laser su …», niente avviso senza laser al PC; Google Drive per tutti (client dentro gli installatori dal segreto del repository, mai stampato né nel codice; comandi per tutti solo con l'app verificata da Google); guasti voluti
+- `test_v2310_zone_anteprima_vera.py`: Anteprima sempre uguale al percorso vero con le zone vietate (Ale, 1/12): finestra «Anteprima…», piano, zone cambiate con l'anteprima aperta, lavoro che non partirebbe (in rosso), partenza dalla testa senza macchina, G-code da file, lavoro esterno, macchina collegata con la testa spostata; regola sul codice (nessuna anteprima fuori dal percorso vero); guasti voluti
+- `test_v2310_zone_anteprima_vera.py` (Banco): Anteprima sempre uguale al percorso vero con le zone vietate, nell'interfaccia Banco
 - `test_v2310_zone_anteprima.py`: Zone vietate, anteprima con il percorso vero (Ale): giri intorno (viola, con le frecce) e alzate sul piano, uguali alle strade che partono verso la scheda; G-code da file; lavoro dalla testa senza scheda
 - `test_v2310_zone_anteprima.py` (Banco): Zone vietate, anteprima con il percorso vero, nell'interfaccia Banco
 - `test_v2310_galleria_caselle.py`: Galleria, caselle ordinate (Ale): quadrate e tutte uguali, senza il bianco intorno e tagliate al centro, titolo su una riga, anteprima intera fermandosi con il mouse e cliccando, cursore della grandezza ricordato, anteprima condivisa con linee più spesse e casella d'esempio
+- `test_v2311_avvio_clic.py`: Schermata d'avvio (Ale): un clic, Esc o Invio vanno avanti a finestra pronta (il clic durante il caricamento è ricordato, la schermata non sparisce), «Clic per continuare» solo durante l'attesa; pastiglia «Verso la 1.0» dopo la versione (dalla 1.0 «Anteprima» solo nel canale anteprima), dentro la fascia in 6 lingue, messaggio mai sull'autore; 1.0 stabile e anteprima finte; guasti voluti
 - `test_v239_avvicinamento.py` (Banco): Avvicinamento lento e verifica completa, nell'interfaccia Banco
 
-## Macchina, connessione e profili (78)
+## Macchina, connessione e profili (82)
 
 - `test_v104.py`: Rapporto per l'assistenza, registro della comunicazione, installatore
 - `test_v122.py`: Assi invertibili, velocità in mm/s, MKS DLC32
@@ -290,9 +303,13 @@ Suite: 403. Lancio completo: `python tests/run_tests.py`; una sola: `python test
 - `test_v2310_zone_mouse.py`: Zone vietate spostate e allargate con il mouse sul piano (Ale): da dentro si sposta, dalle maniglie si allarga (il cerchio resta cerchio), profilo e progetto, «Annulla», forma sopra la zona, durante un lavoro, altri strumenti, piano ruotato e X invertito
 - `test_v2310_coperchio_falcon.py`: Coperchio aperto durante il lavoro sul Creality Falcon A1 (rapporto 7A1E, Roberto C.): «ERROR:24.» e «unsealed state» con la scheda in Hold → avviso con «Riprendi» una volta per apertura, pulsante Pausa/Riprendi che segue la macchina (Classica e Banco), ripresa dal pulsante della macchina, nessun errore del lavoro, pausa della persona non annullata; guasti voluti
 - `test_v2310_catalogo.py`: Catalogo: Ortur R2 Smart (10 W / 1,3 W IR e 20 W), chiesta con «Il tuo laser non c'è?»: aree e velocità dalla pagina ufficiale, guasto voluto
+- `test_v2311_atomstack_maker.py`: Atomstack Maker A10 V2 e A5 V2 nel catalogo: righe, profilo, fonte, nota in 5 lingue, riconoscimento; guasto voluto
+- `test_v2311_riesame.py`: Riesame prima della pubblicazione: un profilo condiviso non porta righe di inizio o fine lavoro diverse da quelle dei laser del catalogo (M98, M99, G4), il Nano Duo esportato si reimporta, il parcheggio dopo l'homing vale solo per l'homing chiesto (guardia, allarme, scadenza, stacco); guasti voluti
+- `test_v2311_parcheggio.py`: Parcheggio della testa dopo l'homing (Falcon A1, Roberto C.): punto per ogni scelta, Falcon A1 dietro a sinistra di partenza, solo per l'homing chiesto dall'utente, scheda Macchina; guasto voluto
+- `test_v2311_parcheggio.py` (Banco): Parcheggio della testa dopo l'homing, nell'interfaccia Banco
 - `test_v239_ok_persi.py`: Lavoro fermo a metà «senza allarmi» (rapporto 1D26, Falcon2): «ok» persi fino a riempire la finestra → scheda ferma, testa dove porta l'ultima riga → righe contate come confermate e il lavoro prosegue (tutte le righe arrivano una volta sola); più stalli; fine lavoro con più di 3 risposte perse; righe perse (testa altrove): nessun recupero e lo si dice; posizione non nota; pausa della persona; campo Bf:; guasti messi apposta
 
-## Disegno e modifica (34)
+## Disegno e modifica (39)
 
 - `test_editor_ui.py`: Editor: mouse e tastiera sulla tela
 - `test_v04.py`: Progetti .lbrn2, galleria forme, comandi da Claude (MCP)
@@ -328,8 +345,13 @@ Suite: 403. Lancio completo: `python tests/run_tests.py`; una sola: `python test
 - `test_v233_appunti.py`: Copia e Incolla: dopo «Copia» il processo finisce senza errore (le forme copiate escono dagli appunti a fine processo)
 - `test_v233_scala_percento.py`: Barra delle misure, casella della scala in percentuale: scala uniforme attorno al punto di riferimento, un passo di Annulla, di nuovo 100 % (anche con il cursore dentro), limiti, «150%» in L e A ma non negli altri campi, posto nella barra
 - `test_v235_salva_dxf.py`: Salvare il disegno in DXF (Modesto): forme in polilinee e spline esatte, un layer per livello con il suo colore, millimetri e coordinate del piano; andata e ritorno, menu File, nomi dei layer, guasti messi apposta
+- `test_v2311_misura_aggancio.py` (Banco): Misura che si attacca al bordo e a squadra, nell'interfaccia Banco
+- `test_v2311_livello_nascosto.py`: Forme aggiunte su un livello nascosto (Ale, 4/12: «ne creo un'altra e la precedente sparisce»): il livello torna visibile nella stessa azione e la barra di stato lo dice; disegno vero con il mouse e controllo dei pixel, strumento bloccato e no, duplica, incolla, gruppi, annulla e ripeti; guasto voluto
+- `test_v2311_livello_nascosto.py` (Banco): Forme aggiunte su un livello nascosto, Banco
+- `test_v2311_testo_tracciato.py`: Testo su tracciato con le lettere rigide (Evoluzione2): su una curva disegnata a mano ogni lettera resta identica, solo spostata e ruotata (prima le lettere tonde venivano seghettate); sulla curva liscia il testo resta dove stava; buchi, puntini e accenti con la loro lettera; saldatura dopo; curva chiusa; distanza; salvataggio; guasti messi apposta
+- `test_v2311_testo_tracciato.py` (Banco): Testo su tracciato con le lettere rigide, nell'interfaccia Banco
 
-## Interfaccia (86)
+## Interfaccia (92)
 
 - `test_v06.py`: Lingue: inglese, italiano, spagnolo, francese, portoghese, tedesco
 - `test_v07.py`: Interfaccia Banco: ricerca comandi, strati, percorso, menu radiale, cabina, Officina
@@ -377,6 +399,7 @@ Suite: 403. Lancio completo: `python tests/run_tests.py`; una sola: `python test
 - `test_v220_galleria.py` (Banco): Galleria dei lavori condivisi nell'interfaccia Banco
 - `test_v220_incastri.py`: Adatta gli incastri allo spessore: spessore trovato da solo, fessure e fori allargati al centro, tacche più profonde, linguette più lunghe, bordi a dita con le punte ferme, angoli e tetti obliqui, incastri troppo vicini lasciati come sono, andata e ritorno
 - `test_v220_incastri.py` (Banco): Adatta gli incastri allo spessore nell'interfaccia Banco
+- `test_v2311_incastri_bocca.py` (Banco): Bocca delle fessure cambiando lo spessore, nell'interfaccia Banco
 - `test_v224_caratteri.py`: Grandezza dei caratteri dell'interfaccia: stessi pixel sugli schermi a 72 punti per pollice (Mac), scelta in Impostazioni e nelle Preferenze (85–150%), ogni foglio di stile e ogni carattere passa dallo stesso punto
 - `test_v224_caratteri.py` (Banco): Grandezza dei caratteri nell'interfaccia Banco
 - `test_v225_qt69.py`: Pacchetto per i Mac Intel con macOS 13 Ventura (pull request #29): menu tenuti vivi e guida senza filtro sempre acceso con PySide6 6.9, linea centrale giusta anche senza numba
@@ -411,14 +434,19 @@ Suite: 403. Lancio completo: `python tests/run_tests.py`; una sola: `python test
 - `test_v239_zoom_lavoro.py` (Banco): Zoom durante il lavoro, nell'interfaccia Banco
 - `test_v2310_calibrazione_potenza.py` (Banco): Potenza dei dischi della calibrazione, nell'interfaccia Banco
 - `test_v2310_zone_conferme.py` (Banco): Zone vietate, conferme e casi, nell'interfaccia Banco
+- `test_v2311_segnalazioni.py` (Banco): Segnalazioni del 1/12, nell'interfaccia Banco
 - `test_v2310_zone_mouse.py` (Banco): Zone vietate spostate e allargate con il mouse, nell'interfaccia Banco
 - `test_v2310_galleria_caselle.py` (Banco): Galleria, caselle ordinate, nell'interfaccia Banco
 - `test_v2310_coperchio_falcon.py` (Banco): Coperchio aperto sul Falcon A1, nell'interfaccia Banco
 - `test_v2310_lucchetto.py` (Banco): Lucchetto delle proporzioni, nell'interfaccia Banco
+- `test_v2311_pulsanti.py` (chiaro): Pulsanti con più corpo, tema chiaro
+- `test_v2311_pulsanti.py` (Banco): Pulsanti con più corpo, nell'interfaccia Banco
+- `test_v2311_riesame.py` (Banco): Riesame prima della pubblicazione, Banco
 - `test_v2310_lucio_reazioni.py` (Banco): Piccole reazioni di Lucio, nell'interfaccia Banco
+- `test_v2311_lucio_parolacce.py` (Banco): Lucio e le parolacce, nell'interfaccia Banco
 - `test_v2310_rotella_incolla.py` (Banco): Rotella, Incolla e Misura del lato, nell'interfaccia Banco
 
-## Avvio, installazione, aggiornamenti e assistenza (14)
+## Avvio, installazione, aggiornamenti e assistenza (15)
 
 - `test_v104_aggiorna.py`: Aggiornamento dal programma: Release di GitHub, SHA-256, installatore /AGGIORNA
 - `test_v178.py`: Ricevitore dei rapporti attivo: pulsante Invia
@@ -434,7 +462,9 @@ Suite: 403. Lancio completo: `python tests/run_tests.py`; una sola: `python test
 - `test_v236_usb_registratore.py`: Registratore USB dell'incisore (in prova): lettura delle registrazioni, riconoscimento dell'incisore, file che tiene solo i suoi pacchetti, tempi fra righe e conferme, avvio e arresto con un programma finto, file grezzi cancellati
 - `test_v2310_lucchetto.py`: Lucchetto delle proporzioni (Ale): un po' più grande (20 pixel, icona 14), tutto verde quando è aperto e com'era quando è chiuso (colore vero dei pixel); chiuso L e A cambiano insieme, aperto no
 - `test_v2310_coperchio.py`: Coperchio aperto (rapporto 0CB6, Atomstack Hurricane): «ALARM:13» con «Check door» e «ALARM:Door Open» spiegati invece di «Allarme sconosciuto»; calibrazione e disco di prova non partono e lo dicono; guasto voluto
+- `test_v2311_avvio_cartella.py`: Doppio clic su un progetto (segnalazione del 3/12): Python non carica più moduli dalla cartella del progetto (serial.py, numpy.py… accanto al file), difesa in __main__ e -P in tutti gli avvii di Windows e dello Store, avvio vero da una cartella trappola, cartella «freelasercut» finta, associazione dei vecchi .fbrn, guasti voluti
 
-## Altro (1)
+## Altro (2)
 
+- `test_v2311_incastri_bocca.py`: Bocca delle fessure cambiando lo spessore (Schivo): con la parete spezzata, il petalo tondo che parte con un arco fitto, un dentino o uno smusso, la fessura è larga quanto la misura nuova fino all'imbocco (prima restava stretta, o la fessura veniva saltata); anche in «Cambia la larghezza delle fessure»; stringendo l'imbocco resta aperto; pezzi semplici uguali a prima; finestra e Annulla; guasti messi apposta
 - `test_v2310_lucio_reazioni.py`: Piccole reazioni di Lucio: regole sulla parola, faccia nel pannello (solo sulla figura, sale e se ne va, risposta uguale), guasto voluto

@@ -975,3 +975,222 @@ FRASI = {
     "Non sono riuscito a spedirla ({0}). Nessun dato è partito.":
         "I couldn't send it ({0}). No data left your computer.",
 }
+
+# ---------------------------------------------------------------- 0.23.11: same cards as schede_it, same order
+SCHEDE += [
+ {'id': 'porta_non_vista',
+  'titolo': "The PC can't find the laser (cable, USB driver)",
+  'risposta': "1) Use a USB data cable: many cables only charge. 2) Close any other program that uses the laser: only "
+              "one program at a time can use the port. 3) Laser → «Detect machine…»: it lists the ports with their chip "
+              "and driver, and from there you can install a USB driver you have on the PC (many engravers use the CH340 "
+              "chip). On Linux the user must be in the dialout group.",
+  'refs': ['H:identify', 'H:connect'],
+  'domande': ["the program can't see the com port", "the pc can't find the laser", "the usb port doesn't show up",
+              'no com port', 'ch340 driver', 'the laser is not recognised', 'no ports in the list',
+              "windows doesn't see the laser on usb", 'the connected laser is not detected']},
+ {'id': 'ruotare',
+  'titolo': 'Rotating an object',
+  'risposta': "Select the object and type the degrees in the «Rotation (degrees)» box of the size bar (positive = "
+              "counterclockwise), for example 45. For a quarter turn: Arrange → «Rotate 90° clockwise» or «Rotate 90° "
+              "counterclockwise».",
+  'refs': ['H:num:rot', 'A:rot_cw', 'A:rot_ccw'],
+  'domande': ['how do I rotate an object', 'rotate the design', 'turn the text 45 degrees',
+              'rotate the drawing by 90 degrees', 'turn an object', 'rotation of a shape', 'tilt the text',
+              'turn the design on its side', 'put the text at an angle']},
+ {'id': 'recupero',
+  'titolo': 'Closed without saving: can it be recovered?',
+  'risposta': "FreeLaserCut keeps a copy by itself while you work. If it closed badly (freeze, PC off, power cut), when "
+              "you open it again it asks whether you want to recover the automatically saved project: answer yes, then "
+              "save it with a name. If you closed it yourself and chose not to save, that copy is gone.",
+  'refs': ['T:Vuoi recuperare il progetto salvato in automatico?'],
+  'domande': ['I closed without saving', 'where are the autosaves', 'recover an unsaved project',
+              'the computer switched off and I lost my work', 'the program crashed and my design is gone',
+              'is there an autosave', 'restore the project', 'I lost the project']},
+ {'id': 'area_lavoro',
+  'titolo': 'Wrong work area (bed size)',
+  'risposta': "Laser → «Detect machine…»: at the bottom there is «Work area», width × height in mm; with the laser "
+              "connected FreeLaserCut also reads it from the board. If you pick your model in the guided setup "
+              "(Settings → «Guided machine setup…») the area comes by itself.",
+  'refs': ['H:identify', 'T:Area di lavoro', 'H:setup_wizard'],
+  'domande': ['how do I set the work area', 'change the bed size', 'the bed on screen is smaller than my laser',
+              'work area size', 'my laser is 400x400 but the program shows less', 'set the size of the machine',
+              'the bed is too small', 'wrong engraving area', 'my machine is 300x200 but the bed is different']},
+ {'id': 'senza_finecorsa',
+  'titolo': 'Laser without limit switches (no homing)',
+  'risposta': "Without limit switches there is no «Homing». The board takes as 0 the point where the head is when you "
+              "switch it on: before switching on, move the head by hand to the 0 corner. Or, on the Laser tab, choose "
+              "«Current laser head position» as the start and move the head where you want to begin. If an alarm "
+              "appears, «Unlock machine ($X)».",
+  'refs': ['H:home', 'T:Posizione attuale della testa', 'A:unlock_m'],
+  'domande': ['my laser has no limit switches', "my laser can't home", 'machine without endstops',
+              'no limit switches what do I do', 'set zero without homing', "my laser doesn't do homing"]},
+ {'id': 'allarmi_errori',
+  'titolo': 'ALARM and error with a number',
+  'risposta': "FreeLaserCut writes next to it what the number means. The most common: ALARM:1 limit switch hit while "
+              "moving (home again); ALARM:2 a command goes outside the work area (design off the bed or wrong start "
+              "point); ALARM:8 and 9 homing failed (limit switch not released or not found: check the switch wires); "
+              "error:9 machine locked by an alarm («Unlock machine ($X)» or «Homing»); error:15 arrow move beyond the "
+              "work area.",
+  'refs': ['H:home', 'A:unlock_m', 'T:Bloccato da allarme', 'T:Jog oltre l'],
+  'domande': ['what does alarm 2 mean', 'what is error 9', 'I get error 15', 'alarm 1 appears', 'alarm 9 homing',
+              'what does alarm mean', 'error 9', 'machine error code', 'alarm 8', 'soft limits',
+              'board error with a number']},
+ {'id': 'sistemi',
+  'titolo': 'Windows, Mac and Linux',
+  'risposta': "FreeLaserCut is available for Windows, for Linux (AppImage) and, as a preview, for Mac, both Apple "
+              "Silicon and Intel: the Mac needs macOS 14.4 or newer. Download it from the project's Releases page. On "
+              "Linux and Mac the tests with a real laser are done by the people who use it: report problems with Help "
+              "→ «Send a report to support…».",
+  'refs': ['H:linux_info', 'H:send_report'],
+  'domande': ['does it work on mac', 'does it work on linux', 'is there a macbook version', 'does it run on ubuntu',
+              'apple version', 'can I install it on a mac', 'does it work on raspberry', 'which operating systems']},
+ {'id': 'gratis',
+  'titolo': 'Is it free? Who made it?',
+  'risposta': "Yes: FreeLaserCut is free and open source, complete, with no subscription. Anyone who wants to can "
+              "donate (Help → «Support FreeLaserCut…»), which unlocks nothing. Version, author and licences: Help → "
+              "«About FreeLaserCut»; people who helped are in Help → «Acknowledgements».",
+  'refs': ['A:support', 'A:about', 'A:thanks'],
+  'domande': ['is the program free', 'how much does it cost', 'is it paid', 'who made the program',
+              'do I need a licence', 'is there a subscription', 'who is the author', 'do I have to pay anything']},
+ {'id': 'tema',
+  'titolo': 'Dark or light theme',
+  'risposta': "Settings → «Appearance» → «Dark theme», «Light theme» or «Same as Windows (light or dark)»: it applies "
+              "from the next start. Only the bed background changes with View → «Light bed».",
+  'refs': ['T:Tema scuro', 'A:light_bed'],
+  'domande': ['how do I set the dark theme', 'black background for the program', 'dark mode', 'light theme',
+              'change the colours of the program', 'the program is too dark']},
+ {'id': 'lavoro_lungo',
+  'titolo': 'The job takes too long',
+  'risposta': "1) Speed is in mm/min: 6000 mm/min is 100 mm/s; a low number by mistake slows everything down. 2) In "
+              "fills a wider «Line interval» (for example 0.1 instead of 0.05 mm) halves the lines. 3) «Bidirectional» "
+              "engraves on the way back too. You see the expected time in «Preview…» before starting.",
+  'refs': ['H:cs:interval', 'T:Bidirezionale', 'A:preview'],
+  'domande': ['the job is very slow', 'how do I speed up the job', 'it takes hours', 'the fill is too slow',
+              'reduce the engraving time', 'it engraves too slowly', 'the job takes too long',
+              'the photo takes forever']},
+ {'id': 'misure_sbagliate',
+  'titolo': "The engraved piece isn't the right size",
+  'risposta': "First check on screen with the «Measure» tool. If it is already wrong there, it comes from the file (SVGs "
+              "can arrive at another scale): fix it with width and height and the lock closed. If it is right on screen "
+              "but wrong on the wood, the board has the wrong steps per mm ($100 for X, $101 for Y): send us a report. "
+              "In cuts the beam takes away a few tenths of a millimetre: for precise joints «Offset shapes…» helps.",
+  'refs': ['H:tool:measure', 'H:num:lock', 'H:send_report', 'A:offset'],
+  'domande': ["the sizes don't match", 'the design comes out smaller than expected',
+              'the engraved circle is 48 instead of 50', 'the cut piece is smaller', 'the sizes on the wood are wrong',
+              'the design comes out bigger', 'steps per mm', 'imported svg is tiny',
+              "the box doesn't fit together the pieces are smaller"]},
+ {'id': 'materiali',
+  'titolo': 'Which materials can be engraved or cut',
+  'risposta': "Never PVC, vinyl, faux leather or synthetic rubber: when burnt they give off toxic, corrosive gas, bad for "
+              "the machine too. With a diode laser: wood, plywood, cardboard, paper, cork, real leather and dark or "
+              "coloured acrylic yes; clear acrylic no (the light goes through). A diode does not mark glass or bare "
+              "metal: cover glass with paint or tape, steel with a marking spray; anodised or painted aluminium can be "
+              "engraved. Slate and dark stone engrave well. Find the right values with the «Material test».",
+  'refs': ['A:material_test'],
+  'domande': ['can I cut pvc', 'can I engrave leather', 'can I cut plexiglass', 'can I engrave glass',
+              'can I engrave metal', 'can it engrave steel', "clear acrylic won't cut", 'can I engrave faux leather',
+              'which materials can I use', 'how do I engrave a glass bottle', 'dangerous materials', 'foam pvc',
+              'can it engrave marble', 'cutting rubber', 'engraving stone']},
+ {'id': 'bordi_bruciati',
+  'titolo': 'Burnt or blackened edges',
+  'risposta': "Switch on the air in the layer («Air» column): it puts out the flame and carries the smoke away. Then "
+              "more speed and less power, even with more light passes; find the values with the «Material test». On "
+              "wood, paper masking tape on top helps, to be removed afterwards. Check the focus too: out of focus the "
+              "mark spreads and burns.",
+  'refs': ['H:layers:col:7', 'A:material_test'],
+  'domande': ['the wood burns too much at the edges', 'the cut edges are black', 'burnt edges',
+              'the wood goes black around the letters', 'black halos around the engraving', 'the cut is all burnt']},
+ {'id': 'fumo',
+  'titolo': 'Too much smoke',
+  'risposta': "Smoke must go outside: an extractor or an open window, never a closed room. Air on the head («Air» column "
+              "of the layer) keeps the lens and the piece clean. A lot of black smoke usually means too much power or "
+              "too low a speed. If the material gives off yellow smoke or a sharp smell, stop: it may be a plastic that "
+              "must not be lasered.",
+  'refs': ['H:layers:col:7'],
+  'domande': ["there's too much smoke", 'it makes loads of smoke', 'smoke stains the wood', 'smoke extraction',
+              'it smells of burning', 'black smoke comes out', 'the room fills with smoke']},
+ {'id': 'scatti_lavoro',
+  'titolo': 'The head stutters during the job',
+  'risposta': "It happens more with fast photos and fills: lots of short commands reach the board faster than it can "
+              "take them. Try a bit less speed or a wider «Line interval» and, if you are on Wi-Fi, the USB cable. Right "
+              "after a stuttering job send a report (Help → «Send a report to support…»): it contains the recording of "
+              "the sending that tells us where it jammed.",
+  'refs': ['H:cs:interval', 'H:send_report'],
+  'domande': ['the laser stutters', 'during the photo the head stops and starts', 'the job is jerky',
+              'the head stops and starts again', 'it pauses every now and then', 'stuttering engraving',
+              'the head stops at every line']},
+ {'id': 'salva_materiale',
+  'titolo': "Saving a material's values",
+  'risposta': "From the «Material test», once you have picked the best square, «Save to library». Or Laser → «Material "
+              "library…»: set the values and press «Save as my entry». Afterwards you pick the material and apply it to "
+              "the layer with one click.",
+  'refs': ['A:material_test', 'A:materials', 'T:Salva in libreria', 'T:Salva come voce mia'],
+  'domande': ["how do I save a material's settings", 'how do I save the values found with the test',
+              'how do I put my material in the library', 'where are the material settings',
+              'remember power and speed for a material', 'add a material']},
+]
+
+# more ways of asking for existing cards (same as _PIU_DOMANDE_0_23_11 in schede_it)
+_PIU_DOMANDE_0_23_11 = {
+    'piani': ['split the project over several sheets', 'small work area the project does not fit',
+              'do I have to make several files', 'project bigger than the bed', "the pieces don't all fit on the bed",
+              'several sheets in the same project', 'split the job over several boards', 'several boards in one file',
+              "the design doesn't fit in the work area", "the project doesn't fit in the laser how do I split it"],
+    'contorno': ['how do I trace the outline of the design before engraving', 'run around the edge before engraving',
+                 'see the limits of the job on the wood'],
+    'testo_curvo': ['how do I curve some text', 'write on a circle', 'curved lettering', 'bend the text'],
+    'homing': ['the head goes the opposite way', 'the head goes the wrong way'],
+    'homing_cosa': ['how do I unlock the machine', 'the machine is locked'],
+    'calibra_camera': ["the camera doesn't match the engraved spot", 'the camera picture is shifted'],
+    'solo_una_parte': ['how do I engrave only part of the design'],
+    'scultura': ['how do I engrave in 3d', '3d engraving'],
+    'direzione_scansione': ['how do I do a crosshatch fill', 'crosshatch fill'],
+    'modo_linea': ['how do I fill some text', 'fill a shape', 'fill the text'],
+    'schizzo': ['how do I remove the background of a photo', 'delete the photo background'],
+    'partenza': ['start the laser from where the head is'],
+    'importa': ['how do I import an svg', 'import an svg'],
+    'gcode': ['export the gcode file'],
+    'specchio': ['engrave the back of an acrylic sheet'],
+    'non_incide': ["the laser doesn't start", 'nothing starts'],
+}
+for _s in SCHEDE:
+    if _s['id'] in _PIU_DOMANDE_0_23_11:
+        _s['domande'] = list(_s['domande']) + _PIU_DOMANDE_0_23_11[_s['id']]
+
+for _k, _q in {
+    'difference': ['subtract one shape from another', 'make a hole in a shape', 'cut one shape out of another',
+                   'hole in the middle of a circle'],
+    'offset': ['outline around a design', 'border around the design at a set distance'],
+    'fav_bar': ['add a command to the toolbar', 'customise the top bar'],
+    'guides_show': ['put a guide line', 'reference lines'],
+    'guides_add': ['guide at 50 mm', 'guide line at an exact position'],
+    'layers:select': ['select the objects of a layer', 'select all shapes of one colour', 'select only the red text'],
+    'select_all': ['how do I select everything'],
+    'node_delete': ['delete a node', 'remove a node', 'delete a point of the curve'],
+    'close_paths': ['close an open path', 'the shape is not closed'],
+    'duplicates': ['remove double lines', 'overlapping lines'],
+    'fire_guard': ['protect the laser from flames'],
+    'num:x': ['move the design to an exact position'],
+}.items():
+    DOMANDE_COMANDI[_k] = list(DOMANDE_COMANDI.get(_k, [])) + _q
+
+# 0.23.11: Google Drive for everyone and parking after homing (same order as schede_it)
+SCHEDE += [
+ {'id': 'google_drive',
+  'titolo': 'Opening and saving on Google Drive',
+  'risposta': "File → «Open from Google Drive…» or «Save to Google Drive…». The first time the browser opens: choose your "
+              "account and accept. FreeLaserCut only sees the files it creates or that you point it to, not the rest of "
+              "your Drive. Then choose the folder and the file in the Drive window.",
+  'refs': ['A:drive_open', 'A:drive_save'],
+  'domande': ['how do I save to google drive', 'open a file from google drive', 'save the project in the cloud',
+              'connect google drive', 'my drive', 'save the project online', "google drive doesn't show up"]},
+ {'id': 'parcheggio',
+  'titolo': 'Where the head goes after homing',
+  'risposta': "Machine tab → «After homing»: one of the four corners, the centre or «the head stays where it is». It "
+              "applies to homing started with the button. Useful if the camera is on the lid, as on the Falcon A1: the "
+              "head does not cover the bed.",
+  'refs': ["T:Dopo l'homing", 'A:home'],
+  'domande': ['after homing the head stays in front of the camera', 'park the head after homing',
+              'the head covers the camera', 'move the head after homing', 'where does the head go after homing',
+              'falcon a1 head back left']},
+]

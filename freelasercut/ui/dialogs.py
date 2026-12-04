@@ -378,6 +378,16 @@ class PreviewDialog(QDialog):
         self.stats.setObjectName("muted")
         top.addWidget(self.stats)
         v.addLayout(top)
+        # 0.23.10 (Ale, 1/12: «l'anteprima deve essere sempre legata alla realtà del progetto»): che cosa succede con
+        # le zone vietate (giri intorno, lavoro che non parte, partenza non nota)
+        self.zone_note = QLabel(getattr(pv, "zone_nota", "") or "")
+        self.zone_note.setWordWrap(True)
+        self.zone_note.setVisible(bool(self.zone_note.text()))
+        if getattr(pv, "zone_rifiuto", False):
+            self.zone_note.setStyleSheet(f"color: {C['danger']}; font-weight: bold;")
+        else:
+            self.zone_note.setObjectName("muted")
+        v.addWidget(self.zone_note)
         self.view = ZoomView()
         self.view.zoomed = lambda pct: self.zoom_lbl.setText(tr("zoom {0:.0f}%", pct))
         fit_btn.clicked.connect(self.view.fit)
@@ -521,9 +531,61 @@ class PreviewDialog(QDialog):
             self.scene.addItem(ti)
             self.cut_items.append(items)
             self.travel_items.append(ti)
+        self._build_zones()
         self.head = self.scene.addEllipse(-4, -4, 8, 8, QPen(QColor("#FFFFFF"), 1.5), QColor(C["accent"]))
         self.head.setFlag(self.head.GraphicsItemFlag.ItemIgnoresTransformations)
         self.head.setZValue(100)
+
+    def _build_zones(self):
+        """0.23.10: le zone vietate (rosse, grigie se spente) e le strade che la testa fa per evitarle (viola i giri
+        intorno, azzurre a puntini le alzate), come sul piano. Le strade sono già nei percorsi; qui si evidenziano."""
+        from . import zone_ui
+
+        parent = self.parent()
+        try:
+            zone = zone_ui.disegno(parent) if parent is not None and hasattr(parent, "profile") else []
+        except Exception:  # noqa: BLE001 — senza zone l'anteprima resta quella del lavoro
+            zone = []
+        self.zone_items = []
+        for z in zone:
+            path = QPainterPath()
+            pts = z.get("poly") or []
+            if len(pts) < 3:
+                continue
+            path.moveTo(pts[0][0], -pts[0][1])
+            for x, y in pts[1:]:
+                path.lineTo(x, -y)
+            path.closeSubpath()
+            it = QGraphicsPathItem(path)
+            col = QColor("#868E96" if z.get("spenta") else "#E03131")
+            pen = QPen(col, 1.5, Qt.DashLine if z.get("spenta") else Qt.SolidLine)
+            pen.setCosmetic(True)
+            it.setPen(pen)
+            fill = QColor(col)
+            fill.setAlpha(40)
+            it.setBrush(fill)
+            it.setZValue(5)
+            it.setToolTip(tr("Zona vietata «{0}»", z.get("nome", "")))
+            self.scene.addItem(it)
+            self.zone_items.append(it)
+        self.strade_items = []
+        for kind, pts in getattr(self.pv, "strade", []) or []:
+            if len(pts) < 2:
+                continue
+            path = QPainterPath()
+            path.moveTo(pts[0][0], -pts[0][1])
+            for x, y in pts[1:]:
+                path.lineTo(x, -y)
+            it = QGraphicsPathItem(path)
+            pen = QPen(QColor("#7048E8" if kind == "giro" else "#1098AD"), 2.2,
+                       Qt.SolidLine if kind == "giro" else Qt.DotLine)
+            pen.setCosmetic(True)
+            it.setPen(pen)
+            it.setZValue(60)
+            it.setToolTip(tr("Giro intorno a una zona vietata") if kind == "giro"
+                          else tr("Passaggio sopra una zona vietata con la testa alzata"))
+            self.scene.addItem(it)
+            self.strade_items.append(it)
 
     def _build_raster(self, s_max):
         """Lavori enormi (foto): i percorsi diventano un'immagine; il cursore del tempo mostra i pixel

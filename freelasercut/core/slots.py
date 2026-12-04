@@ -109,6 +109,70 @@ def find(poly, all_polys, width, tol):
     return out
 
 
+BOCCA_RUMORE = 0.02  # mm: un punto che sporge nella fessura meno di così sta sulla parete (numeri arrotondati del file)
+
+
+def _bocca(pts, n, group, moved, trial, ux, uy, d, old, a_in, c_in, a_out, c_out, lati=None):
+    """0.23.11 (Schivo, 1/12/2026): la bocca della fessura, aggiunta a trial. Se oltre la parete il contorno prosegue
+    vicino alla parete (parete spezzata in due tratti quasi dritti, leggera svasatura, raccordo fitto con un petalo
+    tondo), quei punti restavano dov'erano: la fessura si allargava in fondo ma all'imbocco restava larga come prima e
+    il pezzo nuovo non entrava. Allargando (d > 0) i punti di fila che stanno nella fascia che la parete nuova occupa
+    (meno di d dentro il materiale dalla retta della parete vecchia) vanno sulla retta della parete nuova; quelli che
+    sporgono nella fessura (un dentino che tiene il pezzo) si spostano di d come la parete. Stringendo (d < 0) si
+    spostano di d i punti sulla retta della parete o dentro la fessura. Ci si ferma dove il contorno esce dalla
+    fascia: lì la bocca è già larga almeno quanto la misura nuova. -> i punti aggiunti. Se lati è una lista, ci
+    finisce per ogni lato (punti spostati in fila con la loro distanza dalla parete, primo punto fuori dalla fascia,
+    verso, fondo) per _senza_gradino."""
+    added = set()
+    for k0, step, sgn, ref in ((a_out, -1, -1.0, pts[a_in]), (c_out, 1, 1.0, pts[c_in])):
+        k = k0
+        fila, fuori = [(k0, 0.0)], None
+        for _ in range(n - len(group)):
+            k = (k + step) % n
+            if k in group or k in moved or k in trial:
+                break
+            off = sgn * ((pts[k][0] - ref[0]) * ux + (pts[k][1] - ref[1]) * uy)  # dentro il materiale: > 0
+            if off <= -float(old) / 2:
+                break
+            if d > 0:
+                if off >= d - 1e-9:
+                    fuori = k
+                    break
+                sh = d if off < -BOCCA_RUMORE else d - off
+            else:
+                if off > 1e-3:
+                    break
+                sh = d
+            trial[k] = [pts[k][0] + sgn * ux * sh, pts[k][1] + sgn * uy * sh]
+            added.add(k)
+            fila.append((k, off))
+        if lati is not None:
+            lati.append((fila, fuori, sgn, ref))
+    return added
+
+
+def _senza_gradino(q, P, fila, fuori, sgn, ref, ux, uy, d, a_in_pt):
+    """0.23.11: la parete nuova finisce dove incontra il contorno di prima. I punti messi sulla parete nuova oltre
+    quell'incrocio (il contorno, uscendo dalla fascia, torna verso il fondo, come l'arco di un petalo) vanno
+    sull'incrocio: altrimenti la parete sporgerebbe e lascerebbe un gradino nel petalo. q, P: punti nuovi e di prima;
+    fila: [(indice, distanza dalla parete)] in fila dalla parete verso l'imbocco; fuori: il primo punto fuori."""
+    if d <= 0 or not fila or fuori is None:
+        return
+    j1, off1 = fila[-1]
+    off2 = sgn * ((P[fuori][0] - ref[0]) * ux + (P[fuori][1] - ref[1]) * uy)
+    if off2 <= off1:
+        return
+    t = (d - off1) / (off2 - off1)
+    X = (P[j1][0] + (P[fuori][0] - P[j1][0]) * t, P[j1][1] + (P[fuori][1] - P[j1][1]) * t)
+    wx, wy = -uy, ux  # verso l'imbocco lungo la parete: da dove sta il fondo
+    if (P[fila[0][0]][0] - a_in_pt[0]) * wx + (P[fila[0][0]][1] - a_in_pt[1]) * wy < 0:
+        wx, wy = -wx, -wy
+    lim = (X[0] - ref[0]) * wx + (X[1] - ref[1]) * wy
+    for jj, _o in fila:
+        if (q[jj][0] - ref[0]) * wx + (q[jj][1] - ref[1]) * wy > lim + 1e-12:
+            q[jj] = [X[0], X[1]]
+
+
 def resize_poly(poly, all_polys, old, new, tol):
     """-> (punti nuovi, fessure cambiate, fessure saltate)."""
     pts = [list(p) for p in poly]
@@ -130,21 +194,40 @@ def resize_poly(poly, all_polys, old, new, tol):
             trial[k] = [pts[k][0] - ux * d, pts[k][1] - uy * d]
         for k in (c_in, c_out):
             trial[k] = [pts[k][0] + ux * d, pts[k][1] + uy * d]
+        lati = []
+        bocca = _bocca(pts, n, group, moved, trial, ux, uy, d, old, a_in, c_in, a_out, c_out, lati)
         ok = math.dist(trial[a_in], trial[c_in]) > MIN_LEFT
-        # i tratti accanto alle pareti (fuori dalla fessura) non devono sparire né rovesciarsi
-        for k_wall, k_nb in ((a_out, (i - 2) % n), (c_out, (i + 3) % n)):
-            if k_nb in group:
+        # i tratti accanto alle pareti (fuori dalla fessura) non devono sparire né rovesciarsi. 0.23.11: con la
+        # bocca spostata, il tratto da guardare è quello dopo l'ultimo punto spostato
+        for k_wall, step in ((a_out, -1), (c_out, 1)):
+            while (k_wall + step) % n in bocca:
+                k_wall = (k_wall + step) % n
+            k_nb = (k_wall + step) % n
+            if k_nb in group or k_nb in trial:
                 continue
             ox, oy = pts[k_wall][0] - pts[k_nb][0], pts[k_wall][1] - pts[k_nb][1]
             nx, ny = trial[k_wall][0] - pts[k_nb][0], trial[k_wall][1] - pts[k_nb][1]
-            if math.hypot(nx, ny) < MIN_LEFT or ox * nx + oy * ny <= 0:
+            corto = 1e-6 if bocca else MIN_LEFT
+            if math.hypot(nx, ny) < corto or ox * nx + oy * ny <= 0:
                 ok = False
+        # i punti della bocca, fra loro, non si rovesciano
+        for k in bocca:
+            for j in ((k - 1) % n, (k + 1) % n):
+                if j in trial:
+                    o = (pts[k][0] - pts[j][0], pts[k][1] - pts[j][1])
+                    m = (trial[k][0] - trial[j][0], trial[k][1] - trial[j][1])
+                    if o[0] * m[0] + o[1] * m[1] <= 0 or math.hypot(*m) < 1e-6:
+                        ok = False
         if not ok:
             skipped += 1
             continue
+        prima = {k: tuple(pts[k]) for k in trial}
         for k, v in trial.items():
             pts[k] = v
-        moved |= group
+        for fila, fuori, sgn, ref in lati:
+            P0 = {**prima, fuori: tuple(pts[fuori])} if fuori is not None else prima
+            _senza_gradino(pts, P0, fila, fuori, sgn, ref, ux, uy, d, prima[a_in])
+        moved |= set(trial)
         groups.append(group)
         done += 1
     return [tuple(p) for p in pts], done, skipped
@@ -487,8 +570,9 @@ def _slide_base(pts, start, step, ax, ay, delta, moved):
     return trial
 
 
-def change_poly(poly, all_polys, old, new, tol):
-    """-> (punti nuovi, {tipo: cambiate}, [(tipo, punto) saltate])."""
+def change_poly(poly, all_polys, old, new, tol, bocche=None):
+    """-> (punti nuovi, {tipo: cambiate}, [(tipo, punto) saltate]). 0.23.11: se bocche è una lista, per ogni fessura
+    cambiata ci finisce (a_out, c_out, ux, uy, fondo lato a, fondo lato c, d) per rifare la bocca sul contorno vero."""
     pts = [list(p) for p in poly]
     n = len(pts)
     delta = float(new) - float(old)
@@ -498,8 +582,9 @@ def change_poly(poly, all_polys, old, new, tol):
     moved = set()
     groups = []
 
-    def walls_ok(trial, idx):
-        # nessun tratto del contorno deve sparire o rovesciarsi
+    def walls_ok(trial, idx, bocca=()):
+        # nessun tratto del contorno deve sparire o rovesciarsi. 0.23.11: i punti della bocca messi sulla parete
+        # nuova possono finire vicinissimi fra loro (un arco fitto che parte dalla parete): basta che non si rovescino
         for k in idx:
             for j in ((k - 1) % n, (k + 1) % n):
                 if j in idx:
@@ -508,7 +593,8 @@ def change_poly(poly, all_polys, old, new, tol):
                     a, b = (trial[k], pts[j])
                 o = (pts[k][0] - pts[j][0], pts[k][1] - pts[j][1])
                 m = (a[0] - b[0], a[1] - b[1])
-                if math.hypot(*m) < MIN_LEFT or o[0] * m[0] + o[1] * m[1] <= 0:
+                corto = 1e-6 if (k in bocca or j in bocca) else MIN_LEFT
+                if math.hypot(*m) < corto or o[0] * m[0] + o[1] * m[1] <= 0:
                     return False
         return True
 
@@ -530,13 +616,18 @@ def change_poly(poly, all_polys, old, new, tol):
             trial[k] = [pts[k][0] - ux * d, pts[k][1] - uy * d]
         for k in (c_in, c_out):
             trial[k] = [pts[k][0] + ux * d, pts[k][1] + uy * d]
-        if not walls_ok(trial, group):
+        _bocca(pts, n, group, moved, trial, ux, uy, d, old, a_in, c_in, a_out, c_out)
+        bocca = set(trial) - group
+        base_group, group = group, set(trial)
+        if not walls_ok(trial, group, bocca | {a_out, c_out} if bocca else ()):
             skipped.append((kind, mid))
             continue
+        if bocche is not None:
+            bocche.append((a_out, c_out, ux, uy, tuple(pts[a_in]), tuple(pts[c_in]), d))
         for k, v in trial.items():
             pts[k] = v
         moved |= group
-        groups.append(group)
+        groups.append(base_group)
         done[kind] += 1
     # 2) tacche: il fondo scende lungo le pareti
     for kind, i, ux, uy, ax, ay, _m in feats:
@@ -592,6 +683,46 @@ def change_poly(poly, all_polys, old, new, tol):
     return [tuple(p) for p in pts], done, skipped
 
 
+def _bocca_vera(q, P, link, mouths, old):
+    """0.23.11 (Schivo, file vero): la bocca rifatta sul contorno vero. Il calcolo lavora su una copia semplificata, dove
+    i gruppetti di tratti minuscoli diventano un punto solo; ricostruendo, i punti di un gruppetto seguivano il punto
+    unico: restavano dentro la fessura di qualche decimo (imbocco a 3,83 invece di 4) o, all'angolo fra parete e petalo,
+    lasciavano un dentino nel petalo. Qui la regola di _bocca punto per punto sul contorno vero, partendo dal primo punto
+    del gruppetto della parete: un punto che stava nella fascia della parete nuova va sulla parete nuova (o si sposta di
+    d se sporgeva nella fessura), un punto del gruppetto fuori dalla fascia resta dov'era, e ci si ferma al primo punto
+    dopo il gruppetto fuori dalla fascia. Infine la parete nuova finisce dove incontra il contorno di prima: i punti
+    messi sulla parete oltre quell'incrocio vanno sull'incrocio, così non resta un gradino nel petalo."""
+    n = len(P)
+    q = [list(p) for p in q]
+    for a_out, c_out, ux, uy, ref_a, ref_c, d in mouths:
+        for vk, step, sgn, ref in ((a_out, -1, -1.0, ref_a), (c_out, 1, 1.0, ref_c)):
+            idx = {j for j in range(n) if link[j][0] == "v" and link[j][1] == vk}
+            if not idx or len(idx) == n:
+                continue
+            j = next(iter(idx))
+            for _ in range(n):  # il primo punto del gruppetto, dalla parte del fondo
+                j2 = (j - step) % n
+                if j2 not in idx:
+                    break
+                j = j2
+            dentro, fuori = [], None
+            for _ in range(n):
+                off = sgn * ((P[j][0] - ref[0]) * ux + (P[j][1] - ref[1]) * uy)
+                if off <= -float(old) / 2 or (d > 0 and off >= d - 1e-9) or (d <= 0 and off > 1e-3):
+                    if j in idx:
+                        q[j] = list(P[j])  # del gruppetto ma fuori dalla fascia: resta dov'era
+                    else:
+                        fuori = j
+                        break
+                else:
+                    sh = d if (d <= 0 or off < -BOCCA_RUMORE) else d - off
+                    q[j] = [P[j][0] + sgn * ux * sh, P[j][1] + sgn * uy * sh]
+                    dentro.append((j, off))
+                j = (j + step) % n
+            _senza_gradino(q, P, dentro, fuori, sgn, ref, ux, uy, d, ref)
+    return [tuple(p) for p in q]
+
+
 def change_thickness(polys_by_shape, old, new, tol=0.3):
     """Adatta fessure, tacche e linguette dallo spessore old allo spessore new. polys_by_shape come in resize().
     -> (stessa struttura con i punti nuovi, {tipo: cambiate}, [(tipo, punto) saltate], [indici delle forme
@@ -609,10 +740,11 @@ def change_thickness(polys_by_shape, old, new, tol=0.3):
     for si, shape in enumerate(cleaned):
         for ci, (pts, closed) in enumerate(shape):
             if closed and len(pts) >= 4:
-                q, d, s = change_poly(pts, material, old, new, tol)
-                items.append([si, ci, pts, q, d, s, closed])
+                mouths = []
+                q, d, s = change_poly(pts, material, old, new, tol, mouths)
+                items.append([si, ci, pts, q, d, s, closed, mouths])
             else:
-                items.append([si, ci, pts, pts, {}, [], closed])
+                items.append([si, ci, pts, pts, {}, [], closed, []])
     boxes = [_bbox(it[3]) for it in items]
     order = sorted(range(len(items)), key=lambda k: boxes[k][0])  # per x minima: si scorre solo chi può toccarsi
     xs = [boxes[k][0] for k in order]
@@ -630,7 +762,7 @@ def change_thickness(polys_by_shape, old, new, tol=0.3):
         lost = []
         for k, v in it[4].items():
             lost += [(k, (sum(p[0] for p in q0) / n, sum(p[1] for p in q0) / n))] * v
-        it[3], it[4], it[5] = q0, {}, it[5] + lost
+        it[3], it[4], it[5], it[7] = q0, {}, it[5] + lost, []
         old_box = boxes[a_i]
         boxes[a_i] = _bbox(q0)
         return old_box
@@ -658,10 +790,12 @@ def change_thickness(polys_by_shape, old, new, tol=0.3):
     out = [[None] * len(shape) for shape in cleaned]
     total = {"fessura": 0, "tacca": 0, "linguetta": 0}
     skipped, changed = [], []
-    for si, ci, _p0, q, d, s, closed in items:
+    for si, ci, _p0, q, d, s, closed, mouths in items:
         if (si, ci) in links:  # 0.23.1: il contorno vero (curvette, occhielli) spostato come quello semplificato
             P, link = links[(si, ci)]
             q = _rebuild(link, q) if sum(d.values()) else P
+            if mouths:
+                q = _bocca_vera(q, P, link, mouths, old)
         out[si][ci] = (q, closed)
         for k, v in d.items():
             total[k] += v

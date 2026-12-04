@@ -20,20 +20,30 @@ Come funziona, perché non si blocchi e non blocchi niente:
   rientra dall'altro. Anche lo scorrimento dipende solo dal tempo. Sui PC lenti (stato finale) i nomi restano fermi;
 - l'attesa minima (wait_min) si fa solo a finestra principale già costruita: non tocca i messaggi d'errore dell'avvio
   né la scelta dell'interfaccia al primo avvio. Senza schermo (prove automatiche, piattaforme offscreen e minimal)
-  non c'è attesa.
+  non c'è attesa;
+- 0.23.11 (Ale, 3/12): un clic sulla schermata, Esc o Invio fanno andare avanti senza aspettare i 4 secondi. Il clic
+  vale solo a finestra principale pronta: durante il caricamento la schermata non sparisce più (prima un clic la
+  nascondeva e non si vedeva niente fino alla finestra), ma il clic viene ricordato e l'attesa non si fa. La scritta
+  piccola «Clic per continuare» compare solo quando il clic ha effetto subito (durante l'attesa minima);
+- 0.23.11: dopo autore e versione una pastiglia dice a che punto è il programma: «Verso la 1.0» finché il numero è
+  sotto la 1.0; dalla 1.0 «Anteprima» solo nelle versioni del canale anteprima (freelasercut.__preview__), niente
+  nelle stabili. Ferma, non copre né i nomi né il raggio; il messaggio dell'avvio a sinistra non la tocca mai.
 """
 import os
+import re
 import sys
 import threading
 import time
 
-from PySide6.QtCore import QEventLoop, QPointF, QRectF, Qt
+from PySide6.QtCore import QEvent, QEventLoop, QPointF, QRectF, Qt
 from PySide6.QtGui import (QColor, QFont, QFontMetricsF, QGuiApplication, QImage, QImageReader, QLinearGradient,
                            QPainter, QPainterPath, QPen, QPixmap, QRadialGradient)
 from PySide6.QtSvg import QSvgRenderer
 from PySide6.QtWidgets import QSplashScreen
 
-from . import __author__, display_version, heartbeat, thanks
+import freelasercut
+
+from . import __author__, __version__, display_version, heartbeat, thanks
 from freelasercut.i18n import tr  # noqa: E402
 
 ASSETS = os.path.join(os.path.dirname(os.path.abspath(__file__)), "assets")
@@ -96,6 +106,44 @@ MOTTO_Y = 0.80  # il motto: sotto la riga luminosa della scritta (in parti dell'
 MOTTO_PX, MOTTO_SPACING = 11, 2.6
 SLOW_FRAME_S = 0.15  # un ridisegno più lento di così, due volte: PC troppo lento, si passa allo stato finale
 ORANGE = "#FF8A3D"  # 0.20.0: il numero di versione in risalto, con l'arancio della fine del raggio
+# 0.23.11: fascia in basso. Messaggio a sinistra; a destra autore, versione e la pastiglia dello stato del programma
+BAND_Y, BAND_H = 262.0, 22.0  # la riga della fascia (messaggio, autore, versione)
+BAND_RIGHT = 24.0  # margine a destra
+MSG_X, MSG_W = 24.0, 300.0  # il messaggio dell'avvio: da qui, largo al massimo così (meno se a destra serve spazio)
+MSG_GAP = 8.0  # spazio minimo fra il messaggio e l'autore
+STAGE_PX, STAGE_PX_MIN = 10, 8  # il carattere della pastiglia (mai sotto 8 pixel, come il motto)
+STAGE_W_MAX = 130.0  # la pastiglia non è mai più larga di così: le traduzioni lunghe rimpiccioliscono
+STAGE_H, STAGE_PAD, STAGE_GAP = 18.0, 8.0, 6.0  # altezza, margine del testo, spazio dalla versione
+STAGE_COLORS = {"road": ("#FF8A1E", "#FFC58A"), "preview": ("#29AAFF", "#A8DCFF")}  # (bordo, testo)
+HINT_Y, HINT_H, HINT_PX = 286.0, 12.0, 10  # «Clic per continuare»: sotto la versione, piccola
+HINT_RGBA = (140, 156, 196, 215)
+
+
+def _version_tuple(text):
+    m = re.search(r"\d+(?:\.\d+)*", str(text or ""))
+    return tuple(int(x) for x in m.group(0).split(".")) if m else ()
+
+
+def stage_kind(version=None, preview=None):
+    """0.23.11: che pastiglia va dopo la versione. «road» = «Verso la 1.0» (numero sotto la 1.0); dalla 1.0 «preview»
+    (canale anteprima: freelasercut.__preview__ = True nelle versioni pubblicate come anteprima) o "" (stabile: niente).
+    Numero illeggibile: niente."""
+    v = _version_tuple(__version__ if version is None else version)
+    if preview is None:
+        preview = bool(getattr(freelasercut, "__preview__", False))
+    if not v:
+        return ""
+    if v < (1, 0):
+        return "road"
+    return "preview" if preview else ""
+
+
+def stage_text(kind):
+    return {"road": tr("Verso la 1.0"), "preview": tr("Anteprima")}.get(kind, "")
+
+
+def hint_text():
+    return tr("Clic per continuare")
 
 
 def headless():
@@ -263,8 +311,9 @@ def _pixmap(dpr=None):
     return pm
 
 
-def _foreground(dpr=None):
-    """Sopra la trama: il logo, il «raggio» in basso, l'autore e il numero di versione."""
+def _foreground(dpr=None, layout=None):
+    """Sopra la trama: il logo, il «raggio» in basso, l'autore, il numero di versione e lo stato del programma."""
+    layout = band_layout() if layout is None else layout
     pm = _blank(dpr or _dpr())
     p = QPainter(pm)
     p.setRenderHint(QPainter.Antialiasing)
@@ -284,7 +333,7 @@ def _foreground(dpr=None):
     beam.setColorAt(0.86, QColor("#FF8A1E"))
     beam.setColorAt(1.0, QColor(255, 138, 30, 0))
     p.fillRect(QRectF(60, 250, W - 120, 2), beam)
-    _version_badge(p)
+    _version_badge(p, layout)
     p.end()
     return pm
 
@@ -416,6 +465,9 @@ class Splash(QSplashScreen):
         self._final = False  # PC troppo lento per l'animazione: si disegna lo stato finale
         self._hook = None
         self.frames = 0  # ridisegni fatti (per le prove e per il rapporto)
+        self._skip = False  # 0.23.11: clic, Esc o Invio: niente attesa minima
+        self._ready = False  # 0.23.11: finestra principale pronta, attesa in corso: il clic ha effetto subito
+        self._filtering = None  # l'applicazione su cui guarda Esc e Invio (install_keys)
         self.min_show = (0.0 if headless() else MIN_SHOW_S) if min_show is None else float(min_show)
         dpr = pixmap.devicePixelRatio() or 1.0
         try:
@@ -424,7 +476,12 @@ class Splash(QSplashScreen):
         except Exception:  # noqa: BLE001 — senza i nomi la schermata resta quella di sempre
             self.rows, self._strips = [], []
         try:
-            self._fg = _foreground(dpr)
+            self.band = band_layout()
+        except Exception:  # noqa: BLE001 — la fascia di prima
+            self.band = None
+        self.msg_w = self.band["msg_w"] if self.band else MSG_W
+        try:
+            self._fg = _foreground(dpr, self.band) if self.band else _foreground(dpr)
         except Exception:  # noqa: BLE001
             self._fg = None
 
@@ -435,6 +492,52 @@ class Splash(QSplashScreen):
     def engraved(self):
         """L'incisione dei nomi è finita?"""
         return self.elapsed() >= ENGRAVE_S
+
+    # ---- 0.23.11: andare avanti senza aspettare
+    def skip(self):
+        """Clic, Esc o Invio: l'attesa minima non si fa (se è in corso finisce subito). Non nasconde la schermata:
+        resta finché la finestra principale non è pronta."""
+        self._skip = True
+
+    def skipped(self):
+        return self._skip
+
+    def mousePressEvent(self, e):
+        # QSplashScreen di suo si nasconderebbe al clic, anche a metà caricamento: qui il clic toglie solo l'attesa
+        self.skip()
+        e.accept()
+
+    def keyPressEvent(self, e):
+        if e.key() in (Qt.Key_Escape, Qt.Key_Return, Qt.Key_Enter):
+            self.skip()
+            e.accept()
+            return
+        super().keyPressEvent(e)
+
+    def install_keys(self, app=None):
+        """Esc e Invio anche quando il tasto arriva a un'altra parte dell'applicazione (la schermata non sempre ha il
+        fuoco). Contano solo a schermata visibile: la scelta dell'interfaccia e i messaggi d'errore la nascondono."""
+        app = app or QGuiApplication.instance()
+        if app is not None and self._filtering is None:
+            app.installEventFilter(self)
+            self._filtering = app
+
+    def remove_keys(self):
+        app, self._filtering = self._filtering, None
+        if app is not None:
+            try:
+                app.removeEventFilter(self)
+            except RuntimeError:
+                pass
+
+    def eventFilter(self, obj, ev):
+        try:
+            if (ev.type() == QEvent.KeyPress and ev.key() in (Qt.Key_Escape, Qt.Key_Return, Qt.Key_Enter)
+                    and self.isVisible()):
+                self.skip()
+        except Exception:  # noqa: BLE001 — la schermata non deve mai disturbare gli eventi del programma
+            pass
+        return False
 
     # ---- ridisegno durante il caricamento
     def install_pulse(self):
@@ -534,19 +637,33 @@ class Splash(QSplashScreen):
         start = self._clock()
         # l'attesa arriva almeno alla fine dell'incisione (3,1 s), così la schermata non sparisce a metà dell'ultima riga
         until = max(self.min_show, ENGRAVE_S) if self.min_show > 0 else 0.0
-        while self.isVisible() and not self._final and self._clock() - self._t0 < until:
-            self._last = -1.0
-            self.pulse()
-            QGuiApplication.processEvents(QEventLoop.ExcludeUserInputEvents, 10)
-            time.sleep(0.012)
+
+        def waiting():
+            return self.isVisible() and not self._final and not self._skip and self._clock() - self._t0 < until
+
+        if not waiting():
+            return self._clock() - start
+        # 0.23.11: da qui il clic ha effetto subito: compare «Clic per continuare» e la schermata riceve clic e tasti
+        # (prima no: ExcludeUserInputEvents). La finestra principale non è ancora mostrata: clic e tasti vanno solo qui
+        self._ready = True
+        try:
+            while waiting():
+                self._last = -1.0
+                self.pulse()
+                QGuiApplication.processEvents(QEventLoop.AllEvents, 10)
+                time.sleep(0.012)
+        finally:
+            self._ready = False
         return self._clock() - start
 
     def finish(self, win):
         self.remove_pulse()
+        self.remove_keys()
         super().finish(win)
 
     def closeEvent(self, e):
         self.remove_pulse()
+        self.remove_keys()
         super().closeEvent(e)
 
     # ---- disegno
@@ -624,7 +741,17 @@ class Splash(QSplashScreen):
             f.setPixelSize(13)
             p.setFont(f)
             p.setPen(QColor("#C9D5F5"))
-            p.drawText(QRectF(24, 262, 300, 22), Qt.AlignLeft | Qt.AlignVCenter, self._msg)
+            # 0.23.11: il messaggio non arriva mai all'autore (con la pastiglia a destra c'è meno posto): se è troppo
+            # lungo finisce con «…»
+            room = self.msg_w
+            msg = QFontMetricsF(f).elidedText(self._msg, Qt.ElideRight, room) if room > 0 else ""
+            p.drawText(QRectF(MSG_X, BAND_Y, room, BAND_H), Qt.AlignLeft | Qt.AlignVCenter, msg)
+            if self._ready and not self._skip:
+                text = hint_text()
+                p.setFont(hint_font(text))
+                p.setPen(QColor(*HINT_RGBA))
+                p.drawText(QRectF(BAND_RIGHT, HINT_Y, W - 2 * BAND_RIGHT, HINT_H), Qt.AlignRight | Qt.AlignVCenter,
+                           text)
         finally:
             self._busy = was
         if time.perf_counter() - t_paint > SLOW_FRAME_S:
@@ -635,16 +762,64 @@ class Splash(QSplashScreen):
             self._slow = 0
 
 
-def _version_badge(p):
-    """In basso a destra: l'autore in grigio e il numero di versione in arancio, dentro una pastiglia sottile."""
+def _version_font():
     num = QFont("Segoe UI")
     num.setPixelSize(14)
     num.setWeight(QFont.DemiBold)
     num.setLetterSpacing(QFont.AbsoluteSpacing, 0.6)
-    p.setFont(num)
-    text = "v" + display_version()  # 0.20.8: il nome della versione («0.20.VI»), se c'è
-    tw = p.fontMetrics().horizontalAdvance(text)
-    pill = QRectF(W - 24 - (tw + 22), 262, tw + 22, 22)
+    return num
+
+
+def _author_font():
+    small = QFont("Segoe UI")
+    small.setPixelSize(12)
+    return small
+
+
+def stage_font(text, room=STAGE_W_MAX - 2 * STAGE_PAD):
+    """Il carattere della pastiglia: 10 pixel, più piccolo per le traduzioni lunghe, mai sotto 8. -> (QFont, larghezza)"""
+    f = QFont("Segoe UI")
+    f.setWeight(QFont.DemiBold)
+    width = 0.0
+    for px, sp in ((STAGE_PX, 0.3), (STAGE_PX, 0.0), (9, 0.0), (STAGE_PX_MIN, 0.0)):
+        f.setPixelSize(px)
+        f.setLetterSpacing(QFont.AbsoluteSpacing, sp)
+        width = QFontMetricsF(f).horizontalAdvance(text)
+        if width <= room:
+            break
+    return f, width
+
+
+def band_layout(version_text=None, kind=None, author=None):
+    """0.23.11: dove stanno le cose nella fascia in basso, da destra: pastiglia dello stato (se c'è), versione, autore.
+    -> dict: stage (QRectF o None), stage_text, stage_kind, version (QRectF), version_text, author (QRectF del testo),
+    msg_w (quanto può essere largo il messaggio a sinistra senza toccare l'autore)."""
+    version_text = ("v" + display_version()) if version_text is None else version_text
+    kind = stage_kind() if kind is None else kind
+    author = __author__ if author is None else author
+    right = W - BAND_RIGHT
+    text = stage_text(kind)
+    stage = None
+    if text:
+        _f, tw = stage_font(text)
+        sw = min(STAGE_W_MAX, tw + 2 * STAGE_PAD)
+        stage = QRectF(right - sw, BAND_Y + (BAND_H - STAGE_H) / 2, sw, STAGE_H)
+        right = stage.left() - STAGE_GAP
+    vw = QFontMetricsF(_version_font()).horizontalAdvance(version_text) + 22
+    pill = QRectF(right - vw, BAND_Y, vw, BAND_H)
+    aw = QFontMetricsF(_author_font()).horizontalAdvance(author)
+    arect = QRectF(pill.left() - 10 - aw, BAND_Y, aw, BAND_H)
+    msg_w = max(0.0, min(MSG_W, arect.left() - MSG_GAP - MSG_X))
+    return {"stage": stage, "stage_text": text, "stage_kind": kind if text else "", "version": pill,
+            "version_text": version_text, "author": arect, "msg_w": msg_w}
+
+
+def _version_badge(p, layout=None):
+    """In basso a destra: l'autore in grigio, il numero di versione in arancio dentro una pastiglia sottile e, 0.23.11,
+    la pastiglia dello stato del programma («Verso la 1.0»). -> il rettangolo della versione"""
+    lay = band_layout() if layout is None else layout
+    p.setFont(_version_font())
+    pill = lay["version"]
     path = QPainterPath()
     path.addRoundedRect(pill, 11, 11)
     o = QColor(ORANGE)
@@ -652,13 +827,33 @@ def _version_badge(p):
     p.setPen(QPen(QColor(o.red(), o.green(), o.blue(), 120), 1.0))
     p.drawPath(path)
     p.setPen(o)
-    p.drawText(pill, Qt.AlignCenter, text)
-    small = QFont("Segoe UI")
-    small.setPixelSize(12)
-    p.setFont(small)
+    p.drawText(pill, Qt.AlignCenter, lay["version_text"])
+    p.setFont(_author_font())
     p.setPen(QColor("#8C9CC4"))
-    p.drawText(QRectF(0, 262, pill.left() - 10, 22), Qt.AlignRight | Qt.AlignVCenter, __author__)
+    p.drawText(QRectF(0, BAND_Y, pill.left() - 10, BAND_H), Qt.AlignRight | Qt.AlignVCenter, __author__)
+    if lay["stage"] is not None:
+        edge, ink = STAGE_COLORS.get(lay["stage_kind"], STAGE_COLORS["road"])
+        r = lay["stage"]
+        sp = QPainterPath()
+        sp.addRoundedRect(r.adjusted(0.5, 0.5, -0.5, -0.5), r.height() / 2, r.height() / 2)
+        e = QColor(edge)
+        p.fillPath(sp, QColor(e.red(), e.green(), e.blue(), 22))
+        p.setPen(QPen(QColor(e.red(), e.green(), e.blue(), 200), 1.0))
+        p.drawPath(sp)
+        f, _w = stage_font(lay["stage_text"])
+        p.setFont(f)
+        p.setPen(QColor(ink))
+        p.drawText(r, Qt.AlignCenter, lay["stage_text"])
     return pill
+
+
+def hint_font(text, room=W - 2 * BAND_RIGHT):
+    f = QFont("Segoe UI")
+    for px in (HINT_PX, 9, 8):
+        f.setPixelSize(px)
+        if QFontMetricsF(f).horizontalAdvance(text) <= room:
+            break
+    return f
 
 
 def render(t, names=None, msg=None, dpr=1.0):
@@ -684,5 +879,9 @@ def show_splash():
     s.show()
     s.raise_()
     s.install_pulse()
+    try:
+        s.install_keys()  # 0.23.11: Esc e Invio per andare avanti
+    except Exception:  # noqa: BLE001 — senza tasti resta il clic
+        pass
     QGuiApplication.processEvents()
     return s

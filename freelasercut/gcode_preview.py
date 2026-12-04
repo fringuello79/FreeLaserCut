@@ -34,6 +34,11 @@ class Preview:
         self.segs = np.zeros((0, 7))  # tutti i movimenti in ordine: (x0, y0, x1, y1, potenza S, brucia 0/1, feed mm/min)
         self.seg_times = np.zeros(0)  # durata di ogni movimento (s), stessa lunghezza di segs
         self.seg_line = np.zeros(0, np.int64)  # 0.21.0: riga del G-code di ogni movimento («Parti da qui»)
+        # 0.23.10 (Ale, 1/12: «l'anteprima deve essere sempre legata alla realtà del progetto»): le strade intorno
+        # (giro) o sopra (alzata) le zone vietate, già messe al posto dei trasferimenti in segs: [(tipo, [(x, y), …])]
+        self.strade = []
+        self.zone_nota = ""  # che cosa dire sulle zone vietate (lavoro che non partirebbe, partenza non nota…)
+        self.zone_rifiuto = False  # True = con le zone di adesso questo lavoro non parte
 
     @property
     def has_bounds(self):
@@ -68,6 +73,7 @@ class Preview:
             self.max_x += dx
             self.min_y += dy
             self.max_y += dy
+        self.strade = [(k, [(x + dx, y + dy) for x, y in pts]) for k, pts in getattr(self, "strade", [])]
 
 
 def shifted(pv, dx, dy):
@@ -188,8 +194,21 @@ def parse(lines, travel_rate=6000.0, profile=None):
     pv.max_power = max_power
     S = np.frombuffer(seg, dtype=np.float64).reshape(-1, 7).copy() if len(seg) else np.zeros((0, 7))
     del seg
+    L = np.frombuffer(seg_line, dtype=np.int64).copy() if len(seg_line) else np.zeros(0, np.int64)
+    _completa(pv, S, L, ax, ay, rx, ry, jd)
+    return pv
+
+
+def _tempi(profile, travel_rate=6000.0):
+    if profile is not None:
+        return profile.accel_x, profile.accel_y, profile.max_rate_x, profile.max_rate_y, profile.junction_dev
+    return 1000.0, 1000.0, travel_rate, travel_rate, 0.01
+
+
+def _completa(pv, S, seg_line, ax, ay, rx, ry, jd):
+    """Dai movimenti (segs) a tutto il resto: lunghezze, limiti, tempi, tratti da disegnare."""
     pv.segs = S
-    pv.seg_line = np.frombuffer(seg_line, dtype=np.int64).copy() if len(seg_line) else np.zeros(0, np.int64)
+    pv.seg_line = seg_line
     if len(S):
         dx = S[:, 2] - S[:, 0]
         dy = S[:, 3] - S[:, 1]
@@ -220,6 +239,67 @@ def parse(lines, travel_rate=6000.0, profile=None):
             pv.decimated = True
         pv.cut, pv.travel = cut, trav
     return pv
+
+
+def con_strade(pv, strade, profile=None):
+    """0.23.10 (Ale, 1/12: «l'anteprima deve essere sempre legata alla realtà del progetto»). Copia dell'anteprima
+    con i trasferimenti che la testa NON farà sostituiti dalle strade che farà davvero intorno (giro) o sopra
+    (alzata) le zone vietate: le stesse calcolate quando il lavoro parte (grbl.zone_preview → zona.controlla).
+    strade: [(tipo, [punti in coordinate macchina], indice della riga in lines)]. Fra coordinate macchina e
+    coordinate del lavoro GRBL fa solo uno spostamento (MPos = WPos + WCO): lo si ricava dal punto di partenza del
+    trasferimento. Se il punto d'arrivo non torna con lo stesso spostamento, quella strada non si mette (meglio una
+    strada in meno che una inventata) e lo si conta in «saltate». Tempi, lunghezze e «Parti da qui» si rifanno."""
+    import copy
+
+    q = copy.copy(pv)
+    q.strade, q.saltate = [], 0
+    if not strade or not len(pv.segs) or len(pv.seg_line) != len(pv.segs):
+        q.saltate = len(strade or ())
+        return q
+    S, L = pv.segs, pv.seg_line
+    sost = {}  # primo indice -> (indici tolti, righe nuove)
+    for st in strade:
+        tipo, pts, riga = st[0], list(st[1]), (st[2] if len(st) > 2 else -1)
+        idx = np.flatnonzero((L == riga) & (S[:, 5] == 0)) if riga >= 0 else np.zeros(0, np.int64)
+        if not len(idx) or len(pts) < 2:
+            q.saltate += 1
+            continue
+        i0, i1 = int(idx[0]), int(idx[-1])
+        tx, ty = S[i0, 0] - pts[0][0], S[i0, 1] - pts[0][1]
+        if abs(pts[-1][0] + tx - S[i1, 2]) > 0.05 or abs(pts[-1][1] + ty - S[i1, 3]) > 0.05:
+            q.saltate += 1
+            continue
+        feed = S[i0, 6]
+        p2 = [(x + tx, y + ty) for x, y in pts]
+        p2[0], p2[-1] = (S[i0, 0], S[i0, 1]), (S[i1, 2], S[i1, 3])  # esatti come il lavoro, niente arrotondamenti
+        rows = [(a[0], a[1], b[0], b[1], 0.0, 0.0, feed) for a, b in zip(p2, p2[1:])
+                if math.hypot(b[0] - a[0], b[1] - a[1]) > 1e-9]
+        sost[i0] = (idx, rows, riga)
+        q.strade.append((tipo, p2))
+    if not sost:
+        return q
+    via = np.zeros(len(S), bool)
+    for idx, _r, _g in sost.values():
+        via[idx] = True
+    parti_S, parti_L, start = [], [], 0
+    for i0 in sorted(sost):
+        idx, rows, riga = sost[i0]
+        keep = ~via[start:i0]
+        parti_S.append(S[start:i0][keep])
+        parti_L.append(L[start:i0][keep])
+        if rows:
+            parti_S.append(np.asarray(rows, float).reshape(-1, 7))
+            parti_L.append(np.full(len(rows), riga, np.int64))
+        start = i0
+    keep = ~via[start:]
+    parti_S.append(S[start:][keep])
+    parti_L.append(L[start:][keep])
+    S2 = np.concatenate(parti_S) if parti_S else np.zeros((0, 7))
+    L2 = np.concatenate(parti_L) if parti_L else np.zeros(0, np.int64)
+    q.min_x = q.min_y = math.inf
+    q.max_x = q.max_y = -math.inf
+    q.decimated = False
+    return _completa(q, S2, L2, *_tempi(profile))
 
 
 BIG = 60_000  # oltre questi movimenti l'anteprima si disegna come immagine, non tratto per tratto

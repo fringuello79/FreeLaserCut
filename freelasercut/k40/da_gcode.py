@@ -49,6 +49,16 @@ class _Mossa:
         self.v, self.laser, self.modo, self.lungo = v, laser, modo, lungo
 
 
+def _altra_velocita(m, v):
+    """0.23.11 (Evoluzione2, rapporti 5554 e 8F10): un tratto acceso a una velocità diversa da quella delle righe non
+    si può fare nel modo raster. Un tratto a laser spento sì, a qualunque velocità: con «Spostamenti a vuoto più lenti»
+    ogni G0 arriva come G1 S0 alla velocità degli spostamenti (anche il cambio di riga dentro foto e riempimenti), e prima
+    il ponte, vedendo un'altra velocità, non entrava mai nel modo raster: inversioni a piena velocità, colpi e passi
+    persi. Nel modo raster discesa e inversione le fa la scheda, quindi quel tratto vale come un G0 (che non ha
+    velocità e qui è sempre stato accettato). Fuori dal modo raster (_normale) il tratto resta lento, come chiesto."""
+    return m.modo == 1 and m.laser and m.v != v
+
+
 class _Righe:
     """Stato del modo raster: dove è la testa davvero (x, y, passi), dove il G-code crede che sia (gx, gy), verso della
     riga (vx), cambio di riga ricevuto e non ancora fatto (pend: y voluta, o None).
@@ -288,7 +298,7 @@ class Traduttore:
                         "vinc": vx0, "uni": None, "acceso_tratto": bool(m.laser)}
             return "attendi"
         cs = self._cs
-        if m.modo == 1 and m.v != cs["v"]:
+        if _altra_velocita(m, cs["v"]):
             return "no"
         if m.ty != cs["py"]:
             if m.laser or abs(m.ty - cs["py"]) > RIGA_MAX:
@@ -374,7 +384,7 @@ class Traduttore:
 
     def _piano_righe(self, r, m):
         """-> (operazioni, nuovo stato) o None se nel modo raster non si può fare. Non tocca né r né la scheda."""
-        if m.modo == 1 and m.v != r.v:
+        if _altra_velocita(m, r.v):
             return None
         if r.uni:
             return self._piano_righe_uni(r, m)

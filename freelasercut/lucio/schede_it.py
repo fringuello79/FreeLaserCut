@@ -386,7 +386,6 @@ SCHEDE = [{'id': 'livello_spento',
               'mirror',
               'capovolgere',
               "l'ha importata al contrario",
-              'ruotare di 90 gradi',
               'rovesciare la scritta']},
  {'id': 'pcb',
   'titolo': 'Circuiti stampati',
@@ -1014,8 +1013,10 @@ SCHEDE = [{'id': 'livello_spento',
   'risposta': 'Modifica → «Piani di lavoro» → «Nuovo piano di lavoro» (o «Duplica il piano» per partire da una '
               'copia). Ogni piano è un lavoro a sé con la stessa macchina e gli stessi livelli: mentre il laser '
               "incide uno, prepari l'altro. Gli oggetti degli altri piani si vedono in grigio («Mostra gli altri "
-              'piani» per nasconderli).',
-  'refs': ['A:plate_new', 'H:plate_dup', 'H:plate_ghosts'],
+              'piani» per nasconderli). Con un\'area piccola non servono più file: un piano per foglio, i pezzi ci '
+              'vanno con «Sposta la selezione su un altro piano», si incide sempre il piano attivo e si salva tutto '
+              'nello stesso progetto.',
+  'refs': ['A:plate_new', 'H:plate_dup', 'H:plate_ghosts', 'T:Sposta la selezione su un altro piano'],
   'domande': ['come si aggiunge un piano',
               'nuovo piano di lavoro',
               'aggiungere un altro piano',
@@ -1563,3 +1564,228 @@ PAROLE_VUOTE = ['a', 'ad', 'aggiunge', 'aggiungere', 'aggiungo', 'agli', 'ai', '
  'riesco', 'riuscire', 'salve', 'se', 'sempre', 'serve', 'servono', 'si', 'sia', 'sono', 'spiega', 'spiegami', 'sta',
  'stavo', 'sto', 'su', 'sui', 'sul', 'sulla', 'tra', 'trova', 'trovo', 'tu', 'tua', 'tuo', 'tutta', 'tutti', 'tutto',
  'un', 'una', 'uno', 'usare', 'uso', 'utile', 'va', 'voglio', 'vorrei', 'vuol', 'vuole', 'è']
+
+# ---------------------------------------------------------------- 0.23.11: domande girate da Ale e raffica di prova
+# Schede nuove (in fondo, stesso ordine in schede_en e schede_de). «materiali», «bordi_bruciati» e «fumo» toccano la
+# sicurezza: da far rileggere a Evoluzione2 insieme ai consigli sui difetti (coda 0.23.11, punto 3).
+SCHEDE += [
+ {'id': 'porta_non_vista',
+  'titolo': 'Il PC non trova il laser (cavo, driver USB)',
+  'risposta': "1) Usa un cavo USB per i dati: molti cavi servono solo a caricare. 2) Chiudi gli altri programmi che "
+              "usano il laser: la porta la può usare un programma per volta. 3) Laser → «Riconosci la macchina…»: "
+              "elenca le porte con il chip e il driver, e da lì installi un driver USB che hai sul PC (molti incisori "
+              "usano il chip CH340). Su Linux l'utente deve far parte del gruppo dialout.",
+  'refs': ['H:identify', 'H:connect'],
+  'domande': ['il programma non vede la porta com', 'il pc non trova il laser', 'la porta usb non compare',
+              'manca la porta com', 'windows non vede il laser attaccato all usb', 'il laser collegato non viene visto',
+              'driver ch340', 'il laser non viene riconosciuto', 'nessuna porta nell elenco']},
+ {'id': 'ruotare',
+  'titolo': 'Ruotare un oggetto',
+  'risposta': "Seleziona l'oggetto e scrivi i gradi nella casella «Rotazione (gradi)» della barra delle misure "
+              "(positivo = antiorario), per esempio 45. Per un quarto di giro: Disponi → «Ruota di 90° in senso "
+              "orario» o «Ruota di 90° in senso antiorario».",
+  'refs': ['H:num:rot', 'A:rot_cw', 'A:rot_ccw'],
+  'domande': ['come ruoto un oggetto', 'ruotare il disegno', 'girare la scritta di 45 gradi',
+              'ruotare di 90 gradi', 'girare un oggetto', 'rotazione di una forma', 'mettere in obliquo il testo',
+              'girare il disegno di lato', 'ruotare il disegno di 90 gradi', 'inclinare un testo', 'mettere storta una scritta', 'come ruoto la scritta']},
+ {'id': 'recupero',
+  'titolo': 'Programma chiuso senza salvare: si recupera?',
+  'risposta': "FreeLaserCut salva da solo una copia mentre lavori. Se si è chiuso male (blocco, PC spento, corrente "
+              "saltata), alla riapertura chiede se vuoi recuperare il progetto salvato in automatico: rispondi sì e "
+              "poi salvalo con un nome. Se invece l'hai chiuso tu rispondendo di non salvare, quella copia non c'è più.",
+  'refs': ['T:Vuoi recuperare il progetto salvato in automatico?'],
+  'domande': ['ho chiuso senza salvare', 'dove sono i salvataggi automatici', 'recuperare un progetto non salvato',
+              'il computer si è spento ho perso il lavoro', 'il programma si è chiuso da solo e ho perso il disegno', 'il pc si è piantato e il disegno è sparito',
+              'c è il salvataggio automatico', 'ripristinare il progetto', 'ho perso il progetto']},
+ {'id': 'area_lavoro',
+  'titolo': "Area di lavoro (misura del piano) sbagliata",
+  'risposta': "Laser → «Riconosci la macchina…»: in basso c'è «Area di lavoro», larghezza × altezza in mm; con il "
+              "laser collegato FreeLaserCut la legge anche dalla scheda. Se scegli il modello nella configurazione "
+              "guidata (Impostazioni → «Configurazione guidata della macchina…») l'area arriva da sola.",
+  'refs': ['H:identify', 'T:Area di lavoro', 'H:setup_wizard'],
+  'domande': ["come imposto l'area di lavoro", 'cambiare la dimensione del piano',
+              'il piano sullo schermo è più piccolo del mio laser', "misure dell'area di lavoro",
+              'il mio laser è 400x400 ma il programma mostra meno', 'impostare la grandezza della macchina',
+              'il piano è troppo piccolo', 'area di incisione sbagliata', 'la mia macchina è 300x200 ma il piano è diverso']},
+ {'id': 'senza_finecorsa',
+  'titolo': 'Laser senza finecorsa (niente homing)',
+  'risposta': "Senza finecorsa l'«Homing» non si fa. La scheda prende come 0 il punto in cui sta la testa quando la "
+              "accendi: prima di accenderla porta la testa a mano nell'angolo dello 0. Oppure scegli, nella scheda "
+              "Laser, la partenza «Posizione attuale della testa» e porta la testa dove vuoi iniziare. Se compare un "
+              "allarme, «Sblocca macchina ($X)».",
+  'refs': ['H:home', 'T:Posizione attuale della testa', 'A:unlock_m'],
+  'domande': ['il laser non ha i finecorsa', 'il mio laser non ha l homing', 'macchina senza finecorsa',
+              'non ho i finecorsa come faccio', 'senza homing come imposto lo zero', 'il mio laser non fa homing']},
+ {'id': 'allarmi_errori',
+  'titolo': 'ALARM ed error con il numero',
+  'risposta': "FreeLaserCut scrive accanto che cosa vuol dire il numero. I più frequenti: ALARM:1 finecorsa toccato "
+              "durante il movimento (rifai l'homing); ALARM:2 un comando esce dall'area di lavoro (disegno fuori dal "
+              "piano o partenza sbagliata); ALARM:8 e 9 homing fallito (finecorsa non rilasciato o non trovato: "
+              "controlla i cavi dei finecorsa); error:9 macchina bloccata da un allarme («Sblocca macchina ($X)» o "
+              "«Homing»); error:15 spostamento con le frecce oltre l'area.",
+  'refs': ['H:home', 'A:unlock_m', 'T:Bloccato da allarme', 'T:Jog oltre l'],
+  'domande': ['alarm 2 cosa significa', 'errore 9 cosa vuol dire', 'mi da error 15', 'mi esce alarm 1',
+              'alarm 9 homing', 'cosa vuol dire alarm', 'error 9', 'codice di errore della macchina',
+              'alarm 8', 'soft limits', 'mi da errore 15', 'errore della scheda con un numero']},
+ {'id': 'sistemi',
+  'titolo': 'Windows, Mac e Linux',
+  'risposta': "FreeLaserCut c'è per Windows, per Linux (AppImage) e per Mac in anteprima, sia Apple Silicon sia "
+              "Intel: sul Mac serve macOS 14.4 o più recente. Si scarica dalla pagina Releases del progetto. Su Linux "
+              "e su Mac le prove con il laser vero le fa chi lo usa: i problemi si segnalano con Aiuto → «Invia un "
+              "rapporto all'assistenza…».",
+  'refs': ['H:linux_info', 'H:send_report'],
+  'domande': ['funziona su mac', 'funziona su linux', 'c è una versione per macbook', 'gira su ubuntu',
+              'versione per apple', 'si installa sul mac', 'funziona su raspberry', 'quali sistemi operativi']},
+ {'id': 'gratis',
+  'titolo': "È gratis? Chi l'ha fatto?",
+  'risposta': "Sì: FreeLaserCut è gratuito e open source, completo, senza abbonamenti. Chi vuole può fare una "
+              "donazione (Aiuto → «Sostieni FreeLaserCut…»), che non sblocca niente. Versione, autore e licenze: Aiuto "
+              "→ «Informazioni su FreeLaserCut»; chi ha dato una mano è in Aiuto → «Ringraziamenti».",
+  'refs': ['A:support', 'A:about', 'A:thanks'],
+  'domande': ['il programma è gratis', 'quanto costa il programma', 'è a pagamento', 'chi ha fatto il programma',
+              'serve una licenza', 'c è un abbonamento', 'chi è l autore', 'devo pagare qualcosa']},
+ {'id': 'tema',
+  'titolo': 'Tema scuro o chiaro',
+  'risposta': "Impostazioni → «Aspetto» → «Tema scuro», «Tema chiaro» o «Come Windows (chiaro o scuro)»: vale dal "
+              "prossimo avvio. Solo lo sfondo del piano si cambia con Visualizza → «Piano chiaro».",
+  'refs': ['T:Tema scuro', 'A:light_bed'],
+  'domande': ['come metto il tema scuro', 'sfondo nero del programma', 'modalità scura', 'tema chiaro',
+              'cambiare i colori del programma', 'dark mode', 'il programma è troppo scuro']},
+ {'id': 'lavoro_lungo',
+  'titolo': 'Il lavoro dura troppo',
+  'risposta': "1) La velocità è in mm/min: 6000 mm/min sono 100 mm/s; un numero basso per sbaglio rallenta tutto. "
+              "2) Nei riempimenti l'«Interlinea» più larga (per esempio 0,1 invece di 0,05 mm) dimezza le righe. "
+              "3) «Bidirezionale» incide anche tornando indietro. Il tempo previsto lo vedi in «Anteprima…» prima di "
+              "partire.",
+  'refs': ['H:cs:interval', 'T:Bidirezionale', 'A:preview'],
+  'domande': ['il lavoro è lentissimo', 'come velocizzo il lavoro', 'ci mette troppe ore',
+              'il riempimento è troppo lento', 'ridurre il tempo di incisione', 'incide troppo piano', 'la foto ci mette tantissimo',
+              'il lavoro dura troppo']},
+ {'id': 'misure_sbagliate',
+  'titolo': 'Il pezzo inciso non ha le misure giuste',
+  'risposta': "Prima guarda sullo schermo con lo strumento «Misura». Se è già sbagliato lì, viene dal file (gli SVG "
+              "possono arrivare in un'altra scala): sistemalo con larghezza e altezza e il lucchetto chiuso. Se sullo "
+              "schermo è giusto ma sul legno no, la scheda ha i passi per mm sbagliati ($100 per X, $101 per Y): "
+              "mandaci un rapporto. Nei tagli, il raggio porta via qualche decimo di millimetro: per gli incastri "
+              "precisi aiuta «Offset forme…».",
+  'refs': ['H:tool:measure', 'H:num:lock', 'H:send_report', 'A:offset'],
+  'domande': ['le misure non corrispondono', 'il disegno viene più piccolo del previsto',
+              'il cerchio inciso misura 48 invece di 50', 'il pezzo tagliato è più piccolo',
+              'le misure sul legno sono sbagliate', 'il disegno esce più grande', 'non rispetta le misure',
+              'passi per mm', 'svg importato minuscolo', 'la scatola non incastra i pezzi sono più piccoli']},
+ {'id': 'materiali',
+  'titolo': 'Che materiali si possono incidere o tagliare',
+  'risposta': "Mai PVC, vinile, similpelle e gomma sintetica: bruciando fanno gas tossici e corrosivi, anche per la "
+              "macchina. Con un laser a diodo: legno, compensato, cartone, carta, sughero, pelle vera e acrilico "
+              "scuro o colorato sì; l'acrilico trasparente no (la luce lo attraversa). Vetro e metallo nudo il diodo "
+              "non li incide: il vetro si copre con vernice o nastro, l'acciaio con uno spray per marcatura; "
+              "l'alluminio anodizzato o verniciato si incide. Ardesia e pietra scura si incidono bene. I valori giusti li trovi con il «Test materiale».",
+  'refs': ['A:material_test'],
+  'domande': ['posso tagliare il pvc', 'posso incidere su pelle', 'posso tagliare il plexiglass',
+              'posso incidere il vetro', 'posso incidere il metallo', 'si può incidere l acciaio',
+              'il plexiglass trasparente non si taglia', 'posso incidere l ecopelle', 'che materiali posso usare',
+              'come incido una bottiglia di vetro', 'materiali pericolosi', 'si può tagliare il forex', 'pvc espanso', 'si può incidere il marmo', 'tagliare la gomma', 'incidere la pietra']},
+ {'id': 'bordi_bruciati',
+  'titolo': 'Bordi bruciati o anneriti',
+  'risposta': "Accendi l'aria nel livello (colonna «Aria»): spegne la fiamma e porta via il fumo. Poi più velocità e "
+              "meno potenza, anche con più passate leggere; i valori li cerchi con il «Test materiale». Sul legno "
+              "aiuta il nastro di carta sopra, da togliere dopo. Controlla anche il fuoco: fuori fuoco il segno "
+              "si allarga e brucia.",
+  'refs': ['H:layers:col:7', 'A:material_test'],
+  'domande': ['il legno brucia troppo sui bordi', 'i bordi del taglio sono neri', 'bordi bruciati',
+              'il legno si annerisce attorno alle lettere', 'aloni neri intorno all incisione',
+              'il taglio è tutto bruciato']},
+ {'id': 'fumo',
+  'titolo': 'Troppo fumo',
+  'risposta': "Il fumo va portato fuori: un aspiratore o una finestra aperta, mai in una stanza chiusa. L'aria sulla "
+              "testa (colonna «Aria» del livello) tiene pulita la lente e il pezzo. Tanto fumo nero di solito "
+              "vuol dire troppa potenza o velocità troppo bassa. Se il materiale fa fumo giallo o odore pungente, "
+              "fermati: potrebbe essere plastica che non va lavorata.",
+  'refs': ['H:layers:col:7'],
+  'domande': ['c è troppo fumo', 'fa un sacco di fumo', 'il fumo sporca il legno', 'aspirazione del fumo',
+              'puzza di bruciato', 'esce fumo nero', 'la stanza si riempie di fumo']},
+ {'id': 'scatti_lavoro',
+  'titolo': 'La testa va a scatti durante il lavoro',
+  'risposta': "Succede di più con foto e riempimenti veloci: tanti comandi corti arrivano alla scheda più in fretta "
+              "di quanto riesce a prenderli. Prova un po' meno velocità o un'«Interlinea» più larga e, se sei in Wi-Fi, "
+              "il cavo USB. Subito dopo un lavoro a scatti manda un rapporto (Aiuto → «Invia un rapporto "
+              "all'assistenza…»): dentro c'è la registrazione dell'invio che ci dice dove si è inceppato.",
+  'refs': ['H:cs:interval', 'H:send_report'],
+  'domande': ['il laser va a scatti', 'durante la foto la testa si ferma e riparte', 'il lavoro va a scatti',
+              'la testa si blocca e riparte', 'si ferma un attimo ogni tanto', 'incisione a scatti']},
+ {'id': 'salva_materiale',
+  'titolo': 'Salvare i valori di un materiale',
+  'risposta': "Dal «Test materiale», scelto il quadrato migliore, «Salva in libreria». Oppure Laser → «Libreria "
+              "materiali…»: imposti i valori e premi «Salva come voce mia». Dopo, il materiale si sceglie e si applica "
+              "al livello con un clic.",
+  'refs': ['A:material_test', 'A:materials', 'T:Salva in libreria', 'T:Salva come voce mia'],
+  'domande': ['come salvo le impostazioni di un materiale', 'come salvo i valori trovati col test',
+              'come metto il mio materiale nella libreria', 'dove trovo le impostazioni per i materiali',
+              'ricordare potenza e velocità di un materiale', 'aggiungere un materiale']},
+]
+
+# domande in più per schede che c'erano già (le risposte non cambiano)
+_PIU_DOMANDE_0_23_11 = {
+    'piani': ['dividere il progetto in più fogli', 'area di lavoro piccola il progetto non ci sta',
+              'devo creare più file', 'progetto più grande del piano', 'i pezzi non entrano tutti nel piano',
+              'più fogli nello stesso progetto', 'dividere il lavoro su più tavolette', 'più tavole nello stesso file',
+              'il disegno non ci sta nell area di lavoro', 'il progetto non entra nel laser come lo divido'],
+    'contorno': ['come faccio il contorno del disegno prima di incidere', 'percorrere il bordo prima di incidere',
+                 'vedere i limiti del lavoro sul legno'],
+    'testo_curvo': ['come curvo una scritta', 'scrivere su un cerchio', 'scritta curva', 'piegare il testo'],
+    'homing': ['la testa va dalla parte opposta', 'la testa va dalla parte sbagliata'],
+    'homing_cosa': ['come sblocco la macchina', 'la macchina è bloccata'],
+    'calibra_camera': ['la camera non corrisponde al punto inciso', "l'immagine della camera è spostata"],
+    'solo_una_parte': ['come incido solo una parte del disegno'],
+    'scultura': ['come incido in 3d', 'incisione 3d'],
+    'direzione_scansione': ['come faccio il riempimento incrociato', 'riempimento incrociato'],
+    'modo_linea': ['come faccio a riempire una scritta', 'riempire una forma', 'riempire il testo'],
+    'schizzo': ['come rimuovo lo sfondo di una foto', 'eliminare lo sfondo della foto'],
+    'partenza': ['far partire il laser da dove si trova la testa'],
+    'specchio': ['incidere il retro di un acrilico'],
+    'non_incide': ['il laser non parte', 'non parte niente'],
+    'importa': ['come importo un svg', 'importare un svg'],
+    'gcode': ['esportare il gcode'],
+}
+for _s in SCHEDE:
+    if _s['id'] in _PIU_DOMANDE_0_23_11:
+        _s['domande'] = list(_s['domande']) + _PIU_DOMANDE_0_23_11[_s['id']]
+
+for _k, _q in {
+    'difference': ["sottrarre una forma da un'altra", 'fare un buco in una forma', "togliere una forma da un'altra",
+                   'fare un foro dentro una forma', 'foro al centro di un cerchio'],
+    'offset': ['contorno esterno a un disegno', 'bordo intorno al disegno a una certa distanza'],
+    'fav_bar': ['aggiungere un comando alla barra', 'personalizzare la barra in alto'],
+    'guides_show': ['mettere una linea guida', 'righe di riferimento'],
+    'guides_add': ['guida a 50 mm', 'linea guida in un punto preciso'],
+    'layers:select': ['selezionare gli oggetti di un livello', 'selezionare tutte le forme di un colore',
+                      'selezionare solo le scritte rosse'],
+    'select_all': ['come seleziono tutto'],
+    'num:x': ['spostare il disegno in un punto preciso'],
+    'node_delete': ['cancellare un nodo', 'togliere un nodo', 'eliminare un punto della curva'],
+    'close_paths': ['chiudere un tracciato aperto', 'la forma non è chiusa'],
+    'duplicates': ['togliere le linee doppie', 'linee sovrapposte'],
+    'fire_guard': ['proteggere il laser dalle fiamme'],
+}.items():
+    DOMANDE_COMANDI[_k] = list(DOMANDE_COMANDI.get(_k, [])) + _q
+
+# 0.23.11: Google Drive per tutti e parcheggio dopo l'homing (stesso ordine in schede_en e schede_de)
+SCHEDE += [
+ {'id': 'google_drive',
+  'titolo': 'Aprire e salvare su Google Drive',
+  'risposta': "File → «Apri da Google Drive…» o «Salva su Google Drive…». La prima volta si apre il browser: scegli il "
+              "tuo account e accetta. FreeLaserCut vede solo i file che crea lui o che gli indichi tu, non il resto del "
+              "Drive. Poi scegli la cartella e il file dalla finestra del Drive.",
+  'refs': ['A:drive_open', 'A:drive_save'],
+  'domande': ['come salvo su google drive', 'aprire un file da google drive', 'salvare il progetto nel cloud',
+              'collegare google drive', 'il mio drive', 'salvare online il progetto', 'google drive non si vede']},
+ {'id': 'parcheggio',
+  'titolo': "Dove va la testa dopo l'homing",
+  'risposta': "Scheda Macchina → «Dopo l'homing»: uno dei quattro angoli, il centro o «la testa resta "
+              "dov'è». Vale per l'homing fatto con il pulsante. Utile se la camera è sul coperchio, come sul Falcon A1: "
+              "la testa non copre il piano.",
+  'refs': ["T:Dopo l'homing", 'A:home'],
+  'domande': ["dopo l homing la testa resta davanti alla camera", "parcheggiare la testa dopo l homing",
+              "la testa copre la camera", "spostare la testa dopo l homing", "dove va la testa dopo l homing",
+              "falcon a1 testa dietro a sinistra"]},
+]

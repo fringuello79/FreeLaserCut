@@ -832,10 +832,12 @@ class GrblController(QObject):
         self.send_line(f"${number}={value}")
 
     def home(self):
+        """-> True se l'homing è stato chiesto alla scheda, False se la guardia l'ha rifiutato (0.23.11)."""
         if self.home_guard is not None and not self.home_guard():
-            return
+            return False
         self._home_alarm = False
         self.send_line("$H")
+        return True
 
     def unlock(self):
         self.send_line("$X")
@@ -1258,28 +1260,33 @@ class GrblController(QObject):
         return es.righe, es.origine, None
 
     def zone_preview(self, lines):
-        """0.23.10 (Ale, 30/11: «la traiettoria di anteprima deve tenere conto delle zone vietate»): le strade che la
-        testa farà davvero intorno o sopra le zone per questo lavoro, senza mandare niente e senza messaggi.
-        -> [("giro" | "alzata", [punti in coordinate macchina])], [] se non serve niente, None se non si può dire
-        (nessuna zona, lavoro che verrebbe rifiutato). Con la testa in un punto non noto (macchina non collegata)
-        si parte dallo 0 della macchina, dove la testa sta dopo l'homing."""
+        """0.23.10 (Ale, 30/11 e 1/12: «l'anteprima deve essere sempre legata alla realtà»): che cosa farà la testa
+        con le zone vietate per questo lavoro, senza mandare niente e senza messaggi. Lo stesso calcolo di quando il
+        lavoro parte (zona.controlla). -> None se non ci sono zone attive, altrimenti un dizionario:
+        «strade» [(«giro» | «alzata», [punti in coordinate macchina], indice della riga in lines)], «rifiuto» testo
+        se il lavoro non partirebbe (None se parte). Con la testa in un punto non noto (macchina non collegata) si
+        parte dallo 0 della macchina, dove la testa sta dopo l'homing."""
         guard = self.zone_guard()
         if guard is None:
             return None
         from .core import zona
 
-        orig, _idx = _clean_lines_index(list(lines))
+        orig, idx = _clean_lines_index(list(lines))
         pos = self.head_mpos() if self.connected else None
         if pos is None:
             pos = (0.0, 0.0)
         alza = self._zone_lift_ok(guard)[0] if self.connected else False
         try:
             es = zona.controlla(orig, guard, pos, lettore=self._lettore_iniziale(pos), alza=alza)
-        except Exception:  # noqa: BLE001 — l'anteprima non deve mai fermare la preparazione del lavoro
-            return None
+        except Exception as e:  # noqa: BLE001 — l'anteprima non deve mai fermare la preparazione del lavoro
+            return {"strade": [], "rifiuto": None, "errore": str(e)}
         if not es:
-            return None
-        return list(es.strade)
+            return {"strade": [], "rifiuto": str(es.rifiuto.get("msg") or "")}
+        strade = []
+        for st in es.strade:
+            riga = st[2] if len(st) > 2 else -1
+            strade.append((st[0], list(st[1]), int(idx[riga]) if 0 <= riga < len(idx) else -1))
+        return {"strade": strade, "rifiuto": None}
 
     def _zone_job(self, orig):
         """0.23.9: il lavoro (righe pulite) controllato con le zone vietate -> (righe da mandare, origine) oppure

@@ -58,6 +58,15 @@ MIME_PROGETTO = "application/x-freelasercut"
 
 FILE_CHIAVE = "gdrive.json"
 FILE_CLIENT = "gdrive_client.json"
+# 0.23.11 (Ale, 1/12: «Google Drive per tutti»): il file del client messo dentro il programma dalla costruzione degli
+# installatori (build/scrivi_gdrive.py, dal segreto GDRIVE_CLIENT_SECRET del repository su GitHub). Non è nel
+# repository (.gitignore): chi avvia dal sorgente non lo ha.
+FILE_BUILD = os.path.join(os.path.dirname(os.path.abspath(__file__)), "gdrive_build.json")
+# True quando l'app su Google è pubblicata («In produzione»): allora i comandi del Drive si vedono a tutti nei programmi
+# che hanno il file del client. Con False restano fra le funzioni in prova. Pubblicata da Ale il 1/12/2026 (22:13): con
+# il solo ambito drive.file Google non chiede verifica dell'accesso ai dati; il marchio (nome e logo nella schermata del
+# consenso) non è verificato e quindi non si mostra.
+APP_VERIFICATA = True
 
 EST_PROGETTO = (".flcut", ".fbrn", ".lbrn2", ".lbrn")
 EST_DISEGNO = (".svg", ".dxf", ".png", ".jpg", ".jpeg", ".bmp", ".tif", ".tiff", ".gif", ".webp")
@@ -147,7 +156,27 @@ def client():
             return cid, sec
     except (OSError, ValueError):
         pass
+    cid, sec = client_build()
+    if cid:
+        return cid, sec
     return CLIENT_ID, CLIENT_SECRET
+
+
+def client_build():
+    """(id, segreto) del file messo dalla costruzione degli installatori, o ("", "")."""
+    try:
+        if os.path.getsize(FILE_BUILD) > MAX_JSON:
+            return "", ""
+        with open(FILE_BUILD, encoding="utf-8") as fh:
+            return _client_da(json.loads(fh.read()))
+    except (OSError, ValueError):
+        return "", ""
+
+
+def per_tutti():
+    """0.23.11: i comandi del Drive si vedono senza sbloccare le funzioni in prova? Solo con l'app verificata da
+    Google e il client (con il segreto) dentro il programma."""
+    return APP_VERIFICATA and bool(client_build()[1])
 
 
 def configurato():

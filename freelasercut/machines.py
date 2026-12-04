@@ -61,6 +61,7 @@ VENDORS = (
     ("Makerbase", ("MKS DLC", "MKS_DLC", "MKSDLC", "DLC32")),
     ("OMTech", ("OMTECH",)),  # 0.23.9
     ("SWIITOL", ("SWIITOL",)),  # 0.23.9  # scheda montata su tanti laser e telai fai-da-te
+    ("Carverall", ("CARVERALL",)),  # 0.23.11: «[MSG:Using machine:Carverall K15 Pro _C_V02]» (LASER-8E0D)
     ("Mecpow", ("MECPOW",)),
 )
 
@@ -81,6 +82,13 @@ CATALOG = (
     ("Ortur Laser Master 2 Pro S2", "Ortur", 400, 430, "5–10 W", 10000),
     ("xTool D1 Pro", "xTool", 430, 390, "10–40 W", 24000),
     ("Atomstack A10 Pro V2", "Atomstack", 410, 380, "10 W", 24000),
+    # 0.23.11 (Ale, 2/12: «Atomstack A10 V2 ce lo abbiamo? Aggiungi quelle che non abbiamo»). Serie «Maker» V2, macchine
+    # diverse dalla A10 Pro V2, con lo stesso manuale per A5 V2 e A10 V2 (manuale ufficiale nella pagina dei download
+    # Atomstack, SOURCES). La pagina del prodotto non è più pubblicata: area 400 × 400 mm e 24000 mm/min vengono dalle
+    # schede dei rivenditori (uguali fra loro), potenza ottica 5,5–6 W (A5 V2) e 10–12 W (A10 V2). Alla connessione
+    # valgono area e velocità lette dalla scheda. USB con chip CH340. Nessuna macchina vera provata: la nota lo dice.
+    ("Atomstack Maker A10 V2", "Atomstack", 400, 400, "10–12 W", 24000),
+    ("Atomstack Maker A5 V2", "Atomstack", 400, 400, "5,5–6 W", 24000),
     ("Atomstack X20 Pro / S20 Pro / A20 Pro", "Atomstack", 400, 400, "20 W", 20000),
     # 0.22.4: chiesto da un utente (rapporto del 23/11/2026). Pagina ufficiale Atomstack (SOURCES, letta il 23/11/2026):
     # 33 W ottici, 455 nm, fuoco fisso, spot 0,08 × 0,1 mm, area 400 × 400 (nella tabella «410*400»); la velocità
@@ -246,6 +254,13 @@ CATALOG = (
     # («compatibile con LightBurn e LaserGRBL»), non la pagina ufficiale: lo conferma «Riconosci la macchina».
     ("Ortur R2 Smart 10W / 1.3W IR", "Ortur", 300, 210, "10 W · 1,3 W IR", 20000),
     ("Ortur R2 Smart 20W", "Ortur", 300, 190, "20 W", 20000),
+    # 0.23.11: chiesta da un utente (LASER-8E0D, 1/12/2026; scritta «K1 Pro, 10 W», ma la scheda dice K15 Pro e il
+    # link è quello della K15 Pro). Pagina ufficiale Carverall (SOURCES, letta il 1/12/2026): diodo da 7 W o 12 W a
+    # 455 nm, area 300 × 200 mm (A4), 15 000 mm/min, scheda GRBL a 32 bit, USB e Wi-Fi. La scheda vera della richiesta
+    # risponde [VER:1.3a.20211103:], [OPT:PHSW,15,255], [MSG:Using machine:Carverall K15 Pro _C_V02], $130=200 e
+    # $131=300 (qui X è il lato corto: si usa la scheda, che è quella che conta per i limiti), $110/$111=7000 (la
+    # scheda non va oltre: si usa questo, non i 15 000 della pagina), $120=800, $121=240, $30=1000, 80 passi/mm.
+    ("Carverall K15 Pro 7W / 12W", "Carverall", 200, 300, "7 W · 12 W", 7000),
 )
 # area dichiarata dal produttore, quando è stata ridotta per prudenza (vedi sopra)
 AREA_NOTE = {
@@ -323,6 +338,9 @@ SOURCES = {
     "Sculpfun E1 3W IR": "https://www.sculpfun.com/products/sculpfun-ir3-3w-infrared-laser-module-for-e1-enclosed-laser-engraver",
     "Carverall JL9 (X1 Pro) 20W": "https://www.carverall.com/products/x1pro-laser-engraver",
     "OMTech K40+ 40W CO2": "https://omtech.com/products/40w-usb-032r-us",  # 0.23.9
+    "Carverall K15 Pro 7W / 12W": "https://www.carverall.com/products/k15-pro-laser-engraver",  # 0.23.11
+    "Atomstack Maker A10 V2": "https://atomstack.com/it/pages/firmware-and-manual-download-1",  # 0.23.11
+    "Atomstack Maker A5 V2": "https://atomstack.com/it/pages/firmware-and-manual-download-1",  # 0.23.11
 }
 # firmware che rispondono error:20 a G55 (visto nel registro di un Acmer S1, firmware 1.0.4 del 2025)
 NO_G55 = {"Acmer S1 (2,5W / 3,5W / 6W)", "OMTech K40+ 40W CO2"}  # 0.23.9: OMTech K40+ (rapporti 0A9C, 104A, ECAD)
@@ -442,12 +460,20 @@ NOTES["Carverall JL9 (X1 Pro) 20W"] = tr(
     "scheda. Il Wi-Fi è pensato per l'app CutLabX e non è provato con FreeLaserCut: usa il cavo USB. Non ancora provato "
     "su un JL9 vero: alla prima connessione fai la configurazione guidata, che controlla l'angolo dello 0 e il verso "
     "delle frecce.")
+# 0.23.11
+NOTES["Carverall K15 Pro 7W / 12W"] = tr(
+    "Carverall K15 Pro (diodo da 7 W o 12 W): area 200 × 300 mm come la scrive la scheda (Carverall la indica come 300 × 200, formato A4). La scheda accetta 7.000 mm/min, anche se la pagina del prodotto dichiara 15.000: collegando la macchina e premendo «Leggi dalla macchina» si leggono i valori della tua scheda. Prima di collegare chiudi CutLabX o gli altri programmi del laser, che tengono occupata la porta. Il Wi-Fi è pensato per l'app CutLabX e non è provato con FreeLaserCut: usa il cavo USB.")
 # spot del laser (mm) dichiarato dal produttore, dove è diverso dal valore comune (0,08 × 0,10)
 for _n, (_ax, _ay) in AREA_NOTE.items():
     _bx, _by = next((c[2], c[3]) for c in CATALOG if c[0] == _n)
     NOTES.setdefault(_n, tr("Area dichiarata dal produttore {0} × {1} mm: qui {2} × {3} per prudenza, perché non è "
                             "indicato quale lato è l'asse X. Collegando la macchina, l'area vera si legge dalla scheda.",
                             _ax, _ay, _bx, _by))
+NOTES["Atomstack Maker A10 V2"] = NOTES["Atomstack Maker A5 V2"] = tr(  # 0.23.11
+    "Atomstack Maker A5 V2 e A10 V2: area 400 × 400 mm e 24000 mm/min dalle schede dei rivenditori (la pagina del "
+    "prodotto Atomstack non c'è più); appena colleghi la macchina valgono area e velocità lette dalla scheda. Si "
+    "collega con il cavo USB (chip CH340: il driver è nella pagina dei download di Atomstack). Fuoco fisso: regolalo "
+    "con la lamina in dotazione. Non ancora provata su una macchina vera: se qualcosa non torna, manda un rapporto.")
 NOTES["Atomstack A70 Max"] = NOTES["Atomstack A70 Max"] + " " + tr(
     "Velocità massima dichiarata 400 mm/s (24.000 mm/min), senza dire se di incisione o di spostamento.")
 NOTES["Atomstack X30 Pro / S30 Pro / A30 Pro"] = tr(
@@ -491,6 +517,9 @@ ACCEL = {n: 3000.0 for n in SCAN}  # mm/s² dai profili ufficiali Acmer
 # Y cresce verso il fondo, come negli altri laser. Con «bl» il piano partiva ribaltato avanti/dietro. Voce tolta: il
 # Falcon A1 parte come tutti (0 davanti a sinistra) e la prova delle frecce decide. Non rimetterla senza una foto.
 CORNER = {}
+# 0.23.11 (Roberto C., Falcon A1 10W, 30/11: «in Falcon Design Space dopo l'homing la testa va dietro a sinistra»,
+# così la camera sul coperchio vede il piano senza la testa): parcheggio dopo l'homing di partenza
+PARK_AFTER_HOME = {"Creality Falcon A1 10W": "bl"}
 ACCEL.update({n: 3000.0 for n in _P2})
 ACCEL.update({n: 1000.0 for n in E1})  # $120/$121 di fabbrica (tabella di diode-laser-wiki.com, vedi CATALOG)
 # 0.21.2: accelerazione 500 della tabella dei parametri Sculpfun «iCube Ultra Engraving Parameter» (è un valore per
@@ -498,6 +527,7 @@ ACCEL.update({n: 1000.0 for n in E1})  # $120/$121 di fabbrica (tabella di diode
 ACCEL.update({n: 500.0 for n in ("Sculpfun iCube Ultra 12W",) + ICUBE_DUAL})
 ACCEL.update({n: 1000.0 for n in S30U})  # 0.23.7: $120/$121 di fabbrica (vedi CATALOG)
 ACCEL.update({"OMTech K40+ 40W CO2": 1500.0, "SWIITOL E18 PRO 18W": 1000.0})  # 0.23.9: il più basso di $120/$121
+ACCEL["Carverall K15 Pro 7W / 12W"] = 240.0  # 0.23.11: il più basso di $120/$121 della scheda vera (LASER-8E0D)
 # 0.23.7: aree con cui una S30 Ultra si presenta ($130 × $131): quella vera dichiarata da Sculpfun, anche con X e Y
 # scambiati, e la corsa di fabbrica della scheda. 600 × 600 è anche l'area di un altro modello del catalogo: lì la
 # S30 Ultra si propone da sola soltanto se la scheda ha ancora velocità e passi di fabbrica (_S30U_FACTORY).
@@ -523,16 +553,69 @@ AIR_BY_VENDOR = {"Makerbase": "M7"}
 GENERIC = tr("Altro laser GRBL (si legge dalla macchina)")
 
 
-def catalog_names():
-    """Modelli pronti: il B1 40W per primo, poi in ordine alfabetico, il generico per ultimo."""
-    rest = sorted((c[0] for c in CATALOG[1:]), key=str.lower)
+# 0.23.11 (funzione in prova, rapporto FDBB di Valerio): incisori GALVO con firmware GRBL. Due specchi muovono il
+# raggio su un campo fisso: niente homing, niente finecorsa. Stanno fuori da CATALOG (si vedono e si riconoscono solo
+# con le funzioni in prova sbloccate) finché non sono provati su una macchina vera.
+# Longer Nano Duo: dalla scheda vera (rapporto FDBB del 1/12/2026: «[Board:LGT Laser NanoDuo MAIN V1.2]»,
+# «[Machine:NanoDuo]», $130/$131 = 160 × 140, $110/$111 = 300.000 mm/min, $22=0, 921600 baud) e dal file di
+# configurazione per LightBurn che Longer mette sulla scheda SD della macchina (NanoDuo.lbdev): «M98» all'inizio
+# e «M99» alla fine di ogni lavoro. Diodo blu 20 W + infrarosso 2 W: la sorgente si cambia dalla macchina (o con le
+# macro «T0M6»/«T1M6» del file di Longer) e non sta nel lavoro: FreeLaserCut non la manda.
+GALVO_CATALOG = (
+    ("Longer Nano Duo (galvo)", "Longer", 160, 140, "20 W (450 nm) + 2 W (1064 nm)", 300000),
+)
+GALVO = {
+    # 1/12 sera, G-code salvati da LightBurn da Valerio (blu e infrarosso, identici): «M98», poi «G4 P1» (un secondo
+    # di attesa a laser spento) prima del lavoro, «M99» alla fine; solo G54. Lo 0 è davanti a sinistra (foto di
+    # Valerio: il quadrato messo in basso a sinistra compare sul piano davanti a sinistra), X verso destra, Y verso il
+    # fondo. La sorgente (blu/IR) NON è nel lavoro: si sceglie prima, dalla macchina; $I la dice («Wavelength»)
+    "Longer Nano Duo (galvo)": {"baud": 921600, "job_start": "M98\nG4 P1", "job_end": "M99", "spot": (0.06, 0.06),
+                                "accel": 800000.0, "keys": ("NANODUO",), "corner": "fl"},
+}
+
+
+def trial_on():
+    """Funzioni in prova sbloccate? (False se le impostazioni non si possono leggere, per esempio fuori dal programma)"""
+    try:
+        from . import admin
+        from .settings_store import app_settings
+
+        return admin.unlocked(app_settings())
+    except Exception:  # noqa: BLE001
+        return False
+
+
+def catalog_names(trial=None):
+    """Modelli pronti: il B1 40W per primo, poi in ordine alfabetico, il generico per ultimo.
+    0.23.11: con le funzioni in prova sbloccate anche i galvo (trial=None: lo chiede alle impostazioni)."""
+    rows = CATALOG[1:] + (GALVO_CATALOG if (trial_on() if trial is None else trial) else ())
+    rest = sorted((c[0] for c in rows), key=str.lower)
     return [CATALOG[0][0]] + rest + [GENERIC]
+
+
+def galvo_model(text):
+    """0.23.11: il nome del galvo riconosciuto dal testo di avvio e di $I, o "" (il testo va già in maiuscolo)."""
+    for n, d in GALVO.items():
+        if any(k in text for k in d["keys"]):
+            return n
+    return ""
 
 
 def preset_profile(name):
     """Profilo pronto per un modello del catalogo (o generico): area, velocità e potenza indicativa."""
     if name == "Longer B1 40W":
         return MachineProfile()
+    for n, vendor, bx, by, power, rate in GALVO_CATALOG:  # 0.23.11: galvo con firmware GRBL (in prova)
+        if n == name:
+            d = GALVO[n]
+            p = MachineProfile(name=n, model=n, source=tr("valori di targa"), bed_x=float(bx), bed_y=float(by),
+                               optical_power=power, max_rate_x=float(rate), max_rate_y=float(rate),
+                               accel_x=d["accel"], accel_y=d["accel"], spot_x_mm=d["spot"][0], spot_y_mm=d["spot"][1],
+                               rx_buffer=128, baud=d["baud"], homing=False, galvo=True, job_start=d["job_start"],
+                               job_end=d["job_end"], air_on="", air_off="", z_motor=False, af_probe=False,
+                               no_g55=True, origin_corner=d["corner"], invert_x=False, invert_y=False,
+                               tested_x=True, tested_y=True, axes_tested=True, negative_space=False)
+            return p
     for n, vendor, bx, by, power, rate in CATALOG:
         if n == name:
             sx, sy = SPOTS.get(n, (0.08, 0.10))
@@ -544,6 +627,7 @@ def preset_profile(name):
             if n in CORNER:  # assi non provati: seguono l'angolo, e l'homing li ricalcola se le coordinate sono negative
                 p.origin_corner = CORNER[n]
                 p.invert_x, p.invert_y = MachineProfile.corner_inversion(CORNER[n], None)
+            p.park_after_home = PARK_AFTER_HOME.get(n, "")  # 0.23.11
             return p
     return MachineProfile(name=tr("Laser GRBL"), model=tr("Laser GRBL"), source=tr("valori di targa"), bed_x=400.0,
                           bed_y=400.0, optical_power="", max_rate_x=10000.0, max_rate_y=10000.0, accel_x=1000.0,
@@ -754,6 +838,18 @@ def identify(banner=(), info=(), settings=None, port=None, baud=115200):
     lm, hm = _num(settings, 32), _num(settings, 22)
     ident.laser_mode = None if lm is None else lm >= 1
     ident.homing = None if hm is None else hm >= 1
+    # 0.23.11: incisore galvo con firmware GRBL (rapporto FDBB): si riconosce dal nome che la scheda scrive in $I,
+    # solo con le funzioni in prova sbloccate (senza, resta un «Laser GRBL» come nella 0.23.10)
+    gm = galvo_model(up)
+    if gm and trial_on():
+        ident.model = gm
+        ident.notes.append(("info", tr("{0}: incisore galvo, funzione in prova. FreeLaserCut mette all'inizio e alla "
+                                       "fine di ogni lavoro i comandi che vuole la macchina; niente homing, il campo "
+                                       "di lavoro è fisso. Per ora si usa solo il laser blu.", gm)))
+    if gm and "WAVELENGTH:1064" in up:
+        ident.notes.append(("warn", tr("La macchina ha acceso l'infrarosso (1064 nm): il raggio non si vede. Prima di "
+                                       "lavorare con FreeLaserCut torna al laser blu dallo schermo della macchina e "
+                                       "indossa gli occhiali giusti.")))
     # modello
     if ident.vendor == "Longer" and bx and by and abs(bx - 450) <= 15 and abs(by - 440) <= 15:
         ident.model = "Longer B1 40W"
@@ -780,6 +876,15 @@ def identify(banner=(), info=(), settings=None, port=None, baud=115200):
         ident.model = "Creality Falcon A1 Pro 20W"
         ident.notes.append(("info", tr("Creality Falcon A1 Pro riconosciuto dalla scheda. Con FreeLaserCut si usa con "
                                        "il cavo USB: in Wi-Fi questa macchina usa un sistema suo di Creality.")))
+    # 0.23.11 (Jens, rapporto LASER-B4B7 e file del 1/12): la Ortur R2 scrive in $I «[MODEL:Ortur R2]» e
+    # «[PRODUCER:ORTUR]». Il modulo non si legge: con 300 × 190 è quello da 20 W, altrimenti quello da 10 W
+    if not ident.model and re.search(r"MODEL:\s*ORTUR\s+R2\b", up):
+        ident.vendor = "Ortur"
+        venti = bool(by) and abs(by - 190) <= 2 and abs((bx or 300) - 300) <= 2
+        ident.model = "Ortur R2 Smart 20W" if venti else "Ortur R2 Smart 10W / 1.3W IR"
+        ident.candidates = ["Ortur R2 Smart 10W / 1.3W IR", "Ortur R2 Smart 20W"]
+        ident.notes.append(("info", tr("Ortur R2 riconosciuta dalla scheda. Il modulo laser montato non si legge dalla "
+                                       "scheda: se non è quello giusto, scegli l'altra voce nell'elenco dei modelli.")))
     # 0.22.4: scheda Atomstack che non dice la marca (vedi ATOM_400)
     by_firmware = False
     if (not ident.vendor and not ident.model and bx and by and abs(bx - 400) <= 2 and abs(by - 400) <= 2

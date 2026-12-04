@@ -451,18 +451,43 @@ class Editor(QObject):
         shapes = shapes if isinstance(shapes, list) else [shapes]
 
         moved = []
+        shown = []
 
         def do():
             for s in shapes:
                 self.doc.add(s)
             moved[:] = self.doc.keep_photos_apart(shapes, TOOL_LAYER)
+            shown[:] = self._show_layers_of(shapes)
             if select:
                 self.selection = list(shapes)
         self.run(label, do)
         if select:
             self.selection_changed.emit()
         self._tell_moved(moved)
+        if shown:
+            # 0.23.11 (Ale, 4/12): una forma nuova su un livello nascosto si vedeva solo finché era selezionata, poi
+            # spariva dal piano (e con un clic non si ritrovava più)
+            self.message.emit(tr("Il livello {0} era nascosto: ora si vede, altrimenti quello che hai appena aggiunto "
+                                 "sparirebbe dal piano.", ", ".join(shown)))
         return shapes
+
+    def _show_layers_of(self, shapes):
+        """0.23.11: rende visibili i livelli nascosti delle forme appena aggiunte (dentro la stessa azione: Annulla
+        toglie le forme e rimette il livello nascosto). -> i nomi dei livelli resi visibili."""
+        idx = []
+        for s in shapes:
+            leaves = [leaf for leaf, _tf in s.leaves()] if hasattr(s, "leaves") else [s]
+            for leaf in leaves or [s]:
+                k = getattr(leaf, "layer", None)
+                if k is not None and k not in idx:
+                    idx.append(k)
+        out = []
+        for k in idx:
+            cs = self.doc.layers.get(k)
+            if cs is not None and not cs.show:
+                cs.show = True
+                out.append(f"C{int(k):02d}" + (f" «{cs.name}»" if getattr(cs, "name", "") else ""))
+        return out
 
     def _tell_moved(self, moved):
         """Foto o disegni messi su un altro livello per non mescolarli: lo dico nella barra di stato."""
@@ -802,6 +827,7 @@ class Editor(QObject):
                     batch.append(path)
                 made.append(path)
             moved[:] = self.doc.keep_photos_apart(batch, TOOL_LAYER)
+            self._show_layers_of(made)  # 0.23.11: un contorno su un livello nascosto non si vedrebbe
             self.selection = [top for _, _, _, top in jobs]
         self.run(tr("Contorno da tagliare"), do)
         self.selection_changed.emit()

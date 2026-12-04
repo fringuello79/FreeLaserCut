@@ -254,7 +254,7 @@ check("installatore: riconosce /AGGIORNA", '${GetOptions} $R9 "/AGGIORNA" $R8' i
 check("installatore: in aggiornamento salta benvenuto, licenza, cartella e fine", nsi.count("MUI_PAGE_CUSTOMFUNCTION_PRE SaltaSeAggiorna") == 4)
 check("installatore: aspetta fino a 30 s che FreeLaserCut si chiuda, poi chiede", "IntCmp $R2 60 flc_chiedi" in nsi and "Sleep 500" in nsi)
 check("installatore: a fine aggiornamento si chiude e riapre FreeLaserCut", "SetAutoClose true" in nsi and
-      "Function .onInstSuccess" in nsi and "Exec '\"$INSTDIR\\python\\pythonw.exe\" -m freelasercut'" in nsi)
+      "Function .onInstSuccess" in nsi and "Exec '\"$INSTDIR\\python\\pythonw.exe\" -P -m freelasercut'" in nsi)
 wf = open(os.path.join(ROOT, ".github", "workflows", "installatore.yml"), encoding="utf-8").read()
 check("GitHub: il tag vX.Y.Z crea la Release con installatore e SHA256SUMS.txt, dopo la prova su Windows",
       "gh release create" in wf and "SHA256SUMS.txt" in wf and "needs: [build, prova-windows" in wf

@@ -237,11 +237,47 @@ def system_families():
     return sorted(set(fams), key=str.lower)
 
 
+def glyph_groups(polys):
+    """0.23.11: raggruppa i contorni del testo per lettera, così ogni lettera si muove tutta insieme.
+
+    Due contorni stanno nella stessa lettera se nel verso del testo (x) si sovrappongono per più di metà del più
+    stretto: il buco della «O» o della «R» sta con il suo contorno, il puntino della «i» con la sua asta; due lettere
+    vicine o con la crenatura («AV») restano separate. Ritorna [(x_min, x_max, [Poly, …]), …] in ordine di x."""
+    items = []
+    for pl in polys:
+        if not pl.pts:
+            continue
+        xs = [p[0] for p in pl.pts]
+        items.append([min(xs), max(xs), [pl]])
+    items.sort(key=lambda it: it[0])
+    groups = []
+    for x0, x1, pls in items:
+        for g in groups:
+            ov = min(x1, g[1]) - max(x0, g[0])
+            narrow = max(min(x1 - x0, g[1] - g[0]), 1e-9)
+            if ov > 0.5 * narrow:
+                g[0], g[1] = min(g[0], x0), max(g[1], x1)
+                g[2].extend(pls)
+                break
+        else:
+            groups.append([x0, x1, list(pls)])
+    groups.sort(key=lambda g: (g[0] + g[1]) / 2.0)
+    return [tuple(g) for g in groups]
+
+
 def follow_path(path, curve, start=0.5, align="center", offset=0.0, reverse=False):
     """Fa seguire al testo (baseline y=0, da x=0) una curva qualsiasi.
     start: punto della curva (0…1 della lunghezza) a cui si aggancia il testo; align: left | center | right
     (quale punto del testo va lì); offset: distanza dalla curva in mm (+ verso sinistra rispetto al verso di
-    percorrenza, cioè «sopra» se la curva va da sinistra a destra); reverse: percorre la curva al contrario."""
+    percorrenza, cioè «sopra» se la curva va da sinistra a destra); reverse: percorre la curva al contrario.
+
+    0.23.11 (segnalazione di Evoluzione2, 1/12/2026: «O», «R», «Q» seghettate e storte su un tracciato disegnato a
+    mano): fino alla 0.23.10 ogni punto della lettera si spostava con la direzione del pezzetto di curva sotto di lui,
+    così ogni piccolo spigolo della curva (una curva a mano spianata ha centinaia di pezzetti, ognuno un po' storto)
+    finiva amplificato dentro le lettere, tanto più quanto più il punto è lontano dalla linea di base. Adesso ogni
+    lettera è **rigida**: si sposta e si ruota tutta insieme, senza deformarsi. Il centro della lettera va sulla
+    curva, e la rotazione è quella della corda fra i due punti della curva sotto il bordo sinistro e il bordo destro
+    della lettera, quindi gli spigolini più corti di una lettera non la fanno ballare."""
     from . import geom
 
     if path.isEmpty() or curve.isEmpty():
@@ -267,6 +303,7 @@ def follow_path(path, curve, start=0.5, align="center", offset=0.0, reverse=Fals
     import bisect
 
     def at(s):
+        """Punto della curva alla lunghezza s; oltre le estremità di una curva aperta prosegue dritta."""
         if cp.closed:
             s %= total
         if s <= 0:
@@ -278,30 +315,27 @@ def follow_path(path, curve, start=0.5, align="center", offset=0.0, reverse=Fals
         (x1, y1), (x2, y2) = pts[i - 1], pts[i]
         seg = max(cum[i] - cum[i - 1], 1e-12)
         t = (s - cum[i - 1]) / seg
-        tx, ty = (x2 - x1) / seg, (y2 - y1) / seg
-        return x1 + (x2 - x1) * t, y1 + (y2 - y1) * t, tx, ty
+        return x1 + (x2 - x1) * t, y1 + (y2 - y1) * t
 
-    step = max(0.05, min(0.4, (b.height() or 5.0) / 25.0))
+    h = max(b.height(), 1.0)
     out = []
-    for pl in geom.flatten(path, 0.01):
-        src = list(pl.pts)
-        if pl.closed and src and src[0] != src[-1]:
-            src.append(src[0])
-        dense = []
-        for i in range(len(src) - 1):
-            (x1, y1), (x2, y2) = src[i], src[i + 1]
-            n = max(1, int(math.dist((x1, y1), (x2, y2)) / step))
-            for k in range(n):
-                t = k / n
-                dense.append((x1 + (x2 - x1) * t, y1 + (y2 - y1) * t))
-        if src:
-            dense.append(src[-1])
-        warped = []
-        for x, y in dense:
-            px, py, tx, ty = at(s0 + x)
-            d = y + offset
-            warped.append((px - ty * d, py + tx * d))
-        if pl.closed and len(warped) > 1:
-            warped = warped[:-1]
-        out.append(geom.Poly(warped, pl.closed))
+    for x0, x1, pls in glyph_groups(geom.flatten(path, 0.01)):
+        xc = (x0 + x1) / 2.0
+        half = max((x1 - x0) / 2.0, 0.15 * h)  # anche per le lettere strette (i, l, 1) la corda non è un punto
+        s = s0 + xc
+        ax, ay = at(s - half)
+        bx, by = at(s + half)
+        tx, ty = bx - ax, by - ay
+        n = math.hypot(tx, ty)
+        if n < 1e-9:
+            tx, ty = 1.0, 0.0
+        else:
+            tx, ty = tx / n, ty / n
+        px, py = at(s)
+        for pl in pls:
+            warped = []
+            for x, y in pl.pts:
+                u, d = x - xc, y + offset
+                warped.append((px + tx * u - ty * d, py + ty * u + tx * d))
+            out.append(geom.Poly(warped, pl.closed))
     return geom.polys_to_path(out)

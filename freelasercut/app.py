@@ -104,6 +104,19 @@ class MachinePanel(QWidget):
         ar.addWidget(self.air_cmd)
         ar.addStretch(1)
         pl.addLayout(ar)
+        # 0.23.11 (Falcon A1): dove va la testa dopo l'homing chiesto con il pulsante (per le camere sul coperchio)
+        pr = QHBoxLayout()
+        pr.addWidget(QLabel(tr("Dopo l'homing")))
+        self.park_home = QComboBox()
+        for k, t in (("", tr("la testa resta dov'è")), ("bl", tr("dietro a sinistra")), ("br", tr("dietro a destra")),
+                     ("fl", tr("davanti a sinistra")), ("fr", tr("davanti a destra")), ("c", tr("al centro del piano"))):
+            self.park_home.addItem(t, k)
+        self.park_home.setToolTip(tr("Dopo l'homing fatto con il pulsante la testa va in quel punto del piano (a 10 mm "
+                                     "dai bordi). Utile se la camera è sul coperchio: la testa non copre il piano."))
+        self.park_home.activated.connect(lambda *_: self.set_park(self.park_home.currentData()))
+        pr.addWidget(self.park_home)
+        pr.addStretch(1)
+        pl.addLayout(pr)
         bl = QHBoxLayout()
         self.btn_read = QPushButton(tr("Leggi dalla macchina"))
         self.btn_read.setObjectName("primary")
@@ -236,6 +249,7 @@ class MachinePanel(QWidget):
         if self.air_cmd.findData(on) < 0:  # profilo importato con un altro comando ammesso (M106)
             self.air_cmd.addItem(on, on)
         self.air_cmd.setCurrentIndex(self.air_cmd.findData(on))
+        self.park_home.setCurrentIndex(max(0, self.park_home.findData(str(getattr(p, "park_after_home", "") or ""))))
         fw = f"\nFirmware: {p.firmware_label()}" if p.firmware else ""
         self.profile_sub.setText(
             tr("{0:g}×{1:g} mm  ·  S0–S{2:g}  ·  spot {3}×{4} mm  ·  {5}\nFonte: {6}{7}", p.bed_x, p.bed_y, p.s_max, p.spot_x_mm, p.spot_y_mm, p.optical_power, p.source, fw)
@@ -297,6 +311,18 @@ class MachinePanel(QWidget):
         self.on_profile(p)
         _main(self).statusBar().showMessage(
             tr("Air assist: {0}, salvato nel profilo «{1}»", on or tr("Nessun comando"), p.name), 6000)
+
+    def set_park(self, where):
+        """0.23.11: parcheggio dopo l'homing scelto a mano: entra nel profilo, che si salva."""
+        p = self.profile
+        p.park_after_home = str(where or "")
+        try:
+            p.save()
+        except OSError as exc:
+            QMessageBox.warning(self, tr("Profilo"), tr("Impossibile salvare il profilo:\n{0}", exc))
+        self.on_profile(p)
+        _main(self).statusBar().showMessage(tr("Dopo l'homing: {0}, salvato nel profilo «{1}»",
+                                               self.park_home.currentText(), p.name), 6000)
 
     def save_profile(self):
         path = self.profile.save()

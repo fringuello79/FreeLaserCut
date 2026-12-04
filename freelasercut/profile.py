@@ -156,6 +156,26 @@ class MachineProfile:
     zone_zero_noask: bool = False
     target_pct: float = 0.0
     target_feed: float = 1000.0
+    # 0.23.11 (Nano Duo di Valerio, rapporto FDBB, funzione in prova): incisore galvo con firmware GRBL (specchi al
+    # posto della testa: niente homing, campo fisso) e righe che il firmware vuole all'inizio e alla fine di ogni
+    # lavoro (sul Nano Duo «M98» e «M99», dal file di configurazione di Longer). Vuote = nessuna riga in più
+    galvo: bool = False
+    job_start: str = ""
+    job_end: str = ""
+    # 0.23.11 (Roberto C., Falcon A1: in Falcon Design Space dopo l'homing la testa va dietro a sinistra, fuori dalla
+    # vista della camera sul coperchio): dove portare la testa dopo l'homing chiesto dall'utente. Angolo del PIANO come
+    # lo vedi ("bl" dietro a sinistra, "br", "fl", "fr", "c" centro), "" = resta dov'è (come sempre)
+    park_after_home: str = ""
+
+    def park_point(self, margin=10.0):
+        """0.23.11: il punto del piano (mm) del parcheggio dopo l'homing, o None."""
+        k = str(self.park_after_home or "")
+        if not k:
+            return None
+        bx, by = float(self.bed_x), float(self.bed_y)
+        pts = {"fl": (margin, margin), "fr": (bx - margin, margin), "bl": (margin, by - margin),
+               "br": (bx - margin, by - margin), "c": (bx / 2, by / 2)}
+        return pts.get(k)
 
     def travel_speed(self):
         """0.21.2: velocità degli spostamenti a vuoto se «Spostamenti a vuoto più lenti» è acceso, altrimenti None.

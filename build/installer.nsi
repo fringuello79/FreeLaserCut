@@ -46,7 +46,7 @@ Var Aggiorna
 !define MUI_WELCOMEPAGE_TITLE "Installazione di ${APP} ${VER}"
 !define MUI_WELCOMEPAGE_TEXT "FreeLaserCut è un software libero per disegnare, preparare e inviare lavori di incisione e taglio ai laser GRBL (profilo nativo per il Longer B1 40W).$\r$\n$\r$\nTutto il necessario è incluso: non serve installare Python né scaricare altro, e non servono permessi da amministratore.$\r$\n$\r$\nRicorda: un laser va usato con occhiali protettivi adatti, sotto sorveglianza e con aspirazione dei fumi."
 !define MUI_FINISHPAGE_RUN "$INSTDIR\python\pythonw.exe"
-!define MUI_FINISHPAGE_RUN_PARAMETERS "-m freelasercut"
+!define MUI_FINISHPAGE_RUN_PARAMETERS "-P -m freelasercut"
 !define MUI_FINISHPAGE_RUN_TEXT "Avvia FreeLaserCut"
 !define MUI_DIRECTORYPAGE_TEXT_TOP "FreeLaserCut si installa solo per il tuo utente, nella cartella proposta qui sotto (dentro il tuo profilo, in AppData\Local\Programs): così non servono permessi da amministratore. Per aggiornare basta installare la nuova versione nella stessa cartella: progetti, profili e materiali restano.$\r$\n$\r$\nNon scegliere «Programmi» (C:\Program Files): senza permessi da amministratore lì non si può scrivere e l'installazione non riuscirebbe."
 
@@ -188,7 +188,7 @@ FunctionEnd
 ; aggiornamento riuscito: riapre FreeLaserCut (l'installatore gira come utente normale)
 Function .onInstSuccess
   StrCmp $Aggiorna 1 0 +2
-  Exec '"$INSTDIR\python\pythonw.exe" -m freelasercut'
+  Exec '"$INSTDIR\python\pythonw.exe" -P -m freelasercut'
 FunctionEnd
 
 Function un.onInit
@@ -232,17 +232,21 @@ Section "FreeLaserCut" SecMain
 
   SetOutPath "$INSTDIR\app"
   CreateDirectory "$SMPROGRAMS\${APP}"
-  CreateShortcut "$SMPROGRAMS\${APP}\${APP}.lnk" "$INSTDIR\python\pythonw.exe" "-m freelasercut" "$INSTDIR\app\freelasercut\assets\logo.ico" 0 SW_SHOWNORMAL "" "Software libero di incisione laser"
+  CreateShortcut "$SMPROGRAMS\${APP}\${APP}.lnk" "$INSTDIR\python\pythonw.exe" "-P -m freelasercut" "$INSTDIR\app\freelasercut\assets\logo.ico" 0 SW_SHOWNORMAL "" "Software libero di incisione laser"
   CreateShortcut "$SMPROGRAMS\${APP}\Disinstalla ${APP}.lnk" "$INSTDIR\Disinstalla FreeLaserCut.exe"
   ; avvio con la console visibile: se qualcosa va storto all'avvio, l'errore resta scritto nella finestra nera
-  CreateShortcut "$SMPROGRAMS\${APP}\${APP} (diagnostica).lnk" "$SYSDIR\cmd.exe" '/s /k ""$INSTDIR\python\python.exe" -X faulthandler -m freelasercut"' "$INSTDIR\app\freelasercut\assets\logo.ico" 0 SW_SHOWNORMAL "" "Avvia FreeLaserCut mostrando gli eventuali errori in una console"
-  CreateShortcut "$DESKTOP\${APP}.lnk" "$INSTDIR\python\pythonw.exe" "-m freelasercut" "$INSTDIR\app\freelasercut\assets\logo.ico" 0 SW_SHOWNORMAL "" "Software libero di incisione laser"
+  CreateShortcut "$SMPROGRAMS\${APP}\${APP} (diagnostica).lnk" "$SYSDIR\cmd.exe" '/s /k ""$INSTDIR\python\python.exe" -X faulthandler -P -m freelasercut"' "$INSTDIR\app\freelasercut\assets\logo.ico" 0 SW_SHOWNORMAL "" "Avvia FreeLaserCut mostrando gli eventuali errori in una console"
+  CreateShortcut "$DESKTOP\${APP}.lnk" "$INSTDIR\python\pythonw.exe" "-P -m freelasercut" "$INSTDIR\app\freelasercut\assets\logo.ico" 0 SW_SHOWNORMAL "" "Software libero di incisione laser"
 
-  ; i progetti .flcut si aprono con un doppio clic
+  ; i progetti .flcut (e i vecchi .fbrn) si aprono con un doppio clic.
+  ; 0.23.11: «-P» = Python non cerca moduli nella cartella corrente. Con il doppio clic la cartella corrente è quella
+  ; del progetto: un file come serial.py lì accanto veniva caricato al posto di quello vero (FreeLaserCut non partiva,
+  ; o eseguiva codice estraneo). Il programma si trova lo stesso: la cartella app è nel percorso grazie al file .pth
   WriteRegStr HKCU "Software\Classes\.flcut" "" "FreeLaserCut.Progetto"
+  WriteRegStr HKCU "Software\Classes\.fbrn" "" "FreeLaserCut.Progetto"
   WriteRegStr HKCU "Software\Classes\FreeLaserCut.Progetto" "" "Progetto FreeLaserCut"
   WriteRegStr HKCU "Software\Classes\FreeLaserCut.Progetto\DefaultIcon" "" "$INSTDIR\app\freelasercut\assets\logo.ico"
-  WriteRegStr HKCU "Software\Classes\FreeLaserCut.Progetto\shell\open\command" "" '"$INSTDIR\python\pythonw.exe" -m freelasercut "%1"'
+  WriteRegStr HKCU "Software\Classes\FreeLaserCut.Progetto\shell\open\command" "" '"$INSTDIR\python\pythonw.exe" -P -m freelasercut "%1"'
 
   WriteRegStr HKCU "Software\${APP}" "InstallDir" "$INSTDIR"
   WriteRegStr HKCU "${UNINST}" "DisplayName" "${APP} ${VER}"
@@ -278,6 +282,9 @@ Section "Uninstall"
   Delete "$INSTDIR\Disinstalla FreeLaserCut.exe"
   RMDir "$INSTDIR"
   DeleteRegKey HKCU "Software\Classes\.flcut"
+  ReadRegStr $0 HKCU "Software\Classes\.fbrn" ""
+  StrCmp $0 "FreeLaserCut.Progetto" 0 +2
+  DeleteRegKey HKCU "Software\Classes\.fbrn"
   DeleteRegKey HKCU "Software\Classes\FreeLaserCut.Progetto"
   DeleteRegKey HKCU "${UNINST}"
   DeleteRegKey HKCU "Software\${APP}"
