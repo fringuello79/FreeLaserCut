@@ -59,9 +59,10 @@ a.x, a.y, b.x, b.y = 40, 40, 50, 50
 ed.add([a, b]); spin(0.2)
 check("due forme sul piano", len(ed.doc.shapes) == 2 and len(cv.items_by_id) == 2)
 w.laser.verify_first.setChecked(True)
-seen = {"check": False, "job": False, "stop": False}
+seen = {"check": False, "job": False, "stop": False, "trail": False}
 def sample():
     seen["check"] |= ctl.checking; seen["job"] |= ctl.job_active; seen["stop"] |= w.laser.b_stop.isEnabled()
+    seen["trail"] |= not cv._trail_path.isEmpty()
     return not ctl.checking and not ctl.job_active and "completato" in w.laser.eta.text()
 ctl.check_finished.connect(lambda errs: seen.__setitem__("check", True))  # la verifica può durare pochi ms
 w.start_job(); sample()
@@ -77,7 +78,10 @@ spin(1.0)
 p1 = tuple(ctl.last_status.get("MPos", ())[:2])
 check("il lavoro risulta finito solo a testa ferma", st0.get("state") == "Idle" and p0 == p1, f"{st0.get('state')} {p0} -> {p1}")
 check("a fine lavoro Stop si spegne e Avvia si riaccende", not w.laser.b_stop.isEnabled() and w.laser.b_start.isEnabled())
-check("durante il lavoro il piano mostra la traccia del laser", not cv._trail_path.isEmpty())
+check("durante il lavoro il piano mostra la traccia del laser", seen["trail"])
+# 0.23.12 (rapporto 87C5): a lavoro finito bene anteprima e scia arancioni lasciano libero il piano
+check("a lavoro finito il piano è libero: niente anteprima né scia arancione",
+      len(cv._preview_items) == 0 and cv._trail_path.isEmpty() and cv._trail_item.path().isEmpty())
 
 # ------------------------------------------------------------------ eliminazione dopo il lavoro
 w.build_job(); spin(0.1)

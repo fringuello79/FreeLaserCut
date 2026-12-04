@@ -209,7 +209,8 @@ SCHEDE = [
        "File → «Import…» reads Gerber files: you can choose the negative (to remove the paint where the copper is to "
        "be etched away) and the mirror for the bottom side. Typical method: painted board, the laser removes the "
        "paint, then ferric chloride.",
-       ["make a printed circuit board", "engrave a pcb", "gerber", "pcb with the laser", "copper clad board"]),
+       ["make a printed circuit board", "engrave a pcb", "gerber", "pcb with the laser", "copper clad board",
+        "pcb negative", "negative for a pcb", "gerber negative"]),
     _s("macchina_elenco", "My machine is not in the list",
        "Connect the laser and use Laser → «Detect machine…»: it reads the board and prepares the profile; then the "
        "guided setup asks for the corner of the 0 and runs the arrow test. If the model really is missing, tell us "
@@ -295,6 +296,14 @@ SCHEDE = [
        "outline…» creates the cut along the edge; «Remove the clipping» brings the whole photo back.",
        ["crop a photo into a heart shape", "photo inside a star", "crop the photo", "mask on the photo",
         "round photo", "cut the photo with a shape", "clip a photo"]),
+    _s("foto_negativo", "Photo as a negative (swapping lights and darks)",
+       "Select the photo → «Prepare photo…» and tick «Negative»: lights and darks swap. It is for materials the laser "
+       "lightens (slate, stone, anodised aluminium, dark paint): if you choose that material in the window, the "
+       "negative switches on by itself. The same «Negative» box is also in the settings of the photo's layer.",
+       ["how do I make a negative", "negative of a photo", "photo as a negative", "invert a photo",
+        "invert the colours of a photo", "invert the image", "swap black and white", "invert light and dark",
+        "photo on slate", "engrave a photo on stone", "photo on anodised aluminium",
+        "the photo comes out reversed, light where it should be dark", "the laser lightens the material"]),
     _s("vettorizza", "Tracing an image",
        "Select the image → «Trace image…» (also from a right-click on the photo): it becomes paths to cut or fill. "
        "Afterwards, «Simplify paths…» removes the extra nodes.",

@@ -5093,6 +5093,11 @@ class MainWindow(QMainWindow):
             self._interrupted = None
             self.statusBar().showMessage(msg, 8000)
             QApplication.beep()
+            # 0.23.12 (rapporto 87C5: «mi rimane questa sovrapposizione arancione»): a lavoro finito bene anteprima e
+            # scia arancioni lasciano libero il piano (e la foto della camera, dove si vede l'incisione vera). Dopo
+            # uno Stop o un'interruzione restano: mostrano fin dove è arrivato. Con Avvia l'anteprima torna.
+            self.canvas.clear_preview()
+            self.canvas.clear_trail()
             self._advance_variables(plate)
         elif self.ctl.job_lines and 0 < self.ctl.job_acked < len(self.ctl.job_lines):
             self._interrupted = (list(self.ctl.job_lines), self.ctl.job_acked)

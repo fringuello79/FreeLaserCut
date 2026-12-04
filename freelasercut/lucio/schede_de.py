@@ -220,7 +220,8 @@ SCHEDE = [
        "Datei → «Importieren» liest Gerber-Dateien: Du kannst das Negativ wählen (um den Lack dort zu entfernen, wo "
        "das Kupfer weggeätzt wird) und die Spiegelung für die Unterseite. Übliche Methode: lackierte Platte, der "
        "Laser entfernt den Lack, dann Eisen(III)-chlorid.",
-       ["leiterplatte herstellen", "platine gravieren", "gerber", "pcb mit dem laser", "kupferkaschierte platte"]),
+       ["leiterplatte herstellen", "platine gravieren", "gerber", "pcb mit dem laser", "kupferkaschierte platte",
+        "platine negativ", "gerber negativ", "leiterplatte als negativ"]),
     _s("macchina_elenco", "Meine Maschine ist nicht in der Liste",
        "Verbinde den Laser und nimm Laser → «Maschine erkennen»: Es liest die Steuerung und bereitet das Profil vor; "
        "dann fragt die geführte Einrichtung nach der Ecke der 0 und macht den Pfeiltest. Fehlt das Modell wirklich, "
@@ -311,6 +312,16 @@ SCHEDE = [
        "zurück.",
        ["foto in herzform zuschneiden", "foto in einem stern", "foto zuschneiden", "maske auf dem foto",
         "rundes foto", "foto mit einer form schneiden"]),
+    _s("foto_negativo", "Foto als Negativ (Hell und Dunkel tauschen)",
+       "Wähle das Foto → «Foto vorbereiten…» und setze den Haken bei «Negativ»: Hell und Dunkel werden getauscht. Das "
+       "brauchst du bei Materialien, die der Laser aufhellt (Schiefer, Stein, eloxiertes Aluminium, dunkler Lack): "
+       "Wählst du dieses Material im Fenster, schaltet sich das Negativ von selbst ein. Dasselbe Kästchen «Negativ» "
+       "gibt es auch in den Einstellungen der Ebene des Fotos.",
+       ["wie mache ich ein negativ", "negativ von einem foto", "foto negativ", "foto als negativ",
+        "foto invertieren", "bild invertieren", "farben eines fotos umkehren", "hell und dunkel tauschen",
+        "schwarz und weiss tauschen", "foto auf schiefer", "foto auf stein gravieren",
+        "foto auf eloxiertem aluminium", "das foto kommt verkehrt heraus, hell wo es dunkel sein soll",
+        "der laser hellt das material auf"]),
     _s("vettorizza", "Ein Bild vektorisieren",
        "Wähle das Bild → «Bild vektorisieren» (auch per Rechtsklick auf das Foto): Es wird zu Pfaden zum Schneiden "
        "oder Füllen. Danach entfernt «Pfade vereinfachen» die überflüssigen Knoten.",
