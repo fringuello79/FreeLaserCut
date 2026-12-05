@@ -77,8 +77,21 @@ class SimSerial:
         self.absolute = True
         self.laser = False
         self.s_word = 0.0
+        self.laser_m = 5  # 0.23.12: ultimo M3/M4/M5 capito dal parser (per `standing`)
+        self.reset_reply_delay = 0.0  # 0.23.12 (prove di N1): secondi fra il Ctrl+X e il saluto «Grbl …»
         self.f_word = 1000.0
         self.burn_marks = []  # punti (mm) dove il laser ha segnato il materiale
+        # 0.23.12 (Jens, Ortur R2): motori che si spengono da fermi. Con $1 sotto 255, se la testa resta ferma più del
+        # ritardo $1 dentro idle_slip_zone (x0, y0, x1, y1 in coordinate della scheda; None = ovunque), al movimento
+        # dopo la testa vera è spostata di idle_slip (dx, dy) mm e la scheda non lo sa: i segni finiscono spostati.
+        # L'homing rimette a zero lo spostamento. Di serie spento.
+        self.refuse_settings = set()  # numeri di «$n=» che la scheda rifiuta (error:3)
+        self.setting_writes = []  # (numero, valore, accettata) nell'ordine in cui sono arrivate
+        self.idle_slip = None
+        self.idle_slip_zone = None
+        self.slip_xy = [0.0, 0.0]
+        self.slips = 0
+        self._idle_since = None
         self.motion = 0
         # 0.17.12, autofocus: superficie del materiale (Z macchina) e dove è collegata la sonda.
         # None = nessuna sonda: il report dice sempre Pn:P, come il B1 vero (ingresso sonda non collegato).
@@ -381,9 +394,24 @@ class SimSerial:
         self.feed = 0
         self.power = 0
         self.laser = False
-        self._emit("\r\nGrbl 1.1h ['$' for help]\r\n")
-        if alarm:
-            self._emit("[MSG:'$H'|'$X' to unlock]\r\n")
+        self.laser_m = 5
+
+        def saluto():
+            self._emit("\r\nGrbl 1.1h ['$' for help]\r\n")
+            if alarm:
+                self._emit("[MSG:'$H'|'$X' to unlock]\r\n")
+
+        if self.reset_reply_delay > 0:  # 0.23.12 (prove di N1): la scheda è già ripartita, il saluto arriva dopo
+            threading.Timer(self.reset_reply_delay, lambda: self.is_open and saluto()).start()
+        else:
+            saluto()
+
+    @property
+    def standing(self):
+        """0.23.12: la potenza che una scheda vera terrebbe a TESTA FERMA con lo stato del parser di adesso. Con M3
+        (potenza costante) il laser resta acceso al valore S anche senza movimento; con M4 e M5 è spento (fonte:
+        documentazione di Grbl 1.1, «Laser Mode»). `power` resta la potenza durante i movimenti."""
+        return float(self.s_word) if (self.laser and self.laser_m == 3 and not self.check_mode) else 0.0
 
     def reboot(self, banner="Grbl 1.1f ['$' for help]"):
         """0.21.2: la scheda si riavvia da sola (calo di tensione, cavo, watchdog): movimento perso, coordinate da capo
@@ -456,13 +484,34 @@ class SimSerial:
                 if self._planner and self._planner[0] is block:
                     self._planner.popleft()
                 self._pl_cv.notify_all()
+                if not self._planner:
+                    self._idle_since = time.monotonic()  # 0.23.12: da qui la testa è ferma (vedi idle_slip)
                 if not self._planner and self.state in ("Run", "Jog"):
                     self.state = "Idle"
                     self.power = 0
                     self.feed = 0
 
+    def _motors_let_go(self):
+        """0.23.12: la testa è rimasta ferma con i motori spenti? Se sì, si è spostata (vedi idle_slip)."""
+        t0, self._idle_since = self._idle_since, None
+        slip, zone = self.idle_slip, self.idle_slip_zone
+        if not slip or t0 is None:
+            return
+        try:
+            delay = float(self.settings.get(1, 255))
+        except (TypeError, ValueError):
+            return
+        if delay >= 255 or time.monotonic() - t0 < delay / 1000.0:
+            return
+        x, y = self.pos[0], self.pos[1]
+        if zone and not (zone[0] <= x <= zone[2] and zone[1] <= y <= zone[3]):
+            return
+        self.slip_xy = [self.slip_xy[0] + slip[0], self.slip_xy[1] + slip[1]]
+        self.slips += 1
+
     def _move_to(self, target, feed, gen):
         self._cancel.clear()
+        self._motors_let_go()
         start = list(self.pos)
         dist = math.dist(start[:2], target[:2])
         rate = max(feed, 1.0) / 60.0 * self.speedup  # mm/s
@@ -474,7 +523,8 @@ class SimSerial:
             sub = max(int(dist / 0.3), 1)  # traccia fitta per l'incisione simulata
             for i in range(sub + 1):
                 t = i / sub
-                self.burn_marks.append((start[0] + (target[0] - start[0]) * t, start[1] + (target[1] - start[1]) * t))
+                self.burn_marks.append((start[0] + (target[0] - start[0]) * t + self.slip_xy[0],
+                                        start[1] + (target[1] - start[1]) * t + self.slip_xy[1]))
         for i in range(1, steps + 1):
             if self._cancel.is_set() or gen != self._generation:
                 break
@@ -484,6 +534,8 @@ class SimSerial:
             self.pos = [start[k] + (target[k] - start[k]) * t for k in range(3)]
             if duration:
                 time.sleep(duration / steps)
+        if not self._planner:  # 0.23.12: movimento diretto (jog) finito: da qui la testa è ferma (vedi idle_slip)
+            self._idle_since = time.monotonic()
 
     def _wait_idle(self, gen):
         while self._planner and gen == self._generation and self.is_open:
@@ -870,6 +922,7 @@ class SimSerial:
             pull = float(self.settings[27])
             home = [-bx + pull, -by + pull, 0.0] if self.negative else [0.0, 0.0, 0.0]
             self._move_to(home, 3000, gen)
+            self.slip_xy = [0.0, 0.0]  # 0.23.12: l'homing ritrova la posizione vera
             self.state = "Idle"
             return self._ok()
         if up == "$C":
@@ -905,7 +958,11 @@ class SimSerial:
             self._emit("[MSG:Caution: Unlocked]\r\n")
             return self._ok()
         m = re.match(r"^\$(\d+)=(.+)$", up)
+        if m and int(m.group(1)) in self.refuse_settings:  # 0.23.12 (prove): scheda che non accetta quella scrittura
+            self.setting_writes.append((int(m.group(1)), m.group(2), False))
+            return self._emit("error:3\r\n")
         if m:
+            self.setting_writes.append((int(m.group(1)), m.group(2), True))
             self.settings[int(m.group(1))] = m.group(2)
             return self._ok()
         if self.state == "Alarm":
@@ -988,8 +1045,10 @@ class SimSerial:
             elif letter == "M":
                 if v in (3, 4):
                     self.laser = True
+                    self.laser_m = int(v)
                 elif v == 5:
                     self.laser = False
+                    self.laser_m = 5
                 elif v in (7, 8):  # 0.23.0: aria
                     self._coolant_set(self._coolant() | {"M" if v == 7 else "F"})
                 elif v == 9:

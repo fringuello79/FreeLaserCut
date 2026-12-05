@@ -1112,8 +1112,10 @@ check("H la schermata con i nomi compare a ogni avvio (nessuna impostazione per 
 # targa in Aiuto
 check("H la targa non si apre da sola all'avvio", not hasattr(w, "_thanks_dlg"))
 acts = w.m_help.actions()
-check("H Aiuto → Ringraziamenti, dopo «Informazioni»", w.acts["thanks"] in acts
-      and acts.index(w.acts["thanks"]) == acts.index(w.acts["about"]) + 1)
+# 0.23.12: fra le due c'è «Novità delle versioni» (Ale, 5/12/2026; vedi test_v2312_novita, M1)
+check("H Aiuto → Ringraziamenti, dopo «Informazioni» e «Novità delle versioni»", w.acts["thanks"] in acts
+      and acts.index(w.acts["thanks"]) == acts.index(w.acts["about"]) + 2
+      and acts.index(w.acts["whats_new"]) == acts.index(w.acts["about"]) + 1)
 w.acts["thanks"].trigger()
 td = w._thanks_dlg
 check("H la targa mostra tutti e soli i nomi dell'elenco", td.names() == list(thanks.NAMES))

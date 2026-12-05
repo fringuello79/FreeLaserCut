@@ -8,18 +8,25 @@ sul pezzo, con le impostazioni del livello scelto, letta dalla camera del piano 
 Sicurezza: ogni giro è un lavoro normale (verifica, zone vietate, guardia antincendio, Pausa/Stop) che parte solo con
 un clic qui e la conferma di sempre; la finestra resta aperta finché la taratura non è finita; i materiali vietati non
 si tarano.
+
+0.23.12 (Ale, 5/12/2026: pezzo bucato alla prova sul B1 40W): le potenze della prova hanno un tetto in energia
+(core/taratura_limiti.py), non più in percentuale; servono i watt del laser (se il profilo non li dice si chiedono
+qui, e senza non si parte); se alla velocità del livello il laser è troppo forte la finestra propone una velocità di
+prova; dopo una fermata il giro dopo ha la potenza massima dimezzata; il tempo scritto è calcolato, non fisso.
 """
 import math
 import time
+from dataclasses import replace
 
 from PySide6.QtCore import QPointF, QRectF, Qt, QTimer, Signal
 from PySide6.QtGui import QColor, QIcon, QPainter, QPen, QPixmap
 from PySide6.QtWidgets import (
-    QComboBox, QDialog, QDoubleSpinBox, QFormLayout, QHBoxLayout, QLabel, QLineEdit, QMessageBox, QPushButton,
+    QCheckBox, QComboBox, QDialog, QDoubleSpinBox, QFormLayout, QHBoxLayout, QLabel, QLineEdit, QMessageBox, QPushButton,
     QSizePolicy, QStackedWidget, QVBoxLayout, QWidget,
 )
 
 from ..core import taratura as T
+from ..core import taratura_limiti as L
 from ..core.document import MODE_LABELS
 from ..theme import C
 from freelasercut.i18n import tr  # noqa: E402
@@ -104,6 +111,10 @@ class TaraturaDialog(QDialog):
         self.cs = None
         self._aspetta = None
         self.avviato = False  # True dal primo giro partito: da lì tessera, livello e posto restano fissi
+        self.fattore = 1.0  # 0.23.12: dopo ogni fermata i limiti di energia si dimezzano
+        self.vel_prova = None  # 0.23.12: velocità di prova accettata (mm/min), None = quella del livello
+        self._vel_proposta = None
+        self._tempi = {}
         self.fotografa = self._fotografa_camera  # (zona, ppm) -> immagine BGR raddrizzata; le prove la cambiano
         v = QVBoxLayout(self)
         intro = QLabel(tr("Scegli come trovare la potenza giusta per il tuo materiale. «In un colpo» incide una piccola "
@@ -115,7 +126,7 @@ class TaraturaDialog(QDialog):
         intro.setWordWrap(True)
         v.addWidget(intro)
         modi = QHBoxLayout()
-        self.b_colpo = self._modo(tr("In un colpo"), tr("camera · 2–6 minuti"), self.mostra_colpo)
+        self.b_colpo = self._modo(tr("In un colpo"), tr("con la camera"), self.mostra_colpo)
         b_tel = self._modo(tr("Con il telefono"), tr("riferimenti e foto"), self.con_telefono)
         b_occ = self._modo(tr("A occhio"), tr("potenza × velocità"), self.a_occhio)
         b_tab = self._modo(tr("Dalla tabella"), tr("dalla libreria"), self.dalla_tabella)
@@ -227,6 +238,39 @@ class TaraturaDialog(QDialog):
         self.spessore.setToolTip(tr("Spessore"))
         tipo_sp.addWidget(self.spessore)
         f.addRow(tr("Tipo e spessore"), tipo_sp)
+        self.tipo.currentIndexChanged.connect(self.aggiorna)
+        self.spessore.valueChanged.connect(self.aggiorna)
+        # 0.23.12: i watt del laser servono per i limiti di energia. Il campo c'è solo se il profilo non li dice
+        self.watt = QDoubleSpinBox()
+        self.watt.setRange(0, 200)
+        self.watt.setDecimals(1)
+        self.watt.setSuffix(" W")
+        self.watt.setSpecialValueText("—")
+        self.watt.setToolTip(tr("Potenza ottica del modulo laser, in watt: è scritta sulla scheda del modulo o nella "
+                                "pagina del produttore (non i watt assorbiti dalla macchina)."))
+        self.watt_lbl = QLabel(tr("Potenza del laser"))
+        f.addRow(self.watt_lbl, self.watt)
+        self._watt_chiesti = self._watt() <= 0
+        self.watt.setVisible(self._watt_chiesti)
+        self.watt_lbl.setVisible(self._watt_chiesti)
+        self.watt.valueChanged.connect(self._watt_scritti)
+        # 0.23.12: velocità di prova proposta quando alla velocità del livello il laser è troppo forte
+        self.vel_box = QCheckBox()
+        self.vel_box.toggled.connect(self._vel_scelta)
+        self.vel_nota = QLabel()
+        self.vel_nota.setObjectName("muted")
+        self.vel_nota.setWordWrap(True)
+        vel = QWidget()
+        vl = QVBoxLayout(vel)
+        vl.setContentsMargins(0, 0, 0, 0)
+        vl.setSpacing(2)
+        vl.addWidget(self.vel_box)
+        vl.addWidget(self.vel_nota)
+        self.vel_riga = vel
+        self.vel_lbl = QLabel(tr("Velocità della prova"))
+        f.addRow(self.vel_lbl, vel)
+        vel.setVisible(False)
+        self.vel_lbl.setVisible(False)
         pos = QHBoxLayout()
         self.x0, self.y0 = QDoubleSpinBox(), QDoubleSpinBox()
         for s, lab in ((self.x0, "X"), (self.y0, "Y")):
@@ -266,6 +310,14 @@ class TaraturaDialog(QDialog):
         for b in (self.b_mostra, self.b_giro, self.b_applica, self.b_salva):
             bb.addWidget(b)
         v.addLayout(bb)
+        # 0.23.12 (Jens, Ortur R2): motori alimentati da fermi mentre la testa aspetta le foto (solo se la scheda li
+        # spegne). La casella cambia la sua altezza quando compare o va via: la finestra si riadatta
+        from .motori_ui import CasellaMotori
+
+        self.motori = CasellaMotori(self.win)
+        self.motori.box.toggled.connect(lambda *_: QTimer.singleShot(0, self._adatta))
+        v.addWidget(self.motori)
+        self._guardia, self._motori_occ = None, False
         nota = QLabel(tr("Resta vicino alla macchina durante i giri, con gli occhiali di protezione. Non spostare il pezzo "
                          "e non aprire il coperchio fra una foto e l'altra."))
         nota.setObjectName("muted")
@@ -370,6 +422,12 @@ class TaraturaDialog(QDialog):
         why = T.materiale_vietato(self.nome.text())
         if why:
             return why
+        if self._watt() <= 0:  # 0.23.12: senza watt non si sa quanta energia arriva sul materiale
+            return tr("Scrivi qui sopra la potenza ottica del laser, in watt (è sulla scheda del modulo): serve per "
+                      "non dare troppa energia al materiale. Senza, la taratura non parte.")
+        if T.giro1(self._cond(), self._limiti()) is None:
+            return tr("A questa velocità anche la potenza più bassa darebbe troppa energia a questo materiale e a "
+                      "questo spessore: alza la velocità del livello (o accetta quella proposta qui sopra).")
         cam = self.camera()
         if isinstance(cam, str):
             return cam
@@ -396,8 +454,9 @@ class TaraturaDialog(QDialog):
         cs = self.livello_scelto()
         self.cs = cs
         adatto = cs is not None and T.livello_adatto(cs) is None
+        self._proponi_velocita(adatto)
         if adatto:
-            self.cond_lbl.setText(T.Condizioni.dal_livello(cs).testo())
+            self.cond_lbl.setText(self._cond().testo())
         else:  # il motivo lo dice la riga di stato; qui che cosa serve e dove si cambia
             self.cond_lbl.setText(self._come_riempimento())
         cam = self.camera()
@@ -431,17 +490,121 @@ class TaraturaDialog(QDialog):
             elif self.tessera is not None:
                 self.stato.setText(tr("Tessera {0:.0f} × {1:.0f} mm, celle {2:g} × {3:g} mm (la camera vede {4:.1f} "
                                       "pixel per mm).", self.tessera.larghezza, self.tessera.altezza, self.tessera.w,
-                                      self.tessera.h, self.ppm or 0))
+                                      self.tessera.h, self.ppm or 0) + " " + self._testo_scala())
+            st = None if why else self._stima()
+            sotto = tr("camera · circa {0} min", max(1, int(round(st[0] * st[1] / 60.0)))) if st else tr("con la camera")
+            self.b_colpo.setText(tr("In un colpo") + "\n" + sotto)
+            self.b_colpo.setToolTip(sotto)
         self.b_giro.setEnabled(why is None and self.piano is not False and not self.win.ctl.job_active)
         self.b_mostra.setEnabled(adatto and self.tessera is not None and not self.avviato)
         self.b_applica.setEnabled(self.analisi is not None and T.risultato(self.analisi, self._cond()) is not None)
         self.b_salva.setEnabled(self.b_applica.isEnabled())
-        for wdg in (self.x0, self.y0, self.b_proponi, self.livello):
+        for wdg in (self.x0, self.y0, self.b_proponi, self.livello, self.tipo, self.spessore, self.watt):  # 0.23.12
             wdg.setEnabled(not self.avviato)
         self._adatta()
 
+    # ------------------------------------------------------------------ energia: watt, limiti, velocità (0.23.12)
+    def _watt(self):
+        """Watt ottici per i conti dell'energia: quelli scritti dalla persona per questa macchina, altrimenti il valore
+        più alto del profilo (più watt = percentuali più basse: l'errore va dalla parte prudente). 0 = non noti."""
+        from ..grbl import optical_watts
+
+        try:
+            scritti = float(self.win.qs.value(self.win._watts_key(), 0) or 0)
+        except (TypeError, ValueError, AttributeError):
+            scritti = 0.0
+        if scritti > 0:
+            return scritti
+        return float(optical_watts(getattr(self.win.profile, "optical_power", "")) or 0.0)
+
+    def _watt_scritti(self, v):
+        self.win.set_material_watts(float(v))
+        self._tempi.clear()
+        self.aggiorna()
+
+    def _vel_scelta(self, on):
+        self.vel_prova = self._vel_proposta if on else None
+        self._tempi.clear()
+        self.aggiorna()
+
+    def _cs_prova(self):
+        """Il livello com'è nella prova: il suo, con la velocità di prova se la persona l'ha accettata."""
+        if self.cs is not None and self.vel_prova:
+            return replace(self.cs, speed=float(self.vel_prova))
+        return self.cs
+
+    def _limiti(self):
+        return L.limiti(self.tipo.currentData(), self.spessore.value(), L.solco(self.win.profile)).scalati(self.fattore)
+
     def _cond(self):
-        return T.Condizioni.dal_livello(self.cs) if self.cs is not None else T.Condizioni()
+        return T.Condizioni.dal_livello(self._cs_prova(), self._watt()) if self.cs is not None else T.Condizioni()
+
+    def _proponi_velocita(self, adatto):
+        """Mostra o nasconde la proposta della velocità di prova."""
+        from .. import units
+
+        v = None
+        if adatto and self._watt() > 0:
+            p = self.win.profile
+            lato = T.Condizioni.dal_livello(self.cs)
+            massima = 0.8 * min(float(getattr(p, "max_rate_x", 0) or 0) or 1e9, float(getattr(p, "max_rate_y", 0) or 0) or 1e9)
+            v = L.velocita_di_prova(self._watt(), self.tipo.currentData(), lato.interlinea, lato.velocita, massima)
+        if self.avviato:
+            v = self._vel_proposta  # a taratura partita la scelta resta com'è
+        if v != self._vel_proposta:
+            self._vel_proposta = v
+            if self.vel_box.isChecked():
+                self.vel_box.blockSignals(True)
+                self.vel_box.setChecked(False)
+                self.vel_box.blockSignals(False)
+            self.vel_prova = None
+        self.vel_riga.setVisible(v is not None)
+        self.vel_lbl.setVisible(v is not None)
+        self.vel_box.setEnabled(not self.avviato)
+        if v is not None:
+            self.vel_box.setText(tr("Fai la prova a {0} (consigliato)", units.fmt(v)))
+            self.vel_nota.setText(tr("A {0} questo laser è troppo forte per incidere bene: la potenza giusta cadrebbe "
+                                     "sotto il 10 %, dove il laser è poco regolare. Il risultato vale per la velocità "
+                                     "della prova: «Applica al livello» la scrive insieme alla potenza.",
+                                     units.fmt(float(self.cs.speed))))
+
+    def _stima(self):
+        """(secondi di un giro, giri previsti) con il lavoro vero del primo giro, o None. Tenuta in memoria."""
+        if self.tessera is None or self.cs is None or T.livello_adatto(self.cs) is not None:
+            return None
+        cond, lim = self._cond(), self._limiti()
+        piano = T.giro1(cond, lim)
+        if piano is None:
+            return None
+        chiave = (tuple(piano.potenze), piano.passate, cond.velocita, cond.interlinea, self.tessera.rect, self.tessera.h)
+        if chiave not in self._tempi:
+            try:
+                t = T.tessera(self.tessera.x0, self.tessera.y0, self.tessera.h)
+                s = T.tempo_giro(self.win.profile, self._cs_prova(), t, piano, self.win.job_options(), cond.watt,
+                                 lim.massimo)
+            except Exception:  # noqa: BLE001 — la stima è un aiuto: se non riesce non si scrive
+                s = 0.0
+            self._tempi.clear()
+            self._tempi[chiave] = s
+        s = self._tempi[chiave]
+        return (s, T.GIRI_PREVISTI) if s > 0 else None
+
+    def _testo_scala(self):
+        """Che cosa farà il primo giro: potenze, energia più alta, durata. "" se non si può dire."""
+        cond, lim = self._cond(), self._limiti()
+        piano = T.giro1(cond, lim)
+        if piano is None:
+            return ""
+        alta = T.energia_piu_alta(piano, cond)
+        testo = tr("Primo giro: potenze da {0:g} a {1:g} % (al massimo {2:.1f} J/mm², {3:.1f} volte un'incisione "
+                   "normale di questo materiale).", min(piano.potenze), max(piano.potenze), alta, alta / lim.riferimento)
+        st = self._stima()
+        if st is not None:
+            minuti = max(1, int(round(st[0] * st[1] / 60.0)))
+            testo += " " + tr("Durata: circa {0} minuti in {1} giri.", minuti, st[1])
+            if st[0] * st[1] > T.TEMPO_LUNGO:
+                testo += " " + tr("È una prova lunga: a una velocità più alta dura meno.")
+        return testo
 
     def proponi(self):
         """Un posto libero per la tessera: dentro il piano e la zona della camera, lontano dalle forme del progetto,
@@ -480,13 +643,15 @@ class TaraturaDialog(QDialog):
         return True
 
     def _prepara_giro(self):
-        cond = self._cond()
-        tetto = T.MATERIALI.get(self.tipo.currentData(), 100.0)
+        cond, lim = self._cond(), self._limiti()
         if self.giro == 0:
-            self.piano = T.giro1(cond, tetto)
+            self.piano = T.giro1(cond, lim)
         piano = self.piano
+        if not piano:
+            return None
         ordine = T.assegna(self.tessera, self.giro, piano.potenze, piano.passate, piano.ripeti)
-        return T.lavoro(self.win.profile, self.cs, ordine, self.win.job_options())
+        # 0.23.12: il lavoro non si genera se una cella supera il limite di energia (ultima difesa)
+        return T.lavoro(self.win.profile, self._cs_prova(), ordine, self.win.job_options(), cond.watt, lim.massimo)
 
     def mostra_sul_piano(self):
         if self.tessera is None or self.cs is None or T.livello_adatto(self.cs) is not None:
@@ -494,6 +659,8 @@ class TaraturaDialog(QDialog):
         if self.piano is None or self.giro == 0:
             self.piano = None
         job = self._prepara_giro()
+        if job is None:
+            return None
         self.win.show_external_job(job)
         return job
 
@@ -542,17 +709,32 @@ class TaraturaDialog(QDialog):
             return False
         if self.giro >= T.MAX_GIRI or self.piano is False:
             return False
+        st = self._stima() if self.giro == 0 else None
+        if st is not None and st[0] * st[1] > T.TEMPO_LUNGO:  # 0.23.12: una prova lunga si dice prima di partire
+            if QMessageBox.question(self, tr("Tara il materiale"), tr(
+                    "La taratura durerà circa {0} minuti ({1} giri da circa {2} minuti l'uno). A una velocità più "
+                    "alta dura meno.\n\nParto lo stesso?", int(round(st[0] * st[1] / 60.0)), st[1],
+                    max(1, int(round(st[0] / 60.0))))) != QMessageBox.Yes:
+                return False
         self.b_giro.setEnabled(False)
         cond = self._cond()
         self.zona = T.zona_foto(self.tessera)
         self.ppm_foto = float(min(max(self.ppm or 4.0, 2.0), 8.0))
-        job = self._prepara_giro()
+        try:
+            job = self._prepara_giro()
+        except ValueError as e:  # una cella oltre il limite di energia: non deve succedere, e comunque non si parte
+            self._errore(tr("Il giro non parte: {0}.", e))
+            return False
+        if job is None:
+            self.aggiorna()
+            return False
         self.stato.setText(tr("Giro {0}: la testa si sposta e scatto la foto di prima…", self.giro + 1))
 
         def scatta_e_parti():
             try:
                 self.prima = self.fotografa(self.zona, self.ppm_foto)
             except T.ErroreMisura as e:
+                self._motori_fine()
                 self._errore(str(e))
                 return
             self.stato.setText(tr("Giro {0}: {1} celle a {2}. Conferma l'avvio del lavoro.", self.giro + 1,
@@ -562,35 +744,86 @@ class TaraturaDialog(QDialog):
             self.win._test_job_action("start", job, "taratura")
             if not self.win.ctl.job_active and not self.win.ctl.checking:  # avvio annullato: si può riprovare
                 self._aspetta = None
+                self._motori_fine()
                 self.aggiorna()
                 self.stato.setText(tr("Il giro non è partito. Quando vuoi, premi di nuovo il pulsante."))
                 return
             self.avviato = True
             self.aggiorna()
 
-        self._parcheggia(scatta_e_parti)
+        self._motori_via(lambda: self._parcheggia(scatta_e_parti))
         return True
+
+    # ------------------------------------------------------------------ motori alimentati da fermi (0.23.12)
+    def _motori_via(self, poi):
+        """Prima del giro: se la persona lo ha scelto, $1=255 fino alla foto di dopo. Poi poi()."""
+        from .. import motori_fermi
+        from .motori_ui import accendi_poi
+
+        self._motori_fine()
+        if not self.motori.attiva():
+            poi()
+            return
+        motori_fermi.occupa()  # finché il giro non è finito nessuno rimette $1
+        self._motori_occ = True
+        g = motori_fermi.Guardia(self.win.ctl)
+        self._guardia = g if g.prenota() else None
+
+        def avanti(acceso):
+            if not acceso and self._guardia is not None:
+                self.win.statusBar().showMessage(tr("La scheda non ha accettato di tenere alimentati i motori "
+                                                    "($1=255): la procedura va avanti senza. Tieni d'occhio la "
+                                                    "testa."), 10000)
+            poi()
+
+        accendi_poi(self.win, self._guardia, avanti)
+
+    def _motori_fine(self):
+        """Fine del giro, comunque sia andato (si può chiamare più volte): la scheda torna com'era appena è ferma
+        (ci pensa il custode della finestra principale, che ha le regole per farlo sempre)."""
+        from .. import motori_fermi
+
+        g, self._guardia = self._guardia, None
+        if g is not None and not g.scritto:
+            g.ripristina()  # niente era stato scritto: toglie solo la voce
+        if self._motori_occ:
+            self._motori_occ = False
+            motori_fermi.libera()
+            custode = getattr(self.win, "motori", None)
+            if custode is not None:
+                QTimer.singleShot(0, custode.guarda)
 
     def _fine_lavoro(self, ok, msg):
         if self._aspetta is None:
             return
         self._aspetta = None
         if not ok:
+            self._motori_fine()
             # il blocco è sporco: il giro dopo usa il blocco successivo
             self.giro += 1
+            # 0.23.12 (Ale, 5/12): dopo uno Stop, un allarme o la protezione della macchina MAI le stesse potenze:
+            # il giro dopo ha la potenza massima dimezzata, e i limiti di energia restano dimezzati
+            self.fattore *= 0.5
+            if self.piano:
+                self.piano = T.dopo_fermata(self.piano) or False
             if self.giro >= T.MAX_GIRI:
                 self.piano = False
             self.aggiorna()
             self.stato.setText(f"<span style='color:{C['danger']}'>" + tr(
                 "Il giro si è fermato ({0}): la taratura riparte da questo giro quando vuoi. Le celle già incise di "
-                "questo giro non contano.", msg or tr("interrotto")) + "</span>")
+                "questo giro non contano.", msg or tr("interrotto")) + " " + (tr(
+                    "Per prudenza il giro dopo usa al massimo metà della potenza di questo (fino a {0:g} %).",
+                    max(self.piano.potenze)) if self.piano else "") + "</span>")
             return
         self.stato.setText(tr("Giro {0} finito: foto di dopo…", self.giro + 1))
         self._parcheggia(self._leggi)
 
     def _leggi(self):
         try:
-            dopo = self.fotografa(self.zona, self.ppm_foto)
+            try:
+                dopo = self.fotografa(self.zona, self.ppm_foto)
+            finally:
+                self._motori_fine()  # 0.23.12: fatta la foto di dopo, la scheda torna com'era
             m = T.misura(self.prima, dopo, self.tessera, self.giro, self.zona, self.ppm_foto)
         except T.ErroreMisura as e:
             self.giro += 1
@@ -601,8 +834,7 @@ class TaraturaDialog(QDialog):
         self.misure.append(m)
         self.analisi = T.analizza(self.misure)
         self.giro += 1
-        tetto = T.MATERIALI.get(self.tipo.currentData(), 100.0)
-        dopo_piano = T.prossimo(self.analisi, self.piano, self.giro, tetto)
+        dopo_piano = T.prossimo(self.analisi, self.piano, self.giro, self._limiti(), self._cond())
         self.piano = dopo_piano if dopo_piano is not None else False
         self.aggiorna()
         self.mostra_esito()
@@ -647,16 +879,23 @@ class TaraturaDialog(QDialog):
                     "La fiducia è bassa ({0}). Applico lo stesso?", "; ".join(an.motivi) or "—")) != QMessageBox.Yes:
                 return False
         cs = self.cs
+        vel = self.vel_prova  # 0.23.12: la taratura vale per la velocità della prova: si scrive anche quella
 
         def fai(cs=cs):
             cs.power_max = ris.potenza
             if ris.potenza_min is not None:
                 cs.power_min = ris.potenza_min
             cs.passes = ris.passate
+            if vel:
+                cs.speed = float(vel)
 
         self.win.editor.run(tr("Taratura del materiale"), fai)
         msg = tr("{0}: potenza {1:g} % (taratura in un colpo, fiducia {2})", cs.label() if hasattr(cs, "label") else "",
                  ris.potenza, an.fiducia)
+        if vel:
+            from .. import units
+
+            msg += " · " + tr("velocità {0}", units.fmt(vel))
         self.win.statusBar().showMessage(msg, 8000)
         self.applicata.emit(msg)
         return True
@@ -686,6 +925,7 @@ class TaraturaDialog(QDialog):
                 "C'è un giro in corso: aspetta che finisca (o fermalo con Stop) prima di chiudere."))
             e.ignore()
             return
+        self._motori_fine()  # 0.23.12: chiusa a metà di un giro, la scheda torna com'era
         try:
             self.win.ctl.job_finished.disconnect(self._fine_lavoro)
         except (RuntimeError, TypeError):

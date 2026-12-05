@@ -25,7 +25,7 @@ except ImportError:  # pragma: no cover
 
 from .grbl_codes import ALARMS, ERRORS, alarm_text, bad_travel
 from .blackbox import BlackBox
-from .job_clock import JobClock, cumulative_from_preview
+from .job_clock import RIGHE_NEL_BUFFER, JobClock, cumulative_from_preview
 from .sim import SimSerial
 from . import netport
 
@@ -265,6 +265,7 @@ class GrblController(QObject):
         self.sim_travel = None  # 0.21.2: corsa del simulatore (X, Y) in mm; la mette la finestra principale
         self.reboots = 0  # 0.21.2: riavvii della scheda non chiesti, da quando FreeLaserCut è aperto
         self._reset_asked_t = 0.0  # ultimo reset chiesto da noi (Ctrl+X, linee della porta) o apertura della porta
+        self._reset_wait = 0.0  # 0.23.12 (N1): Ctrl+X mandato e saluto della scheda non ancora arrivato (0 = niente)
         self._check_space = False
         self._home_alarm = False  # allarme arrivato mentre l'homing era in corso: quell'homing non vale
         self._last_alarm = (0, 0.0)  # (codice, ora): un riavvio subito dopo un allarme ne è la conseguenza
@@ -277,12 +278,14 @@ class GrblController(QObject):
         # 0.23.5 (Deborah K.): tempo che manca, pesato con la stima di ogni riga e senza le pause (job_clock.py)
         self.job_clock = None
         self._job_raw_index = None  # per ogni riga mandata, la sua posizione fra le righe ricevute
+        self.planner_blocks = None  # 0.23.12: posti nella coda dei movimenti dichiarati dalla scheda in [OPT:…]
         self.pause_on_error = True
         self._g55_told = False  # 0.19.2: il rifiuto di G55 in questo lavoro è già stato segnalato
         self.user_paused = False  # 0.20.2: lavoro fermo a una pausa M0, in attesa di Riprendi
         self.user_pause_msg = ""
         self._check = None  # verifica in corso: {"total", "done", "errors"}
         self.board_settings = {}  # ultimo $$ letto dalla scheda {numero: "valore"}
+        self.settings_reads = 0  # 0.23.12: quante letture di $$ sono arrivate (per riconoscerne una nuova)
         # 0.22.6: rotativo sul motore della Z (lo imposta la finestra principale). Con True l'autofocus e le frecce
         # della Z non partono (girerebbero l'oggetto o, con l'interruttore sbagliato, il piano)
         self.rotary_z = False
@@ -366,6 +369,7 @@ class GrblController(QObject):
         self.disconnect_port()
         self.air_board = self.air_acc = None  # 0.23.0: dell'aria della scheda nuova non si sa ancora niente
         self._reset_asked_t = time.time()  # 0.21.2: le schede Arduino si riavviano all'apertura della porta: è voluto
+        self._reset_wait = 0.0  # 0.23.12 (N1): collegamento nuovo, nessun saluto da aspettare
         try:
             if port == SIM_PORT:
                 ser = SimSerial(travel=self.sim_travel)  # 0.21.2: None = la corsa di sempre (450 × 440)
@@ -408,7 +412,8 @@ class GrblController(QObject):
         self._check = None
         self._clear_queues()
         self._running = True
-        threading.Thread(target=self._read_loop, daemon=True).start()
+        self._read_thread = threading.Thread(target=self._read_loop, daemon=True)
+        self._read_thread.start()
         threading.Thread(target=self._poll_loop, daemon=True).start()
         self._write_raw(b"\r\n\r\n")
         self.connection_changed.emit(True, f"Connesso a {port}")
@@ -578,7 +583,9 @@ class GrblController(QObject):
             try:
                 from . import board_backup
 
-                self.last_backup = board_backup.save(self.board_settings, self.board_info,
+                from . import motori_fermi  # 0.23.12: mai il 255 temporaneo di una calibrazione al posto del suo
+
+                self.last_backup = board_backup.save(motori_fermi.veri(self, self.board_settings), self.board_info,
                                                      tr("prima della modifica {0}", _mask(line)), self.port or "")
             except (OSError, ValueError):
                 self.last_backup = None
@@ -819,6 +826,7 @@ class GrblController(QObject):
     def realtime(self, byte):
         if byte == 0x18 or byte == b"\x18":
             self._reset_asked_t = time.time()  # il banner che arriverà è la risposta al nostro reset
+            self._reset_wait = self._reset_asked_t  # 0.23.12 (N1): un lavoro nuovo aspetta quel saluto
         self._write_raw(bytes([byte]) if isinstance(byte, int) else byte)
 
     # --------------------------------------------------------- comandi utente
@@ -988,8 +996,40 @@ class GrblController(QObject):
         return (self.last_status.get("state") == "Check" and not self.stale_check_exit
                 and 0 < time.time() - self._check_end_t < CHECK_SETTLE_S and self.status_time <= self._check_end_t)
 
+    RESET_REPLY_S = 2.0  # 0.23.12 (N1): quanto un lavoro nuovo aspetta il saluto della scheda dopo il nostro reset
+
+    def _attendi_reset(self):
+        """0.23.12 (N1, riesame della 0.23.11): Stop e subito Avvia. Lo Stop manda il reset; se il lavoro nuovo partiva
+        prima del saluto della scheda («Grbl …»), le sue prime righe partivano, poi il saluto arrivava, veniva preso
+        per un riavvio «durante il lavoro» e il lavoro nuovo era abbandonato senza M5: l'ultima riga arrivata alla
+        scheda poteva essere un tratto acceso (con M3 il laser resta acceso a testa ferma). Qui si aspetta il saluto,
+        al più RESET_REPLY_S secondi dal reset; il saluto lo legge il filo di lettura, quindi l'attesa non lo ferma.
+        -> True se non c'era niente da aspettare o il saluto è arrivato, False se il tempo è scaduto."""
+        t0 = self._reset_wait
+        if not t0:
+            return True
+        if threading.current_thread() is getattr(self, "_read_thread", None):
+            return False  # dal filo di lettura il saluto non potrebbe arrivare: niente attesa
+        end = t0 + self.RESET_REPLY_S
+        while self._reset_wait == t0 and self._running and self._ser is not None and time.time() < end:
+            time.sleep(0.005)
+        if self._reset_wait == t0:
+            self._reset_wait = 0.0
+            if self._running and self._ser is not None:
+                self.note.emit("lavoro nuovo: la scheda non ha salutato dopo il reset entro "
+                               f"{self.RESET_REPLY_S:g} s, parto lo stesso")
+            return False
+        return True
+
+    def _spegni_dopo_riavvio(self):
+        """0.23.12 (N1): un lavoro abbandonato perché la scheda si è riavviata finisce comunque con M5. Le righe
+        partite prima del saluto la scheda può averle ancora da eseguire: l'M5 arriva dopo di loro e spegne."""
+        if self.connected:
+            self.send_line("M5", tag="spegni")
+
     def stream_job(self, lines):
         self.job_clock = None  # 0.23.5: il tempo che manca è del lavoro che parte adesso
+        self._attendi_reset()
         if self.check_settling():
             # 0.22.6: niente $C in più (rimetterebbe la scheda in prova): si aspetta che la scheda sia ripartita
             self.job_finished.emit(False, tr("La scheda sta ancora ripartendo dopo la verifica: riprova tra qualche "
@@ -1399,13 +1439,29 @@ class GrblController(QObject):
         if was:
             self.zone_z_ok.emit()
 
-    def set_job_estimate(self, preview):
+    def set_job_estimate(self, preview, shift=0):
         """0.23.5: la stima dei tempi delle righe del lavoro appena partito (`gcode_preview.parse` delle stesse righe
-        date a stream_job). Senza, il tempo che manca si calcola contando le righe."""
+        date a stream_job). Senza, il tempo che manca si calcola contando le righe.
+        shift (0.23.12): per una ripresa, la stima è quella del lavoro intero (vedi cumulative_from_preview)."""
         clk, idx = self.job_clock, self._job_raw_index
         if clk is None or idx is None or preview is None:
             return False
-        return clk.set_estimate(cumulative_from_preview(preview, idx))
+        return clk.set_estimate(cumulative_from_preview(preview, idx, shift))
+
+    def job_line_now(self):
+        """0.23.12 (segno del livello in incisione): la riga del lavoro che la macchina sta eseguendo adesso, come
+        posizione fra le righe date a stream_job; stimata (vedi JobClock.executing). None se non c'è un lavoro.
+        Solo lettura: non manda niente alla scheda e non cambia l'invio."""
+        clk, idx = self.job_clock, self._job_raw_index
+        if clk is None or idx is None or not self._job_active:
+            return None
+        try:
+            clk.progress(self._job_done)
+            p = self.planner_blocks
+            i = clk.executing(buffer=(min(max(int(p), 15), 250) if p else RIGHE_NEL_BUFFER) + 1)
+            return None if i is None else int(idx[min(max(int(i), 0), len(idx) - 1)])
+        except Exception:  # noqa: BLE001 — è un'indicazione sullo schermo: non deve mai disturbare un lavoro
+            return None
 
     def job_time_left(self):
         """0.23.5: secondi che mancano alla fine del lavoro in corso (levigati, senza le pause), o None."""
@@ -2029,6 +2085,10 @@ class GrblController(QObject):
                     if head.tag == "af":
                         self.send_line("G90")
                     head = None  # già gestita
+                elif head is not None and head.tag == "spegni":
+                    # 0.23.12 (N1): l'M5 di sicurezza rifiutato (scheda in allarme dopo il riavvio: il laser è già
+                    # spento e le righe rimaste non partono): niente finestra d'errore
+                    self.note.emit(f"M5 dopo il riavvio rifiutato dalla scheda (error:{code})")
                 elif head is None or head.tag != "check_enter":  # il $C rifiutato lo spiega già la verifica
                     self.error_raised.emit(code, text, _mask(head.line) if head else "")
             if head is not None:
@@ -2107,6 +2167,7 @@ class GrblController(QObject):
                 self.check_finished.emit(errs)
             return
         if line.lower().startswith("grbl"):
+            self._reset_wait = 0.0  # 0.23.12 (N1): il reset ha avuto la sua risposta
             # la scheda si è riavviata: tutto ciò che era in volo è perso (anche un homing a metà)
             # 0.21.2 (rapporti E933 e 44A1): se non l'abbiamo chiesto noi è un riavvio da solo (cavo, hub, alimentazione,
             # watchdog): la posizione è persa e chi sta muovendo la testa (calibrazioni, camera) deve fermarsi
@@ -2136,6 +2197,7 @@ class GrblController(QObject):
                                                      or ALARMS.get(code, "Allarme sconosciuto")))
                 else:
                     self.job_finished.emit(False, tr("La scheda si è riavviata durante il lavoro: lavoro interrotto"))
+                self._spegni_dopo_riavvio()
             if not asked:
                 self._zone_z_lost()  # 0.23.9: riavvio da sola = contatore della Z azzerato: la Z di partenza non vale
             self.message.emit(line)
@@ -2183,12 +2245,14 @@ class GrblController(QObject):
                 self._travel_retry = False
             if ok and cmd.data:
                 self.board_settings = dict(cmd.data)
+                self.settings_reads += 1
                 if not self._backup_done and self.auto_backup and self.port not in (SIM_PORT, K40_PORT) and not bad:
                     try:  # una copia a ogni connessione (se i valori sono cambiati dall'ultima)
-                        from . import board_backup
+                        from . import board_backup, motori_fermi
 
-                        self.last_backup = board_backup.save(self.board_settings, self.board_info,
-                                                             tr("lettura alla connessione"), self.port or "")
+                        self.last_backup = board_backup.save(motori_fermi.veri(self, self.board_settings),
+                                                             self.board_info, tr("lettura alla connessione"),
+                                                             self.port or "")
                     except (OSError, ValueError):  # la copia è un aiuto: se non riesce, la connessione va avanti
                         pass
             if bad:
@@ -2199,6 +2263,7 @@ class GrblController(QObject):
                 m = _OPT_RE.match(l)
                 if m:
                     # [OPT:VPH,63,256] -> buffer RX della scheda: lo uso quasi tutto (più fluido sul raster)
+                    self.planner_blocks = int(m.group(2))
                     full = max(RX_BUFFER, min(int(m.group(3)) - 2, 1022))
                     txt = " ".join(cmd.data).upper()
                     # buffer grande solo per le schede che lo gestiscono davvero (provate): con altri firmware

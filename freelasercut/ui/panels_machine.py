@@ -18,7 +18,7 @@ from . import style
 from .widgets import AnchorPicker, NumField, row, section
 from freelasercut.i18n import tr  # noqa: E402
 from freelasercut import fontscale  # noqa: E402
-from .. import units
+from .. import impostazioni, units
 
 START_MODES = [("absolute", tr("Coordinate assolute")), ("current", tr("Posizione attuale della testa")),
                ("origin", tr("Origine utente"))]
@@ -137,7 +137,7 @@ class LaserPanel(QWidget):
         for k, lab in START_MODES:
             self.start_from.addItem(lab, k)
         self.start_from.setCurrentIndex(max(0, self.start_from.findData(self.qs.value("start_from", "absolute"))))
-        self.anchor = AnchorPicker(int(self.qs.value("job_anchor", 0)))
+        self.anchor = AnchorPicker(impostazioni.intero(self.qs, "job_anchor", 0, 0, 8))  # 0.23.12 (N3)
         self.anchor.changed.connect(lambda a: self.qs.setValue("job_anchor", a))
         self.start_from.currentIndexChanged.connect(self._start_changed)
         self.b_goto_anchor = _btn(tr("Porta la testa qui"), "position",
@@ -720,7 +720,7 @@ class MovePanel(QWidget):
         from .jogpad import JogPad
 
         self.feed = units.SpeedSpin(100, 36000, 3000, 500)
-        self.feed.setValue(float(self.qs.value("jog_feed", 3000)))
+        self.feed.setValue(impostazioni.numero(self.qs, "jog_feed", 3000, 100, 36000))  # 0.23.12 (N3)
         self.feed.valueChanged.connect(lambda x: self.qs.setValue("jog_feed", x))
         self.pad = JogPad(ctl, settings, get_profile, get_head, self.feed.value)
         self.jog_buttons = self.pad.jog_buttons
@@ -881,11 +881,8 @@ class MovePanel(QWidget):
     # posizioni salvate
     def _load_saved(self):
         self.saved.clear()
-        try:
-            data = json.loads(self.qs.value("saved_positions", "[]"))
-        except ValueError:
-            data = []
-        for d in data:
+        # 0.23.12 (N3): voci rovinate (non un elenco, senza nome, coordinate non numeriche) si scartano
+        for d in impostazioni.elenco_json(self.qs, "saved_positions", _posizione_buona):
             it = QListWidgetItem(f"{d['name']}   X{d['x']:.1f} Y{d['y']:.1f}")
             it.setData(Qt.UserRole, d)
             self.saved.addItem(it)
@@ -920,6 +917,19 @@ class MovePanel(QWidget):
         if r >= 0:
             self.saved.takeItem(r)
             self._store()
+
+
+def _posizione_buona(d):
+    """Una posizione salvata: nome di testo, x e y numeri finiti. -> la voce ripulita, o None."""
+    import math
+
+    if not isinstance(d, dict) or isinstance(d.get("x"), bool) or isinstance(d.get("y"), bool):
+        return None
+    x, y = float(d["x"]), float(d["y"])
+    if not (math.isfinite(x) and math.isfinite(y)):
+        return None
+    nome = d.get("name")
+    return {**d, "name": nome if isinstance(nome, str) and nome else tr("Posizione"), "x": x, "y": y}
 
 
 def confirm_glow(parent, pct):

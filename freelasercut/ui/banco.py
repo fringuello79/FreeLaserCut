@@ -268,7 +268,9 @@ class ChoiceDialog(QDialog):
         # il laser: solo alla prima installazione (chi aggiorna ha già il suo profilo)
         self.machine = None
         qs = settings()
-        if not qs.value("profile_path", ""):
+        from .. import impostazioni
+
+        if not impostazioni.testo(qs, "profile_path", ""):  # 0.23.12 (N3)
             from .. import machines
 
             mr = QHBoxLayout()
@@ -819,6 +821,31 @@ class LayerRail(QWidget):
             self._pending = True
             QTimer.singleShot(0, self.rebuild)
 
+    def set_job_marks(self, current, done):
+        """0.23.12: lo strato in incisione adesso e quelli già incisi (li decide la finestra principale)."""
+        new = (current, frozenset(done or ()))
+        if new != getattr(self, "_job_marks", (None, frozenset())):
+            self._job_marks = new
+            self.schedule()
+
+    def _job_mark(self, cs, parent=None):
+        """Il segno del lavoro in corso per questo strato (una piccola etichetta), o None."""
+        from . import job_marks
+
+        cur, done = getattr(self, "_job_marks", (None, frozenset()))
+        kind = job_marks.kind_of(cs.index, cur, done)
+        if kind is None:
+            return None
+        lab = QLabel(parent)
+        lab.setObjectName("bcJobMark")
+        lab.setProperty("job_mark", kind)
+        lab.setPixmap(job_marks.pixmap(kind, 14, self.devicePixelRatioF()))
+        lab.setFixedSize(16, 16)
+        lab.setToolTip(job_marks.tip(kind))
+        lab.setAccessibleName(job_marks.tip(kind))
+        lab.setAttribute(Qt.WA_TransparentForMouseEvents)
+        return lab
+
     def toggle_compact(self):
         self.compact = not self.compact
         self.win.qs.setValue("banco_rail_compact", self.compact)
@@ -881,6 +908,10 @@ class LayerRail(QWidget):
         sw.setGeometry(15, 13, 26, 26)
         sw.setStyleSheet(css(f"background: {cs.color}; border-radius: 8px;" + ("" if cs.output else "border: 2px dashed #94A0B8;")))
         sw.setAttribute(Qt.WA_TransparentForMouseEvents)
+        mark = self._job_mark(cs, b)  # 0.23.12: in alto a destra del colore
+        if mark is not None:
+            mark.move(38, 2)
+            b.setToolTip(b.toolTip() + "\n" + mark.toolTip())
 
         def open_full():
             self.open_index = cs.index
@@ -915,6 +946,9 @@ class LayerRail(QWidget):
         top.setSpacing(6)
         name = _ElideLabel(cs.label(), "bcTitle")
         top.addWidget(name, 1)
+        mark = self._job_mark(cs)  # 0.23.12: in incisione adesso / già inciso
+        if mark is not None:
+            top.addWidget(mark)
         off = None
         if not cs.output:
             off = _label(tr("non inciso"), "bcOff")
@@ -924,7 +958,8 @@ class LayerRail(QWidget):
                            + (tr(" · pausa prima") if getattr(cs, "pause_before", False) else ""), "bcMuted")
         txt.addLayout(top)
         txt.addWidget(summ)
-        head.setToolTip(name.fulltext + (" · " + tr("non inciso") if off is not None else "") + "\n" + summ.fulltext)
+        head.setToolTip(name.fulltext + (" · " + tr("non inciso") if off is not None else "") + "\n" + summ.fulltext
+                        + ("\n" + mark.toolTip() if mark is not None else ""))
         tag = _label(MODE_LABELS.get(cs.mode, cs.mode).upper(), "bcTag")
         for w in (bar, name, summ, tag) + ((off,) if off is not None else ()):
             w.setAttribute(Qt.WA_TransparentForMouseEvents)
@@ -1510,15 +1545,26 @@ class Cockpit:
         doc = self.win.editor.doc
         i = doc.plate_index(getattr(self.win, "_job_plate", None))
         where = doc.plate_name(i) + " · " if i is not None and len(doc.plates) > 1 else ""  # quale piano di lavoro
-        self.detail.setText(where + tr("{0:.0f}% · riga {1} di {2}", pct, done, total))
+        self._detail = where + tr("{0:.0f}% · riga {1} di {2}", pct, done, total)
+        self._show_detail()
         self._place_top(self.win.canvas)
         self.tick()
+
+    def _show_detail(self):
+        """0.23.12: alla riga di dettaglio si aggiunge il livello in incisione («In incisione: C07 · livello 2 di
+        3»). Nel Banco, mentre il laser lavora, la colonna degli strati è nascosta: il livello si legge qui."""
+        layer = getattr(self.win, "job_layer_text", lambda: "")()
+        text = getattr(self, "_detail", "") + (" · " + layer if layer else "")
+        if text != self.detail.text():
+            self.detail.setText(text)
+            self._place_top(self.win.canvas)
 
     def tick(self):
         """0.23.5 (Deborah K.): tempo che manca dal controllo (pesato riga per riga, senza le pause, che scende piano
         invece di saltare); lo chiamano le righe confermate e i report di stato."""
         if not self._t0:
             return
+        self._show_detail()  # 0.23.12: il livello cambia anche quando non arrivano righe confermate
         rest = self.win.ctl.job_time_left() if self.win.ctl.job_active else None
         if rest is not None:
             self.left.setText(_hms(round_left(rest)))

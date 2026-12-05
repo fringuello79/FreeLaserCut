@@ -164,7 +164,7 @@ def import_svg(path_or_bytes, doc):
         try:
             p = se.Path(el)
             # 0.20.7: rettangoli, cerchi ed ellissi con una trasformazione speculare o inclinata (es. «matrix(-1,0,0,1,…)»,
-            # file di xTool Creative Space) non vengono «assorbiti» dalla lettura: la trasformazione resta a parte e i
+            # file scritti da altri programmi) non vengono «assorbiti» dalla lettura: la trasformazione resta a parte e i
             # punti restano dove sono scritti. Prima finivano nel posto e nella misura sbagliati (cerchio di 175 mm
             # diventato di 46 mm, nell'angolo); ora si applica sempre ai punti.
             if not p.transform.is_identity():
@@ -233,7 +233,7 @@ def import_svg(path_or_bytes, doc):
             if band is not None:
                 shapes.append(band)
             continue
-        # 0.20.7: riempimento grigio (o nero) di una figura chiusa, come in MeerK40t: il riempimento va sul livello
+        # 0.20.7: riempimento grigio (o nero) di una figura chiusa: il riempimento va sul livello
         # C00 (Riempimento) con il suo grigio, il contorno (se c'è) resta una linea sul livello del suo colore
         if stroke is not None or thin:
             line_layer = nearest_layer(stroke) if stroke is not None else FILL_LAYER

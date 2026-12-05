@@ -194,25 +194,46 @@ def alpha_hit_mask(alpha, side=512, threshold=0.05):
     return pad.reshape(hh, f, ww, f).any(axis=(1, 3)), f
 
 
+# 0.23.12 (rapporto di Marcello, 1306: «Unable to allocate 850 MiB for an array with shape (8251, 13501)»): la griglia
+# del laser si calcola a fasce di righe. Prima le coordinate di tutta la griglia stavano in memoria in otto tabelle
+# a 64 bit (per 111 milioni di punti quasi 7 GB); ora, oltre al risultato, serve solo la memoria di una fascia.
+# I conti sono gli stessi, punto per punto: il G-code non cambia.
+GRID_STRIP_CELLS = 2_000_000
+
+
+def _grid_strips(nx, ny):
+    """Fasce di righe [a, b) da circa GRID_STRIP_CELLS celle."""
+    rows = max(1, GRID_STRIP_CELLS // max(int(nx), 1))
+    for a in range(0, int(ny), rows):
+        yield a, min(int(ny), a + rows)
+
+
+def _grid_local(t, x0, y0, nx, a, b, step):
+    """Coordinate locali della foto (lx, ly) per le righe a..b della griglia."""
+    jj = np.arange(nx, dtype=np.float64)[None, :]
+    ii = np.arange(a, b, dtype=np.float64)[:, None]
+    bx = x0 + jj * step
+    by = y0 + ii * step
+    return t.m11() * bx + t.m21() * by + t.m31(), t.m12() * bx + t.m22() * by + t.m32()
+
+
 def sample_to_grid(dark, shape_tf_inv, shape_w, shape_h, x0, y0, nx, ny, step):
     """Campiona l'immagine sulla griglia del laser.
 
     Griglia: colonna j -> x = x0 + j*step; riga i -> y = y0 + i*step (mm, Y su, coordinate piano).
     shape_tf_inv: QTransform piano -> locale immagine (0..w, 0..h, Y su)."""
     H, W = dark.shape
-    jj, ii = np.meshgrid(np.arange(nx, dtype=np.float64), np.arange(ny, dtype=np.float64))
-    bx = x0 + jj * step
-    by = y0 + ii * step
-    t = shape_tf_inv
-    lx = t.m11() * bx + t.m21() * by + t.m31()
-    ly = t.m12() * bx + t.m22() * by + t.m32()
-    px = (lx / shape_w) * W - 0.5
-    py = (1.0 - ly / shape_h) * H - 0.5
-    out = cv2.remap(dark.astype(np.float32), px.astype(np.float32), py.astype(np.float32),
-                    cv2.INTER_AREA if step * W / shape_w < 1 else cv2.INTER_LINEAR,
-                    borderMode=cv2.BORDER_CONSTANT, borderValue=0.0)
-    inside = (lx >= 0) & (lx <= shape_w) & (ly >= 0) & (ly <= shape_h)
-    out[~inside] = 0.0
+    src = dark.astype(np.float32)
+    how = cv2.INTER_AREA if step * W / shape_w < 1 else cv2.INTER_LINEAR
+    out = np.empty((int(ny), int(nx)), np.float32)
+    for a, b in _grid_strips(nx, ny):
+        lx, ly = _grid_local(shape_tf_inv, x0, y0, nx, a, b, step)
+        px = (lx / shape_w) * W - 0.5
+        py = (1.0 - ly / shape_h) * H - 0.5
+        part = cv2.remap(src, px.astype(np.float32), py.astype(np.float32), how,
+                         borderMode=cv2.BORDER_CONSTANT, borderValue=0.0)
+        part[~((lx >= 0) & (lx <= shape_w) & (ly >= 0) & (ly <= shape_h))] = 0.0
+        out[a:b] = part
     return out
 
 
@@ -220,13 +241,11 @@ def grid_inside(shape_tf_inv, shape_w, shape_h, x0, y0, nx, ny, step):
     """0.20.3: celle della griglia del laser che cadono dentro il rettangolo della foto (come in sample_to_grid).
     Serve dopo le regolazioni: negativo, luminosità e contrasto non devono accendere il laser fuori dalla foto
     (con una foto ruotata gli angoli del riquadro che la contiene si incidevano)."""
-    jj, ii = np.meshgrid(np.arange(nx, dtype=np.float64), np.arange(ny, dtype=np.float64))
-    bx = x0 + jj * step
-    by = y0 + ii * step
-    t = shape_tf_inv
-    lx = t.m11() * bx + t.m21() * by + t.m31()
-    ly = t.m12() * bx + t.m22() * by + t.m32()
-    return (lx >= 0) & (lx <= shape_w) & (ly >= 0) & (ly <= shape_h)
+    out = np.empty((int(ny), int(nx)), bool)
+    for a, b in _grid_strips(nx, ny):  # 0.23.12: a fasce, come sample_to_grid
+        lx, ly = _grid_local(shape_tf_inv, x0, y0, nx, a, b, step)
+        out[a:b] = (lx >= 0) & (lx <= shape_w) & (ly >= 0) & (ly <= shape_h)
+    return out
 
 
 def warmup():

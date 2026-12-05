@@ -213,7 +213,7 @@ HELP = {
                 None),
     "dist_vc": (tr("Distribuisci centri verticali"), tr("Centri a distanza uguale in verticale.") + " " + _NODES_D, None),
     "lucio": (tr("Chiedi a Lucio"), tr(
-        "Lucio è l'assistente di FreeLaserCut, ancora in prova: scrivi una domanda con parole tue («come metto il taglio "
+        "Lucio è l'assistente di FreeLaserCut: scrivi una domanda con parole tue («come metto il taglio "
         "per ultimo?») e lui cerca fra le risposte già scritte e controllate. Se la trova te la dice e, con «Mostrami», "
         "apre il menu giusto e ti indica il comando; se non è sicuro ti propone due o tre risposte; se non la sa lo dice, "
         "senza inventare. Mentre il laser lavora non apre menu. Una domanda rimasta senza risposta la puoi mandare, "
@@ -409,7 +409,8 @@ HELP = {
     "verify": (tr("Verifica il lavoro"), tr("Fa controllare il G-code alla scheda in modalità di prova ($C), senza muovere nulla."), None),
     "start": (tr("Avvia il lavoro"), tr("Controlli preliminari, riepilogo, verifica nella scheda e poi partenza."), None),
     "pause": (tr("Pausa / riprendi"), tr("Ferma la testa a metà lavoro e la fa ripartire dallo stesso punto."), None),
-    "stop": (tr("Stop"), tr("Interrompe il lavoro e spegne il laser. Non si può riprendere (serve un nuovo avvio)."), None),
+    "stop": (tr("Stop"), tr("Interrompe il lavoro e spegne il laser. Non si può riprendere (serve un nuovo avvio). Non sostituisce il "
+                          "pulsante di emergenza della macchina."), None),
     "preview": (tr("Anteprima"), tr("Simulazione del lavoro con tempo stimato, percorsi colorati per potenza e resa realistica "
                 "sul materiale. Rotella = zoom, trascina = sposta."), None),
     "exact_shape": (tr("Forma con misure esatte"), tr("Crea rettangolo, cerchio, poligono o forma della galleria con larghezza, "
@@ -575,6 +576,12 @@ HELP = {
                   "descrizione e le opzioni. I clic non eseguono nulla. Esc o di nuovo \"?\" per uscire."), None),
     "shortcuts": (tr("Scorciatoie da tastiera"), tr("Elenco completo dei tasti rapidi."), None),
     "about": (tr("Informazioni"), tr("Versione di FreeLaserCut, autore e licenze."), None),
+    "whats_new": (tr("Novità delle versioni"), tr(
+        "L'elenco breve di che cosa è cambiato, versione per versione, dalla più recente: una riga per novità, con "
+        "il nome di chi l'ha segnalata. Un clic sulla riga (o Invio) apre la spiegazione completa. «Cerca» trova "
+        "una parola, una macchina o un nome in tutte le versioni; «Solo le principali» lascia le prime due voci di "
+        "ogni versione e le correzioni di sicurezza. Le versioni uscite dopo l'ultima che avevi sono segnate "
+        "«nuova per te»."), None),
     "thanks": (tr("Ringraziamenti"), tr("I nomi di chi ha aiutato FreeLaserCut a migliorare con prove, segnalazioni e "
                "consigli: gli stessi che compaiono sulla schermata di avvio. Ci entra chi aiuta in modo attivo e con "
                "regolarità, o con una donazione: quando mandi un rapporto all'assistenza puoi scrivere il nome da "

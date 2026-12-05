@@ -181,7 +181,7 @@ class CutSettings:
     pause_before: bool = False
     pause_msg: str = ""  # messaggio facoltativo («Gira il pezzo»)
     pause_park: bool = False  # durante la pausa la testa va da parte (angolo dell'homing): piano libero
-    # 0.20.7: riempimento con la potenza che segue il grigio di ogni forma (SVG con riempimenti grigi, come MeerK40t):
+    # 0.20.7: riempimento con la potenza che segue il grigio di ogni forma (SVG con riempimenti grigi):
     # nero = Potenza massima, bianco = Potenza minima; le forme senza grigio usano la Potenza massima
     gray_power: bool = False
 
@@ -276,6 +276,28 @@ def clean_perf(v, default):
     if isinstance(v, bool) or not isinstance(v, (int, float)) or v != v:
         return default
     return float(min(1000.0, max(0.05, v)))
+
+
+LAYER_MAX = 99  # indice più alto accettato per il livello di una forma letto da un file
+
+
+def clean_layer(v, default=1):
+    """0.23.12 (ricerca dei difetti, D2, caso peggiore): il livello di una forma letto da un progetto. Un file
+    rovinato o scritto da altri poteva portare un testo, un elenco, «NaN» o un numero enorme: il progetto si apriva,
+    si salvava e poi non si riapriva più. Qui diventa sempre un intero fra 0 e LAYER_MAX; se non si capisce, il
+    livello di partenza (1), come per una forma senza livello."""
+    if isinstance(v, bool):
+        return default
+    if isinstance(v, str):
+        try:
+            v = float(v.strip())
+        except ValueError:
+            return default
+    if not isinstance(v, (int, float)) or v != v or v in (float("inf"), float("-inf")):
+        return default
+    if v != int(v) or not 0 <= v <= LAYER_MAX:
+        return default
+    return int(v)
 
 
 def clean_gray(v):
@@ -419,7 +441,7 @@ class Shape:
 
     def _load_common(self, d):
         self.id = d.get("id", self.id)
-        self.layer = d.get("layer", 1)
+        self.layer = clean_layer(d.get("layer", 1))  # 0.23.12 (D2): sempre un intero valido
         self.tf = geom.transform_from_list(d["tf"]) if "tf" in d else QTransform()
         self.locked = d.get("locked", False)
         self.hidden = d.get("hidden", False)
@@ -1053,6 +1075,109 @@ def shape_from_dict(d, images=None):
     return s
 
 
+# ---------------------------------------------------------------------- 0.23.12: un progetto dentro un altro
+# Chiesto da Francesco (email del 4/12/2026): importare un .flcut nel progetto aperto, con livelli e parametri.
+# Modello del dato
+# - forme: quelle del piano di lavoro che il progetto importato aveva aperto, nelle posizioni del file (già sul piano
+#   come si vede: le ha girate Document.load); gli altri suoi piani restano fuori e lo si dice;
+# - livelli: sono di tutto il progetto di arrivo. Un livello che qui non è usato prende le impostazioni del progetto
+#   importato. Uno già usato con le stesse impostazioni resta. Uno già usato con impostazioni diverse: le forme
+#   importate vanno sul primo livello libero, con le loro impostazioni (il lavoro importato incide come era stato
+#   preparato; se qui c'è già un livello che incide proprio così si usa quello); se non ci sono livelli liberi
+#   restano dov'erano con le impostazioni di qui, e lo si dice;
+# - foto: entrano con il loro identificativo; se qui ce n'è già una diversa con lo stesso, ne prendono uno nuovo;
+# - identificativi delle forme: restano (con le distanze fisse fra loro) se qui non ci sono già; altrimenti tutte le
+#   forme importate ne prendono di nuovi, come una copia;
+# - variabili dei testi, note, guide, zone vietate, nome e file del progetto: restano quelli del progetto di arrivo.
+_SAME_LAYER_SKIP = ("index", "name", "show")  # non cambiano come un livello incide
+_FREE_LAYERS = range(1, 30)  # livelli da proporre per le forme spostate (0 è il riempimento di partenza, 30+ attrezzi)
+
+
+def same_engraving(a, b):
+    """Due livelli incidono allo stesso modo? (nome e «visibile» non contano)"""
+    da, db = a.to_dict(), b.to_dict()
+    return all(da.get(k) == db.get(k) for k in set(da) | set(db) if k not in _SAME_LAYER_SKIP)
+
+
+def _deep(shapes):
+    for s in shapes:
+        yield s
+        yield from _deep(getattr(s, "children", None) or ())
+
+
+def import_plan(dst, src):
+    """Prepara l'importazione delle forme di `src` (piano aperto) in `dst` senza toccare `dst`.
+    -> dict: shapes (pronte, con livelli e identificativi già sistemati), layers {indice: CutSettings da mettere in
+    dst}, images {id: immagine da aggiungere}, moved [(indice di prima, indice nuovo)], kept [indici rimasti con le
+    impostazioni di dst pur essendo diverse], plates (quanti piani aveva src), plate_name."""
+    from dataclasses import replace
+
+    shapes = list(src.shapes)
+    leaves = [leaf for s in shapes for leaf, _ in s.leaves()]
+    used_here = dst.used_layer_indices()
+    wanted = sorted({leaf.layer for leaf in leaves})
+    layers, remap, moved, kept = {}, {}, [], []
+    taken = set(used_here) | set(wanted)
+    for idx in wanted:
+        cs_src = src.layers.get(idx) or default_layer(idx)
+        if idx not in used_here:
+            layers[idx] = replace(cs_src, index=idx)
+            continue
+        cs_here = dst.layers.get(idx) or default_layer(idx)
+        if same_engraving(cs_src, cs_here):
+            continue
+        if idx >= 30:
+            kept.append(idx)
+            continue
+        # un livello di qui (o appena deciso) che incide proprio così: si usa quello, senza moltiplicare i livelli
+        # (lo stesso progetto importato due volte finisce sugli stessi livelli)
+        twin = next((k for k in sorted(used_here | set(layers)) if 0 < k < 30 and k != idx and same_engraving(
+            cs_src, layers.get(k) or dst.layers.get(k) or default_layer(k))), None)
+        if twin is not None:
+            remap[idx] = twin
+            moved.append((idx, twin))
+            continue
+        free = next((k for k in _FREE_LAYERS if k not in taken), None)
+        if free is None:
+            kept.append(idx)
+            continue
+        taken.add(free)
+        remap[idx] = free
+        moved.append((idx, free))
+        layers[free] = replace(cs_src, index=free, name=cs_src.name or "")
+    if remap:
+        for s in _deep(shapes):
+            if getattr(s, "layer", None) in remap:
+                s.layer = remap[s.layer]
+                s.invalidate()
+    images = {}
+    for leaf in leaves:
+        if not isinstance(leaf, ImageShape):
+            continue
+        iid, img = leaf.image_id, src.images.get(leaf.image_id)
+        if img is None:
+            continue
+        other = dst.images.get(iid)
+        if other is not None and other is not img and not _same_image(other, img):
+            new = next((k for k, v in images.items() if v is img), None) or uuid.uuid4().hex[:12]
+            leaf.image_id = new
+            iid = new
+        images[iid] = img
+    ids_here = {s.id for s in _deep(dst.all_shapes())}
+    if any(s.id in ids_here for s in _deep(shapes)):
+        for s in shapes:
+            renew_ids(s)
+    return {"shapes": shapes, "layers": layers, "images": images, "moved": moved, "kept": kept,
+            "plates": len(src.plates), "plate_name": src.plate_name(src.current)}
+
+
+def _same_image(a, b):
+    try:
+        return a.size == b.size and a.mode == b.mode and a.tobytes() == b.tobytes()
+    except Exception:  # noqa: BLE001
+        return False
+
+
 def renew_ids(shape):
     """Id nuovi alla forma e a tutto quello che contiene, gruppi dentro i gruppi compresi: una copia non deve mai
     avere lo stesso id dell'originale (separando i gruppi due forme diverse avrebbero lo stesso id)."""
@@ -1461,7 +1586,9 @@ class Document:
         self.path = path
 
     @classmethod
-    def load(cls, path):
+    def load(cls, path, keep_variables=False):
+        """keep_variables (0.23.12): il file si legge per prenderne le forme (Importa un progetto dentro un altro):
+        le variabili dei testi sono del programma, non del documento, e devono restare quelle del progetto aperto."""
         from PIL import Image
 
         doc = cls()
@@ -1472,7 +1599,8 @@ class Document:
                     iid = name[7:-4]
                     doc.images[iid] = Image.open(io.BytesIO(z.read(name))).copy()
         doc.name = meta.get("name", "Progetto")
-        variables.from_dict(meta.get("variables"))
+        if not keep_variables:
+            variables.from_dict(meta.get("variables"))
         doc.restore({"shapes": meta.get("shapes", []), "layers": meta.get("layers", {})})
         plates = meta.get("plates")
         if isinstance(plates, list) and plates:

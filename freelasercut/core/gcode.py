@@ -134,6 +134,7 @@ class LayerStats:
     speed: float = 0.0  # mm/min del livello (limitata al massimo della macchina)
     power: float = 0.0  # potenza massima del livello, %
     tones: int = 0  # 0.20.7: riempimento con la potenza dal grigio: quanti toni diversi (0 = potenza unica)
+    start: int = 0  # 0.23.12: riga del lavoro (job.lines) da cui comincia il livello; finisce a start + lines
 
 
 # ======================================================================= flusso dei comandi (0.17.2)
@@ -469,7 +470,7 @@ def _polys_of(items, tol=geom.FLATTEN_TOL):
 def _gray_fill_groups(items, cs):
     """0.20.7: riempimento con la potenza dal grigio. Ogni forma brucia con la potenza del suo grigio
     (`document.gray_power`), solo nella parte che si vede: le forme dopo nel disegno stanno sopra e coprono quelle
-    prima (come nel file di Inkscape e in MeerK40t). I fori delle forme seguono la regola pari-dispari, come il
+    prima (come nel file di Inkscape). I fori delle forme seguono la regola pari-dispari, come il
     riempimento normale. -> [(potenza %, contorni)] con le potenze dalla più alta, toni uguali uniti, bianco escluso."""
     seq = []
     for k, (leaf, tf) in enumerate(items):
@@ -1242,7 +1243,7 @@ def _generate(doc: Document, profile, opts: JobOptions = None) -> GcodeJob:
             # 0.23.1 (Evoluzione2): era solo un avviso, e la foto si incideva a laser sempre acceso (ogni grigio vale
             # «acceso» e la potenza è quella della manopola): bruciava tutto il riquadro. Il lavoro non partiva.
             # 0.23.3 (Ale: «riusciamo a sbloccare anche quelle?»): il grigio diventa da solo un retino (Stucki, quello
-            # che Evo usa sulla sua K40). Anche MeerK40t sulla K40 il grigio lo fa a impulsi da un passo, che il tubo
+            # che Evo usa sulla sua K40). Sulla K40 il grigio a impulsi da un passo il tubo
             # non segue (file di Evo del 25/11): brucia tutto lo stesso.
             layers = [replace(cs, dither=K40_GRAY_DITHER) if cs.mode == "image" and cs.dither == "grayscale" else cs
                       for cs in layers]
@@ -1453,6 +1454,7 @@ def _generate(doc: Document, profile, opts: JobOptions = None) -> GcodeJob:
                         _emit_fill(w, polys, cs, bed, opts, grouping)
         st.cut_mm = w.cut - cut_before
         st.lines = len(w.lines) - n_before
+        st.start = n_before
         job.layers.append(st)
     w.raw("M5 S0")
     if air_on and air_cmd_off:

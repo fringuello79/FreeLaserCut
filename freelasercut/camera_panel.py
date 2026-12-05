@@ -216,6 +216,11 @@ class CameraPanel(QWidget):
         trow.addWidget(self.btn_test_disc)
         trow.addStretch(1)
         kl.addLayout(trow)
+        # 0.23.12 (Jens, Ortur R2): motori alimentati da fermi durante la calibrazione (solo se la scheda li spegne)
+        from .ui.motori_ui import CasellaMotori
+
+        self.motori = CasellaMotori(self.win)
+        kl.addWidget(self.motori)
         self._target_load()
         self.target_pct.valueChanged.connect(lambda *_: self._target_save())
         self.target_feed.valueChanged.connect(lambda *_: self._target_save())
@@ -1053,6 +1058,8 @@ class CameraPanel(QWidget):
     def _start_autocam(self, method):
         self.detected = []
         self.autocam = AutoCam(self.ctl, self.src, self.win.profile, grid_n=5, method=method)
+        # 0.23.12: solo dove poi si incide (la sola foto dei dischi già incisi non ne ha bisogno)
+        self.autocam.keep_motors = method != "photo" and self.motori.attiva()
         park = (self.saved or {}).get("park")
         if method == "photo" and isinstance(park, (list, tuple)) and len(park) == 2:
             self.autocam.park_hint = tuple(float(v) for v in park)

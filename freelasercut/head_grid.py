@@ -1303,7 +1303,7 @@ class HeadCheckJob(hc.HeadCalibration):
             n = 3 + (3 if self.dot else 0)
             if tpl is None or float(tpl.std()) < 4.0:
                 if not self.dot:
-                    self.finished.emit(None, tr("Qui il materiale è troppo liscio per il controllo: porta la camera su "
+                    self._fine(None, tr("Qui il materiale è troppo liscio per il controllo: porta la camera su "
                                                 "legno o cartone con un po' di venatura e riprova."))
                     return
                 msgs.append(tr("Materiale liscio: controllo solo con il puntino."))
@@ -1326,7 +1326,7 @@ class HeadCheckJob(hc.HeadCalibration):
                     res["errors_px"].append(float(np.hypot(*(np.asarray(p) - pred))))
                 L0 = self._go_to(*L0)
                 if len(res["errors_px"]) < 2:
-                    self.finished.emit(None, tr("Non riesco a seguire il materiale spostando la testa: controlla la "
+                    self._fine(None, tr("Non riesco a seguire il materiale spostando la testa: controlla la "
                                                 "luce e riprova."))
                     return
                 worst = max(res["errors_px"])
@@ -1368,13 +1368,13 @@ class HeadCheckJob(hc.HeadCalibration):
             else:
                 head = tr("La calibrazione non torna più (scarto {0:.2f} mm, {1:.1f} pixel): la camera o il supporto si "
                           "sono mossi. Rifai la calibrazione completa.", worst_mm, worst_px)
-            self.finished.emit(res, "\n".join([head] + msgs))
+            self._fine(res, "\n".join([head] + msgs))
         except CalibrationCancelled:
             self._safe_off()
-            self.finished.emit(None, tr("Controllo annullato"))
+            self._fine(None, tr("Controllo annullato"))
         except Exception as exc:  # noqa: BLE001
             self._safe_off()
-            self.finished.emit(None, tr("Controllo interrotto: {0}", exc))
+            self._fine(None, tr("Controllo interrotto: {0}", exc))
 
 
 # ======================================================================= camera del piano aiutata (parte 2)
@@ -1547,14 +1547,14 @@ class BedAlignJob(hc.AutoCam):
                 zone = (v[0], v[1], v[0] + v[2], v[1] + v[3]) if v else (0.0, 0.0, bx, by)
             pts = bed_align_points(zone, self.head_model, self.profile)
             if len(pts) < 4:
-                self.finished.emit(None, tr("La camera della testa non arriva ad abbastanza punti del piano."))
+                self._fine(None, tr("La camera della testa non arriva ad abbastanza punti del piano."))
                 return
             park = self.park_at or (15.0, 15.0)
             self.progress.emit(0, len(pts) + 1, tr("Testa fuori dall'inquadratura, foto della camera del piano…"))
             self._goto(*park)
             frames = self.bed_cam.frames(3, after=time.time() + 0.3)
             if not frames:
-                self.finished.emit(None, tr("La camera del piano non sta inviando immagini."))
+                self._fine(None, tr("La camera del piano non sta inviando immagini."))
                 return
             top = self.bed_model.rectify(cc._avg(frames).astype(np.uint8), BED_PPM)
             top_gray = hc.gray(top)
@@ -1578,7 +1578,7 @@ class BedAlignJob(hc.AutoCam):
             corr, reason = fit_bed_correction(ok_pts, ds, attempted=len(pts))
             self.progress.emit(len(pts) + 1, len(pts) + 1, tr("Fatto"))
             if corr is None:
-                self.finished.emit(None, tr("Foto del piano non corretta: {0}.", reason))
+                self._fine(None, tr("Foto del piano non corretta: {0}.", reason))
                 return
             msg = tr("Foto della camera del piano allineata con la camera della testa: entro {0:.1f} mm su {1} punti "
                      "(prima sbagliava fino a {2:.1f} mm). Vale per il materiale che c'è adesso sul piano.",
@@ -1586,8 +1586,8 @@ class BedAlignJob(hc.AutoCam):
             for x, y in corr["outliers"]:  # revisione F3: un punto che non torna si dice, non si nasconde
                 msg += "\n" + tr("Il punto X {0:.0f} Y {1:.0f} non torna con gli altri (lì il materiale è più alto o più "
                                  "basso?): in quella zona la foto può sbagliare.", x, y)
-            self.finished.emit(corr, msg)
+            self._fine(corr, msg)
         except CalibrationCancelled:
-            self.finished.emit(None, tr("Allineamento annullato"))
+            self._fine(None, tr("Allineamento annullato"))
         except Exception as exc:  # noqa: BLE001
-            self.finished.emit(None, tr("Allineamento interrotto: {0}", exc))
+            self._fine(None, tr("Allineamento interrotto: {0}", exc))

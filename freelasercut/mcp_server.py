@@ -7,15 +7,21 @@ aperto sul PC (server locale 127.0.0.1, vedi freelasercut/remote.py). Se FreeLas
 
 Solo libreria standard: parte in un attimo e non dipende da Qt.
 """
-import json
 import os
-import socket
-import subprocess
 import sys
-import time
 
-from . import __version__
-from .profile import config_dir
+from ._percorsi import senza_cartella_corrente
+
+# 0.23.12 (N8): prima di ogni altro modulo, la cartella corrente esce dai percorsi (vedi _percorsi.py)
+sys.path[:] = senza_cartella_corrente()
+
+import json  # noqa: E402
+import socket  # noqa: E402
+import subprocess  # noqa: E402
+import time  # noqa: E402
+
+from . import __version__  # noqa: E402
+from .profile import config_dir  # noqa: E402
 
 PROTOCOL = "2025-06-18"
 

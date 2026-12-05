@@ -728,6 +728,8 @@ shown = [md.tree.topLevelItem(i).child(j).data(0, Qt.UserRole) for i in range(md
 check("B3 finestra Libreria: con un altro laser compare la riga della potenza, già compilata",
       md.watts_row.isVisibleTo(md) and md.e_watts.value() == 20 and "20" in md.watts_note.text())
 by_key = {m.key(): m for m in base}
+# 0.23.12: la betulla (tabella AlgoLaser) sta in coda e si adatta dai suoi watt: la guarda test_v2312_betulla
+shown = [s for s in shown if s.source != "AlgoLaser"]
 check("B3 finestra Libreria: stesse voci, valori adattati alla potenza scritta",
       {s.key() for s in shown} == set(by_key) and all(s == materials.scaled(by_key[s.key()], 20 / 48) for s in shown)
       and any(s != by_key[s.key()] for s in shown))
@@ -735,6 +737,7 @@ md.e_watts.setValue(0)
 spin()
 shown0 = [md.tree.topLevelItem(i).child(j).data(0, Qt.UserRole) for i in range(md.tree.topLevelItemCount())
           for j in range(md.tree.topLevelItem(i).childCount())]
+shown0 = [s for s in shown0 if s.source != "AlgoLaser"]
 check("B3 potenza «non indicata»: tornano i valori della tabella",
       len(shown0) == len(base) and all(s == by_key[s.key()] for s in shown0) and w.material_ratio() is None)
 md.close()

@@ -276,8 +276,8 @@ L.apri()
 spin(0.2)
 P = L.pannello
 scritte = " ".join(x.text() for x in P.findChildren(QLabel)) + " " + P.campo.placeholderText() + " " + P.b_chiedi.text()
-check("C1 il pannello è in inglese: saluto, BETA, casella, pulsante Ask",
-      "Good day. I am Lucio" in scritte and "BETA" in scritte and "IN PROVA" not in scritte
+check("C1 il pannello è in inglese: saluto, casella, pulsante Ask (0.23.12: senza la scritta BETA)",
+      "Good day. I am Lucio" in scritte and "BETA" not in scritte and "IN PROVA" not in scritte
       and "your own words" in P.campo.placeholderText() and P.b_chiedi.text() == "Ask" and not ITALIANO.search(scritte),
       scritte[:200])
 esito, ids = L.chiedi("how do I put the cut layer last")
@@ -395,8 +395,8 @@ L = w.lucio
 L.apri()
 spin(0.2)
 scritte = " ".join(x.text() for x in L.pannello.findChildren(QLabel))
-check("E4 con l'interfaccia in italiano il pannello è in italiano (saluto, IN PROVA, Chiedi)",
-      L is not None and "Buongiorno. Sono Lucio" in scritte and "IN PROVA" in scritte
+check("E4 con l'interfaccia in italiano il pannello è in italiano (saluto, Chiedi; 0.23.12: senza «IN PROVA»)",
+      L is not None and "Buongiorno. Sono Lucio" in scritte and "IN PROVA" not in scritte
       and L.pannello.b_chiedi.text() == "Chiedi" and L._pronto().L.codice == "it", scritte[:120])
 chiudi(w)
 for lingua in ("es", "fr", "pt"):  # 0.23.9: in tedesco Lucio c'è (test_v239_lucio_tedesco)

@@ -63,6 +63,7 @@ VENDORS = (
     ("SWIITOL", ("SWIITOL",)),  # 0.23.9  # scheda montata su tanti laser e telai fai-da-te
     ("Carverall", ("CARVERALL",)),  # 0.23.11: «[MSG:Using machine:Carverall K15 Pro _C_V02]» (LASER-8E0D)
     ("Mecpow", ("MECPOW",)),
+    ("iKier", ("IKIER",)),  # 0.23.12
 )
 
 # 0.18.16: 460800 è la velocità del profilo ufficiale dell'Atomstack Swift
@@ -143,6 +144,20 @@ CATALOG = (
     ("Mecpow X4 22W / X4 Pro 22W", "Mecpow", 400, 400, "22 W", 22000),
     ("Mecpow X4 Pro 40W", "Mecpow", 398, 398, "20–40 W", 30000),
     ("Mecpow X5 Pro 33W", "Mecpow", 600, 600, "33 W", 28000),
+    # 0.23.12: chiesto da un utente (rapporto del 3/12/2026). Stesso telaio dell'X5 Pro con la testa da 22 W. La
+    # pagina ufficiale Mecpow oggi elenca solo l'X5 Pro 33W, quindi niente voce in SOURCES: 22 W, 600 × 600 mm,
+    # 28000 mm/min, punto 0,08 × 0,10 mm, finecorsa su X e Y e pompa dell'aria comandata dal programma vengono dalla
+    # scheda di un rivenditore (geekbuying.com, «Mecpow X5 22W», letta il 4/12/2026) e la nota del modello lo dice.
+    # La scheda non distingue i due moduli: il riconoscimento propone l'X5 Pro 33W e lascia la scelta (FAMILIES).
+    ("Mecpow X5 22W", "Mecpow", 600, 600, "22 W", 28000),
+    # 0.23.12: chiesto da Francesco (email del 4/12/2026), che lo usa con FreeLaserCut. Dal manuale d'uso del produttore
+    # («IKIER X5/X10/X20 PRO Laser Engraver User Manual», F03-0299-0AA1, Shenzhen Ikier Technologies; copie su
+    # manualslib.com n. 3677443 e manuals.plus, lette il 5/12/2026): diodo da 5 W, area 410 × 380 mm, punto
+    # 0,06 × 0,06 mm, cavo USB-C. Il manuale non dice velocità massima né firmware: che parli GRBL lo dicono l'uso di
+    # Francesco e i programmi per schede GRBL elencati in una copia del manuale; 10000 mm/min è il valore generico e
+    # la nota lo dice. Non c'è una pagina ufficiale del prodotto: niente voce in SOURCES. Stessa area della Atomstack
+    # A10 Pro V2: una scheda che non dice la marca non può distinguerle, e il riconoscimento lascia scegliere.
+    ("iKier X5 Pro 5W", "iKier", 410, 380, "5 W", 10000),
     # 0.17.2: richiesta da un utente; dati dalle pagine ufficiali Mecpow (SOURCES), lette il 07/11/2026
     ("Mecpow X3S 7W", "Mecpow", 360, 360, "7 W", 10000),
     ("Mecpow X3S 12W", "Mecpow", 360, 360, "12 W", 10000),
@@ -175,8 +190,8 @@ CATALOG = (
     # ufficiale Longer (SOURCES, letto l'11/11/2026). Alla connessione area e velocità si rileggono dalla scheda.
     ("Longer Ray5 40W", "Longer", 385, 385, "40 W", 24000),
     # 0.18.16: chiesto da Ale. Dalla pagina ufficiale Atomstack (SOURCES, letta l'11/11/2026): versioni da 7 e 12 W,
-    # area 300 × 300 mm, spot 0,08 × 0,04 mm. Dal profilo ufficiale per LightBurn (pagina «Product Support» di
-    # atomstack.com, Device_SWIFT_V1.02.lbdev): GRBL su seriale a 460800 baud (BAUD), scala S 1000, niente homing
+    # area 300 × 300 mm, spot 0,08 × 0,04 mm. Dal profilo ufficiale del costruttore (pagina «Product Support» di
+    # atomstack.com, file Device_SWIFT_V1.02): GRBL su seriale a 460800 baud (BAUD), scala S 1000, niente homing
     # all'avvio. La velocità massima Atomstack non la dichiara: 10.000 è il valore generico, e la nota lo dice.
     ("Atomstack Swift 7W", "Atomstack", 300, 300, "7 W", 10000),
     ("Atomstack Swift 12W", "Atomstack", 300, 300, "12 W", 10000),
@@ -184,7 +199,7 @@ CATALOG = (
     # (SOURCES, letta il 25/11/2026): tubo CO2 da 55 W a 10,6 µm, area 500 × 300 mm, fino a 600 mm/s. Dalle istruzioni
     # ufficiali per i programmi laser (pagina «Product Support» di atomstack.com, PDF «Instructions for Using … on
     # AtomStack Hurricane»): cavo USB a 460800 baud (BAUD), origine del piano davanti a sinistra, fuoco a 8 mm.
-    # Firmware GRBL (programmi dichiarati dal costruttore, LaserGRBL compreso). L'homing porta la testa in fondo a
+    # Firmware GRBL (lo dichiara il costruttore). L'homing porta la testa in fondo a
     # sinistra (utenti); il segno delle coordinate dopo l'homing non è documentato: l'angolo non è nel catalogo
     # (CORNER), lo ricava l'homing. Nessun rapporto da una macchina vera: la nota lo dice.
     ("Atomstack Hurricane 55W CO2", "Atomstack", 500, 300, "55 W (CO2)", 36000),
@@ -251,7 +266,7 @@ CATALOG = (
     # 0.23.10: chiesta da un utente (LASER-B4B7, 30/11/2026). Ortur R2 Smart, chiusa, con camera; moduli 10 W, 20 W e
     # 1,3 W IR (1064 nm). Pagina ufficiale (SOURCES, letta il 30/11/2026): 300 × 210 mm con il 10 W e l'IR, 300 × 190
     # con il 20 W (come scritto nella richiesta), 20 000 mm/min. Che la scheda parli GRBL lo dicono i negozi
-    # («compatibile con LightBurn e LaserGRBL»), non la pagina ufficiale: lo conferma «Riconosci la macchina».
+    # («compatibile con i programmi GRBL»), non la pagina ufficiale: lo conferma «Riconosci la macchina».
     ("Ortur R2 Smart 10W / 1.3W IR", "Ortur", 300, 210, "10 W · 1,3 W IR", 20000),
     ("Ortur R2 Smart 20W", "Ortur", 300, 190, "20 W", 20000),
     # 0.23.11: chiesta da un utente (LASER-8E0D, 1/12/2026; scritta «K1 Pro, 10 W», ma la scheda dice K15 Pro e il
@@ -375,6 +390,13 @@ NOTES["Creality Falcon A1 10W"] = tr(
 NOTES["Creality Falcon A1 Pro 20W"] = tr(
     "Falcon A1 Pro: stessa famiglia del Falcon A1, area 358 × 268 mm. Collegando la macchina, «Leggi dalla macchina» "
     "legge l'area vera dalla scheda. Il modulo a infrarosso da 2 W non è ancora stato provato con FreeLaserCut.")
+NOTES["iKier X5 Pro 5W"] = tr(
+    "Area e punto del laser vengono dal manuale del produttore, che non dichiara la velocità massima: 10.000 mm/min è "
+    "un valore di partenza prudente. Collegando la macchina, «Leggi dalla macchina» legge area e velocità vere dalla "
+    "scheda.")
+NOTES["Mecpow X5 22W"] = tr(
+    "Area, velocità e punto del laser vengono dalla scheda di un rivenditore: la pagina ufficiale Mecpow oggi descrive "
+    "solo l'X5 Pro 33W. Collegando la macchina, «Leggi dalla macchina» legge area e velocità vere dalla scheda.")
 for _n in ("Mecpow X3S 7W", "Mecpow X3S 12W"):
     NOTES[_n] = tr("Con il kit di estensione dell'asse Y (venduto a parte) l'area diventa 360 × 730 mm: collegando la "
                    "macchina e premendo «Leggi dalla macchina», l'area vera si legge dalla scheda.")
@@ -481,7 +503,8 @@ NOTES["Atomstack X30 Pro / S30 Pro / A30 Pro"] = tr(
     "macchina FreeLaserCut la riconosce dalla versione del firmware e dall'area di lavoro. La velocità massima "
     "(6000 mm/min) è quella letta dalla scheda su due macchine vere; Atomstack non la dichiara.")
 SPOTS = {"Mecpow X3 5W": (0.05, 0.07), "Mecpow X3 Pro 10W": (0.06, 0.08), "Mecpow X4 22W / X4 Pro 22W": (0.08, 0.10),
-         "Mecpow X4 Pro 40W": (0.10, 0.15), "Mecpow X5 Pro 33W": (0.08, 0.10), "Longer Ray5 Mini": (0.04, 0.04),
+         "Mecpow X4 Pro 40W": (0.10, 0.15), "Mecpow X5 Pro 33W": (0.08, 0.10), "Mecpow X5 22W": (0.08, 0.10), "iKier X5 Pro 5W": (0.06, 0.06),
+         "Longer Ray5 Mini": (0.04, 0.04),
          "Mecpow X3S 7W": (0.05, 0.07), "Mecpow X3S 12W": (0.06, 0.08),
          "Creality CR-Laser Falcon 5W": (0.06, 0.06),
          "Acmer S1 (2,5W / 3,5W / 6W)": (0.06, 0.06), "Sculpfun SF-A9 40W": (0.10, 0.15),
@@ -517,7 +540,7 @@ ACCEL = {n: 3000.0 for n in SCAN}  # mm/s² dai profili ufficiali Acmer
 # Y cresce verso il fondo, come negli altri laser. Con «bl» il piano partiva ribaltato avanti/dietro. Voce tolta: il
 # Falcon A1 parte come tutti (0 davanti a sinistra) e la prova delle frecce decide. Non rimetterla senza una foto.
 CORNER = {}
-# 0.23.11 (Roberto C., Falcon A1 10W, 30/11: «in Falcon Design Space dopo l'homing la testa va dietro a sinistra»,
+# 0.23.11 (Roberto C., Falcon A1 10W, 30/11: con il programma del produttore dopo l'homing la testa va dietro a sinistra,
 # così la camera sul coperchio vede il piano senza la testa): parcheggio dopo l'homing di partenza
 PARK_AFTER_HOME = {"Creality Falcon A1 10W": "bl"}
 ACCEL.update({n: 3000.0 for n in _P2})
@@ -543,7 +566,8 @@ _ATOM_VER = re.compile(r"\[VER:1\.1H\.2022070601:")
 _ATOM_OPT = re.compile(r"\[OPT:VZ,15,128\]")
 # famiglie in cui la scheda è la stessa e cambia solo il modulo laser montato, che dalla scheda non si legge: quando
 # l'area letta porta a tutta la famiglia e a nient'altro, il riconoscimento propone la prima voce e lo dice (0.19.4)
-FAMILIES = (E1, ICUBE_DUAL, S30U)
+MECPOW_X5 = ("Mecpow X5 Pro 33W", "Mecpow X5 22W")  # 0.23.12: stesso telaio e stessa scheda, testa da 33 o 22 W
+FAMILIES = (E1, ICUBE_DUAL, S30U, MECPOW_X5)
 # comando che accende l'aria assistita, dove il profilo ufficiale del produttore non usa il solito M8 (0.19.2)
 AIR_ON = {n: "M7" for n in _P2}
 # 0.20.1: le schede Makerbase MKS DLC32 accendono l'uscita dell'aria con M7 (rapporti del 15/11/2026 da una DLC32
@@ -558,14 +582,14 @@ GENERIC = tr("Altro laser GRBL (si legge dalla macchina)")
 # con le funzioni in prova sbloccate) finché non sono provati su una macchina vera.
 # Longer Nano Duo: dalla scheda vera (rapporto FDBB del 1/12/2026: «[Board:LGT Laser NanoDuo MAIN V1.2]»,
 # «[Machine:NanoDuo]», $130/$131 = 160 × 140, $110/$111 = 300.000 mm/min, $22=0, 921600 baud) e dal file di
-# configurazione per LightBurn che Longer mette sulla scheda SD della macchina (NanoDuo.lbdev): «M98» all'inizio
+# configurazione della macchina che Longer mette sulla sua scheda SD (NanoDuo.lbdev): «M98» all'inizio
 # e «M99» alla fine di ogni lavoro. Diodo blu 20 W + infrarosso 2 W: la sorgente si cambia dalla macchina (o con le
 # macro «T0M6»/«T1M6» del file di Longer) e non sta nel lavoro: FreeLaserCut non la manda.
 GALVO_CATALOG = (
     ("Longer Nano Duo (galvo)", "Longer", 160, 140, "20 W (450 nm) + 2 W (1064 nm)", 300000),
 )
 GALVO = {
-    # 1/12 sera, G-code salvati da LightBurn da Valerio (blu e infrarosso, identici): «M98», poi «G4 P1» (un secondo
+    # 1/12 sera, G-code di lavori veri mandati da Valerio (blu e infrarosso, identici): «M98», poi «G4 P1» (un secondo
     # di attesa a laser spento) prima del lavoro, «M99» alla fine; solo G54. Lo 0 è davanti a sinistra (foto di
     # Valerio: il quadrato messo in basso a sinistra compare sul piano davanti a sinistra), X verso destra, Y verso il
     # fondo. La sorgente (blu/IR) NON è nel lavoro: si sceglie prima, dalla macchina; $I la dice («Wavelength»)
@@ -945,6 +969,9 @@ def identify(banner=(), info=(), settings=None, port=None, baud=115200):
                                            "controlla che sia quello giusto.", bx, by)))
         elif same:
             ident.candidates = same
+            # 0.23.12: come quando la marca si conosce, si dice che c'è da scegliere (prima l'elenco arrivava muto)
+            ident.notes.append(("info", tr("Area di lavoro come: {0}. Scegli il modello giusto nell'elenco.",
+                                           ", ".join(same))))
     if ident.model in S30U and bx and by and (max(bx, by) > 597 or min(bx, by) > 592):  # 0.23.7
         ident.notes.append(("info", tr("La scheda dichiara {0:g} × {1:g} mm di corsa, ma Sculpfun dà 590 × 595 mm di "
                                        "area vera con i finecorsa: prima di lavorare vicino ai bordi lontani fai il "
@@ -978,6 +1005,15 @@ def identify(banner=(), info=(), settings=None, port=None, baud=115200):
         ident.notes.append(("info", tr("Homing disattivato: l'origine sarà dove si trova la testa all'accensione.")))
     if port is not None and port.driver in ("wch", "silabs", "ftdi"):
         ident.notes.append(("ok", tr("Chip USB {0}: driver «{1}» funzionante.", port.chip, DRIVERS[port.driver][0])))
+    # 0.23.12 (Jens, Ortur R2; M3): solo un'informazione, FreeLaserCut non cambia niente da solo
+    try:
+        idle = float(settings.get(1, settings.get("1")))
+    except (TypeError, ValueError):
+        idle = None
+    if idle is not None and 0 <= idle < 255:
+        ident.notes.append(("info", tr("Da fermi la scheda toglie corrente ai motori ($1 = {0:g}). Nelle calibrazioni "
+                                       "con la telecamera puoi tenerli alimentati con la casella «Tieni alimentati i "
+                                       "motori durante la calibrazione»: alla fine tutto torna com'era.", idle)))
     return ident
 
 

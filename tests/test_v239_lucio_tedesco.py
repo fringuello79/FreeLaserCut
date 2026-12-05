@@ -214,8 +214,8 @@ L.apri()
 spin(0.2)
 P = L.pannello
 scritte = " ".join(x.text() for x in P.findChildren(QLabel))
-check("C1 il pannello è in tedesco: saluto, IM TEST, casella, pulsante Fragen",
-      "Guten Tag. Ich bin Lucio" in scritte and "IM TEST" in scritte and "IN PROVA" not in scritte
+check("C1 il pannello è in tedesco: saluto, casella, pulsante Fragen (0.23.12: senza «IM TEST»)",
+      "Guten Tag. Ich bin Lucio" in scritte and "IM TEST" not in scritte and "IN PROVA" not in scritte
       and "eigenen Worten" in P.campo.placeholderText() and P.b_chiedi.text() == "Fragen", scritte[:160])
 esito, _ = L.chiedi("wie lege ich den schnitt ans ende")
 spin(0.2)

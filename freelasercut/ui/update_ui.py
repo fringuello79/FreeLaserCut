@@ -189,6 +189,19 @@ class UpdateManager(QObject):
         notes.setOpenExternalLinks(True)
         notes.setMarkdown(rel.notes[:MAX_NOTES] or tr("Nessuna nota per questa versione."))
         v.addWidget(notes, 1)
+        # 0.23.12 (Novità delle versioni): queste sono le note della sola versione nuova. Chi ne ha saltate di più
+        # trova il resto dopo l'aggiornamento; e si ricorda che le note di questa versione le ha già viste qui
+        salti = QLabel(tr("Se hai saltato più versioni, dopo l'aggiornamento trovi l'elenco completo in <i>Aiuto → "
+                          "Novità delle versioni</i>."))
+        salti.setTextFormat(Qt.RichText)
+        salti.setWordWrap(True)
+        salti.setObjectName("muted")
+        v.addWidget(salti)
+        d.salti = salti
+        if rel.notes:
+            from .. import novita
+
+            self.qs.setValue(novita.CHIAVE_NOTE, str(rel.version))
         bb = QDialogButtonBox()
         d.choice = None
         if self.mode in ("installer", "appimage"):

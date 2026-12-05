@@ -43,6 +43,7 @@ U11, U22, U33 = "Sculpfun S30 Ultra 11W", "Sculpfun S30 Ultra 22W", "Sculpfun S3
 S30U = (U11, U22, U33)
 OLD = "Sculpfun S30 / S30 Pro / S30 Pro Max"
 X5 = "Mecpow X5 Pro 33W"
+X5_22 = "Mecpow X5 22W"  # 0.23.12: stessa area, entra fra i candidati
 names = machines.catalog_names()
 # 0.23.10: niente conto fisso (ogni modello nuovo lo rompeva): almeno i 77 di allora, più il generico
 check("1 le tre voci della S30 Ultra sono nel catalogo, sceglibili, senza doppioni, più il generico",
@@ -115,7 +116,7 @@ def idn(settings=None, **kw):
 i, texts = idn()
 check("7 scheda senza marca, 600 × 600 e impostazioni di fabbrica: proposta «S30 Ultra 11W», le altre due e l'altro "
       "modello con la stessa area fra i candidati", not i.vendor and i.model == U11
-      and list(i.candidates) == [U11, U22, U33, X5], (i.vendor, i.model, i.candidates))
+      and list(i.candidates) == [U11, U22, U33, X5, X5_22], (i.vendor, i.model, i.candidates))
 check("7 …e lo dice: la testa non si legge dalla scheda, c'è un altro modello con quest'area, perché propone questa",
       "non si legge dalla scheda" in texts and "11 W" in texts and U22 in texts and U33 in texts and X5 in texts
       and "fabbrica" in texts, texts)
@@ -125,8 +126,8 @@ check("7 …affidabilità mai «alta»: la marca non l'ha detta la scheda", i.co
 check("7 …la scheda ha l'homing e la modalità laser: nessun avviso su quelli",
       i.homing is True and i.laser_mode is True and "Homing disattivato" not in texts and "$32=0" not in texts, texts)
 i, texts = idn({**BOARD, **{110: "20000.000", 111: "20000.000"}})
-check("8 senza marca, 600 × 600 ma velocità non di fabbrica: non sceglie, mette in fila i quattro candidati",
-      not i.model and list(i.candidates) == [U11, U22, U33, X5] and "Area di lavoro come" in texts and X5 in texts
+check("8 senza marca, 600 × 600 ma velocità non di fabbrica: non sceglie, mette in fila i candidati",
+      not i.model and list(i.candidates) == [U11, U22, U33, X5, X5_22] and "Area di lavoro come" in texts and X5 in texts
       and "di corsa" not in texts, (i.model, i.candidates, texts))
 i, texts = idn({**BOARD, **{100: "160.000", 101: "160.000"}})
 check("8 …lo stesso con i passi cambiati", not i.model and X5 in i.candidates and U11 in i.candidates, (i.model, i.candidates))
@@ -218,7 +219,7 @@ check("D4 difetto: senza la corsa di targa il profilo non sa più dei 600 × 600
 machines.AREA_NOTE.update(keep)
 i, texts = idn()
 check("D5 rimesso tutto a posto, il riconoscimento torna quello giusto",
-      i.model == U11 and list(i.candidates) == [U11, U22, U33, X5] and "di corsa" in texts
+      i.model == U11 and list(i.candidates) == [U11, U22, U33, X5, X5_22] and "di corsa" in texts
       and machines.preset_profile(U11).nominal_area() == (600.0, 600.0), (i.model, i.candidates))
 
 code_ = 0 if all(results) else 1

@@ -71,7 +71,7 @@ def shown(text):
 def table_texts():
     """Tutti i testi delle tabelle che si mostrano tradotti (per le prove delle traduzioni)."""
     out = set()
-    for m in builtin() + [x for model in _E1_TABLES for x in official(model)]:
+    for m in builtin() + other_tables() + [x for model in _E1_TABLES for x in official(model)]:
         out.update(t for t in (m.name, m.note, m.source) if t)
     return out
 
@@ -207,6 +207,36 @@ def builtin():
     return out
 
 
+# 0.23.12 (Ale, 3/12): compensato di betulla, solo i tagli. Tabella ufficiale AlgoLaser «Check Material Settings By
+# Machine» (algolaser.com/pages/material, letta il 3/12 e riletta il 5/12/2026): «Birch Plywood», potenza 100 %.
+# Le righe da 4 a 12 mm sono quelle delle macchine da 22 W (Alpha 22W e Delta 22W, identiche), quelle da 15 e 20 mm
+# delle macchine da 40 W (Delta 40W e Alpha MK2 40W, identiche). Ogni riga porta i watt della tabella da cui viene:
+# other_tables() la adatta con la regola di scaled() usando watt dell'utente / watt della riga, non i 48 W del B1.
+# L'incisione della betulla non c'è: le righe AlgoLaser sono in scala di grigi al 100 % e non coerenti fra loro
+# (stessi 22 W: 10000 e 25000 mm/min). L'ulivo non c'è: nessun produttore pubblica valori (cercato il 3/12/2026).
+_AL = "AlgoLaser"  # fonte delle righe (si mostra come «Tabella AlgoLaser», come «Tabella Longer B1 40W»)
+REFERENCE_WATTS = 48.0  # potenza ottica del B1 40W della tabella di base: «ratio» è watt dell'utente / questi
+# nome, spessore, potenza %, velocità, passate, watt della tabella
+_BIRCH_CUT = [("Compensato di betulla", 4, 100, 400, 1, 22), ("Compensato di betulla", 6, 100, 300, 1, 22),
+              ("Compensato di betulla", 9, 100, 100, 1, 22), ("Compensato di betulla", 12, 100, 100, 3, 22),
+              ("Compensato di betulla", 15, 100, 200, 1, 40), ("Compensato di betulla", 20, 100, 200, 4, 40)]
+
+
+def other_tables(ratio=None, reference=False):
+    """Voci prese dalle tabelle di altri produttori, ognuna con la sua fonte e i suoi watt (0.23.12: la betulla).
+    ratio come in library(); reference: la macchina attiva è il B1 40W della tabella di base (lì ratio è None perché
+    il profilo scrive una forbice, «44–48 W», ma la potenza si sa: vale REFERENCE_WATTS).
+    Con la potenza non nota restano i valori della tabella d'origine, che sono prudenti (potenze più basse del B1);
+    altrimenti si adattano alla potenza dell'utente."""
+    if not ratio and reference:
+        ratio = 1.0
+    out = []
+    for name, th, pw, sp, ps, watts in _BIRCH_CUT:
+        m = Material(name, _C, float(th), float(pw), float(sp), ps, 0.0, "line", 0.1, "", _AL, f"AlgoLaser {watts:g} W")
+        out.append(scaled(m, ratio * REFERENCE_WATTS / watts) if ratio and ratio > 0 else m)
+    return out
+
+
 def user_path():
     return os.path.join(config_dir(), "materials.json")
 
@@ -264,17 +294,19 @@ def _round2(v):
     return float(round(v / k) * k)
 
 
-def library(ratio=None, model=None):
+def library(ratio=None, model=None, reference=False):
     """Voci dell'utente (prima, hanno la precedenza) + tabella Longer.
     ratio: vedi scaled(); vale solo per le voci della tabella, quelle dell'utente restano come le ha salvate.
     model (0.19.5): se il produttore ha una tabella sua per quel modello (official), si usa quella al posto della
-    stima dalla tabella Longer."""
+    stima dalla tabella Longer.
+    reference (0.23.12): la macchina attiva è il B1 40W della tabella di base (vedi other_tables)."""
     user = load_user()
     keys = {m.key() for m in user}
     own = official(model)
     if own:
         return user + [m for m in own if m.key() not in keys]
-    return user + [scaled(m, ratio) for m in builtin() if m.key() not in keys]
+    base = [scaled(m, ratio) for m in builtin()] + other_tables(ratio, reference)
+    return user + [m for m in base if m.key() not in keys]
 
 
 def apply_to_layer(m: Material, cs):

@@ -1453,15 +1453,15 @@ class HeadCalibration(AutoCam):
             model, msg = self._calibrate()
             self._note("calibrazione della camera della testa: " + ("riuscita" if model is not None else "non riuscita")
                        + (" · " + str(msg).splitlines()[0] if msg else ""))
-            self.finished.emit(model, msg)
+            self._fine(model, msg)
         except CalibrationCancelled:
             self._safe_off()
             self._note("calibrazione della camera della testa: annullata")
-            self.finished.emit(None, tr("Calibrazione annullata"))
+            self._fine(None, tr("Calibrazione annullata"))
         except Exception as exc:  # noqa: BLE001
             self._safe_off()
             self._note(f"calibrazione della camera della testa: interrotta · {exc}")
-            self.finished.emit(None, tr("Calibrazione interrotta: {0}", exc))
+            self._fine(None, tr("Calibrazione interrotta: {0}", exc))
 
     def _texture_matrix(self, L0, size):
         """Scala, rotazione e specchio dal movimento della trama del materiale (laser spento), prima di incidere:
@@ -1827,8 +1827,8 @@ class HeadMosaicJob(AutoCam):
             if self.mosaic.bad_seams:
                 msg += "\n" + tr("In {0} giunte le foto non combaciano: il materiale non è piatto o la calibrazione "
                                  "va controllata («Controlla» nella vista della testa).", len(self.mosaic.bad_seams))
-            self.finished.emit(img, msg)
+            self._fine(img, msg)
         except CalibrationCancelled:
-            self.finished.emit(None, tr("Foto del piano annullata"))
+            self._fine(None, tr("Foto del piano annullata"))
         except Exception as exc:  # noqa: BLE001
-            self.finished.emit(None, tr("Foto del piano interrotta: {0}", exc))
+            self._fine(None, tr("Foto del piano interrotta: {0}", exc))

@@ -273,7 +273,8 @@ with patch(linux, "mcp_command", lambda *a, **k: None):
     e = dialogs_claude.server_entry()
     line = dialogs_claude.claude_code_command()
 check("configurazione di Claude dal codice sorgente come prima (python -m freelasercut.mcp_server)",
-      e["args"] == ["-m", "freelasercut.mcp_server"] and "PYTHONPATH" in e["env"] and "-m freelasercut.mcp_server" in line)
+      e["args"] == ["-P", "-m", "freelasercut.mcp_server"] and "PYTHONPATH" in e["env"]
+      and "-P -m freelasercut.mcp_server" in line)  # 0.23.12 (N8): con «-P»
 
 from freelasercut import mcp_server  # noqa: E402
 

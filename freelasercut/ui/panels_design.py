@@ -781,7 +781,7 @@ class CutSettingsDialog(QDialog):
         gi = self.grouping.findData(cs.fill_grouping)
         self.grouping.setCurrentIndex(max(gi, 0))
         ff.addRow(tr("Raggruppamento"), self.grouping)
-        # 0.20.7: potenza che segue il grigio delle forme (SVG di Inkscape con riempimenti grigi, come MeerK40t)
+        # 0.20.7: potenza che segue il grigio delle forme (SVG di Inkscape con riempimenti grigi)
         self.gray_power = QCheckBox(tr("Potenza dal grigio delle forme (nero = massima, bianco = minima)"))
         self.gray_power.setChecked(bool(getattr(cs, "gray_power", False)))
         self.gray_power.setToolTip(tr("Per i disegni SVG con riempimenti grigi: ogni forma si incide con la potenza "
@@ -973,6 +973,40 @@ class _LayerDelegate(QStyledItemDelegate):
         super().__init__(panel.tree)
         self.panel = panel
 
+    MARK = 14  # lato del segno del lavoro in corso, in fondo alla cella del nome
+
+    def paint(self, painter, option, index):
+        """0.23.12: accanto al nome, il segno del lavoro in corso (in incisione adesso / già inciso). Sta in fondo
+        alla cella: le righe non si spostano quando compare, e il nome lungo si accorcia prima invece di finirci
+        sotto. La riga evidenziata resta quella scelta dalla persona."""
+        kind = self.panel.job_mark_at(index) if index.column() == L_NAME else None
+        if kind is None:
+            super().paint(painter, option, index)
+            return
+        from PySide6.QtWidgets import QApplication, QStyle, QStyleOptionViewItem
+
+        from . import job_marks
+
+        w = self.MARK + 6
+        full = QStyleOptionViewItem(option)
+        self.initStyleOption(full, index)
+        strip = full.rect.adjusted(full.rect.width() - w, 0, 0, 0)
+        st = full.widget.style() if full.widget is not None else QApplication.style()
+        painter.save()
+        painter.setClipRect(strip)  # lo sfondo della riga (selezione compresa) anche sotto il segno
+        st.drawPrimitive(QStyle.PE_PanelItemViewItem, full, painter, full.widget)
+        painter.restore()
+        short = QStyleOptionViewItem(option)
+        short.rect = option.rect.adjusted(0, 0, -w, 0)
+        super().paint(painter, short, index)
+        dpr = painter.device().devicePixelRatioF() if painter.device() is not None else 1.0
+        pm = job_marks.pixmap(kind, self.MARK, dpr)
+        # subito dopo il nome; se il nome è lungo, in fondo alla cella (dove il nome è stato accorciato)
+        text = st.subElementRect(QStyle.SE_ItemViewItemText, full, full.widget)
+        x = min(strip.left() + 2, text.left() + full.fontMetrics.horizontalAdvance(full.text) + 10)
+        self.panel._job_mark_x = x - full.rect.left()  # per le prove
+        painter.drawPixmap(x, strip.top() + (strip.height() - self.MARK) // 2, pm)
+
     def createEditor(self, parent, option, index):
         col = index.column()
         cs = self.panel._cs_at(index)
@@ -1161,6 +1195,37 @@ class LayersPanel(QWidget):
             return None
         return self.ed.doc.layers.get(it.data(0, Qt.UserRole))
 
+    # ---- 0.23.12: segni del lavoro in corso (li decide la finestra principale: job_marks)
+    def set_job_marks(self, current, done):
+        """current: indice del livello in incisione adesso (o None); done: indici dei livelli già incisi."""
+        new = (current, frozenset(done or ()))
+        if new == getattr(self, "_job_marks", (None, frozenset())):
+            return
+        self._job_marks = new
+        self._apply_job_marks()
+        self.tree.viewport().update()
+
+    def job_mark_of(self, layer_index):
+        from . import job_marks
+
+        cur, done = getattr(self, "_job_marks", (None, frozenset()))
+        return job_marks.kind_of(layer_index, cur, done)
+
+    def job_mark_at(self, index):
+        it = self.tree.topLevelItem(index.row()) if index.isValid() else None
+        return None if it is None else self.job_mark_of(it.data(0, Qt.UserRole))
+
+    def _apply_job_marks(self):
+        """Suggerimento (e nome per i lettori di schermo) sulla cella del nome: il segno non è solo un disegno."""
+        from . import job_marks
+
+        for i in range(self.tree.topLevelItemCount()):
+            it = self.tree.topLevelItem(i)
+            t = job_marks.tip(self.job_mark_of(it.data(0, Qt.UserRole)))
+            if it.toolTip(L_NAME) != t:
+                it.setToolTip(L_NAME, t)
+            it.setData(L_NAME, Qt.AccessibleDescriptionRole, t)
+
     def _cs_at(self, index):
         it = self.tree.topLevelItem(index.row()) if index.isValid() else None  # tabella piatta: riga = livello
         if it is None:
@@ -1199,6 +1264,7 @@ class LayersPanel(QWidget):
                 self.tree.setCurrentItem(it)
         if self.tree.currentItem() is None and self.tree.topLevelItemCount():
             self.tree.setCurrentItem(self.tree.topLevelItem(0))
+        self._apply_job_marks()  # 0.23.12: la tabella è stata rifatta, i segni del lavoro in corso restano
         self.tree.blockSignals(False)
         self._loading = False
         self._load_quick()

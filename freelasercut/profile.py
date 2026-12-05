@@ -33,6 +33,17 @@ def config_dir():
     return path
 
 
+def _non_finito(v):
+    """Vero se `v` è un numero non finito (NaN, infinito), anche dentro un elenco o un dizionario."""
+    if isinstance(v, float):
+        return v != v or v in (float("inf"), float("-inf"))
+    if isinstance(v, (list, tuple)):
+        return any(_non_finito(x) for x in v)
+    if isinstance(v, dict):
+        return any(_non_finito(x) for x in v.values())
+    return False
+
+
 def migrate_qsettings():
     """Copia una volta le preferenze (porta, finestre, cartelle) dal vecchio nome Freeburn."""
     from PySide6.QtCore import QSettings
@@ -162,8 +173,8 @@ class MachineProfile:
     galvo: bool = False
     job_start: str = ""
     job_end: str = ""
-    # 0.23.11 (Roberto C., Falcon A1: in Falcon Design Space dopo l'homing la testa va dietro a sinistra, fuori dalla
-    # vista della camera sul coperchio): dove portare la testa dopo l'homing chiesto dall'utente. Angolo del PIANO come
+    # 0.23.11 (Roberto C., Falcon A1: il programma del produttore, dopo l'homing, porta la testa dietro a sinistra,
+    # fuori dalla vista della camera sul coperchio): dove portare la testa dopo l'homing chiesto dall'utente. Angolo del PIANO come
     # lo vedi ("bl" dietro a sinistra, "br", "fl", "fr", "c" centro), "" = resta dov'è (come sempre)
     park_after_home: str = ""
 
@@ -684,6 +695,11 @@ class MachineProfile:
         with open(path, encoding="utf-8") as fh:
             data = json.load(fh)
         known = {k: v for k, v in data.items() if k in cls.__dataclass_fields__}
+        # 0.23.12 (riesame, N4): «NaN» o «Infinity» in un numero del profilo (file rovinato o scritto a mano) entrava
+        # così com'era: con la potenza massima non numerica il G-code usciva con «Snan». Un profilo così non si carica
+        bad = sorted(k for k, v in known.items() if _non_finito(v))
+        if bad:
+            raise ValueError("numeri non validi: " + ", ".join(bad))
         if "axes_tested" in known and "tested_x" not in known:  # profilo salvato dalla 0.13.0/0.13.1
             if known["axes_tested"]:
                 known["tested_x"] = known["tested_y"] = True

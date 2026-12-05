@@ -9,6 +9,7 @@ Due modi:
 Le curve escono lisce (Bézier) ma gli spigoli veri restano spigoli: ogni vertice con
 una svolta forte è un angolo, gli altri sono nodi morbidi.
 """
+import heapq
 import math
 
 import cv2
@@ -249,31 +250,89 @@ def centerlines(mask, tol_px=1.0, min_len_px=4.0, smooth_px=1.0):
 
 
 def _join_chains(items, gap):
-    """Unisce le catene aperte che si toccano agli estremi (passano dritte attraverso gli incroci)."""
+    """Unisce le catene aperte che si toccano agli estremi (passano dritte attraverso gli incroci).
+
+    A ogni passo si unisce la prima coppia valida nell'ordine (catena i, catena j > i, verso): le scelte sono le
+    stesse di un confronto «tutte contro tutte», ma si cercano solo le catene con un estremo vicino (griglia
+    degli estremi), così una foto con migliaia di catene non blocca più il programma (0.23.12, Stefano)."""
     opened = [list(map(tuple, a)) for a, c in items if not c]
     closed = [(a, True) for a, c in items if c]
-    merged = True
-    while merged:
-        merged = False
-        for i in range(len(opened)):
-            for j in range(i + 1, len(opened)):
-                a, b = opened[i], opened[j]
-                for ra in (False, True):
-                    for rb in (False, True):
-                        aa = a[::-1] if ra else a
-                        bb = b[::-1] if rb else b
-                        if math.dist(aa[-1], bb[0]) <= gap and _straight(aa, bb):
-                            opened[i] = aa + bb[1:]
-                            del opened[j]
-                            merged = True
-                            break
-                    if merged:
-                        break
-                if merged:
-                    break
-            if merged:
-                break
-    return closed + [(np.array(o), False) for o in opened]
+    n = len(opened)
+    if n < 2:
+        return closed + [(np.array(o), False) for o in opened]
+    cell = max(gap, 1e-6)
+    grid = {}
+    alive = [True] * n
+    ver = [0] * n
+
+    def key(p):
+        return (math.floor(p[0] / cell), math.floor(p[1] / cell))
+
+    def put(i):
+        for p in (opened[i][0], opened[i][-1]):
+            grid.setdefault(key(p), set()).add(i)
+
+    def take(i):
+        for p in (opened[i][0], opened[i][-1]):
+            s = grid.get(key(p))
+            if s is not None:
+                s.discard(i)
+
+    def near(i):
+        out = set()
+        for p in (opened[i][0], opened[i][-1]):
+            kx, ky = key(p)
+            for dx in (-1, 0, 1):
+                for dy in (-1, 0, 1):
+                    out |= grid.get((kx + dx, ky + dy), set())
+        out.discard(i)
+        return out
+
+    def first(i, j):
+        """Primo verso valido per la coppia (i < j), nell'ordine di prova; None se non si uniscono."""
+        a, b = opened[i], opened[j]
+        o = 0
+        for ra in (False, True):
+            for rb in (False, True):
+                aa = a[::-1] if ra else a
+                bb = b[::-1] if rb else b
+                if math.dist(aa[-1], bb[0]) <= gap and _straight(aa, bb):
+                    return o
+                o += 1
+        return None
+
+    heap = []
+
+    def pairs(i):
+        for j in near(i):
+            lo, hi = (i, j) if i < j else (j, i)
+            o = first(lo, hi)
+            if o is not None:
+                heapq.heappush(heap, (lo, hi, o, ver[lo], ver[hi]))
+
+    for i in range(n):
+        put(i)
+    for i in range(n):
+        for j in near(i):
+            if j > i:
+                o = first(i, j)
+                if o is not None:
+                    heapq.heappush(heap, (i, j, o, ver[i], ver[j]))
+    while heap:
+        i, j, o, vi, vj = heapq.heappop(heap)
+        if not (alive[i] and alive[j]) or ver[i] != vi or ver[j] != vj:
+            continue
+        a, b = opened[i], opened[j]
+        aa = a[::-1] if o >= 2 else a
+        bb = b[::-1] if o % 2 else b
+        take(i)
+        take(j)
+        alive[j] = False
+        opened[i] = aa + bb[1:]
+        ver[i] += 1
+        put(i)
+        pairs(i)
+    return closed + [(np.array(o), False) for k, o in enumerate(opened) if alive[k]]
 
 
 def _straight(a, b):

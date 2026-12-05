@@ -172,14 +172,16 @@ def forma(x, y, liv):
 
 pulisci()
 ed.add([forma(40, 40, LIV)])
+ed.select_all()
+ed.copy()
 nascondi(LIV)
 ed.select_all()
 messaggi.clear()
+n0 = len(ed.doc.shapes)
 ed.duplicate()
-check("B1 duplica su un livello nascosto: il livello torna visibile", ed.doc.layer(LIV).show and len(messaggi) == 1)
-nascondi(LIV)
-ed.select_all()
-ed.copy()
+# 0.23.12 (N10b): le forme di un livello nascosto non si selezionano più, quindi non c'è niente da duplicare
+check("B1 livello nascosto: «Seleziona tutto» non prende niente e Duplica non fa niente", ed.selection == []
+      and len(ed.doc.shapes) == n0 and not ed.doc.layer(LIV).show)
 messaggi.clear()
 ed.paste()
 check("B2 incolla su un livello nascosto: il livello torna visibile", ed.doc.layer(LIV).show and len(messaggi) == 1)

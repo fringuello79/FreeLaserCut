@@ -58,6 +58,8 @@ class Editor(QObject):
         self._pending = None
         self.dirty = False
         self.clipboard = None
+        # 0.23.12 (riesame, N10b): quello che finisce su un livello nascosto esce dalla selezione, da qualunque strada
+        self.changed.connect(self._drop_unseen)
 
     # ================================================================ cronologia
     def _stacks(self):
@@ -191,8 +193,56 @@ class Editor(QObject):
 
     def _reselect(self, ids):
         by = {s.id: s for s in self.doc.shapes}
-        self.selection = [by[i] for i in ids if i in by]
+        self.selection = self.seen([by[i] for i in ids if i in by])
         self.selection_changed.emit()
+
+    # ================================================================ livelli nascosti (0.23.12, N10b)
+    # Regola unica: quello che sta su un livello nascosto non si seleziona in nessun modo (clic, rettangolo, Seleziona
+    # tutto, Inverti, Seleziona speciale, elenco Livelli, comandi da fuori), quindi Elimina e Sposta non lo toccano.
+    # Un gruppo è un oggetto solo: si seleziona dalle parti che si vedono; se non se ne vede nessuna, non si seleziona.
+    def hidden_layers(self):
+        """Indici dei livelli nascosti (insieme vuoto = caso normale: nessun controllo in più)."""
+        return {k for k, cs in self.doc.layers.items() if not cs.show}
+
+    @staticmethod
+    def _leaf_layers(s):
+        if isinstance(s, GroupShape):
+            for c in s.children:
+                yield from Editor._leaf_layers(c)
+        elif not s.hidden:
+            yield s.layer
+
+    def on_shown_layer(self, s, off=None):
+        """La forma ha almeno una parte su un livello che si vede? (off: hidden_layers() già calcolato)"""
+        off = self.hidden_layers() if off is None else off
+        if not off:
+            return True
+        if not isinstance(s, GroupShape):
+            return s.layer not in off
+        empty = True
+        for k in self._leaf_layers(s):
+            empty = False
+            if k not in off:
+                return True
+        return empty
+
+    def partly_unseen(self, s, off=None):
+        """Gruppo che si vede solo in parte: ha forme anche su livelli nascosti."""
+        off = self.hidden_layers() if off is None else off
+        return bool(off) and isinstance(s, GroupShape) and any(k in off for k in self._leaf_layers(s))
+
+    def seen(self, shapes):
+        """Le forme dell'elenco che si possono selezionare (quelle dei livelli nascosti restano fuori)."""
+        off = self.hidden_layers()
+        return list(shapes) if not off else [s for s in shapes if self.on_shown_layer(s, off)]
+
+    def _drop_unseen(self):
+        if not self.selection:
+            return
+        keep = self.seen(self.selection)
+        if len(keep) != len(self.selection):
+            self.selection = keep
+            self.selection_changed.emit()
 
     def _cross_plate(self, after):
         """Un passo «sposta su un altro piano»: la cronologia del piano di arrivo non vale più (le sue istantanee
@@ -376,8 +426,15 @@ class Editor(QObject):
     # ================================================================ selezione
     def select(self, shapes, mode="replace"):
         shapes = [s for s in shapes if s is not None]
+        off = self.hidden_layers()
+        if off:  # 0.23.12 (N10b): i livelli nascosti non si selezionano
+            shapes = [s for s in shapes if self.on_shown_layer(s, off)]
         was_first, was_empty = self.first_selected() is not None, not self.selection
         self._select(shapes, mode)
+        if off and mode in ("replace", "add", "toggle") and any(self.partly_unseen(s, off) for s in shapes
+                                                                 if s in self.selection):
+            self.message.emit(tr("Questo gruppo ha anche forme su livelli nascosti: si spostano e si cancellano "
+                                 "insieme al gruppo."))
         # 0.23.6 (Schivo): la prima forma scelta dalla persona, quella che in Allinea resta ferma. Vale quando la
         # selezione parte da una forma sola (un clic) e poi cresce; un riquadro o «Seleziona tutto» non hanno un ordine
         if mode == "replace" or was_empty:
@@ -428,10 +485,18 @@ class Editor(QObject):
                 continue
             if not s.closed():
                 res.append(s)
+        res = self.seen(res)
         self.select(res)
         self.message.emit(f"{len(res)} forme aperte" + (tr(" su livelli di riempimento") if only_fill else ""))
 
     def select_layer(self, index):
+        cs = self.doc.layers.get(index)
+        if cs is not None and not cs.show:
+            # 0.23.12 (N10b): prima selezionava forme che non si vedono (e un Canc le toglieva)
+            self.select([])
+            self.message.emit(tr("Il livello {0} è nascosto: rendilo visibile per selezionare le sue forme.",
+                                 f"C{int(index):02d}"))
+            return
         self.select([s for s in self.doc.shapes if s.layer == index and not s.hidden])
 
     def select_contained(self):
@@ -470,6 +535,44 @@ class Editor(QObject):
             self.message.emit(tr("Il livello {0} era nascosto: ora si vede, altrimenti quello che hai appena aggiunto "
                                  "sparirebbe dal piano.", ", ".join(shown)))
         return shapes
+
+    def import_project(self, src, at=None, bed=None, label=None):
+        """0.23.12 (Francesco): le forme di un altro progetto (`src`, appena letto da un file) dentro questo, con i
+        loro livelli e parametri, in un'unica azione annullabile. Vedi `document.import_plan` per le regole.
+        at: punto del piano su cui centrarle (trascinamento); bed: (larghezza, altezza) del piano, per riportare al
+        centro quello che cadrebbe fuori. -> il piano dell'importazione (document.import_plan), con in più «shown»."""
+        from ..core.document import import_plan
+
+        plan = import_plan(self.doc, src)
+        shapes = plan["shapes"]
+        if not shapes:
+            return plan
+        b = ops.union_bounds(shapes)
+        dx = dy = 0.0
+        if at is not None:
+            dx, dy = at.x() - b.center().x(), at.y() - b.center().y()
+        elif bed is not None and not (b.left() >= -1e-6 and b.top() >= -1e-6 and b.right() <= bed[0] + 1e-6
+                                      and b.bottom() <= bed[1] + 1e-6):
+            dx, dy = bed[0] / 2 - b.center().x(), bed[1] / 2 - b.center().y()
+        if dx or dy:
+            ops.transform_all(shapes, QTransform.fromTranslate(dx, dy))
+        plan["shifted"] = bool(dx or dy)
+        moved, shown = [], []
+
+        def do():
+            for idx, cs in plan["layers"].items():
+                self.doc.layers[idx] = cs
+            self.doc.images.update(plan["images"])
+            for s in shapes:
+                self.doc.add(s)
+            moved[:] = self.doc.keep_photos_apart(shapes, TOOL_LAYER)
+            shown[:] = self._show_layers_of(shapes)
+            self.selection = list(shapes)
+        self.run(label or tr("Importa progetto"), do)
+        self.selection_changed.emit()
+        self._tell_moved(moved)
+        plan["shown"] = list(shown)
+        return plan
 
     def _show_layers_of(self, shapes):
         """0.23.11: rende visibili i livelli nascosti delle forme appena aggiunte (dentro la stessa azione: Annulla
@@ -534,9 +637,14 @@ class Editor(QObject):
                 s.invalidate()
             self.doc.layer(index)
             moved[:] = self.doc.keep_photos_apart(sel, TOOL_LAYER)
+            shown[:] = self._show_layers_of(sel)  # 0.23.12 (N10b): come per le forme nuove (0.23.11)
+        shown = []
         self.run(tr("Cambia livello"), do)
         self.current_layer = index
         self._tell_moved(moved)
+        if shown:
+            self.message.emit(tr("Il livello {0} era nascosto: ora si vede, altrimenti quello che hai appena spostato "
+                                 "lì sparirebbe dal piano.", ", ".join(shown)))
         # 0.20.5 (Stefano Modena, 16/11): nell'elenco Livelli la riga evidenziata restava quella di prima
         self.layer_assigned.emit(index)
 

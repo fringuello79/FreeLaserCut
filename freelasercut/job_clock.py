@@ -44,6 +44,8 @@ class JobClock:
         self._last = time.monotonic() if now is None else now
         self._shown = None
         self._shown_t = None
+        self._ratio = None  # 0.23.12: ultimo rapporto tempo vero / stimato misurato con la coda piena (executing)
+        self._exec = 0  # 0.23.12: riga in esecuzione più avanti detta finora (un lavoro non torna indietro)
 
     # ------------------------------------------------------------------ dati
     def set_estimate(self, cum):
@@ -121,9 +123,50 @@ class JobClock:
             return self._shown
 
 
-def cumulative_from_preview(preview, raw_index):
+    def executing(self, now=None, buffer=RIGHE_NEL_BUFFER + 1):
+        """0.23.12 (segno del livello in incisione): indice, fra le righe mandate, di quella che la macchina sta
+        eseguendo adesso. È una stima con due limiti certi: non può essere oltre l'ultima riga confermata, e non può
+        essere più indietro di `buffer` righe (la scheda conferma una riga quando entra nella sua coda dei movimenti,
+        che tiene al più buffer − 1 blocchi). Dentro questi limiti decide il tempo: tempo di lavoro (senza pause)
+        diviso per il rapporto fra tempo vero e stimato, cercato fra i tempi cumulati delle righe. Con i lavori fitti
+        (foto) i due limiti distano millisecondi; con poche righe lunghe (tre quadrati) tutte le righe sono confermate
+        subito e senza il tempo il segno salterebbe all'ultimo livello. -> indice, o None se non c'è ancora niente."""
+        self.tick(now)
+        with self._lock:
+            n = min(self.done, self.total)
+            if self.total <= 0 or n <= 0:
+                return None
+            hi = n - 1
+            lo = max(0, n - max(1, int(buffer)))
+            if self._cum is None:
+                self._exec = max(self._exec, lo)
+                return self._exec
+            tot = self._est(self.total)
+            if n < self.total:  # la scheda sta ancora ricevendo: la sua coda è piena, il rapporto si può misurare
+                # il peso della stima iniziale qui si spegne man mano che c'è lavoro misurato: tenuto fisso (come nel
+                # tempo che manca, dove serve a non far saltare il numero) con una macchina più lenta della stima
+                # lascerebbe il segno sempre qualche secondo avanti
+                fatto = self._est(n - RIGHE_NEL_BUFFER)
+                w = max(0.0, min(PRIOR_S, 0.2 * tot) - fatto)
+                self._ratio = (self.active + w) / (fatto + w) if fatto + w > 0 else 1.0
+            ratio = self._ratio if self._ratio and self._ratio > 0 else 1.0
+            t = self.active / ratio
+            a, b = lo, hi  # prima riga, fra lo e hi, che finisce dopo l'istante t
+            while a < b:
+                m = (a + b) // 2
+                if float(self._cum[m]) > t:
+                    b = m
+                else:
+                    a = m + 1
+            self._exec = min(hi, max(self._exec, a))  # mai indietro: il conto oscilla di una riga sul confine
+            return self._exec
+
+
+def cumulative_from_preview(preview, raw_index, shift=0):
     """Secondi stimati cumulati per ogni riga mandata. preview: `gcode_preview.parse` delle righe originali;
-    raw_index: per ogni riga mandata, la sua posizione fra le righe originali. -> array numpy o None."""
+    raw_index: per ogni riga mandata, la sua posizione fra le righe originali. -> array numpy o None.
+    shift (0.23.12): il programma mandato è «preambolo + coda» del lavoro della stima (ripresa): riga del lavoro =
+    riga del programma − shift; le righe del preambolo valgono zero secondi."""
     try:
         import numpy as np
 
@@ -131,11 +174,13 @@ def cumulative_from_preview(preview, raw_index):
         lines = getattr(preview, "seg_line", None)
         if times is None or lines is None or len(times) != len(lines) or not len(raw_index):
             return None
-        idx = np.asarray(raw_index, dtype=np.int64)
+        idx = np.asarray(raw_index, dtype=np.int64) - int(shift or 0)
+        fuori = idx < 0
+        idx = np.where(fuori, 0, idx)
         n_raw = int(max(int(idx.max()) + 1, int(lines.max()) + 1 if len(lines) else 0))
         per_raw = np.bincount(np.asarray(lines, dtype=np.int64), weights=np.asarray(times, dtype=np.float64),
                               minlength=n_raw)
-        cum = np.cumsum(per_raw[idx])
+        cum = np.cumsum(np.where(fuori, 0.0, per_raw[idx]))
         if not len(cum) or not (cum[-1] > 0):
             return None
         return cum

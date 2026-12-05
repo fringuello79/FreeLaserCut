@@ -500,7 +500,7 @@ class HeadCameraCard(QWidget):
         return A
 
     # ---------------------------------------------------------------- calibrazione
-    def calibrate(self, power=None, ask=True, guess=None, moves=None, cal_thickness=None):
+    def calibrate(self, power=None, ask=True, guess=None, moves=None, cal_thickness=None, keep_motors=False):
         """0.20.2: calibrazione completa (griglia di puntini, head_grid.HeadGridCalibration). Prima la finestrella
         (dove è la camera, se sale e scende con il laser, potenza del puntino di prova), poi la testa in un punto da
         cui la camera potrà fotografare la griglia, poi il lavoro vero. ask=False: valori dati (prove, comandi)."""
@@ -536,6 +536,7 @@ class HeadCameraCard(QWidget):
                 return None
             power, guess = dlg.power.value(), dlg.pad.guess()
             moves, cal_thickness = dlg.moves(), dlg.card_mm.value()
+            keep_motors = dlg.motori.attiva()  # 0.23.12
         if qs is not None:
             qs.setValue("head_camera_power", float(power))
             qs.setValue("head_camera_moves", {True: "yes", False: "no", None: "unknown"}[moves])
@@ -566,6 +567,7 @@ class HeadCameraCard(QWidget):
         old = self.model if self.ready() else None
         self.cal = hg.HeadGridCalibration(self.ctl, self.src, self.win.profile, power, name, self.index(), guess=guess,
                                           moves=moves, old_model=old, cal_thickness=cal_thickness)
+        self.cal.keep_motors = bool(keep_motors)  # 0.23.12: solo se scelto nella finestrella
         self.cal.progress.connect(self._cal_progress)
         self.cal.need_confirm.connect(self._cal_confirm)
         self.cal.need_click.connect(self._cal_need_click)
@@ -994,6 +996,11 @@ class HeadCalDialog(QDialog):
             note += "\n" + tr("•  questa camera ha la messa a fuoco automatica e non si lascia spegnere: la "
                               "calibrazione controlla che l'immagine resti ferma")
         lay.addWidget(muted(note))
+        # 0.23.12 (Jens, Ortur R2): motori alimentati da fermi durante la calibrazione (solo se la scheda li spegne)
+        from .ui.motori_ui import CasellaMotori
+
+        self.motori = CasellaMotori(card_.win)
+        lay.addWidget(self.motori)
         self.buttons = QDialogButtonBox(QDialogButtonBox.Ok | QDialogButtonBox.Cancel)
         self.buttons.button(QDialogButtonBox.Ok).setText(tr("Inizia"))
         self.buttons.button(QDialogButtonBox.Cancel).setText(tr("Annulla"))

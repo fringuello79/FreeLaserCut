@@ -1160,11 +1160,17 @@ class Canvas(QGraphicsView):
     def hit_shape(self, bed_pt, tol_px=6):
         tol = self.px(tol_px)
         doc = self.editor.doc
+        off = self.editor.hidden_layers()
         for s in reversed(doc.shapes):
             if s.hidden:
                 continue
             cs = doc.layers.get(s.layer)
             if cs is not None and not cs.show and not isinstance(s, GroupShape):
+                continue
+            # 0.23.12 (N10b): di un gruppo si prendono solo le parti che si vedono (prima un clic sul contorno di una
+            # forma di un livello nascosto prendeva tutto il gruppo)
+            part = off and isinstance(s, GroupShape) and self.editor.partly_unseen(s, off)
+            if part and not self.editor.on_shown_layer(s, off):
                 continue
             it = self.items_by_id.get(s.id)
             known = it is not None and it.fb_shape is s and it._path is s.path()  # ingombro e foglie già pronti
@@ -1187,12 +1193,16 @@ class Canvas(QGraphicsView):
                 near.setFillRule(path.fillRule())
                 reach = tol * 1.5  # le punte squadrate del contorno ingrossato arrivano a tol·√2 dagli estremi
                 for (_l, _t, m), r in zip(it._leaf_paths(), it._leaf_rects()):
+                    if part and (_l.hidden or _l.layer in off):
+                        continue
                     if r.left() - reach <= x <= r.right() + reach and r.top() - reach <= y <= r.bottom() + reach:
                         near.addPath(m)
                 near.setFillRule(path.fillRule())
                 if near.isEmpty():
                     continue
                 path = near
+            elif part:
+                path = self._seen_path(s, off)
             filled = self.filled_view and cs is not None and cs.mode in ("fill", "offset_fill")
             if (filled or isinstance(s, TextShape)) and path.contains(bed_pt):
                 return s
@@ -1205,16 +1215,35 @@ class Canvas(QGraphicsView):
     def shapes_in_rect(self, r, crossing):
         # 0.20.2: confronti fra riquadri come intervalli chiusi (geom.rect_*): QRectF.contains e intersects dicono
         # sempre di no per le linee perfettamente orizzontali o verticali (riquadro senza area), che restavano fuori
+        # 0.23.12 (N10b): le forme dei livelli nascosti restano fuori (prima il rettangolo le prendeva, e si potevano
+        # spostare o cancellare senza vederle); di un gruppo contano solo le parti che si vedono
         out = []
+        off = self.editor.hidden_layers()
         for s in self.editor.doc.shapes:
             if s.hidden:
                 continue
-            b = s.bounds()
+            if off and not self.editor.on_shown_layer(s, off):
+                continue
+            if off and self.editor.partly_unseen(s, off):
+                path = self._seen_path(s, off)
+                b = path.controlPointRect()
+            else:
+                path, b = None, s.bounds()
             if geom.rect_inside(b, r):
                 out.append(s)
-            elif crossing and geom.rect_overlaps(b, r) and s.path().intersects(r):
+            elif crossing and geom.rect_overlaps(b, r) and (s.path() if path is None else path).intersects(r):
                 out.append(s)
         return out
+
+    @staticmethod
+    def _seen_path(group, off):
+        """Contorno delle sole parti di un gruppo che si vedono (off: livelli nascosti)."""
+        path = QPainterPath()
+        path.setFillRule(group.path().fillRule())
+        for leaf, tf in group.leaves():
+            if not leaf.hidden and leaf.layer not in off:
+                path.addPath(tf.map(leaf.local_path()))
+        return path
 
     # ================================================================ eventi
     def wheelEvent(self, e):

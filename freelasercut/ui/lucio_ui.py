@@ -33,7 +33,6 @@ TOOL_LAYER = 30
 PANNELLO_QSS = """
 QFrame#lucioPanel { background: palette(window); border: 1px solid %(a)s; border-radius: 10px; }
 QPushButton#lucioScelta { text-align: left; padding: 5px 9px; }
-QLabel#lucioProva { color: %(a)s; font-weight: 600; }
 """ % {"a": ARANCIO}
 
 
@@ -324,16 +323,13 @@ class Pannello(QFrame):
         col = QVBoxLayout()
         riga = QHBoxLayout()
         nome = QLabel("<b>Lucio</b>")
-        prova = QLabel(_f("IN PROVA"))
-        prova.setObjectName("lucioProva")
-        prova.setFont(style.ui_font(7.5))  # le grandezze dei caratteri passano da qui, così seguono la scelta della persona
+        # 0.23.12 (Ale, 5/12): tolta la scritta «IN PROVA» accanto al nome
         chiudi = QToolButton()
         chiudi.setText("✕")
         chiudi.setAutoRaise(True)
         chiudi.setToolTip(_f("Chiudi (Esc)"))
         chiudi.clicked.connect(self.hide)
         riga.addWidget(nome)
-        riga.addWidget(prova)
         riga.addStretch(1)
         riga.addWidget(chiudi)
         col.addLayout(riga)
@@ -366,6 +362,15 @@ class Pannello(QFrame):
         sotto.addWidget(self.campo, 1)
         sotto.addWidget(self.b_chiedi)
         v.addLayout(sotto)
+        # 0.23.12: chi scrive deve sapere che non parla con una persona (trasparenza verso l'utente)
+        self.nota = QLabel(_f("Lucio è un assistente automatico: risponde dalle schede di FreeLaserCut, non è una "
+                              "persona."))
+        self.nota.setObjectName("muted")  # il grigio delle scritte secondarie di tutto il programma
+        self.nota.setWordWrap(True)
+        self.nota.setFont(style.ui_font(7.5))
+        # altezza fissa dal testo andato a capo: la misura del pannello (piazza) non la saprebbe calcolare da sola
+        self.nota.setFixedHeight(self.nota.heightForWidth(self.width() - 22) + 2)
+        v.addWidget(self.nota)
         self.campo.installEventFilter(self)
 
     def eventFilter(self, o, e):
@@ -555,7 +560,7 @@ class LucioUI(QObject):
         self._ultima = None      # (domanda, esito, [id proposte])
         self._menu_aperti = []
         self.inviato.connect(self._inviato)
-        self.azione = QAction(tr("Chiedi a Lucio (in prova)…"), win)
+        self.azione = QAction(tr("Chiedi a Lucio…"), win)
         self.azione.setShortcut("Ctrl+F1")
         self.azione.setStatusTip(tr("Scrivi una domanda con parole tue: Lucio cerca la risposta e ti mostra il comando"))
         self.azione.setIcon(QIcon(os.path.join(style.ASSETS, "icons", "lucio.svg")))
@@ -569,7 +574,7 @@ class LucioUI(QObject):
     # ---- impostazioni
     def _menu(self):
         w = self.win
-        m = QMenu(tr("Assistente Lucio (in prova)"), w)
+        m = QMenu(tr("Assistente Lucio"), w)
         self.m_modo = m
         m.addAction(self.azione)
         m.addSeparator()
@@ -613,7 +618,7 @@ class LucioUI(QObject):
             b.setText("Lucio")
             b.setToolButtonStyle(Qt.ToolButtonTextBesideIcon)
             b.setCursor(Qt.PointingHandCursor)
-            b.setToolTip(tr("Chiedi a Lucio (in prova)…") + "  (Ctrl+F1)")
+            b.setToolTip(tr("Chiedi a Lucio…") + "  (Ctrl+F1)")
             b.setProperty("help_key", "lucio")
             b.clicked.connect(self.apri)
             b.setContextMenuPolicy(Qt.CustomContextMenu)
@@ -665,7 +670,8 @@ class LucioUI(QObject):
 
     def _saluto(self):
         self.pannello.togli_tasti()
-        self.pannello.di(_f("Buongiorno. Sono Lucio, testa laser a riposo e assistente in prova.<br>Chiedimi come si fa "
+        self.pannello.di(_f("Buongiorno. Sono Lucio, testa laser a riposo e assistente di FreeLaserCut.<br>Chiedimi come "
+                         "si fa "
                          "qualcosa, con parole tue: se la so te la mostro, se non la so te lo dico."), "saluta")
 
     def _pronto(self):

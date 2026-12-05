@@ -474,6 +474,11 @@ class RemoteServer:
         fn = getattr(self.win, "material_ratio", None)
         return fn() if fn is not None else None
 
+    def _material_reference(self):
+        """0.23.12: la macchina attiva è quella della tabella di base (per le voci di altre tabelle: betulla)."""
+        fn = getattr(self.win, "material_reference", None)
+        return bool(fn()) if fn is not None else False
+
     def _material_model(self):
         prof = getattr(self.win, "profile", None)
         return getattr(prof, "model", None)
@@ -481,7 +486,7 @@ class RemoteServer:
     def c_list_materials(self, query=""):
         q = query.lower().split()
         out = []
-        for m in materials.library(self._material_ratio(), self._material_model()):
+        for m in materials.library(self._material_ratio(), self._material_model(), self._material_reference()):
             hay = f"{m.name} {m.operation} {m.thickness:g}".lower()
             if all(t in hay for t in q):
                 out.append({"name": m.name, "operation": m.operation, "thickness_mm": m.thickness, "power_pct": m.power,
@@ -490,7 +495,7 @@ class RemoteServer:
         return out
 
     def c_apply_material(self, layer, name, operation=None, thickness_mm=None):
-        lib = materials.library(self._material_ratio(), self._material_model())
+        lib = materials.library(self._material_ratio(), self._material_model(), self._material_reference())
         cands = [m for m in lib if name.lower() in m.name.lower()
                  and (operation is None or m.operation == operation)
                  and (thickness_mm is None or abs(m.thickness - float(thickness_mm)) < 0.01)]

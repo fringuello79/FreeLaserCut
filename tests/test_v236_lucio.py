@@ -508,14 +508,17 @@ i18n.set_language("it")
 
 # ------------------------------------------------------------------ G. traduzioni e guida
 print("G. Traduzioni e guida")
-TESTI = ["Chiedi a Lucio (in prova)…", "Scrivi una domanda con parole tue: Lucio cerca la risposta e ti mostra il comando",
-         "Assistente Lucio (in prova)", "Acceso", "Senza voli", "Spento", "Chiedi a Lucio", HELP["lucio"][1]]
+TESTI = ["Chiedi a Lucio…",  # 0.23.12 (Ale, 5/12): Lucio non è più «in prova»
+          "Scrivi una domanda con parole tue: Lucio cerca la risposta e ti mostra il comando",
+         "Assistente Lucio", "Acceso", "Senza voli", "Spento", "Chiedi a Lucio", HELP["lucio"][1]]
 for lingua in ("en", "es", "fr", "pt", "de"):
     d = json.load(open(os.path.join(ROOT, "freelasercut", "locale", lingua + ".json"), encoding="utf-8"))
-    manca = [t[:30] for t in TESTI if not d.get(t) or d[t] == t]
+    # «Assistente Lucio» in portoghese si scrive come in italiano
+    manca = [t[:30] for t in TESTI if not d.get(t) or (d[t] == t and (lingua, t) != ("pt", "Assistente Lucio"))]
     check(f"G1 [{lingua}] voci di menu e scheda della guida tradotte", not manca, manca)
-check("G2 la scheda della guida dice che è in prova, che non inventa, che si spegne e che l'invio è una scelta",
-      all(x in HELP["lucio"][1] for x in ("in prova", "senza inventare", "Si spegne", "solo se vuoi")))
+check("G2 la scheda della guida dice che non inventa, che si spegne e che l'invio è una scelta (0.23.12: non più «in prova»)",
+      all(x in HELP["lucio"][1] for x in ("senza inventare", "Si spegne", "solo se vuoi"))
+      and "in prova" not in HELP["lucio"][1])
 log = open(os.path.join(ROOT, "CHANGELOG.md"), encoding="utf-8").read()
 check("G3 le novità lo raccontano", "Lucio" in log.split("## 0.23.5")[0])
 private = [p for p in glob.glob(os.path.join(ROOT, "**", "*"), recursive=True)

@@ -33,6 +33,14 @@ app = QApplication.instance() or QApplication([])
 import sintetica_taratura as S  # noqa: E402
 
 from freelasercut.core import gcode, taratura as T  # noqa: E402
+from freelasercut.core import taratura_limiti as L  # noqa: E402
+
+# 0.23.12: la scala non ha più un tetto in % ma in energia. Per queste prove (che guardano la LETTURA della tessera,
+# con materiali sintetici definiti in % di potenza) si usa un laser da 5 W a 3000 mm/min e 0,1 mm, dove il 100 % è
+# 1 J/mm², con un limite largo: la scala torna 3,3–100 % come quando le prove sono nate. I limiti veri, materiale per
+# materiale, si provano in test_v2312_taratura_energia.py.
+COND = T.Condizioni(watt=5.0)
+LIM = L.Limiti("prova", 1.0, 1.0, 4.0, None, None)
 from freelasercut.core.document import CutSettings  # noqa: E402
 from freelasercut.profile import MachineProfile  # noqa: E402
 
@@ -44,16 +52,16 @@ def check(name, cond, info=""):
     print(("  OK  " if cond else "  KO  ") + name, info if not cond else "", flush=True)
 
 
-def prova(mat, ppm=4.0, seme=0, sposta=(0.0, 0.0), ruota=0.0, guadagno=1.0, rumore=2.0, tetto=100.0, guasta=None):
+def prova(mat, ppm=4.0, seme=0, sposta=(0.0, 0.0), ruota=0.0, guadagno=1.0, rumore=2.0, lim=LIM, guasta=None):
     """Una taratura completa (fino a 3 giri) su una tessera sintetica. -> (analisi, misure)."""
     rng = np.random.default_rng(seme)
-    cond = T.Condizioni()
+    cond = COND
     h = T.misura_cella(ppm)
     t = T.tessera(20, 20, h)
     zona = T.zona_foto(t)
     W, H = int(round(zona[2] * ppm)), int(round(zona[3] * ppm))
     cur = S.fondo((H, W), mat, ppm, rng)
-    piano, mis, giro, an = T.giro1(cond, tetto), [], 0, None
+    piano, mis, giro, an = T.giro1(cond, lim), [], 0, None
     while piano is not None and giro < T.MAX_GIRI:
         T.assegna(t, giro, piano.potenze, piano.passate, piano.ripeti)
         prima = S.foto(cur, rng, rumore)
@@ -64,7 +72,7 @@ def prova(mat, ppm=4.0, seme=0, sposta=(0.0, 0.0), ruota=0.0, guadagno=1.0, rumo
         mis.append(T.misura(prima, dopo, t, giro, zona, ppm))
         an = T.analizza(mis)
         giro += 1
-        piano = T.prossimo(an, piano, giro, tetto)
+        piano = T.prossimo(an, piano, giro, lim, cond)
     return an, mis
 
 
@@ -74,8 +82,9 @@ check("A1 celle dai pixel della camera: 4 px/mm → 5 mm, 2 px/mm → 10 mm, 1 p
       T.misura_cella(4.0) == 5.0 and T.misura_cella(2.0) == 10.0 and T.misura_cella(1.0) is None)
 check("A2 almeno 10 righe di incisione nella cella (interlinea 0,6 mm → 6 mm)", T.misura_cella(8.0, 0.6) == 6.0)
 t = T.tessera(30, 40, 5.0)
-check("A3 tre blocchi da 10 celle, lunghe nel verso della scansione, a 3 mm fra loro, dentro la tessera",
-      len(t.celle) == 30 and all(c.w == 10.0 and c.h == 5.0 for c in t.celle)
+check("A3 tre blocchi da 10 celle, larghe almeno 8 mm (0.23.12: non più il doppio dell'altezza), a 3 mm fra loro, "
+      "dentro la tessera", len(t.celle) == 30 and all(c.w == 8.0 and c.h == 5.0 for c in t.celle)
+      and all(c.w == c.h == 10.0 for c in T.tessera(0, 0, 10.0).celle)
       and all(t.x0 < c.x and c.x + c.w < t.x0 + t.larghezza and t.y0 < c.y and c.y + c.h < t.y0 + t.altezza
               for c in t.celle))
 pot = T.potenze_log(3, 100, 8)
@@ -262,8 +271,11 @@ check("F4 rotativo acceso: non parte", T.macchina_adatta(MachineProfile(), rotat
 check("F5 livello in Linea: rimanda alla taratura del taglio; Riempimento e Immagine sì",
       T.livello_adatto(CutSettings(mode="line")) and T.livello_adatto(CutSettings(mode="fill")) is None
       and T.livello_adatto(CutSettings(mode="image")) is None)
-check("F6 tetto della potenza per i materiali delicati (carta 50 %): la scala non lo supera",
-      max(T.giro1(T.Condizioni(), T.MATERIALI["carta"]).potenze) <= 50.0)
+lim_carta = L.limiti("carta", 0.2, 0.1)
+scala_carta = T.giro1(COND, lim_carta).potenze
+check("F6 materiali delicati (carta 0,2 mm): la scala non supera il loro tetto in energia, molto sotto quello del legno",
+      max(COND.energia(q) for q in scala_carta) <= lim_carta.giro1 * 1.0001
+      and lim_carta.giro1 < 0.2 * L.limiti("legno", 3, 0.1).giro1, (scala_carta, lim_carta))
 
 # ------------------------------------------------------------------ G. archivio e dominio
 print("G. Archivio e dominio di validità")

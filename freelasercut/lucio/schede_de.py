@@ -220,7 +220,8 @@ SCHEDE = [
        "Datei → «Importieren» liest Gerber-Dateien: Du kannst das Negativ wählen (um den Lack dort zu entfernen, wo "
        "das Kupfer weggeätzt wird) und die Spiegelung für die Unterseite. Übliche Methode: lackierte Platte, der "
        "Laser entfernt den Lack, dann Eisen(III)-chlorid.",
-       ["leiterplatte herstellen", "platine gravieren", "gerber", "pcb mit dem laser", "kupferkaschierte platte"]),
+       ["leiterplatte herstellen", "platine gravieren", "gerber", "pcb mit dem laser", "kupferkaschierte platte",
+        "platine negativ", "gerber negativ", "leiterplatte als negativ"]),
     _s("macchina_elenco", "Meine Maschine ist nicht in der Liste",
        "Verbinde den Laser und nimm Laser → «Maschine erkennen»: Es liest die Steuerung und bereitet das Profil vor; "
        "dann fragt die geführte Einrichtung nach der Ecke der 0 und macht den Pfeiltest. Fehlt das Modell wirklich, "
@@ -311,6 +312,16 @@ SCHEDE = [
        "zurück.",
        ["foto in herzform zuschneiden", "foto in einem stern", "foto zuschneiden", "maske auf dem foto",
         "rundes foto", "foto mit einer form schneiden"]),
+    _s("foto_negativo", "Foto als Negativ (Hell und Dunkel tauschen)",
+       "Wähle das Foto → «Foto vorbereiten…» und setze den Haken bei «Negativ»: Hell und Dunkel werden getauscht. Das "
+       "brauchst du bei Materialien, die der Laser aufhellt (Schiefer, Stein, eloxiertes Aluminium, dunkler Lack): "
+       "Wählst du dieses Material im Fenster, schaltet sich das Negativ von selbst ein. Dasselbe Kästchen «Negativ» "
+       "gibt es auch in den Einstellungen der Ebene des Fotos.",
+       ["wie mache ich ein negativ", "negativ von einem foto", "foto negativ", "foto als negativ",
+        "foto invertieren", "bild invertieren", "farben eines fotos umkehren", "hell und dunkel tauschen",
+        "schwarz und weiss tauschen", "foto auf schiefer", "foto auf stein gravieren",
+        "foto auf eloxiertem aluminium", "das foto kommt verkehrt heraus, hell wo es dunkel sein soll",
+        "der laser hellt das material auf"]),
     _s("vettorizza", "Ein Bild vektorisieren",
        "Wähle das Bild → «Bild vektorisieren» (auch per Rechtsklick auf das Foto): Es wird zu Pfaden zum Schneiden "
        "oder Füllen. Danach entfernt «Pfade vereinfachen» die überflüssigen Knoten.",
@@ -367,7 +378,8 @@ SCHEDE = [
     _s("pausa_stop", "Pause, Stopp und Fortsetzen",
        "«Pause / Fortsetzen» hält den Kopf an und lässt ihn an derselben Stelle weiterlaufen; «Stopp» bricht den "
        "Auftrag ab und schaltet den Laser aus. Wurde ein Auftrag unterbrochen (Strom, Kabel), bietet FreeLaserCut "
-       "an, ihn nach einer Referenzfahrt an der Stelle fortzusetzen, an der er aufgehört hat.",
+       "an, ihn nach einer Referenzfahrt an der Stelle fortzusetzen, an der er aufgehört hat. Der «Stopp» des "
+       "Programms läuft über Computer und Kabel: Er ersetzt nicht den Not-Aus-Taster der Maschine.",
        ["auftrag pausieren", "laser anhalten", "unterbrochenen auftrag fortsetzen", "der strom ist ausgefallen",
         "nothalt"]),
     _s("anteprima", "Vorschau und geschätzte Zeit",
@@ -799,6 +811,8 @@ DOMANDE_COMANDI = {
     "help_mode": ["was macht dieser knopf", "erklaerung der befehle"],
     "shortcuts": ["tastenkombinationen", "tastenkuerzel"],
     "about": ["welche version habe ich", "informationen zum programm"],
+    "whats_new": ["was ist neu", "was hat sich in dieser version geaendert", "liste der aktualisierungen",
+                  "versionshinweise", "changelog"],
     "thanks": ["danksagungen", "wer hat geholfen"],
     "send_report": ["ein problem melden", "einen fehler senden", "support kontaktieren"],
     "rilevatore": ["den kopfsensor kalibrieren", "die rote linie des sensors", "kopf zu hoch oder zu tief"],
@@ -955,13 +969,14 @@ FRASI = {
     "ci sono forme fuori dal piano: spostale dentro, oppure usa «Solo gli oggetti selezionati».":
         "es gibt Formen außerhalb des Arbeitsbereichs: Schieb sie hinein oder nimm «Nur ausgewählte Objekte».",
     # pannello
-    "IN PROVA": "IM TEST",
     "Chiudi (Esc)": "Schließen (Esc)",
     "Scrivi la tua domanda, con parole tue…": "Schreib deine Frage, mit deinen eigenen Worten…",
     "Chiedi": "Fragen",
-    "Buongiorno. Sono Lucio, testa laser a riposo e assistente in prova.<br>Chiedimi come si fa qualcosa, con parole "
+    "Lucio è un assistente automatico: risponde dalle schede di FreeLaserCut, non è una persona.":
+        "Lucio ist ein automatischer Assistent: Er antwortet aus den Hilfekarten von FreeLaserCut, er ist kein Mensch.",
+    "Buongiorno. Sono Lucio, testa laser a riposo e assistente di FreeLaserCut.<br>Chiedimi come si fa qualcosa, con parole "
     "tue: se la so te la mostro, se non la so te lo dico.":
-        "Guten Tag. Ich bin Lucio, Laserkopf im Ruhestand und Assistent im Test.<br>Frag mich mit deinen eigenen "
+        "Guten Tag. Ich bin Lucio, Laserkopf im Ruhestand und Assistent von FreeLaserCut.<br>Frag mich mit deinen eigenen "
         "Worten, wie etwas geht: Wenn ich es weiß, zeige ich es dir, wenn nicht, sage ich es dir.",
     "Allora questa mi manca. Riprova con altre parole, oppure usa «Cerca un comando» (Ctrl+F).":
         "Dann fehlt mir diese. Versuch es mit anderen Worten oder nimm «Befehl suchen» (Strg+F).",

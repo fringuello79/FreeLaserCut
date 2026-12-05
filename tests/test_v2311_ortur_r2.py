@@ -151,6 +151,10 @@ c, cam, ac, res = calibra(passo=0.12)
 msg = res.get("msg") or ""
 check("B4 la macchina perde 0,12 mm a disco (cinghia lenta): la calibrazione si ferma e dice perché",
       res.get("model") is None and "perso la posizione" in msg and "cinghie" in msg, msg[:160])
+# 0.23.12 (Jens): la scheda simulata dichiara $1=25, cioè motori spenti da fermi
+check("B4b …e nomina anche l'altra causa: motori spenti da fermi, con il rimando alla casella (0.23.12, M2)",
+      "toglie corrente ai motori" in msg and "adesso 25" in msg
+      and "«Tieni alimentati i motori durante la calibrazione» spuntata." in msg, msg[-260:])
 check("B5 lo scarto del disco di controllo è quello dei passi persi (circa 37 dischi × 0,12 mm)",
       ac.perso_mm is not None and 2.5 < ac.perso_mm < 6.0, ac.perso_mm)
 cam.close()

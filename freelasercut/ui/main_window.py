@@ -2,6 +2,7 @@
 """Finestra principale di FreeLaserCut 0.2: editor completo + controllo macchina."""
 import html
 import os
+import zipfile
 import re
 import sys
 import time
@@ -14,7 +15,7 @@ from PySide6.QtWidgets import (
     QWidgetAction,
 )
 
-from .. import __version__, diag as _diag, gcode_preview, heartbeat
+from .. import __version__, diag as _diag, gcode_preview, heartbeat, impostazioni
 from ..core import gcode, geom, io_formats, materials, ops, resume, variables
 from ..core.document import Document, GroupShape, ImageShape, PathShape, origins, set_origin
 from ..grbl import K40_PORT, SIM_PORT, GrblController, list_serial_ports
@@ -65,7 +66,9 @@ IMPORT_FILTER = (tr("Tutti i formati supportati (*.svg *.dxf *.lbrn2 *.lbrn *.pn
 # 0.18.3: circuiti stampati. Le estensioni si aggiungono al primo filtro senza cambiarne il testo (già tradotto);
 # «Tutti i file» serve perché i programmi per circuiti usano anche estensioni loro (il contenuto decide).
 _PCB_GLOBS = io_formats.gerber_globs()
-IMPORT_FILTER = (IMPORT_FILTER.replace(" *.webp)", " *.webp " + _PCB_GLOBS + ")", 1)
+# 0.23.12 (Francesco): anche un progetto .flcut si importa dentro quello aperto (estensione aggiunta nello stesso modo)
+IMPORT_FILTER = (IMPORT_FILTER.replace(" *.webp)", " *.webp *.flcut " + _PCB_GLOBS + ")", 1)
+                 + ";;" + tr("Progetto FreeLaserCut (*.flcut *.fbrn)")
                  + ";;" + tr("Circuiti stampati: Gerber e fori Excellon") + " (" + _PCB_GLOBS + ");;" + tr("Tutti i file (*)"))
 
 
@@ -120,6 +123,24 @@ class ShrinkLabel(QLabel):
         return QSize(0, super().minimumSizeHint().height())
 
 
+class PortCombo(QComboBox):
+    """0.23.12 (Francesco): la tendina delle porte rilegge l'elenco ogni volta che la si apre. Prima lo leggeva
+    all'avvio e con il pulsante «Cerca di nuovo le porte USB»: una macchina collegata dopo l'avvio si vedeva in
+    «Riconosci la macchina» (che le porte le legge quando si apre) ma non qui."""
+
+    def __init__(self, before_popup=None, parent=None):
+        super().__init__(parent)
+        self.before_popup = before_popup
+
+    def showPopup(self):
+        if self.before_popup is not None:
+            try:
+                self.before_popup()
+            except Exception:  # noqa: BLE001 — l'elenco di prima resta e la tendina si apre comunque
+                pass
+        super().showPopup()
+
+
 MANUAL_PORT = "__porta_a_mano__"  # voce in fondo alla tendina delle porte (0.20.9)
 
 
@@ -158,6 +179,8 @@ class MainWindow(QMainWindow):
         super().__init__()
         rotella.installa()  # 0.23.10 (Francesco): la rotella non cambia i menu a scelta che non hai cliccato
         self.qs = migrate_qsettings()
+        # 0.23.12 (Novità delle versioni): prima che qualcuno scriva, si guarda se è una prima installazione
+        self._novita_prima = not any(not k.startswith("_") for k in self.qs.allKeys())
         self._camera_default_first_install()
         self._load_layer_defaults()  # 0.23.4: livelli di partenza dei progetti nuovi (prima di creare il documento)
         try:  # 0.22.1: punti per pollice degli SVG senza unità (0 = li capisce da solo)
@@ -177,6 +200,8 @@ class MainWindow(QMainWindow):
         self.profile = self._load_active_profile()
         if getattr(self.profile, "bed_fixed", None):
             QTimer.singleShot(0, self._profile_bed_fixed)
+        if self._profile_fallback:
+            QTimer.singleShot(0, self._tell_profile_fallback)  # 0.23.12 (N4): a finestra fatta
         self.editor = Editor(Document())
         self.canvas = Canvas(self.editor, (self.profile.bed_x, self.profile.bed_y))
         self.plane_changed()  # 0.19.3: il file dei progetti è nelle coordinate della macchina (piano ruotato)
@@ -249,6 +274,7 @@ class MainWindow(QMainWindow):
         self._autosave.timeout.connect(self.autosave)
         self._autosave.start(90_000)
         QTimer.singleShot(400, self._offer_recovery)
+        self._novita_avvio()  # 0.23.12: confronta solo numeri di versione, non legge file
         if not self._window_token:
             QTimer.singleShot(600, self._offer_saved_job)  # 0.21.0: lavoro rimasto a metà, salvato sul disco
         QTimer.singleShot(200, self._first_run_notice)
@@ -661,6 +687,10 @@ class MainWindow(QMainWindow):
                            checkable=True),
             "shortcuts": A(tr("Scorciatoie da tastiera"), self.show_shortcuts, "F1"),
             "about": A(tr("Informazioni su FreeLaserCut"), self.show_about),
+            # 0.23.12 (Ale, 5/12): l'elenco breve di che cosa è cambiato, versione per versione
+            "whats_new": A(tr("Novità delle versioni"), self.show_whats_new, None, None,
+                           tr("Che cosa è cambiato nelle ultime versioni, in breve: una riga per novità, con il "
+                              "dettaglio a un clic")),
             # 0.20.5: la targa con i nomi di chi ha aiutato (gli stessi della schermata di avvio), solo da leggere
             "thanks": A(tr("Ringraziamenti"), self.show_thanks, None, None,
                         tr("I nomi di chi ha aiutato FreeLaserCut a migliorare con prove, segnalazioni e consigli")),
@@ -914,7 +944,7 @@ class MainWindow(QMainWindow):
             self.m_kb.addAction(a[k])
         self.m_laser.insertMenu(a["frame"], self.m_kb)
         self._apply_admin()  # 0.17.16: funzioni in prova nascoste finché non si sbloccano
-        hm = menu(tr("&Aiuto"), ["help_mode", "-", "youtube", "claude", "-", "shortcuts", "about", "thanks", "send_report", "report",
+        hm = menu(tr("&Aiuto"), ["help_mode", "-", "youtube", "claude", "-", "shortcuts", "about", "whats_new", "thanks", "send_report", "report",
                                  "request_laser",
                                  "linux_info", "linux_desktop", "-", "updates", "update_auto", "update_preview", "-", "support"])
         self.m_help = hm
@@ -1197,7 +1227,7 @@ class MainWindow(QMainWindow):
         hb.setProperty("help_toggle", True)
         self.addToolBar(Qt.TopToolBarArea, tb)
         # connessione: sempre visibile in cima al pannello Laser (e nella barra di stato)
-        self.port_combo = QComboBox()
+        self.port_combo = PortCombo(self._ports_before_popup)
         self.port_combo.setToolTip(tr("Porta USB della macchina (★ = probabilmente il laser). Se la tua non c'è, "
                                       "in fondo all'elenco: «Scrivi la porta a mano…»"))
         self.port_combo.activated.connect(self._port_activated)
@@ -1567,6 +1597,12 @@ class MainWindow(QMainWindow):
         holder.setMinimumWidth(0)
         self._origin_holder = holder
         sb.addPermanentWidget(holder)
+        # 0.23.12: quale livello sta incidendo («In incisione: C07 · livello 2 di 3»); c'è solo durante un lavoro
+        self.lbl_job_layer = ShrinkLabel("")
+        self.lbl_job_layer.setMaximumWidth(320)
+        self.lbl_job_layer.setToolTip(tr("Il livello che il laser sta incidendo adesso"))
+        self.lbl_job_layer.hide()
+        sb.addPermanentWidget(self.lbl_job_layer)
         for w in (self.lbl_fs, self.lbl_head, self.lbl_cursor, self.lbl_zoom):
             sb.addPermanentWidget(w)
 
@@ -1581,6 +1617,7 @@ class MainWindow(QMainWindow):
         self._plate_views, self._view_uid = {}, self.editor.doc.plate.uid  # 0.19.6: vista di ogni piano
         e.plates_changed.connect(self._plate_view_switch)
         e.plates_changed.connect(lambda *_: self._update_job_overlay())  # 0.20.7
+        e.plates_changed.connect(lambda *_: self._marks_show())  # 0.23.12: i segni sono del piano del lavoro
         c.edit_text.connect(self._edit_text)
         c.goto_requested.connect(self.goto_bed)
         c.live_moved.connect(self._live_moved)  # 0.23.9
@@ -1622,6 +1659,10 @@ class MainWindow(QMainWindow):
         zone_ui.attach(self)  # 0.23.9: zone vietate alla testa (controllo della scheda e disegno sul piano)
         ctl.settings_ready.connect(self._auto_identify)
         ctl.settings_ready.connect(self._check_board_travel)  # 0.21.2
+        # 0.23.12 (Jens, Ortur R2): rimette $1 com'era se una calibrazione non ci è riuscita da sola
+        from .motori_ui import Custode
+
+        self.motori = Custode(self)
         ctl.travel_suspect.connect(self._travel_suspect)
         ctl.check_finished.connect(self._check_done)
         ctl.job_error.connect(self._job_error)
@@ -1750,6 +1791,7 @@ class MainWindow(QMainWindow):
         self._update_title()
         self.job = None  # il lavoro va rigenerato
         self._big_photo_ok = False
+        self._marks_clear()  # 0.23.12: le spunte dei livelli finiti valgono finché il disegno resta quello
         if not (self.ctl.job_active or self.ctl.checking):
             self.canvas.clear_preview()
             self.canvas.clear_trail()  # la traccia del lavoro finito non corrisponde più al disegno
@@ -2071,17 +2113,14 @@ class MainWindow(QMainWindow):
         return ok
 
     def _add_recent(self, path):
-        rec = [p for p in (self.qs.value("recent", []) or []) if p != path]
+        rec = [p for p in impostazioni.elenco_testi(self.qs, "recent") if p != path]  # 0.23.12 (N3)
         rec.insert(0, path)
         self.qs.setValue("recent", rec[:10])
         self._refresh_recent()
 
     def _refresh_recent(self):
         self.m_recent.clear()
-        rec = self.qs.value("recent", []) or []
-        if isinstance(rec, str):
-            rec = [rec]
-        for p in rec:
+        for p in impostazioni.elenco_testi(self.qs, "recent"):  # 0.23.12 (N3): solo testi, mai altro
             if os.path.exists(p):
                 a = self.m_recent.addAction(os.path.basename(p))
                 a.setToolTip(p)
@@ -2189,8 +2228,11 @@ class MainWindow(QMainWindow):
         for p in paths:
             ext = os.path.splitext(p)[1].lower()
             if ext in (".flcut", ".fbrn"):
-                self.file_open(p)
-                return
+                if not doc.all_shapes():  # progetto vuoto (tutti i piani): si apre come progetto, come sempre
+                    self.file_open(p)
+                    return
+                self._import_project(p, at)  # 0.23.12 (Francesco): dentro il progetto aperto
+                continue
             if ext in (".lbrn2", ".lbrn"):
                 if not doc.all_shapes():  # progetto vuoto (tutti i piani): si apre come progetto
                     self.file_open(p)
@@ -2258,6 +2300,48 @@ class MainWindow(QMainWindow):
         self._update_origin()
         self.statusBar().showMessage(self._import_note or tr("Importati {0} oggetti", len(added)),
                                      10000 if self._import_note else 4000)
+
+    def _import_project(self, path, at=None):
+        """0.23.12 (Francesco, 4/12): un progetto .flcut dentro quello aperto, con i suoi livelli e parametri. Un'azione
+        sola (Ctrl+Z la toglie). -> il piano dell'importazione, o None se il file non si legge."""
+        nome = os.path.basename(path)
+        try:
+            src = Document.load(path, keep_variables=True)
+        except Exception as exc:  # noqa: BLE001
+            _diag.ignored("importazione di un progetto")
+            QMessageBox.warning(self, tr("Importa"), tr("Non riesco a importare {0}:\n{1}", nome,
+                                                        tr("il file non è un progetto di FreeLaserCut o è rovinato")
+                                                        if isinstance(exc, (zipfile.BadZipFile, KeyError, ValueError))
+                                                        else exc))
+            return None
+        if not src.shapes:
+            self.statusBar().showMessage(tr("Il progetto «{0}» non ha oggetti sul piano di lavoro aperto: niente da "
+                                            "importare.", os.path.splitext(nome)[0]), 8000)
+            return {"shapes": []}
+        set_origin(src.shapes, nome)
+        doc = self.editor.doc
+        plan = self.editor.import_project(src, at=at, bed=(self.profile.bed_x, self.profile.bed_y),
+                                          label=tr("Importa progetto"))
+        if nome not in doc.import_order:
+            doc.import_order.append(nome)
+        self._update_origin()
+
+        def liv(i):
+            return f"C{int(i):02d}"
+
+        msg = tr("Importato il progetto «{0}»: {1} oggetti, con i loro livelli. Ctrl+Z lo toglie.",
+                 os.path.splitext(nome)[0], len(plan["shapes"]))
+        if plan["moved"]:
+            msg += " " + tr("Livelli già usati qui con altre impostazioni: le forme importate sono passate su livelli "
+                            "liberi ({0}).", ", ".join(f"{liv(a)} → {liv(b)}" for a, b in plan["moved"]))
+        if plan["kept"]:
+            msg += " " + tr("Nessun livello libero per {0}: lì le forme importate usano le impostazioni di questo "
+                            "progetto.", ", ".join(liv(i) for i in plan["kept"]))
+        if plan["plates"] > 1:
+            msg += " " + tr("Il progetto ha {0} piani di lavoro: importato «{1}».", plan["plates"], plan["plate_name"])
+        self._import_project_msg = msg  # per le prove
+        self.statusBar().showMessage(msg, 15000)
+        return plan
 
     def file_export(self):
         shapes = self.editor.selection or self.editor.doc.shapes
@@ -2389,7 +2473,25 @@ class MainWindow(QMainWindow):
                                      "Vuoi recuperare il progetto salvato in automatico?"))
             self.qs.setValue("autosave_pending", False)
             if r == QMessageBox.Yes:
-                doc = Document.load(p)
+                try:
+                    doc = Document.load(p)
+                except Exception:  # noqa: BLE001
+                    # 0.23.12 (riesame, N7): salvataggio automatico rovinato. Prima compariva un errore tecnico;
+                    # ora una frase chiara, e il file viene messo da parte (il prossimo salvataggio lo coprirebbe)
+                    _diag.ignored("recupero del salvataggio automatico")
+                    tenuto = ""
+                    try:
+                        import shutil
+
+                        tenuto = os.path.join(config_dir(), time.strftime("autosave-rovinato-%Y%m%d-%H%M%S.flcut"))
+                        shutil.copyfile(p, tenuto)
+                    except OSError:
+                        tenuto = ""
+                    msg = tr("Il progetto salvato in automatico è rovinato e non si può recuperare.")
+                    if tenuto:
+                        msg += "\n\n" + tr("Il file è stato messo da parte, se vuoi mandarlo all'assistenza:\n{0}", tenuto)
+                    QMessageBox.warning(self, tr("Ripristino"), msg)
+                    return
                 doc.path = None
                 doc.name = tr("Progetto recuperato")
                 self.editor.set_document(doc)
@@ -2963,8 +3065,19 @@ class MainWindow(QMainWindow):
             self.editor.close_paths(tol)
 
     # ================================================================ connessione
-    def refresh_ports(self):
+    def _ports_before_popup(self):
+        """0.23.12: aprendo la tendina l'elenco è quello di adesso (collegati la tendina è spenta)."""
+        if not self.ctl.connected:
+            self.refresh_ports(keep=True)
+
+    def refresh_ports(self, *_, keep=False):
+        """keep (0.23.12): la porta scelta nella tendina resta scelta, se c'è ancora (il simulatore solo finché non
+        c'è una porta con un laser, come dalla 0.23.11); senza, come sempre, si riparte dall'ultima porta usata."""
         last = self.qs.value("port", "")
+        now = self.port_combo.currentData()
+        kept = bool(keep and now and now != MANUAL_PORT)
+        if kept:
+            last = now
         self.port_combo.clear()
         best = None
         from .. import machines
@@ -2981,6 +3094,8 @@ class MainWindow(QMainWindow):
         # 0.23.11 (rapporto A04F): le porte dove c'è con buona probabilità un laser. Il simulatore usato l'ultima volta
         # non viene più riproposto prima di un laser vero (l'utente premeva Connetti e finiva sul simulatore)
         self._porte_laser = [(dev, label) for dev, label, likely in ports if likely and dev != SIM_PORT]
+        if kept and last not in {d for d, _l, _k in ports}:  # la porta scelta non c'è più: ultima usata, come sempre
+            last = self.qs.value("port", "")
         if last == SIM_PORT and self._porte_laser:
             last = self._porte_laser[0][0]
         for dev, label, likely in ports:
@@ -3175,6 +3290,7 @@ class MainWindow(QMainWindow):
             p = self._load_active_profile()
             self.on_profile(p)
             self.machine.profile = p
+            self._tell_profile_fallback()
         if not ok and self.ctl.job_active is False and self.ctl.job_lines and 0 < self.ctl.job_acked < len(self.ctl.job_lines):
             self._interrupted = (list(self.ctl.job_lines), self.ctl.job_acked)
             if self._job_plate is not None:  # la ripresa è del piano che si stava incidendo
@@ -3451,13 +3567,29 @@ class MainWindow(QMainWindow):
 
     def _load_active_profile(self):
         """Il profilo scelto l'ultima volta (Riconosci la macchina), altrimenti il Longer B1 40W."""
-        path = self.qs.value("profile_path", "")
-        if path and os.path.exists(path):
+        path = impostazioni.testo(self.qs, "profile_path", "")  # 0.23.12 (N3)
+        self._profile_fallback = None
+        if path:
             try:
                 return MachineProfile.load(path)
-            except (OSError, ValueError, TypeError):
-                pass
+            except (OSError, ValueError, TypeError) as ex:
+                # 0.23.12 (riesame, N4): prima si ripiegava sul profilo di partenza senza dirlo, con area e potenza
+                # massima di un'altra macchina. Ora lo si dice (vedi _tell_profile_fallback)
+                why = tr("il file non c'è più") if isinstance(ex, FileNotFoundError) else str(ex)[:120] or type(ex).__name__
+                self._profile_fallback = (path, why)
         return MachineProfile.load_default()
+
+    def _tell_profile_fallback(self):
+        """0.23.12 (N4): il profilo scelto non si è potuto leggere e si sta usando quello di partenza: avviso chiaro."""
+        fb = getattr(self, "_profile_fallback", None)
+        if not fb:
+            return
+        self._profile_fallback = None
+        self.show_banner(tr("Il profilo della macchina «{0}» non si può leggere ({1}). Sto usando il profilo di "
+                            "partenza «{2}»: area di lavoro e potenza massima possono essere quelle di un'altra "
+                            "macchina. Prima di lavorare rifai «Riconosci la macchina…».",
+                            os.path.basename(fb[0]), fb[1], self.profile.name), "warn",
+                         [(tr("Riconosci la macchina…"), self.identify_machine), (tr("Ok"), self.banner.hide)])
 
     def _profile_bed_fixed(self):
         """0.17.4: il profilo salvato aveva un'area non credibile (es. 365 × 32764): rimessa a posto, salvata e detta."""
@@ -4172,7 +4304,12 @@ class MainWindow(QMainWindow):
     def identify_machine(self, *_):
         from .dialogs_machine import MachineWizard
 
+        before = self.qs.value("port", "")
         MachineWizard(self).exec()
+        # 0.23.12 (Francesco): le porte che la finestra ha visto ci sono anche nella scheda Laser; se lì si è scelta
+        # una porta, è quella proposta
+        if not self.ctl.connected:
+            self.refresh_ports(keep=self.qs.value("port", "") == before)
 
     def _travel_suspect(self, bad):
         """0.17.2: $130/$131 non credibili anche alla seconda lettura (visto 400 × 234500): il piano resta quello del
@@ -4674,6 +4811,7 @@ class MainWindow(QMainWindow):
 
         work = _busy.start(self, tr("Preparo il lavoro…"))
         tick = work.tick if work is not None else None
+        no_memory = False
         QApplication.setOverrideCursor(Qt.WaitCursor)
         try:
             job = gcode.generate(self.editor.doc, self.profile, opts, tick=tick)
@@ -4688,10 +4826,17 @@ class MainWindow(QMainWindow):
         except _busy.Cancelled:
             self.statusBar().showMessage(tr("Preparazione del lavoro annullata"), 6000)
             return None  # il lavoro di prima (self.job) resta com'era
+        except MemoryError:
+            # 0.23.12 (rapporto di Marcello, 1306): una foto enorme finiva la memoria e il programma dava un errore
+            # che non diceva cosa fare. Il lavoro di prima resta com'era
+            no_memory = True
         finally:
             QApplication.restoreOverrideCursor()
             if work is not None:
                 work.close()
+        if no_memory:
+            self._job_no_memory(dots)
+            return None
         self.job, self.job_preview, self.job_preview_off = job, pv, pv_off
         # 0.23.10: come parte il lavoro, per mostrare sempre il percorso vero con le zone vietate (zone_ui.reale)
         job.zone_assoluto, job.zone_rotativo = opts.start_from == "absolute", bool(opts.rotary)
@@ -4735,6 +4880,24 @@ class MainWindow(QMainWindow):
         self.canvas.set_anchor_marker(pt[0], pt[1], label)
         # partenza dalla testa: se poi la testa si sposta (frecce, «Porta la testa qui»), anteprima e rombo la seguono
         self._anchor_head = tuple(pt) if mode == "current" else None
+
+    def _job_no_memory(self, dots):
+        """0.23.12: la memoria del computer non è bastata a preparare il lavoro. Dice perché e cosa fare."""
+        import gc
+
+        gc.collect()
+        self._big_photo_ok = False
+        if dots >= 1e6:
+            text = tr("La memoria del computer non basta per preparare questo lavoro: le foto da incidere sono {0:.1f} "
+                      "milioni di punti.\n\nRimpicciolisci la foto o abbassa la risoluzione (punti per pollice) nel "
+                      "livello, poi riprova.", dots / 1e6)
+        else:
+            text = tr("La memoria del computer non basta per preparare questo lavoro.\n\nChiudi gli altri programmi "
+                      "aperti e riprova; se succede ancora, dividi il disegno in più lavori.")
+        self.last_no_memory = text
+        self.statusBar().showMessage(tr("Lavoro non preparato: memoria insufficiente"), 10000)
+        if not os.environ.get("FLC_NO_DIALOGS"):
+            QMessageBox.warning(self, tr("Memoria insufficiente"), text)
 
     def _photo_dots(self):
         """Punti che il laser farà sulle foto (livelli Immagine con uscita attiva)."""
@@ -4973,9 +5136,115 @@ class MainWindow(QMainWindow):
                 preview = getattr(job, "preview", None)
         if preview is not None:
             self.ctl.set_job_estimate(preview)
+        self._marks_begin(lines, plate)
         self.laser.update_running()
         self.plate_bar.job_started()
         self._job_save_start(plate)
+
+    # ------------------------------------------------------------- 0.23.12: segno del livello in incisione
+    # Idea di Schivo (5/12/2026). Solo lettura: guarda il lavoro preparato e la riga che il controllo stima in
+    # esecuzione (job_layers.py); non tocca G-code né invio. Nel pannello Livelli (e negli strati del Banco) un simbolo
+    # arancione sul livello in incisione e una spunta grigia su quelli finiti; la riga evidenziata resta la selezione.
+    MARKS_MS = 400
+
+    def _marks_begin(self, lines, plate):
+        """Il lavoro appena partito viene dai livelli del progetto? Allora si seguono i suoi livelli. Per un G-code
+        esterno, una prova o una taratura non c'è niente da segnare."""
+        from .. import job_layers
+
+        marks = None
+        try:
+            job = getattr(self, "job", None)
+            mine = job is not None and not getattr(self, "_job_is_external", False)
+            if not self.ctl.job_active:
+                marks = None
+            elif mine and getattr(job, "lines", None) is lines:
+                marks = job_layers.LayerProgress.from_job(job)
+                # per una ripresa o un «Parti da qui» dello stesso lavoro
+                self._marks_source = (lines, marks, getattr(job, "preview", None))
+            else:
+                src = getattr(self, "_marks_source", None)
+                sh = job_layers.program_shift(lines, src[0]) if src and src[1] is not None else None
+                if sh is not None:
+                    marks = src[1].moved_to(*sh)
+                    if src[2] is not None and not self.ctl.job_clock.has_estimate:
+                        # la stima dei tempi del lavoro intero vale anche per la sua coda (serve al segno; il tempo
+                        # che manca di una ripresa diventa pesato riga per riga, come quello di un lavoro intero)
+                        self.ctl.set_job_estimate(src[2], sh[0])
+        except Exception:  # noqa: BLE001 — è un'indicazione: non deve mai fermare un lavoro
+            _diag.ignored("segno del livello in incisione")
+            marks = None
+        self._marks, self._marks_plate, self._marks_seen = marks, plate, None
+        t = getattr(self, "_marks_timer", None)
+        if marks is None:
+            if t is not None:
+                t.stop()
+        else:
+            if t is None:
+                t = self._marks_timer = QTimer(self)
+                t.timeout.connect(self._marks_tick)
+            t.start(self.MARKS_MS)
+        self._marks_show()
+
+    def _marks_tick(self):
+        marks = getattr(self, "_marks", None)
+        if marks is None or not self.ctl.job_active:
+            self._marks_timer.stop()
+            return
+        marks.see(getattr(self.ctl, "job_line_now", lambda: None)())
+        self._marks_show()
+
+    def _marks_end(self, ok):
+        marks = getattr(self, "_marks", None)
+        t = getattr(self, "_marks_timer", None)
+        if t is not None:
+            t.stop()
+        if marks is not None:
+            if not ok:
+                marks.see(getattr(self.ctl, "job_line_now", lambda: None)())
+            marks.finish(ok)
+            self._marks_show()
+
+    def _marks_clear(self):
+        """Il disegno è cambiato o parte un altro lavoro: le spunte del lavoro di prima non dicono più niente."""
+        if getattr(self, "_marks", None) is not None and not self.ctl.job_active:
+            self._marks = None
+            self._marks_source = None
+            self._marks_show()
+
+    def job_marks(self):
+        """-> (livello in incisione o None, insieme dei livelli finiti, posizione, quanti) per il piano che si guarda;
+        (None, vuoto, 0, 0) se non c'è niente da segnare qui."""
+        marks = getattr(self, "_marks", None)
+        plate = getattr(self, "_marks_plate", None)
+        if marks is None or (plate is not None and plate != self.editor.doc.plate.uid):
+            return None, frozenset(), 0, 0
+        return marks.state()
+
+    def job_layer_text(self):
+        """«In incisione: C07 · livello 2 di 3», o "" (anche quando il lavoro è di un altro piano di lavoro)."""
+        marks = getattr(self, "_marks", None)
+        if marks is None or marks.closed is not None or not self.ctl.job_active:
+            return ""
+        cur, _done, pos, n = marks.state()
+        if cur is None:
+            return ""
+        return tr("In incisione: {0} · livello {1} di {2}", marks.label(cur), pos, n)
+
+    def _marks_show(self):
+        cur, done, _pos, _n = state = self.job_marks()
+        text = self.job_layer_text()
+        if (state, text) == getattr(self, "_marks_seen", None):
+            return
+        self._marks_seen = (state, text)
+        self.layers.set_job_marks(cur, done)
+        rail = getattr(getattr(self, "banco", None), "rail", None)
+        if rail is not None and hasattr(rail, "set_job_marks"):
+            rail.set_job_marks(cur, done)
+        lab = getattr(self, "lbl_job_layer", None)
+        if lab is not None:
+            lab.setText(text)
+            lab.setVisible(bool(text))
 
     def verify_job(self):
         if not self.ctl.connected or self.ctl.job_active:
@@ -5173,6 +5442,7 @@ class MainWindow(QMainWindow):
             box.hide()
             box.deleteLater()
         self.laser.update_running()
+        self._marks_end(ok)  # 0.23.12
         plate, self._job_plate = self._job_plate, None
         self.plate_bar.refresh()
         self._update_job_overlay()  # 0.20.7: lavoro finito, anteprima e scia di nuovo come prima
@@ -5185,6 +5455,11 @@ class MainWindow(QMainWindow):
             self._interrupted = None
             self.statusBar().showMessage(msg, 8000)
             QApplication.beep()
+            # 0.23.12 (rapporto 87C5: «mi rimane questa sovrapposizione arancione»): a lavoro finito bene anteprima e
+            # scia arancioni lasciano libero il piano (e la foto della camera, dove si vede l'incisione vera). Dopo
+            # uno Stop o un'interruzione restano: mostrano fin dove è arrivato. Con Avvia l'anteprima torna.
+            self.canvas.clear_preview()
+            self.canvas.clear_trail()
             self._advance_variables(plate)
         elif self.ctl.job_lines and 0 < self.ctl.job_acked < len(self.ctl.job_lines):
             self._interrupted = (list(self.ctl.job_lines), self.ctl.job_acked)
@@ -6296,8 +6571,10 @@ class MainWindow(QMainWindow):
         from .. import __codename__
 
         name = f"{__version__} «{__codename__}»" if __codename__ else __version__
+        self._novita_link()
         QMessageBox.about(self, tr("FreeLaserCut"), tr("<h3>FreeLaserCut (FLC) {0}</h3>Software libero di incisione laser per macchine GRBL, con profilo nativo per il Longer B1 40W.<br>Di fringuello79 · licenza GNU GPL 3.0 o successiva · nessuna garanzia.<br>Ti è utile? Puoi sostenerne lo sviluppo da <i>Aiuto → Sostieni FreeLaserCut</i>.<br><br>Caratteri Inter e JetBrains Mono (SIL OFL) · icone Lucide (ISC) · font a linea singola Hershey.", name)
                           + "<br>" + self.codev_line()  # 0.22.2
+                          + "<br><br><a href=\"flc:novita\">" + tr("Novità delle versioni") + "</a>"  # 0.23.12
                           + (tr("<br><br><b>Versione per macOS (anteprima).</b> Stesso codice e stesse prove "
                                 "automatiche della versione per Windows; è la prima per Mac e il collaudo con laser e "
                                 "camera veri lo fa chi la usa. Problemi? <i>Aiuto → Invia un rapporto "
@@ -6305,6 +6582,86 @@ class MainWindow(QMainWindow):
                           + (tr("<br><br><b>Versione per Linux.</b> Stesso codice e stesse prove automatiche della versione "
                                 "per Windows; il collaudo con laser e camera veri lo fa chi la usa. Problemi? "
                                 "<i>Aiuto → Invia un rapporto all'assistenza</i>.") if _is_linux() else ""))
+
+    # ------------------------------------------------------------------ 0.23.12: Novità delle versioni
+    def show_whats_new(self, *_):
+        """Aiuto → Novità delle versioni. -> la finestra (non modale, una sola)."""
+        from . import dialogs_novita
+
+        return dialogs_novita.apri(self)
+
+    def _novita_link(self):
+        """Il collegamento «Novità delle versioni» della finestra Informazioni: un indirizzo interno («flc:novita»)
+        che chiude la finestra Informazioni e apre l'elenco. Non passa dalla rete."""
+        if getattr(MainWindow, "_novita_handler", None) is None:
+            from PySide6.QtCore import QObject, Slot
+            from PySide6.QtGui import QDesktopServices
+
+            class _Apri(QObject):
+                @Slot("QUrl")
+                def apri(self, url):
+                    win = getattr(MainWindow, "_novita_win", None)
+                    if win is None or url.path() != "novita":
+                        return
+                    m = QApplication.activeModalWidget()
+                    if m is not None:
+                        m.close()
+                    QTimer.singleShot(0, win.show_whats_new)
+
+            MainWindow._novita_handler = _Apri()
+            QDesktopServices.setUrlHandler("flc", MainWindow._novita_handler, "apri")
+        MainWindow._novita_win = self
+
+    def _novita_avvio(self):
+        """All'avvio: solo numeri di versione, il file delle novità non si legge. Se il programma è appena stato
+        aggiornato, la striscia si decide più tardi, a finestra aperta (_novita_striscia)."""
+        from .. import novita
+
+        if getattr(self, "_window_token", ""):
+            return  # una finestra in più non racconta di nuovo l'aggiornamento
+        try:
+            def letta(chiave):
+                return novita.numero(impostazioni.testo(self.qs, chiave, ""))
+
+            attuale = novita.numero(__version__)
+            vista0, ultima0 = letta(novita.CHIAVE_VISTA), letta(novita.CHIAVE_ULTIMA)
+            vista, ultima, agg = novita.all_avvio(attuale, vista0, ultima0, letta(novita.CHIAVE_NOTE),
+                                                  getattr(self, "_novita_prima", False))
+            for chiave, prima, dopo in ((novita.CHIAVE_VISTA, vista0, vista), (novita.CHIAVE_ULTIMA, ultima0, ultima)):
+                if dopo and dopo != prima:
+                    self.qs.setValue(chiave, ".".join(str(x) for x in dopo))
+            if agg is not None:
+                QTimer.singleShot(self.NOVITA_STRISCIA_MS, lambda: self._novita_striscia(agg[0], agg[1]))
+        except Exception:  # noqa: BLE001 — è un'informazione in più: non deve mai disturbare l'avvio
+            _diag.ignored("novità delle versioni all'avvio")
+
+    NOVITA_STRISCIA_MS = 2500
+
+    def _novita_striscia(self, da, dal_programma):
+        """«FreeLaserCut aggiornato alla …»: solo dopo un aggiornamento, solo con due o più versioni saltate o se le
+        note non sono già state mostrate dal programma, e mai sopra un'altra striscia (prima quelle di sicurezza)."""
+        from .. import novita
+
+        try:
+            if self.banner.isVisible() or self.ctl.job_active:
+                return None
+            attuale = novita.numero(__version__)
+            versioni, _motivo = novita.carica()
+            r = novita.striscia(versioni, da, attuale, dal_programma)
+            if r is None:
+                return None
+            n, sicurezza = r
+            nome = ".".join(str(x) for x in attuale)
+            text = (tr("FreeLaserCut aggiornato alla {0}: {1} versioni dall'ultima volta.", nome, n) if n and n >= 2
+                    else tr("FreeLaserCut aggiornato alla {0}.", nome))
+            if sicurezza:
+                text += " " + tr("Comprende correzioni di sicurezza.")
+            self.show_banner(text, "info", [(tr("Guarda le novità"), lambda: (self.banner.hide(), self.show_whats_new())),
+                                            (tr("Ok"), self.banner.hide)])
+            return text
+        except Exception:  # noqa: BLE001
+            _diag.ignored("striscia delle novità")
+            return None
 
     # ------------------------------------------------------------------ 0.22.2: il Banco non si è aperto
     def banco_fallback_banner(self, reason):
@@ -6471,6 +6828,61 @@ def run_startup_dialog(dlg):
         QCoreApplication.processEvents()
 
 
+def avvio_di_riserva(exc, chiedi=None, factory=None):
+    """0.23.12 (riesame della 0.23.11, N3): la finestra principale non è nata. Una impostazione salvata rovinata
+    bastava a impedire l'avvio per sempre, senza via d'uscita. Qui si propone di avviare con le impostazioni
+    predefinite: quelle di adesso vengono messe da parte in un file (mai cancellate), poi si riprova UNA volta.
+    Se anche così la finestra non nasce, la causa era un'altra: le impostazioni tornano com'erano.
+    `chiedi()` -> True per riprovare (di serie la domanda all'utente; con FLC_NO_DIALOGS nessuna domanda: no).
+    -> la finestra, oppure None (non voluto o non riuscito: chi chiama mostra l'errore ed esce come prima)."""
+    from .. import impostazioni
+    from ..profile import config_dir
+
+    _diag.ignored("finestra principale non nata con le impostazioni salvate")  # la causa resta nel rapporto
+    if chiedi is None:
+        if os.environ.get("FLC_NO_DIALOGS"):
+            return None
+
+        def chiedi():
+            box = QMessageBox(QMessageBox.Warning, tr("FreeLaserCut non riesce ad aprirsi"),
+                              tr("FreeLaserCut non riesce ad aprire la finestra con le impostazioni salvate: una di "
+                                 "queste potrebbe essersi rovinata.\n\nPuoi avviarlo con le impostazioni predefinite, "
+                                 "come appena installato. Quelle di adesso non vengono cancellate: vengono messe da "
+                                 "parte in un file. Progetti, profili della macchina e materiali non vengono toccati."))
+            si = box.addButton(tr("Avvia con le impostazioni predefinite"), QMessageBox.AcceptRole)
+            box.addButton(tr("Chiudi"), QMessageBox.RejectRole)
+            box.exec()
+            return box.clickedButton() is si
+
+    try:
+        if not chiedi():
+            return None
+        from ..settings_store import app_settings
+
+        qs = app_settings()
+        messe = impostazioni.metti_da_parte(qs, config_dir())
+        qs.setValue("_migrato_da_freeburn", 1)  # niente ripescaggio delle preferenze del vecchio nome
+        qs.sync()
+    except Exception:  # noqa: BLE001 — niente copia, niente azzeramento: si esce come prima
+        _diag.ignored("avvio con le impostazioni predefinite: copia non riuscita")
+        return None
+    try:
+        win = build_main_window(factory)
+    except Exception:  # noqa: BLE001 — non erano le impostazioni: tornano com'erano
+        _diag.ignored("finestra principale non nata nemmeno con le impostazioni predefinite")
+        try:
+            impostazioni.rimetti(qs, messe)
+        except Exception:  # noqa: BLE001
+            _diag.ignored("impostazioni messe da parte non rimesse")
+        return None
+    try:
+        win.statusBar().showMessage(tr("Avviato con le impostazioni predefinite. Quelle di prima sono in: {0}", messe),
+                                    30000)
+    except Exception:  # noqa: BLE001 — il messaggio è un aiuto, la finestra c'è
+        _diag.ignored("messaggio dell'avvio con le impostazioni predefinite")
+    return win
+
+
 def build_main_window(factory=None):
     """0.21.2 (rapporto E698): la finestra principale si costruisce con la pulizia automatica della memoria di Python
     sospesa, poi una raccolta sola, a finestra fatta (un punto sicuro). Se la costruzione fallisce la pulizia torna
@@ -6573,8 +6985,10 @@ def main(app=None, splash=None):
                 splash.close()
             except RuntimeError:
                 pass
-        sys.excepthook(*sys.exc_info())
-        sys.exit(1)
+        win = avvio_di_riserva(sys.exc_info())  # 0.23.12 (N3): con le impostazioni predefinite, se l'utente vuole
+        if win is None:
+            sys.excepthook(*sys.exc_info())
+            sys.exit(1)
     if splash is not None:  # 0.20.5: sui PC veloci la schermata con i ringraziamenti resta almeno 3 secondi
         try:
             splash.wait_min()

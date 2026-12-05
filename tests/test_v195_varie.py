@@ -200,6 +200,8 @@ check("con una E1 la libreria usa la tabella Sculpfun e non la stima dalla tabel
       lib and all(m.source == "Tabella Sculpfun E1" for m in lib if m.machine != "Longer B1 40W" or m.source != "Longer B1 40W")
       and not any(m.source == "Longer B1 40W" for m in lib), {m.source for m in lib})
 lib2 = mats.library(None, "Longer B1 40W")
+# 0.23.12: in coda alla tabella Longer ci sono i sei tagli della betulla, con la loro fonte (test_v2312_betulla)
+lib2 = [m for m in lib2 if m.source != "AlgoLaser"]
 check("con le altre macchine non cambia niente (tabella Longer)", lib2 and all(m.source == "Longer B1 40W" for m in lib2)
       and len(lib2) == len(mats.builtin()))
 check("le incisioni restano riempimenti (mai una foto per sbaglio) e i tagli linee",

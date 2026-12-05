@@ -166,6 +166,10 @@ a.tf.translate(200, 200)
 w.editor.add([a])
 cs = w.editor.doc.layer(a.layer)
 cs.mode, cs.speed, cs.power_max, cs.interval = "fill", 3000.0, 40.0, 0.1
+# 0.23.12: la scala ha un tetto in energia. Il materiale finto di queste prove è definito in % di potenza (pieno al
+# 52 %): con un laser da 5 W a 3000 mm/min il 100 % è 1 J/mm², dentro il limite del legno, e la scala torna 3,3–100 %.
+# Sul B1 da 48 W del profilo il tetto sarebbe il 30 %: i limiti veri si provano in test_v2312_taratura_energia.py
+w.set_material_watts(5.0)
 cam.src = None
 dlg.riempi_livelli()
 dlg.aggiorna()

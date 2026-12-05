@@ -188,6 +188,11 @@ class MaterialLibraryDialog(QDialog):
         win = self.parent()
         return win.material_ratio() if hasattr(win, "material_ratio") else None
 
+    def reference(self):
+        """0.23.12: la macchina attiva è il B1 40W della tabella di base? (per le voci di altre tabelle: betulla)"""
+        win = self.parent()
+        return bool(hasattr(win, "material_reference") and win.material_reference())
+
     def model(self):
         """0.19.5: modello della macchina attiva, per la tabella ufficiale del produttore (oggi la Sculpfun E1)."""
         prof = getattr(self.parent(), "profile", None)
@@ -227,7 +232,7 @@ class MaterialLibraryDialog(QDialog):
         user_keys = {m.key() for m in mats.load_user()}
         groups = {}
         mono = style.mono_font(9)
-        for m in mats.library(self.ratio(), self.model()):
+        for m in mats.library(self.ratio(), self.model(), self.reference()):
             hay = f"{m.name} {m.shown_name()} {m.operation} {m.label()} {m.thickness:g} {m.note} {m.shown_note()}"
             hay = hay.lower()
             if op and m.operation != op or any(t not in hay for t in q):
@@ -272,7 +277,10 @@ class MaterialLibraryDialog(QDialog):
         user = m.key() in {u.key() for u in mats.load_user()}
         self.b_del.setEnabled(user)
         self.title.setText(f"{m.shown_name()} — {m.label()}")
+        # 0.23.12: le voci di un'altra tabella (betulla, AlgoLaser) sul B1 sono adattate ai suoi watt: è una stima
+        other_on_b1 = not self.ratio() and self.reference() and m.source == mats._AL
         self.src.setText(tr("Voce tua") if user else
+                         tr("Stima per {0:g} W dalla tabella {1}", mats.REFERENCE_WATTS, m.source) if other_on_b1 else
                          tr("Stima per {0:g} W dalla tabella {1}", self.e_watts.value(), m.source)
                          if self.ratio() and not self.official() else
                          mats.shown(m.source) if m.source.startswith("Tabella ") else tr("Tabella {0}", m.source))

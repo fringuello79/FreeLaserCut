@@ -192,9 +192,9 @@ def is_lgt(info_lines):
 
 
 # 0.23.5 (rapporto 9917): i Creality Falcon A1 Pro (scheda «A1 Pro Laser Master», firmware CV40Pro), A1C (CV40mini) e
-# T1 (CV60) in Wi-Fi non aprono una porta GRBL (telnet): il programma di Creality li comanda con i WebSocket. Fonte: lo
-# staff di LightBurn sul suo forum, 12/01/2026: «LightBurn supports WiFi connection over Telnet… the A1 Pro doesn't offer
-# this option (yet). Falcon Design Space uses WebSockets» (forum.lightburnsoftware.com/t/186657). Con il cavo USB invece
+# T1 (CV60) in Wi-Fi non aprono una porta GRBL (telnet): il programma di Creality li comanda con i WebSocket. Fonte: la
+# risposta dell'assistenza di un altro programma sul suo forum, 12/01/2026 (riferimento nei documenti del progetto,
+# rapporto 9917): via Wi-Fi serve una porta telnet, che l'A1 Pro non offre. Con il cavo USB invece
 # sono GRBL normali. Per questi «Trova il laser in rete» non può trovare niente: va detto subito.
 CREALITY_NET_BOARD = ("A1 PRO LASER MASTER", "CV40PRO", "CV40MINI", "CV60")
 CREALITY_NET_MODELS = ("FALCON A1 PRO", "FALCON A1C", "FALCON T1")

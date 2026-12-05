@@ -146,6 +146,8 @@ zone_ui.anteprima(w, job)
 prima = [list(s[1]) for s in cv.zone_path]
 mandate = []
 c.zone_path.connect(mandate.append)
+alla_partenza = []  # 0.23.12: a lavoro finito il piano si libera, le strade si guardano quando partono
+c.zone_path.connect(lambda *_: alla_partenza.append(len(cv.zone_path)))
 fin = []
 c.job_finished.connect(lambda ok, msg: fin.append((ok, msg)))
 c.stream_job(job)
@@ -156,7 +158,7 @@ check("C2 le strade dell'anteprima sono quelle partite verso la scheda (stessi p
       vere is not None and len(vere) == len(prima) == 1 and len(vere[0]) == len(prima[0])
       and all(abs(u[0] - v[0]) < 1e-6 and abs(u[1] - v[1]) < 1e-6 for u, v in zip(vere[0][1:], prima[0][1:])),
       (prima, vere))
-check("C3 quando il lavoro parte il piano mostra le strade vere", len(cv.zone_path) == 1)
+check("C3 quando il lavoro parte il piano mostra le strade vere", alla_partenza and alla_partenza[-1] == 1, alla_partenza)
 
 # ------------------------------------------------------------------ guasti voluti
 vero = cv.set_zone_path

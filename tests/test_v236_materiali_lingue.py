@@ -42,7 +42,7 @@ from freelasercut.ui import dialogs_materials as dm  # noqa: E402
 
 # ====================================================================== A. traduzioni
 print("--- A. traduzioni dei testi delle tabelle")
-testi = {t for t in mats.table_texts() if t not in ("MDF",) and not t.startswith(("Longer", "Personale"))}
+testi = {t for t in mats.table_texts() if t not in ("MDF",) and not t.startswith(("Longer", "Personale", "AlgoLaser"))}  # marche: restano com'erano
 check("A ci sono i testi delle tabelle (nomi, note, fonti)", len(testi) >= 40, len(testi))
 mancano = []
 for lang in ("en", "es", "fr", "pt"):

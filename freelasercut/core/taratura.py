@@ -19,9 +19,16 @@ Strade che cambiano il dato: potenza (scelta qui), velocità, interlinea, passat
 bidirezionale (del livello, mai cambiati qui tranne le passate quando il materiale non segna), luce della stanza e
 esposizione della camera (corrette sul nudo), posizione della camera (allineamento prima/dopo, residuo misurato).
 
-Invarianti: nessuna cella fuori dal piano o dalla zona vista dalla camera; potenza fra 0,5 % e il tetto del
-materiale; il risultato «alta» solo se tutti i controlli numerici passano (F della proposta); un materiale vietato
-non si tara mai.
+Invarianti: nessuna cella fuori dal piano o dalla zona vista dalla camera; il risultato «alta» solo se tutti i
+controlli numerici passano (F della proposta); un materiale vietato non si tara mai.
+
+0.23.12 (Ale, 5/12/2026: pezzo bucato e macchina in protezione alla prova sul B1 40W): la potenza non ha più un tetto
+in percentuale ma in ENERGIA (J/mm² = watt × % / (mm/s × interlinea) × passate), con i limiti di
+core/taratura_limiti.py ricavati dalle tabelle ufficiali. Invarianti nuovi: nessuna cella oltre il tetto del giro;
+un giro non supera mai il doppio dell'energia più alta già provata, e solo se la misura dice che non basta; mai
+oltre il massimo del materiale né un terzo dell'energia di taglio; dopo una fermata il giro dopo ha la potenza
+massima dimezzata; senza i watt del laser la taratura non parte; il lavoro di un giro che supera il limite non si
+genera (ValueError).
 """
 import json
 import math
@@ -52,11 +59,11 @@ SIGMA_MIN = 0.3  # L*: sotto non si scende (quantizzazione della camera)
 P_MIN = 0.5  # % più bassa che si prova
 PLATEAU_REL = 0.08  # le ultime celle sono «piatte» se differiscono meno di così (o di 2σ)
 
-# materiali: tetto della potenza di prova (%) per prudenza. Le voci sono quelle della finestra
-MATERIALI = {
-    "legno": 100.0, "mdf": 100.0, "cartone": 70.0, "carta": 50.0, "pelle": 80.0, "sughero": 80.0,
-    "acrilico_scuro": 100.0, "ardesia": 100.0, "anodizzato": 100.0, "altro": 100.0,
-}
+GIRI_PREVISTI = 2  # per la stima del tempo: il terzo giro si fa solo se serve
+TEMPO_LUNGO = 8 * 60.0  # s: oltre, la finestra lo dice prima di partire
+# materiali della finestra (0.23.12: i limiti non sono più qui ma, in energia, in core/taratura_limiti.py)
+MATERIALI = ("legno", "mdf", "cartone", "carta", "pelle", "sughero", "acrilico_scuro", "ardesia", "anodizzato",
+             "altro")
 # materiali che non si lavorano mai (gas tossici o corrosivi): «materiali» di Lucio e sicurezza (G della proposta)
 _VIETATI = re.compile(r"\b(?:pvc|vinil\w*|vynil\w*|similpelle|ecopelle|finta pelle|skai|forex|policarbonat\w*|lexan|"
                       r"abs|teflon|ptfe|vetroresina|fibra di vetro|neoprene|gomma sintetica|polistirol\w*|"
@@ -111,15 +118,25 @@ class Condizioni:
     overscan: float = 2.5
     angolo: float = 0.0
     bidirezionale: bool = True
+    watt: float = 0.0  # 0.23.12: watt ottici del laser con cui si sono fatti i conti dell'energia (0 = non noti)
 
     @classmethod
-    def dal_livello(cls, cs):
+    def dal_livello(cls, cs, watt=0.0):
         intervallo = float(cs.interval)
         if cs.mode == "image":  # foto: le righe sono alla risoluzione della foto
             intervallo = 25.4 / max(float(cs.dpi), 1.0)
         return cls(modo=cs.mode, velocita=float(cs.speed), interlinea=round(max(intervallo, 0.01), 4),
                    passate=max(1, int(cs.passes)), comando="M3" if cs.constant_power else "M4", aria=bool(cs.air),
-                   overscan=float(cs.overscan), angolo=float(cs.angle), bidirezionale=bool(cs.bidirectional))
+                   overscan=float(cs.overscan), angolo=float(cs.angle), bidirezionale=bool(cs.bidirectional),
+                   watt=float(watt or 0.0))
+
+    def energia(self, potenza, passate=None):
+        """J/mm² di una cella a quella potenza (inf se i watt non sono noti: così nessun controllo passa per caso)."""
+        from . import taratura_limiti as L
+
+        if self.watt <= 0:
+            return float("inf")
+        return L.energia(self.watt, potenza, self.velocita, self.interlinea, self.passate if passate is None else passate)
 
     def testo(self):
         from .. import units
@@ -183,8 +200,9 @@ def misura_cella(ppm_camera, interlinea=0.1):
 
 
 def tessera(x0, y0, h):
-    """La tessera con l'angolo in basso a sinistra in (x0, y0): tre blocchi di 2 × 5 celle, il giro 1 in basso."""
-    w = max(2 * h, 8.0)
+    """La tessera con l'angolo in basso a sinistra in (x0, y0): tre blocchi di 2 × 5 celle, il giro 1 in basso.
+    0.23.12: celle quadrate (prima larghe il doppio): stessa lettura, circa il 38 % di tempo in meno a giro."""
+    w = max(float(h), 8.0)
     t = Tessera(float(x0), float(y0), w, h)
     for b in range(MAX_GIRI):
         for r in range(RIGHE_BLOCCO):
@@ -233,10 +251,11 @@ def assegna(t, blocco, potenze, passate, ripeti=None, zero=True, seme=0):
 
 
 # ====================================================================== G-code: il generatore vero
-def lavoro(profile, cs, celle, opts):
+def lavoro(profile, cs, celle, opts, watt=0.0, limite=None):
     """Il lavoro del giro: ogni cella è un rettangolo su un livello suo, copia del livello da tarare in cui cambia solo
     la potenza (e le passate se il giro le raddoppia). Le priorità danno l'ordine. Stesso generatore dei lavori veri:
-    stesso overscan, stessa interlinea, stesso M3/M4, stessa aria (A2 della proposta)."""
+    stesso overscan, stessa interlinea, stesso M3/M4, stessa aria (A2 della proposta).
+    0.23.12, ultima difesa: con limite (J/mm²) e watt, se una cella supera il limite il lavoro NON si genera."""
     from PySide6.QtGui import QTransform
 
     from . import gcode
@@ -244,7 +263,13 @@ def lavoro(profile, cs, celle, opts):
 
     doc = Document()
     src = cs.cleaned() if hasattr(cs, "cleaned") else cs
-    cond = Condizioni.dal_livello(src)
+    cond = Condizioni.dal_livello(src, watt)
+    if limite is not None:
+        for c in celle:
+            e = cond.energia(c.potenza, c.passate)
+            if not e <= float(limite) * 1.001:
+                raise ValueError(f"cella a {c.potenza:g} % × {c.passate}: {e:.2f} J/mm² oltre il limite di "
+                                 f"{float(limite):.2f}")
     for k, c in enumerate(celle):
         lc = replace(src, index=k, name=f"T{k + 1} {c.potenza:g}%", mode="fill", power_max=float(c.potenza),
                      power_min=min(float(src.power_min), float(c.potenza)), passes=int(c.passate), output=True,
@@ -725,33 +750,78 @@ class Piano:
     perche: str = ""
 
 
-def giro1(cond, tetto=100.0, p_basso=3.0):
-    tetto = max(min(float(tetto), 100.0), P_MIN * 2)
-    pot = potenze_log(min(p_basso, tetto / 4), tetto, CELLE_SCALA)
+def giro1(cond, lim, watt=None):
+    """Il primo giro: otto potenze in scala logaritmica, da 1/30 del tetto fino al tetto del materiale IN ENERGIA
+    (lim.giro1, J/mm²), convertito in % con i watt del laser, la velocità e l'interlinea del livello.
+    -> Piano, oppure None se non si può fare una scala (watt non noti, o anche la potenza minima supera il tetto:
+    serve più velocità)."""
+    from . import taratura_limiti as L
+
+    w = float(watt if watt is not None else cond.watt)
+    if w <= 0:
+        return None
+    alto = min(L.potenza_per(lim.giro1, w, cond.velocita, cond.interlinea, cond.passate), 100.0)
+    if alto < P_MIN * 2:
+        return None
+    alto = math.floor(alto * 100) / 100.0  # arrotondato in giù: mai sopra il tetto
+    pot = potenze_log(max(alto / L.SCALA_GIU, P_MIN), alto, CELLE_SCALA)
+    pot[-1] = min(pot[-1], alto)
     return Piano(pot, cond.passate, pot[CELLE_SCALA // 2], tr("scala larga"))
 
 
-def prossimo(an, piano, giro, tetto=100.0):
-    """Il giro dopo, adattivo (A19), o None se non serve (o non si può: massimo MAX_GIRI)."""
+def energia_piu_alta(piano, cond, watt=None):
+    """J/mm²: l'energia più alta del piano (potenza più alta × passate)."""
+    from . import taratura_limiti as L
+
+    w = float(watt if watt is not None else cond.watt)
+    return L.energia(w, max(piano.potenze), cond.velocita, cond.interlinea, piano.passate)
+
+
+def prossimo(an, piano, giro, lim, cond, watt=None):
+    """Il giro dopo, adattivo (A19), o None se non serve o non si può (massimo MAX_GIRI).
+    0.23.12: si sale solo se la misura lo chiede (il materiale non arriva al pieno), al massimo al DOPPIO dell'energia
+    più alta già provata e mai oltre lim.massimo (che comprende il terzo dell'energia di taglio). Le passate si
+    raddoppiano solo se in una passata il laser non arriva a quell'energia. Negli altri casi non si sale mai."""
+    from . import taratura_limiti as L
+
     if giro >= MAX_GIRI:
+        return None
+    w = float(watt if watt is not None else cond.watt)
+    if w <= 0:
         return None
     pot = sorted(piano.potenze)
     if an.esito == "bianco" or an.esito == "non_arriva":
-        if piano.passate >= 4:
-            return None
-        lo = max(pot[-1] / 4, P_MIN)
-        nuove = potenze_log(lo, min(tetto, pot[-1]), CELLE_SCALA)
-        return Piano(nuove, piano.passate * 2, nuove[CELLE_SCALA // 2],
-                     tr("il materiale non arriva al pieno: stesse velocità, passate raddoppiate"))
+        fatta = energia_piu_alta(piano, cond, w)
+        nuova = min(2.0 * fatta, lim.massimo)
+        if nuova <= fatta * 1.05:
+            return None  # siamo già al limite di sicurezza: non si sale
+        passate = piano.passate
+        alto = L.potenza_per(nuova, w, cond.velocita, cond.interlinea, passate)
+        while alto > 100.0 and passate < 4:
+            passate *= 2
+            alto = L.potenza_per(nuova, w, cond.velocita, cond.interlinea, passate)
+        if alto > 100.0:
+            alto = 100.0
+            if L.energia(w, alto, cond.velocita, cond.interlinea, passate) <= fatta * 1.05:
+                return None
+        alto = math.floor(alto * 100) / 100.0
+        nuove = potenze_log(max(alto / 4, P_MIN), alto, CELLE_SCALA)
+        nuove[-1] = min(nuove[-1], alto)
+        perche = (tr("il materiale non arriva al pieno: stessa velocità, passate raddoppiate, entro il limite di "
+                     "sicurezza") if passate != piano.passate else
+                  tr("il materiale non arriva al pieno: scala più alta, al massimo il doppio di prima"))
+        return Piano(nuove, passate, nuove[CELLE_SCALA // 2], perche)
     if an.esito == "nero":
         lo = max(pot[0] / 8, P_MIN)
         if lo >= pot[0] * 0.95:
             return None
-        nuove = potenze_log(lo, pot[0] * 1.2, CELLE_SCALA)
+        nuove = potenze_log(lo, min(pot[0] * 1.2, pot[-1]), CELLE_SCALA)
         return Piano(nuove, piano.passate, nuove[CELLE_SCALA // 2], tr("scala più bassa"))
     if an.ginocchio is None or giro >= 2:
         return None
-    # scala fine: 6 celle fra le due potenze del giro prima intorno al ginocchio, 2 oltre (per vedere se scava)
+    # scala fine: 6 celle fra le due potenze del giro prima intorno al ginocchio, 2 oltre (per vedere se scava).
+    # 0.23.12: mai oltre la potenza più alta già provata
+    tetto = pot[-1]
     sotto = max([q for q in pot if q <= an.ginocchio] or [pot[0]])
     sopra = min([q for q in pot if q > an.ginocchio] or [pot[-1]])
     if sopra <= sotto * 1.05:
@@ -760,6 +830,26 @@ def prossimo(an, piano, giro, tetto=100.0):
     oltre = [round(min(an.ginocchio * f, tetto), 2) for f in (1.6, 2.2)]
     nuove = sorted(set(fini + [o for o in oltre if o > fini[-1] * 1.02]))
     return Piano(nuove, piano.passate, fini[3], tr("scala fine intorno al punto trovato"))
+
+
+def dopo_fermata(piano):
+    """0.23.12: il giro si è fermato (Stop, allarme, protezione della macchina). Il giro dopo non rifà mai le stesse
+    potenze: la più alta è la metà di prima, stesse passate. -> Piano, o None se più in basso non si può andare."""
+    alto = max(piano.potenze) / 2.0
+    if alto < P_MIN * 2:
+        return None
+    alto = math.floor(alto * 100) / 100.0
+    basso = max(min(min(piano.potenze), alto / 4), P_MIN)
+    nuove = potenze_log(basso, alto, CELLE_SCALA)
+    nuove[-1] = min(nuove[-1], alto)
+    return Piano(nuove, piano.passate, nuove[CELLE_SCALA // 2], tr("dopo la fermata: potenza massima dimezzata"))
+
+
+def tempo_giro(profile, cs, t, piano, opts, watt=0.0, limite=None):
+    """Secondi di un giro, dal generatore vero (lo stesso lavoro che partirà)."""
+    ordine = assegna(t, 0, piano.potenze, piano.passate, piano.ripeti)
+    job = lavoro(profile, cs, ordine, opts, watt, limite)
+    return float(job.seconds or 0.0)
 
 
 # ====================================================================== risultato

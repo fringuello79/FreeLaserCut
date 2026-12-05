@@ -533,7 +533,7 @@ def _decode(body, ctype=""):
 
 
 def fetch_snapshot(url, timeout=12.0, method=None):
-    """Una foto dalla telecamera di rete. Prima GET (come LightBurn e gli altri programmi); se il server non
+    """Una foto dalla telecamera di rete. Prima GET (il modo più comune); se il server non
     risponde con un'immagine, POST con le dimensioni in JSON (come il programma di Creality).
     Restituisce (immagine | None, metodo usato | None, spiegazione)."""
     import json
@@ -1045,6 +1045,24 @@ PERSO_STOP = 1.0  # mm: oltre, la macchina ha perso passi e la calibrazione non 
 PERSO_AVVISO = 0.5
 
 
+def causa_motori(ctl):
+    """0.23.12 (Jens, Ortur R2, 3-4/12/2026): seconda causa possibile di un disco di controllo fuori posto. Da ferma,
+    in attesa della foto, la scheda toglie corrente ai motori dopo il ritardo $1 e cavi o tubo dell'aria spostano la
+    testa (Grbl v1.1, «$1 – Step idle delay»: 255 = motori sempre alimentati). -> la frase da aggiungere al
+    messaggio; "" se $1 non si conosce o è già 255 (anche il 255 messo dalla casella «Tieni alimentati i motori
+    durante la calibrazione», 0.23.12: con la casella spuntata questa causa non c'è)."""
+    letti = getattr(ctl, "board_settings", None) or {}
+    try:
+        v = float(letti.get(1, letti.get("1")))
+    except (TypeError, ValueError):
+        return ""
+    if not 0 <= v < 255:
+        return ""
+    return " " + tr("Altra causa possibile: da ferma, mentre aspetta la foto, la scheda toglie corrente ai motori "
+                    "(impostazione $1, adesso {0:g}) e cavi o tubo dell'aria possono spostare la testa. Rifai la "
+                    "calibrazione con la casella «Tieni alimentati i motori durante la calibrazione» spuntata.", v)
+
+
 def posizione_persa(model, controllo):
     """0.23.11: di quanti mm il disco di controllo non è dove dovrebbe rispetto al primo disco, o None.
     controllo = (primo sul piano, primo nella foto, controllo sul piano, controllo nella foto). Si confronta lo scarto
@@ -1127,9 +1145,75 @@ class AutoCam(QObject):
         self.target_feed = float(tf()) if callable(tf) else 1000.0
 
     # ---- controllo dall'interfaccia
+    keep_motors = False  # 0.23.12: tenere alimentati i motori da fermi ($1=255) per la durata della procedura
+    _motori = None
+    _finita = False
+    _occupata = False
+    motori_avviso = ""
+
     def start(self):
         self._reboots0 = getattr(self.ctl, "reboots", 0)
-        threading.Thread(target=self._run, daemon=True).start()
+        from . import motori_fermi
+
+        # 0.23.12 (Jens, Ortur R2): un solo meccanismo per tutte le procedure che parcheggiano e fotografano.
+        # Qui, nel filo della finestra, si scrive su disco il valore di prima; la scheda si tocca nel filo di lavoro
+        self._motori = None
+        self.motori_avviso = ""
+        if self.keep_motors:
+            g = motori_fermi.Guardia(self.ctl)
+            if g.prenota():
+                self._motori = g
+        motori_fermi.occupa()
+        self._occupata = True
+        self._finita = False
+        threading.Thread(target=self._run_motori, daemon=True).start()
+
+    def _run_motori(self):
+        g = self._motori
+        try:
+            if g is not None and not g.accendi(self._cancel.is_set):
+                self.motori_avviso = g.avviso
+                if g.avviso:
+                    self._note("motori alimentati da fermi: non riuscito")
+                    try:
+                        self.ctl.message.emit(g.avviso)
+                    except (RuntimeError, AttributeError):
+                        pass
+            elif g is not None:
+                self._note(f"motori alimentati da fermi: $1=255 (prima {g.prima})")
+            self._run()
+        finally:
+            if not self._finita:  # una procedura finita senza dire niente (non dovrebbe succedere): si rimette lo stesso
+                self._motori_fine()
+
+    def _motori_fine(self):
+        """Rimette $1 com'era (se era stato cambiato) e libera la finestra. -> testo da aggiungere all'esito."""
+        from . import motori_fermi
+
+        if self._finita:
+            return ""
+        self._finita = True
+        g, testo = getattr(self, "_motori", None), getattr(self, "motori_avviso", "")
+        try:
+            if g is not None:
+                if g.ripristina():
+                    if g.scritto:
+                        self._note(f"motori alimentati da fermi: rimesso $1={g.prima}")
+                else:
+                    self._note(f"motori alimentati da fermi: $1={g.prima} NON rimesso")
+                    testo = g.avviso
+        finally:
+            if self._occupata:
+                self._occupata = False
+                motori_fermi.libera()
+        return testo
+
+    def _fine(self, result, msg):
+        """0.23.12: la fine di ogni procedura passa da qui: prima la scheda torna com'era, poi si dice l'esito."""
+        extra = self._motori_fine()
+        if extra:
+            msg = (str(msg) + "\n\n" if msg else "") + extra
+        self.finished.emit(result, msg)
 
     def _note(self, text):
         """0.21.2: una riga «#» nel registro della comunicazione (finisce nei rapporti)."""
@@ -1209,11 +1293,11 @@ class AutoCam(QObject):
                 self.last_photo = cc._avg(self.cam.frames(3, after=time.time() + 0.3))
                 self.target_grid = [g[:2] for g in cc.seq_grid(self.profile.bed_x, self.profile.bed_y)]
                 self.photo_ready.emit(self)
-                self.finished.emit(None, "")
+                self._fine(None, "")
             except CalibrationCancelled:
-                self.finished.emit(None, tr("Annullato"))
+                self._fine(None, tr("Annullato"))
             except Exception as exc:  # noqa: BLE001
-                self.finished.emit(None, tr("Foto non riuscita: {0}", exc))
+                self._fine(None, tr("Foto non riuscita: {0}", exc))
             return
         self._note(f"calibrazione della camera: inizio (metodo {self.method}, griglia {self.grid_n})")
         try:
@@ -1221,15 +1305,15 @@ class AutoCam(QObject):
             self._note("calibrazione della camera: " + ("riuscita" if model is not None else "non riuscita") +
                        (f" ({self.used_method})" if self.used_method else "") +
                        (" · " + str(msg).splitlines()[0] if msg else ""))
-            self.finished.emit(model, msg)
+            self._fine(model, msg)
         except CalibrationCancelled:
             self._safe_off()
             self._note("calibrazione della camera: annullata")
-            self.finished.emit(None, tr("Calibrazione annullata"))
+            self._fine(None, tr("Calibrazione annullata"))
         except Exception as exc:  # noqa: BLE001
             self._safe_off()
             self._note(f"calibrazione della camera: interrotta · {exc}")
-            self.finished.emit(None, tr("Calibrazione interrotta: {0}", exc))
+            self._fine(None, tr("Calibrazione interrotta: {0}", exc))
 
     def _safe_off(self):
         try:
@@ -1267,7 +1351,7 @@ class AutoCam(QObject):
                             "controllo, inciso vicino al primo, non è dove dovrebbe. La camera non c'entra: controlla "
                             "le cinghie (soprattutto quella dell'asse avanti-indietro), che le pulegge non slittino e "
                             "la corrente dei motori, poi rifai la calibrazione. Prova semplice: incidi un rettangolo "
-                            "grande e guarda se l'ultimo lato si chiude sul primo punto.", perso)
+                            "grande e guarda se l'ultimo lato si chiude sul primo punto.", perso) + causa_motori(self.ctl)
         if self.visible is not None:
             # oltre l'ultimo cerchio la correzione vale ancora per poco
             vis = cc.limit_to_points(model, [p[0] for p in pairs], bx, by)
@@ -1277,7 +1361,7 @@ class AutoCam(QObject):
         txt = self._result_text(model, len(pairs), tot)
         if perso is not None and perso > PERSO_AVVISO:
             txt += tr("\nAttenzione: durante l'incisione la macchina si è spostata di {0:.1f} mm da sola (disco di "
-                      "controllo). Se la precisione non basta, controlla le cinghie.", perso)
+                      "controllo). Se la precisione non basta, controlla le cinghie.", perso) + causa_motori(self.ctl)
         return model, txt
 
     def _result_text(self, model, found, total):

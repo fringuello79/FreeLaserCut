@@ -209,7 +209,8 @@ SCHEDE = [
        "File → «Import…» reads Gerber files: you can choose the negative (to remove the paint where the copper is to "
        "be etched away) and the mirror for the bottom side. Typical method: painted board, the laser removes the "
        "paint, then ferric chloride.",
-       ["make a printed circuit board", "engrave a pcb", "gerber", "pcb with the laser", "copper clad board"]),
+       ["make a printed circuit board", "engrave a pcb", "gerber", "pcb with the laser", "copper clad board",
+        "pcb negative", "negative for a pcb", "gerber negative"]),
     _s("macchina_elenco", "My machine is not in the list",
        "Connect the laser and use Laser → «Detect machine…»: it reads the board and prepares the profile; then the "
        "guided setup asks for the corner of the 0 and runs the arrow test. If the model really is missing, tell us "
@@ -295,6 +296,14 @@ SCHEDE = [
        "outline…» creates the cut along the edge; «Remove the clipping» brings the whole photo back.",
        ["crop a photo into a heart shape", "photo inside a star", "crop the photo", "mask on the photo",
         "round photo", "cut the photo with a shape", "clip a photo"]),
+    _s("foto_negativo", "Photo as a negative (swapping lights and darks)",
+       "Select the photo → «Prepare photo…» and tick «Negative»: lights and darks swap. It is for materials the laser "
+       "lightens (slate, stone, anodised aluminium, dark paint): if you choose that material in the window, the "
+       "negative switches on by itself. The same «Negative» box is also in the settings of the photo's layer.",
+       ["how do I make a negative", "negative of a photo", "photo as a negative", "invert a photo",
+        "invert the colours of a photo", "invert the image", "swap black and white", "invert light and dark",
+        "photo on slate", "engrave a photo on stone", "photo on anodised aluminium",
+        "the photo comes out reversed, light where it should be dark", "the laser lightens the material"]),
     _s("vettorizza", "Tracing an image",
        "Select the image → «Trace image…» (also from a right-click on the photo): it becomes paths to cut or fill. "
        "Afterwards, «Simplify paths…» removes the extra nodes.",
@@ -347,7 +356,8 @@ SCHEDE = [
     _s("pausa_stop", "Pause, stop and resume",
        "«Pause / resume» stops the head and starts it again from the same point; «Stop» interrupts the job and "
        "switches the laser off. If a job was interrupted (power, cable), FreeLaserCut offers to resume it from where "
-       "it stopped, after homing.",
+       "it stopped, after homing. The program's «Stop» goes through the computer and the cable: it does not replace "
+       "the machine's emergency stop button.",
        ["pause the job", "stop the laser", "resume an interrupted job", "the power went off", "emergency stop"]),
     _s("anteprima", "Preview and estimated time",
        "Laser → «Preview…»: it simulates the job with the estimated time and the result on the material. With big "
@@ -762,6 +772,7 @@ DOMANDE_COMANDI = {
     "help_mode": ["what does this button do", "explanation of the commands"],
     "shortcuts": ["keyboard shortcuts", "hot keys"],
     "about": ["which version do I have", "information about the program"],
+    "whats_new": ["what's new", "what changed in this version", "list of updates", "release notes", "changelog"],
     "thanks": ["thanks", "who helped"],
     "send_report": ["report a problem", "send an error", "contact support"],
     "rilevatore": ["calibrate the head detector", "the detector's red line", "head too high or too low"],
@@ -927,13 +938,14 @@ FRASI = {
     "ci sono forme fuori dal piano: spostale dentro, oppure usa «Solo gli oggetti selezionati».":
         "there are shapes outside the bed: move them inside, or use «Selected objects only».",
     # pannello
-    "IN PROVA": "BETA",
     "Chiudi (Esc)": "Close (Esc)",
     "Scrivi la tua domanda, con parole tue…": "Type your question, in your own words…",
     "Chiedi": "Ask",
-    "Buongiorno. Sono Lucio, testa laser a riposo e assistente in prova.<br>Chiedimi come si fa qualcosa, con parole "
+    "Lucio è un assistente automatico: risponde dalle schede di FreeLaserCut, non è una persona.":
+        "Lucio is an automated assistant: it answers from FreeLaserCut's help cards, it is not a person.",
+    "Buongiorno. Sono Lucio, testa laser a riposo e assistente di FreeLaserCut.<br>Chiedimi come si fa qualcosa, con parole "
     "tue: se la so te la mostro, se non la so te lo dico.":
-        "Good day. I am Lucio, off-duty laser head and assistant in beta.<br>Ask me how to do something, in your own "
+        "Good day. I am Lucio, off-duty laser head and FreeLaserCut's assistant.<br>Ask me how to do something, in your own "
         "words: if I know it I'll show you, if I don't I'll say so.",
     "Allora questa mi manca. Riprova con altre parole, oppure usa «Cerca un comando» (Ctrl+F).":
         "Then this one escapes me. Try again in other words, or use «Search a command» (Ctrl+F).",

@@ -32,14 +32,15 @@ def server_entry():
     app = linux.mcp_command()  # AppImage: la cartella del programma cambia a ogni avvio, il file .AppImage no
     if app:
         return app
-    return {"command": python_exe(), "args": ["-m", "freelasercut.mcp_server"], "env": {"PYTHONPATH": ROOT}}
+    # 0.23.12 (N8): «-P», come gli altri avvii: la cartella da cui Claude lancia il server non entra fra i moduli
+    return {"command": python_exe(), "args": ["-P", "-m", "freelasercut.mcp_server"], "env": {"PYTHONPATH": ROOT}}
 
 
 def claude_code_command():
     """Riga per collegare FreeLaserCut a Claude Code (anche su Linux, dove l'app Claude per desktop non c'è)."""
     e = server_entry()
     if "env" in e:
-        return f'claude mcp add freelasercut -e PYTHONPATH="{ROOT}" -- "{e["command"]}" -m freelasercut.mcp_server'
+        return f'claude mcp add freelasercut -e PYTHONPATH="{ROOT}" -- "{e["command"]}" -P -m freelasercut.mcp_server'
     return f'claude mcp add freelasercut -- "{e["command"]}" ' + " ".join(e["args"])
 
 
