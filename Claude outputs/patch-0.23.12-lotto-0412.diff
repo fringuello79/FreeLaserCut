@@ -1,0 +1,446 @@
+diff --git a/freelasercut/lucio/schede_de.py b/freelasercut/lucio/schede_de.py
+index 5f56b5e..075f286 100644
+--- a/freelasercut/lucio/schede_de.py
++++ b/freelasercut/lucio/schede_de.py
+@@ -220,7 +220,8 @@ SCHEDE = [
+        "Datei → «Importieren» liest Gerber-Dateien: Du kannst das Negativ wählen (um den Lack dort zu entfernen, wo "
+        "das Kupfer weggeätzt wird) und die Spiegelung für die Unterseite. Übliche Methode: lackierte Platte, der "
+        "Laser entfernt den Lack, dann Eisen(III)-chlorid.",
+-       ["leiterplatte herstellen", "platine gravieren", "gerber", "pcb mit dem laser", "kupferkaschierte platte"]),
++       ["leiterplatte herstellen", "platine gravieren", "gerber", "pcb mit dem laser", "kupferkaschierte platte",
++        "platine negativ", "gerber negativ", "leiterplatte als negativ"]),
+     _s("macchina_elenco", "Meine Maschine ist nicht in der Liste",
+        "Verbinde den Laser und nimm Laser → «Maschine erkennen»: Es liest die Steuerung und bereitet das Profil vor; "
+        "dann fragt die geführte Einrichtung nach der Ecke der 0 und macht den Pfeiltest. Fehlt das Modell wirklich, "
+@@ -311,6 +312,16 @@ SCHEDE = [
+        "zurück.",
+        ["foto in herzform zuschneiden", "foto in einem stern", "foto zuschneiden", "maske auf dem foto",
+         "rundes foto", "foto mit einer form schneiden"]),
++    _s("foto_negativo", "Foto als Negativ (Hell und Dunkel tauschen)",
++       "Wähle das Foto → «Foto vorbereiten…» und setze den Haken bei «Negativ»: Hell und Dunkel werden getauscht. Das "
++       "brauchst du bei Materialien, die der Laser aufhellt (Schiefer, Stein, eloxiertes Aluminium, dunkler Lack): "
++       "Wählst du dieses Material im Fenster, schaltet sich das Negativ von selbst ein. Dasselbe Kästchen «Negativ» "
++       "gibt es auch in den Einstellungen der Ebene des Fotos.",
++       ["wie mache ich ein negativ", "negativ von einem foto", "foto negativ", "foto als negativ",
++        "foto invertieren", "bild invertieren", "farben eines fotos umkehren", "hell und dunkel tauschen",
++        "schwarz und weiss tauschen", "foto auf schiefer", "foto auf stein gravieren",
++        "foto auf eloxiertem aluminium", "das foto kommt verkehrt heraus, hell wo es dunkel sein soll",
++        "der laser hellt das material auf"]),
+     _s("vettorizza", "Ein Bild vektorisieren",
+        "Wähle das Bild → «Bild vektorisieren» (auch per Rechtsklick auf das Foto): Es wird zu Pfaden zum Schneiden "
+        "oder Füllen. Danach entfernt «Pfade vereinfachen» die überflüssigen Knoten.",
+diff --git a/freelasercut/lucio/schede_en.py b/freelasercut/lucio/schede_en.py
+index 99ce74b..6ce552a 100644
+--- a/freelasercut/lucio/schede_en.py
++++ b/freelasercut/lucio/schede_en.py
+@@ -209,7 +209,8 @@ SCHEDE = [
+        "File → «Import…» reads Gerber files: you can choose the negative (to remove the paint where the copper is to "
+        "be etched away) and the mirror for the bottom side. Typical method: painted board, the laser removes the "
+        "paint, then ferric chloride.",
+-       ["make a printed circuit board", "engrave a pcb", "gerber", "pcb with the laser", "copper clad board"]),
++       ["make a printed circuit board", "engrave a pcb", "gerber", "pcb with the laser", "copper clad board",
++        "pcb negative", "negative for a pcb", "gerber negative"]),
+     _s("macchina_elenco", "My machine is not in the list",
+        "Connect the laser and use Laser → «Detect machine…»: it reads the board and prepares the profile; then the "
+        "guided setup asks for the corner of the 0 and runs the arrow test. If the model really is missing, tell us "
+@@ -295,6 +296,14 @@ SCHEDE = [
+        "outline…» creates the cut along the edge; «Remove the clipping» brings the whole photo back.",
+        ["crop a photo into a heart shape", "photo inside a star", "crop the photo", "mask on the photo",
+         "round photo", "cut the photo with a shape", "clip a photo"]),
++    _s("foto_negativo", "Photo as a negative (swapping lights and darks)",
++       "Select the photo → «Prepare photo…» and tick «Negative»: lights and darks swap. It is for materials the laser "
++       "lightens (slate, stone, anodised aluminium, dark paint): if you choose that material in the window, the "
++       "negative switches on by itself. The same «Negative» box is also in the settings of the photo's layer.",
++       ["how do I make a negative", "negative of a photo", "photo as a negative", "invert a photo",
++        "invert the colours of a photo", "invert the image", "swap black and white", "invert light and dark",
++        "photo on slate", "engrave a photo on stone", "photo on anodised aluminium",
++        "the photo comes out reversed, light where it should be dark", "the laser lightens the material"]),
+     _s("vettorizza", "Tracing an image",
+        "Select the image → «Trace image…» (also from a right-click on the photo): it becomes paths to cut or fill. "
+        "Afterwards, «Simplify paths…» removes the extra nodes.",
+diff --git a/freelasercut/lucio/schede_it.py b/freelasercut/lucio/schede_it.py
+index 2f691b0..3f68591 100644
+--- a/freelasercut/lucio/schede_it.py
++++ b/freelasercut/lucio/schede_it.py
+@@ -394,7 +394,8 @@ SCHEDE = [{'id': 'livello_spento',
+               'vernice dove va il rame da sciogliere) e lo specchio per il lato sotto. Metodo tipico: piastra '
+               'verniciata, il laser toglie la vernice, poi percloruro.',
+   'refs': ['H:import', 'H:flip_h'],
+-  'domande': ['fare un circuito stampato', 'incidere un pcb', 'gerber', 'pcb con il laser', 'basetta ramata']},
++  'domande': ['fare un circuito stampato', 'incidere un pcb', 'gerber', 'pcb con il laser', 'basetta ramata',
++              'gerber in negativo', 'circuito stampato in negativo', 'pcb in negativo']},
+  {'id': 'macchina_elenco',
+   'titolo': "La mia macchina non è nell'elenco",
+   'risposta': 'Collega il laser e usa Laser → «Riconosci la macchina…»: legge la scheda e prepara il profilo; poi la '
+@@ -564,6 +565,27 @@ SCHEDE = [{'id': 'livello_spento',
+               'maschera sulla foto',
+               'foto rotonda',
+               'tagliare la foto con una forma']},
++ {'id': 'foto_negativo',
++  'titolo': 'Foto in negativo (invertire chiari e scuri)',
++  'risposta': 'Seleziona la foto → «Prepara foto…» e spunta «Negativo»: chiari e scuri si scambiano. Serve per i '
++              'materiali che il laser schiarisce (ardesia, pietra, alluminio anodizzato, vernice scura): scegliendo '
++              'quel materiale nella finestra, il negativo si accende da solo. La stessa casella «Negativo» è anche '
++              'nelle impostazioni del livello della foto.',
++  'refs': ['H:photo'],
++  'domande': ['come si trasforma in negativo',
++              'negativo di una foto',
++              'foto in negativo',
++              'fare il negativo',
++              'invertire i colori di una foto',
++              'invertire chiari e scuri',
++              'invertire bianco e nero',
++              "invertire l'immagine",
++              'immagine in negativo',
++              'foto su ardesia',
++              'incidere una foto sulla pietra',
++              'foto su alluminio anodizzato',
++              'la foto viene al contrario, chiaro dove deve essere scuro',
++              'il laser schiarisce il materiale']},
+  {'id': 'vettorizza',
+   'titolo': "Vettorizzare un'immagine",
+   'risposta': "Seleziona l'immagine → «Vettorizza immagine…» (anche dal tasto destro sulla foto): diventa tracciati "
+diff --git a/freelasercut/ui/main_window.py b/freelasercut/ui/main_window.py
+index b252ddc..49e6bd2 100644
+--- a/freelasercut/ui/main_window.py
++++ b/freelasercut/ui/main_window.py
+@@ -5093,6 +5093,11 @@ class MainWindow(QMainWindow):
+             self._interrupted = None
+             self.statusBar().showMessage(msg, 8000)
+             QApplication.beep()
++            # 0.23.12 (rapporto 87C5: «mi rimane questa sovrapposizione arancione»): a lavoro finito bene anteprima e
++            # scia arancioni lasciano libero il piano (e la foto della camera, dove si vede l'incisione vera). Dopo
++            # uno Stop o un'interruzione restano: mostrano fin dove è arrivato. Con Avvia l'anteprima torna.
++            self.canvas.clear_preview()
++            self.canvas.clear_trail()
+             self._advance_variables(plate)
+         elif self.ctl.job_lines and 0 < self.ctl.job_acked < len(self.ctl.job_lines):
+             self._interrupted = (list(self.ctl.job_lines), self.ctl.job_acked)
+diff --git a/tests/test_v091.py b/tests/test_v091.py
+index e7ec6da..ed844f1 100644
+--- a/tests/test_v091.py
++++ b/tests/test_v091.py
+@@ -59,9 +59,10 @@ a.x, a.y, b.x, b.y = 40, 40, 50, 50
+ ed.add([a, b]); spin(0.2)
+ check("due forme sul piano", len(ed.doc.shapes) == 2 and len(cv.items_by_id) == 2)
+ w.laser.verify_first.setChecked(True)
+-seen = {"check": False, "job": False, "stop": False}
++seen = {"check": False, "job": False, "stop": False, "trail": False}
+ def sample():
+     seen["check"] |= ctl.checking; seen["job"] |= ctl.job_active; seen["stop"] |= w.laser.b_stop.isEnabled()
++    seen["trail"] |= not cv._trail_path.isEmpty()
+     return not ctl.checking and not ctl.job_active and "completato" in w.laser.eta.text()
+ ctl.check_finished.connect(lambda errs: seen.__setitem__("check", True))  # la verifica può durare pochi ms
+ w.start_job(); sample()
+@@ -77,7 +78,10 @@ spin(1.0)
+ p1 = tuple(ctl.last_status.get("MPos", ())[:2])
+ check("il lavoro risulta finito solo a testa ferma", st0.get("state") == "Idle" and p0 == p1, f"{st0.get('state')} {p0} -> {p1}")
+ check("a fine lavoro Stop si spegne e Avvia si riaccende", not w.laser.b_stop.isEnabled() and w.laser.b_start.isEnabled())
+-check("durante il lavoro il piano mostra la traccia del laser", not cv._trail_path.isEmpty())
++check("durante il lavoro il piano mostra la traccia del laser", seen["trail"])
++# 0.23.12 (rapporto 87C5): a lavoro finito bene anteprima e scia arancioni lasciano libero il piano
++check("a lavoro finito il piano è libero: niente anteprima né scia arancione",
++      len(cv._preview_items) == 0 and cv._trail_path.isEmpty() and cv._trail_item.path().isEmpty())
+ 
+ # ------------------------------------------------------------------ eliminazione dopo il lavoro
+ w.build_job(); spin(0.1)
+diff --git a/tests/test_v2310_zone_anteprima.py b/tests/test_v2310_zone_anteprima.py
+index f955c46..bcb89eb 100644
+--- a/tests/test_v2310_zone_anteprima.py
++++ b/tests/test_v2310_zone_anteprima.py
+@@ -146,6 +146,8 @@ zone_ui.anteprima(w, job)
+ prima = [list(s[1]) for s in cv.zone_path]
+ mandate = []
+ c.zone_path.connect(mandate.append)
++alla_partenza = []  # 0.23.12: a lavoro finito il piano si libera, le strade si guardano quando partono
++c.zone_path.connect(lambda *_: alla_partenza.append(len(cv.zone_path)))
+ fin = []
+ c.job_finished.connect(lambda ok, msg: fin.append((ok, msg)))
+ c.stream_job(job)
+@@ -156,7 +158,7 @@ check("C2 le strade dell'anteprima sono quelle partite verso la scheda (stessi p
+       vere is not None and len(vere) == len(prima) == 1 and len(vere[0]) == len(prima[0])
+       and all(abs(u[0] - v[0]) < 1e-6 and abs(u[1] - v[1]) < 1e-6 for u, v in zip(vere[0][1:], prima[0][1:])),
+       (prima, vere))
+-check("C3 quando il lavoro parte il piano mostra le strade vere", len(cv.zone_path) == 1)
++check("C3 quando il lavoro parte il piano mostra le strade vere", alla_partenza and alla_partenza[-1] == 1, alla_partenza)
+ 
+ # ------------------------------------------------------------------ guasti voluti
+ vero = cv.set_zone_path
+diff --git a/tests/test_v2312_fine_lavoro.py b/tests/test_v2312_fine_lavoro.py
+new file mode 100644
+index 0000000..a24822a
+--- /dev/null
++++ b/tests/test_v2312_fine_lavoro.py
+@@ -0,0 +1,272 @@
++# FreeLaserCut — © 2026 fringuello79 — GPL-3.0-or-later
++"""Versione 0.23.12 (rapporto 87C5, Creality Falcon A1: «appena inciso un quadrato di prova… mi rimane questa
++sovrapposizione arancione che non mi libera quello che ho inciso»).
++
++A lavoro finito bene l'anteprima e la scia arancioni restavano sul piano finché non si toccava il disegno: con la foto
++della camera sotto coprivano proprio l'incisione appena fatta. Ora a lavoro FINITO BENE il piano si libera da solo.
++Casi:
++- A lavoro vero sul simulatore: durante il lavoro anteprima e scia si vedono, alla fine spariscono (anche il
++  cartellino, le strade delle zone e il rombo della partenza); il lavoro preparato resta; con Avvia si rivedono;
++- B Stop a metà: restano (mostrano fin dove è arrivato);
++- C lavoro interrotto (connessione chiusa): restano;
++- D sola Verifica: l'anteprima resta (si sta per avviare);
++- E anteprima a immagine dei lavori grandi (foto): sparisce anche quella;
++- F lavoro di un altro piano finito mentre se ne guarda un altro: piano libero, niente resta nascosto;
++- G la scelta «Scia dell'incisione sul piano» non cambia;
++- X guasti voluti.
++Uso: python tests/test_v2312_fine_lavoro.py [classica|banco]
++"""
++import os
++import sys
++import tempfile
++import time
++
++os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
++TMP = tempfile.mkdtemp()
++os.environ["APPDATA"] = TMP
++os.environ["XDG_CONFIG_HOME"] = TMP
++os.environ["FLC_SETTINGS_INI"] = os.path.join(tempfile.mkdtemp(), "prova.ini")
++os.environ["FLC_UI"] = "banco" if "banco" in sys.argv else "classica"
++os.environ["FLC_LANG"] = "it"
++os.environ.setdefault("FLC_SIM_GLITCH", "0")
++for _k in ("FLC_NO_DIALOGS", "FLC_NO_FIRST_RUN", "FLC_NO_UPDATE"):
++    os.environ[_k] = "1"
++ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
++sys.path.insert(0, ROOT)
++sys.path.insert(0, os.path.join(ROOT, "tests"))
++UI = os.environ["FLC_UI"]
++results = []
++
++
++def check(name, cond, info=""):
++    results.append(bool(cond))
++    print(("  OK  " if cond else "  KO  ") + f"[{UI}] " + name, info if not cond else "", flush=True)
++
++
++from PySide6.QtWidgets import QApplication, QGraphicsPixmapItem, QMessageBox  # noqa: E402
++
++app = QApplication([])
++QMessageBox.question = staticmethod(lambda *a, **k: QMessageBox.No)
++QMessageBox.information = staticmethod(lambda *a, **k: QMessageBox.Ok)
++QMessageBox.warning = staticmethod(lambda *a, **k: QMessageBox.Ok)
++QMessageBox.exec = lambda self: (setattr(self, "_auto", self.buttons()[0] if self.buttons() else None), 0)[1]
++QMessageBox.clickedButton = lambda self: getattr(self, "_auto", None)
++
++from freelasercut import gcode_preview  # noqa: E402
++from freelasercut.core.document import RectShape  # noqa: E402
++from freelasercut.grbl import SIM_PORT  # noqa: E402
++from freelasercut.ui import main_window  # noqa: E402
++
++main_window.apply_look(app)
++main_window.CheckResultDialog.exec = lambda self: 0  # l'esito della verifica: la finestra non aspetta nessuno
++
++
++def spin(t=0.05):
++    end = time.time() + t
++    while time.time() < end:
++        app.processEvents()
++        time.sleep(0.005)
++
++
++def until(fn, t=20.0):
++    end = time.time() + t
++    while time.time() < end and not fn():
++        app.processEvents()
++        time.sleep(0.005)
++    return fn()
++
++
++w = main_window.MainWindow()
++w.resize(1400, 900)
++w.show()
++spin(0.5)
++cv, ed, ctl = w.canvas, w.editor, w.ctl
++
++
++def libero():
++    """Sul piano non resta niente del lavoro: né anteprima, né scia, né cartellino, né strade, né rombo."""
++    return (len(cv._preview_items) == 0 and cv._trail_path.isEmpty() and cv._trail_item.path().isEmpty()
++            and cv.preview_note == "" and cv.zone_path == [] and not cv._anchor.isVisible())
++
++
++def stato():
++    return (len(cv._preview_items), cv._trail_path.elementCount(), cv.preview_note, len(cv.zone_path),
++            cv._anchor.isVisible())
++
++
++w.port_combo.setCurrentIndex(w.port_combo.findData(SIM_PORT))
++w.toggle_connection(quiet=True)
++check("0a connessione al simulatore", until(lambda: ctl.connected and ctl.last_status.get("state") == "Idle", 8))
++ctl.sim.speedup = 20
++ctl.home()
++check("0b homing", until(lambda: ctl.homed and ctl.last_status.get("state") == "Idle", 20))
++
++a = RectShape(40, 30)
++a.x, a.y = 60, 60
++ed.add([a])
++spin(0.2)
++w.laser.verify_first.setChecked(False)
++ctl.sim.speedup = 3  # abbastanza lento da vedere la scia (i punti arrivano con gli stati della scheda)
++fin = []
++ctl.job_finished.connect(lambda ok, msg: fin.append((ok, msg)))
++
++# ------------------------------------------------------------------ A: lavoro vero finito bene
++visti = {"anteprima": False, "scia": False, "job": False}
++
++
++def guarda():
++    if ctl.job_active:
++        visti["job"] = True
++        visti["anteprima"] |= bool(cv._preview_items) and all(it.isVisible() for it in cv._preview_items)
++        visti["scia"] |= not cv._trail_path.isEmpty()
++    return bool(fin)
++
++
++w.start_job()
++until(guarda, 90)
++spin(0.3)
++check("A1 il lavoro finisce bene", fin and fin[-1][0], fin)
++check("A2 durante il lavoro anteprima e scia si vedevano", visti["job"] and visti["anteprima"] and visti["scia"], visti)
++check("A3 a lavoro finito il piano è libero (il rapporto 87C5)", libero(), stato())
++check("A4 il lavoro preparato resta (non va rifatto) e la forma è al suo posto", w.job is not None
++      and len(ed.doc.shapes) == 1 and len(cv.items_by_id) == 1)
++check("A5 Avvia è di nuovo acceso", w.laser.b_start.isEnabled() and not w.laser.b_stop.isEnabled())
++w.build_job()
++spin(0.1)
++check("A6 preparando di nuovo il lavoro l'anteprima torna", len(cv._preview_items) > 0)
++fin.clear()
++visti.update(anteprima=False, scia=False, job=False)
++w.start_job()
++until(guarda, 90)
++spin(0.3)
++check("A7 secondo lavoro di fila: durante si vedono, alla fine il piano è di nuovo libero",
++      fin and fin[-1][0] and visti["anteprima"] and visti["scia"] and libero(), (fin, visti, stato()))
++
++# con la partenza dalla testa: cartellino «qui verrà inciso» e rombo della partenza
++w.laser.start_from.setCurrentIndex(w.laser.start_from.findData("current"))
++spin(0.1)
++w.build_job()
++spin(0.1)
++check("A8 partenza dalla testa: cartellino e rombo prima del lavoro", cv.preview_note != "" and cv._anchor.isVisible(),
++      stato())
++fin.clear()
++w.start_job()
++until(lambda: bool(fin), 90)
++spin(0.3)
++check("A9 …e a lavoro finito spariscono anche loro", fin and fin[-1][0] and libero(), (fin, stato()))
++w.laser.start_from.setCurrentIndex(w.laser.start_from.findData("absolute"))
++spin(0.1)
++
++# ------------------------------------------------------------------ B: Stop a metà
++ctl.sim.speedup = 2
++fin.clear()
++w.start_job()
++until(lambda: ctl.job_active and not cv._trail_path.isEmpty(), 30)
++n_prima = len(cv._preview_items)
++w.stop_job() if hasattr(w, "stop_job") else ctl.stop_job()
++until(lambda: bool(fin), 20)
++spin(0.3)
++check("B1 Stop a metà: il lavoro risulta non finito", fin and not fin[-1][0], fin)
++check("B2 dopo lo Stop anteprima e scia restano (fin dove è arrivato)", n_prima > 0
++      and len(cv._preview_items) == n_prima and not cv._trail_path.isEmpty(), stato())
++until(lambda: ctl.last_status.get("state") == "Idle" and not ctl.job_active, 20)
++ctl.sim.speedup = 20
++if not ctl.homed:
++    ctl.home()
++    until(lambda: ctl.homed and ctl.last_status.get("state") == "Idle", 20)
++
++# ------------------------------------------------------------------ C: lavoro interrotto
++ctl.sim.speedup = 20
++w.build_job()
++spin(0.1)
++n = len(cv._preview_items)
++w._job_finished(False, "Connessione chiusa durante il lavoro")
++spin(0.1)
++check("C1 lavoro interrotto: l'anteprima resta", n > 0 and len(cv._preview_items) == n, stato())
++
++# ------------------------------------------------------------------ D: sola Verifica
++w.build_job()
++spin(0.1)
++n = len(cv._preview_items)
++esiti = []
++ctl.check_finished.connect(esiti.append)
++fin.clear()
++w.verify_job()
++until(lambda: bool(esiti), 60)
++spin(0.3)
++check("D1 dopo la sola Verifica l'anteprima resta (si sta per avviare)", esiti and n > 0
++      and len(cv._preview_items) == n and not fin, (esiti, stato(), fin))
++
++# ------------------------------------------------------------------ E: anteprima a immagine (lavori grandi)
++pv = w.job_preview
++vero_big = gcode_preview.BIG
++gcode_preview.BIG = 1
++cv.set_preview(pv, w.job_preview_off, "")
++gcode_preview.BIG = vero_big
++check("E1 anteprima a immagine sul piano", len(cv._preview_items) == 1
++      and isinstance(cv._preview_items[0], QGraphicsPixmapItem))
++w._job_finished(True, "Lavoro completato")
++spin(0.1)
++check("E2 a lavoro finito sparisce anche l'anteprima a immagine", libero(), stato())
++vis = [it for it in cv.scene().items() if it.isVisible() and it.zValue() >= 800
++       and (isinstance(it, QGraphicsPixmapItem) or (hasattr(it, "path") and not it.path().isEmpty()))]
++check("E3 nella scena non resta nessun oggetto del lavoro sopra il disegno", not vis, len(vis))
++
++# ------------------------------------------------------------------ F: un altro piano
++if hasattr(ed, "add_plate"):
++    uid_a = ed.doc.plate.uid
++    w.build_job()
++    cv._trail_path.moveTo(1, 1)
++    cv._trail_path.lineTo(2, 2)
++    w._job_plate = uid_a
++    ed.add_plate()
++    spin(0.2)
++    w._job_finished(True, "Lavoro completato")
++    spin(0.1)
++    check("F1 lavoro del piano A finito guardando il piano B: piano libero e niente nascosto", libero()
++          and cv.job_overlay_shown(), stato())
++    ed.set_plate(ed.doc.plate_index(uid_a))
++    spin(0.2)
++    check("F2 tornando sul piano A non ricompare niente", libero(), stato())
++else:
++    check("F1 piani di lavoro presenti", False, "manca Editor.add_plate")
++
++# ------------------------------------------------------------------ G: la scelta della scia non cambia
++act = w.acts["show_trail"]
++check("G1 «Scia dell'incisione sul piano» resta accesa", act.isChecked() and cv.show_trail)
++
++# ------------------------------------------------------------------ X: guasti voluti
++w.build_job()
++spin(0.1)
++vera_cp, vera_ct = cv.clear_preview, cv.clear_trail
++cv.clear_preview = lambda: None
++w._job_finished(True, "Lavoro completato")
++check("X1 guasto voluto «l'anteprima non si toglie»: A3 se ne accorgerebbe", not libero())
++cv.clear_preview = vera_cp
++cv.clear_preview()
++cv._trail_path.moveTo(1, 1)
++cv._trail_path.lineTo(2, 2)
++cv.clear_trail = lambda: None
++w._job_finished(True, "Lavoro completato")
++check("X2 guasto voluto «la scia non si toglie»: A3 se ne accorgerebbe", not libero())
++cv.clear_trail = vera_ct
++cv.clear_trail()
++w.build_job()
++spin(0.1)
++vera_jf = main_window.MainWindow._job_finished
++w._job_finished(False, "fermato")
++check("X3 guasto voluto al contrario (si toglie anche dopo uno Stop): B2 e C1 se ne accorgerebbero",
++      len(cv._preview_items) > 0)
++src = open(os.path.join(ROOT, "freelasercut", "ui", "main_window.py"), encoding="utf-8").read()
++corpo = src[src.index("    def _job_finished("):src.index("\n    # ----", src.index("    def _job_finished("))]
++ramo_ok = corpo[corpo.index("        if ok:"):corpo.index("        elif ")]
++check("X4 nel codice: si libera il piano solo nel ramo del lavoro finito bene",
++      "clear_preview()" in ramo_ok and "clear_trail()" in ramo_ok and corpo.count("clear_preview()") == 1)
++
++ctl.disconnect_port()
++spin(0.3)
++ok = sum(results)
++print(f"\n{ok}/{len(results)} superati")
++from _uscita import esci  # noqa: E402
++
++esci(0 if ok == len(results) else 1)
