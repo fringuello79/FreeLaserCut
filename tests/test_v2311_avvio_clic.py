@@ -64,8 +64,8 @@ cases = [("0.23.11", False, "road"), ("0.23.11", True, "road"), ("0.99.99", Fals
 bad = [(v, p, splash.stage_kind(v, p), k) for v, p, k in cases if splash.stage_kind(v, p) != k]
 check("A1 sotto la 1.0 «Verso la 1.0»; dalla 1.0 «Anteprima» solo nel canale anteprima, niente nella stabile o "
       "con un numero illeggibile (11 casi)", not bad, bad)
-check("A2 la versione di adesso (0.23.11, nessun canale anteprima dichiarato) ha «Verso la 1.0»",
-      freelasercut.__version__ == "0.23.11" and not getattr(freelasercut, "__preview__", False)
+check("A2 la versione di adesso (0.23.x, nessun canale anteprima dichiarato) ha «Verso la 1.0»",
+      freelasercut.__version__.startswith("0.23.") and not getattr(freelasercut, "__preview__", False)
       and splash.stage_kind() == "road")
 freelasercut.__preview__ = True
 k_pre = splash.stage_kind("1.0.0")

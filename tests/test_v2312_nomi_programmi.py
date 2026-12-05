@@ -148,6 +148,43 @@ for lingua, (a, b) in attese.items():
     p.hide()
     p.deleteLater()
 i18n.set_language("it")
+# 5/12/2026, prove su Windows: la riga era misurata con un carattere più piccolo di quello con cui si disegna (lo stile
+# del pannello lo cambia dopo): lì stava su una riga sola e disegnata ne occupava due, la seconda tagliata.
+from freelasercut.ui import style  # noqa: E402
+
+p = lucio_ui.Pannello(w)
+check("B4 appena nato la riga ha già il carattere dello stile, non quello chiesto, e l'altezza è misurata con quello",
+      abs(p.nota.font().pointSizeF() - style.ui_font(7.5).pointSizeF()) > 0.4
+      and p.nota.height() >= p.nota.heightForWidth(p.width() - 22), (p.nota.font().pointSizeF(), p.nota.height()))
+alte = []
+for _i in range(4):
+    p.di("Buongiorno.")
+    p.piazza()
+    p.show()
+    app.processEvents()
+    alte.append((p.nota.height(), p.height()))
+check("B5 piazzato più volte: la riga e il pannello non crescono", len(set(alte)) == 1, alte)
+corta = p.nota.height()
+p.nota.setText(FRASE + " " + FRASE + " " + FRASE)  # una lingua dalle parole più lunghe, un carattere più largo…
+p.piazza()
+app.processEvents()
+check("B6 testo che va su più righe: la riga cresce, resta intera dentro il pannello e sotto il campo",
+      p.nota.height() > corta and p.nota.geometry().bottom() <= p.height()
+      and p.campo.geometry().bottom() < p.nota.geometry().top(), (corta, p.nota.geometry(), p.size()))
+vera = lucio_ui.Pannello._misura_nota
+lucio_ui.Pannello._misura_nota = lambda self: None
+q = lucio_ui.Pannello(w)
+q.nota.setFixedHeight(corta)
+q.nota.setText(FRASE + " " + FRASE + " " + FRASE)
+q.piazza()
+q.show()
+app.processEvents()
+tagliata = q.nota.height() <= corta
+lucio_ui.Pannello._misura_nota = vera
+check("X0 guasto voluto «la riga non si rimisura»: resta alta come prima, B6 lo vede", tagliata, q.nota.height())
+for _p in (p, q):
+    _p.hide()
+    _p.deleteLater()
 check("B3 la frase è nelle tabelle di Lucio in inglese e in tedesco (non resta in italiano)",
       all(motore.lingua(l).f(FRASE) != FRASE for l in ("en", "de")))
 

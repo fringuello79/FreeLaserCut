@@ -73,14 +73,23 @@ mw.MainWindow = Broken
 sp2 = show_splash(); spin(0.1)
 n0 = len(SEEN)
 code = None
+# 0.23.12: se la finestra non nasce il programma propone l'avvio con le impostazioni predefinite. Quella domanda è
+# una finestra vera, che qui nessuno può chiudere (la prova restava ferma): qui si risponde «Chiudi», e si esce come
+# prima. L'avvio di riserva vero è provato in test_v2312_impostazioni.
+ASKED = []
+real_exec = QMessageBox.exec
+QMessageBox.exec = lambda self, *a: ASKED.append(self.windowTitle()) or 0
 try:
     mw.main(app, sp2)
 except SystemExit as e:
     code = e.code
+finally:
+    QMessageBox.exec = real_exec
 mw.MainWindow = real_mw
 check("errore nella finestra principale: uscita pulita (codice 1)", code == 1, code)
 check("errore nella finestra principale: messaggio mostrato a splash chiuso", len(SEEN) == n0 + 1 and SEEN[-1][2] == 0
       and "finestra rotta" in SEEN[-1][1] and not sp2.isVisible())
+check("errore nella finestra principale: prima propone le impostazioni predefinite, una volta sola", len(ASKED) == 1, ASKED)
 check("errore nella finestra principale: nel registro", "finestra rotta" in open(LOG, encoding="utf-8").read())
 
 # ------------------------------------------------------------------ istanza unica
@@ -139,12 +148,18 @@ def _later():  # ripetuto: quit() conta solo quando il ciclo degli eventi di mai
         holder["win"] = lst2.window
         app.exit(0)  # exit, non quit: quit chiuderebbe le finestre (e chiederebbe di salvare)
 tick = QTimer(); tick.timeout.connect(_later); tick.start(300)
+# 0.23.12: main() alla fine chiude il processo (app.finish_exit, dalla 0.18.9): la prova finiva lì in silenzio, con
+# codice 0, e i controlli da qui in giù non giravano più. Qui la chiusura forzata è tolta; la prova è test_v189_uscita.
+from freelasercut import app as _flc_app
+_real_finish = _flc_app.finish_exit
+_flc_app.finish_exit = lambda *a, **k: None
 code = None
 try:
     mw.main(app, None)
 except SystemExit as e:
     code = e.code
 tick.stop()
+_flc_app.finish_exit = _real_finish
 sys.argv = argv0
 win = holder.get("win")
 check("avvio: la finestra si aggancia all'istanza unica", win is not None and isinstance(win, real_mw))

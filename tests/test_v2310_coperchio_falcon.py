@@ -69,6 +69,7 @@ w = MainWindow()
 w.show()
 c, lp = w.ctl, w.laser
 c.connect_port(SIM_PORT)
+t_conn = time.time()
 c.sim.speedup = 4
 until(lambda: c.board_settings.get(130) is not None and c.last_status.get("state") in ("Idle", "Alarm"))
 if c.last_status.get("state") == "Alarm":
@@ -118,6 +119,12 @@ spin(0.3)
 check("B1 «Riprendi» dell'avviso: la macchina riparte, pulsante di nuovo «Pausa», avviso chiuso",
       c.last_status.get("state") == "Run" and not lp.b_pause.isChecked() and lp.b_pause.text() == "Pausa"
       and not w.banner.isVisible(), (c.last_status.get("state"), lp.b_pause.text()))
+# 0.23.12: il suggerimento «Fai l'homing» parte 2,5 s dopo il collegamento. Con un lavoro già partito compariva sopra
+# il lavoro appena l'avviso del coperchio era chiuso (a seconda dei tempi: su GitHub B1 diventava rosso). Ora no.
+until(lambda: time.time() - t_conn > 3.3, 6)
+spin(0.1)
+check("B1b a lavoro partito non compare il suggerimento «Fai l'homing»", c.job_active and not w.banner.isVisible(),
+      w.banner_text.text())
 # seconda apertura, ripresa con il pulsante della macchina
 c.sim._emit(FALCON)
 c.sim.write(b"!")
@@ -156,6 +163,21 @@ spin(0.5)
 check("E2 il riconoscimento: le righe del Falcon sì, una riga qualsiasi no",
       G._lid_text("The machine is in an unsealed state.") and G._lid_text("Please close the protective cover")
       and not G._lid_text("ok") and not G._lid_text("[MSG:Pgm End]"))
+
+until(lambda: c.last_status.get("state") in ("Idle", "Alarm") and not c.job_active, 10)
+w.banner.hide()
+w._interrupted = None  # il lavoro fermato qui sopra: il suo avviso è un altro
+c.homed = False
+w._after_connect()
+check("F1 senza un lavoro il suggerimento dell'homing c'è (B1b non è un controllo vuoto)",
+      banner_text().startswith("Fai l'homing"), banner_text())
+w.banner.hide()
+c._job_active = True
+w._after_connect()
+visto = banner_text()
+c._job_active = False
+check("F2 …con un lavoro attivo no", visto == "", visto)
+w.banner.hide()
 
 c.disconnect_port()
 ok = sum(results)

@@ -1251,3 +1251,35 @@ SCHEDE += [
               'der kopf verdeckt die kamera', 'kopf nach der referenzfahrt wegfahren', 'wohin faehrt der kopf nach dem homing',
               'falcon a1 kopf hinten links']},
 ]
+
+# 0.23.12: Neues in dieser Version (gleiche Reihenfolge wie schede_it)
+SCHEDE += [
+ {'id': 'importa_progetto',
+  'titolo': 'Ein Projekt in ein anderes einfügen',
+  'risposta': "Datei → «Importieren…» (oder die Datei auf die Fläche ziehen) nimmt auch .flcut-Projekte an. Ist schon "
+              "eine Zeichnung offen, kommen die Formen der Datei mit ihren Ebenen und Einstellungen dazu, und ein "
+              "einziges Rückgängig entfernt sie. Hat eine Ebene hier andere Einstellungen, gehen die importierten "
+              "Formen auf eine freie Ebene mit ihren eigenen. Bei leerem Projekt wird die Datei als Projekt geöffnet.",
+  'refs': ['A:import'],
+  'domande': ['ein projekt in ein anderes importieren', 'zwei projekte zusammenfuehren', 'eine flcut datei zur offenen zeichnung hinzufuegen',
+              'formen aus einem anderen projekt kopieren', 'zwei flcut dateien zusammenlegen',
+              'ein projekt oeffnen ohne das aktuelle zu verlieren']},
+ {'id': 'livello_in_incisione',
+  'titolo': 'Welche Ebene gerade graviert wird',
+  'risposta': "Während des Auftrags markiert im Ebenen-Panel ein kleiner oranger Laser die Ebene, die gerade graviert "
+              "wird, und ein Haken die fertigen. Die Statusleiste nennt die Ebene und wie weit du bist (zum Beispiel "
+              "Ebene 2 von 3). Nach dem Auftrag bleiben die Haken, bis du die Zeichnung anfasst.",
+  'refs': ['T:In incisione adesso', 'T:Già inciso in questo lavoro'],
+  'domande': ['welche ebene wird gerade graviert', 'bei welcher ebene ist der auftrag', 'was bedeutet der haken bei den ebenen',
+              'das orange symbol im ebenen panel', 'wie viele ebenen fehlen noch']},
+ {'id': 'motori_calibrazione',
+  'titolo': 'Motoren beim Kalibrieren bestromt lassen',
+  'risposta': "Bei manchen Maschinen nimmt die Platine den Motoren den Strom, während der Kopf still auf das Foto wartet, "
+              "und Kabel oder Luftschlauch können ihn verschieben: Was danach graviert wird, liegt falsch. Macht deine "
+              "Platine das, zeigen die Kamerakalibrierungen das Kästchen «Motoren beim Kalibrieren bestromt lassen», "
+              "schon angehakt. Am Ende ist die Platine wieder wie vorher, auch nach einem Stopp.",
+  'refs': ['T:Tieni alimentati i motori durante la calibrazione'],
+  'domande': ['die kalibrierscheiben werden verschoben graviert', 'der kopf verschiebt sich im stillstand',
+              'die motoren schalten im stillstand ab', 'wozu dient motoren bestromt lassen',
+              'kamerakalibrierung mit reihen immer weiter unten', 'motoren ohne strom bei der kalibrierung']},
+]

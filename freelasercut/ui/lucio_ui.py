@@ -368,9 +368,8 @@ class Pannello(QFrame):
         self.nota.setObjectName("muted")  # il grigio delle scritte secondarie di tutto il programma
         self.nota.setWordWrap(True)
         self.nota.setFont(style.ui_font(7.5))
-        # altezza fissa dal testo andato a capo: la misura del pannello (piazza) non la saprebbe calcolare da sola
-        self.nota.setFixedHeight(self.nota.heightForWidth(self.width() - 22) + 2)
         v.addWidget(self.nota)
+        self._misura_nota()
         self.campo.installEventFilter(self)
 
     def eventFilter(self, o, e):
@@ -494,9 +493,22 @@ class Pannello(QFrame):
                 h.itemAt(i).widget().show()
         return out
 
+    def _misura_nota(self):
+        """Altezza fissa della riga in fondo, dal testo andato a capo: la misura del pannello (piazza) non la saprebbe
+        calcolare da sola. Si misura con il carattere con cui la riga si disegna davvero, cioè dopo lo stile del
+        pannello: prima la si misurava con quello chiesto qui sopra, più piccolo, e su Windows la riga risultava di una
+        sola riga mentre disegnata ne occupava due (la seconda restava tagliata: prove su Windows del 5/12/2026)."""
+        self.nota.ensurePolished()
+        m = self.layout().contentsMargins()
+        larga = max(60, self.width() - m.left() - m.right() - 2 * self.frameWidth() - 2)
+        self.nota.setMinimumHeight(0)  # con l'altezza fissata la misura non scende mai sotto quella di prima
+        self.nota.setMaximumHeight(16777215)
+        self.nota.setFixedHeight(self.nota.heightForWidth(larga) + 2)
+
     def piazza(self):
         w = self.parentWidget()
         lay = self.layout()
+        self._misura_nota()  # la lingua, il carattere o la scala possono essere cambiati da quando è nato
         lay.invalidate()
         lay.activate()
         self.setFixedHeight(lay.sizeHint().height())

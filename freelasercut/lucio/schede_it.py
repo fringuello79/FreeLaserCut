@@ -1814,3 +1814,35 @@ SCHEDE += [
               "la testa copre la camera", "spostare la testa dopo l homing", "dove va la testa dopo l homing",
               "falcon a1 testa dietro a sinistra"]},
 ]
+
+# 0.23.12: novità di questa versione (stesso ordine in schede_en e schede_de)
+SCHEDE += [
+ {'id': 'importa_progetto',
+  'titolo': 'Mettere un progetto dentro un altro',
+  'risposta': "File → «Importa…» (o trascina il file sul piano) accetta anche i progetti .flcut. Se hai già un disegno "
+              "aperto, le forme del file si aggiungono con i loro livelli e parametri, e un solo Annulla le toglie. Se "
+              "un livello qui ha impostazioni diverse, le forme importate vanno su un livello libero con le loro. A "
+              "progetto vuoto il file si apre come progetto.",
+  'refs': ['A:import'],
+  'domande': ['importare un progetto dentro un altro', 'unire due progetti', 'aggiungere un flcut al disegno aperto',
+              'copiare le forme da un altro progetto', 'mettere insieme due file flcut',
+              'aprire un progetto senza perdere quello che ho']},
+ {'id': 'livello_in_incisione',
+  'titolo': 'Quale livello sta incidendo',
+  'risposta': "Durante il lavoro, nel pannello Livelli un piccolo laser arancione segna il livello in incisione e una "
+              "spunta quelli già finiti. La barra di stato dice «In incisione» con il nome del livello e a che punto "
+              "sei (per esempio livello 2 di 3). A lavoro finito le spunte restano finché non tocchi il disegno.",
+  'refs': ['T:In incisione adesso', 'T:Già inciso in questo lavoro'],
+  'domande': ['quale livello sta incidendo adesso', 'a che livello è arrivato il lavoro', 'cosa vuol dire la spunta nei livelli',
+              'il simbolo arancione nel pannello livelli', 'quanti livelli mancano alla fine']},
+ {'id': 'motori_calibrazione',
+  'titolo': 'Tenere alimentati i motori durante la calibrazione',
+  'risposta': "Su alcune macchine, mentre la testa aspetta ferma la foto, la scheda toglie corrente ai motori e cavi o "
+              "tubo dell'aria possono spostarla: quello che si incide dopo finisce fuori posto. Se la tua scheda lo fa, "
+              "nelle calibrazioni con la telecamera compare la casella «Tieni alimentati i motori durante la "
+              "calibrazione», già spuntata. Alla fine la scheda torna com'era, anche dopo uno Stop.",
+  'refs': ['T:Tieni alimentati i motori durante la calibrazione'],
+  'domande': ['i dischi della calibrazione vengono incisi spostati', 'la testa si sposta da ferma',
+              'i motori si spengono da fermi', 'a cosa serve tieni alimentati i motori',
+              'calibrazione della camera con le righe sempre più in basso', 'motori senza corrente durante la calibrazione']},
+]

@@ -3345,7 +3345,8 @@ class MainWindow(QMainWindow):
             lines, at = self._interrupted
             self.show_banner(tr("Un lavoro si è interrotto alla riga {0} di {1}. Fai l'homing, poi puoi riprenderlo da dove si era fermato.", at, len(lines)), "warn", [(tr("Homing"), self.home_user), (tr("Riprendi"), self.resume_job),
                                                                  (tr("Scarta"), self._drop_interrupted)])
-        elif not self.ctl.homed and not self.banner.isVisible():
+        elif not self.ctl.homed and not self.banner.isVisible() and not (self.ctl.job_active or self.ctl.checking):
+            # 0.23.12: mai a lavoro (o verifica) già partito: un pulsante «Homing» sopra un lavoro in corso non serve
             if not self.profile.homing:
                 # senza finecorsa lo 0 è dove sta la testa all'accensione: lo ricordo, con l'angolo giusto
                 self.show_banner(tr("Questa macchina non ha l'homing: conta le posizioni da dove si trova la testa quando "

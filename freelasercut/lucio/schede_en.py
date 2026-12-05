@@ -1206,3 +1206,35 @@ SCHEDE += [
               'the head covers the camera', 'move the head after homing', 'where does the head go after homing',
               'falcon a1 head back left']},
 ]
+
+# 0.23.12: what is new in this version (same order as schede_it)
+SCHEDE += [
+ {'id': 'importa_progetto',
+  'titolo': 'Putting a project inside another one',
+  'risposta': "File → «Import…» (or drag the file onto the bed) also accepts .flcut projects. If you already have a "
+              "drawing open, the shapes of the file are added with their layers and settings, and a single Undo removes "
+              "them. If a layer here has different settings, the imported shapes go to a free layer with their own. "
+              "With an empty project the file opens as a project.",
+  'refs': ['A:import'],
+  'domande': ['import a project into another one', 'merge two projects', 'add an flcut to the open drawing',
+              'copy the shapes from another project', 'put two flcut files together',
+              'open a project without losing what i have']},
+ {'id': 'livello_in_incisione',
+  'titolo': 'Which layer is being engraved',
+  'risposta': "During the job, in the Layers panel a small orange laser marks the layer being engraved and a tick marks "
+              "the finished ones. The status bar says «Engraving» with the layer name and how far you are (for example "
+              "layer 2 of 3). When the job is done the ticks stay until you touch the drawing.",
+  'refs': ['T:In incisione adesso', 'T:Già inciso in questo lavoro'],
+  'domande': ['which layer is being engraved now', 'which layer has the job reached', 'what does the tick in the layers mean',
+              'the orange symbol in the layers panel', 'how many layers are left']},
+ {'id': 'motori_calibrazione',
+  'titolo': 'Keeping the motors powered during calibration',
+  'risposta': "On some machines, while the head waits still for the photo, the board cuts power to the motors and cables "
+              "or the air hose can move it: what is engraved afterwards ends up out of place. If your board does this, "
+              "the camera calibrations show the «Keep the motors powered during calibration» box, already ticked. At "
+              "the end the board goes back to how it was, even after a Stop.",
+  'refs': ['T:Tieni alimentati i motori durante la calibrazione'],
+  'domande': ['the calibration discs are engraved shifted', 'the head moves while idle',
+              'the motors switch off when idle', 'what is keep the motors powered for',
+              'camera calibration with rows lower and lower', 'motors without power during calibration']},
+]
