@@ -357,8 +357,21 @@ else:
         spin(0.5)
         vis[wd] = [n for n, f in (("X", nb.fx), ("Y", nb.fy), ("L", nb.fw), ("A", nb.fh), ("%", P), ("R", nb.frad))
                    if f.isVisible()]
-    check("Banco a 1366, 1600 e 1920 px: X, Y, L, A, % e R sempre visibili (fuori dal menu «»»)",
-          all(v == ["X", "Y", "L", "A", "%", "R"] for v in vis.values()), vis)
+    # 0.23.13: il pulsante del livello sta in testa alla barra della selezione, sempre in vista; a 1366 px R può
+    # finire dietro la freccetta, che ora allarga davvero la barra (un clic): lì basta che R si raggiunga così
+    ctx = w.banco.ctx
+    w.resize(1366, 768)
+    spin(0.5)
+    ctx.set_expanded(True)
+    spin(0.3)
+    r_1366 = nb.frad.isVisible()
+    ctx.set_expanded(False)
+    spin(0.2)
+    check("Banco a 1366, 1600 e 1920 px: X, Y, L, A e % sempre visibili, R anche (a 1366 px al più dopo la freccetta)",
+          vis[1366][:5] == ["X", "Y", "L", "A", "%"] and r_1366
+          and all(vis[k] == ["X", "Y", "L", "A", "%", "R"] for k in (1600, 1920)), (vis, r_1366))
+    w.resize(1920, 1080)
+    spin(0.5)
     ext = nb.findChild(QToolButton, "qt_toolbar_ext_button")
     check("Banco a 1920 px: tutta la barra visibile, niente menu «»»", ext is None or not ext.isVisible())
 

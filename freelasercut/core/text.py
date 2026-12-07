@@ -265,7 +265,7 @@ def glyph_groups(polys):
     return [tuple(g) for g in groups]
 
 
-def follow_path(path, curve, start=0.5, align="center", offset=0.0, reverse=False):
+def follow_path(path, curve, start=0.5, align="center", offset=0.0, reverse=False, info=None):
     """Fa seguire al testo (baseline y=0, da x=0) una curva qualsiasi.
     start: punto della curva (0…1 della lunghezza) a cui si aggancia il testo; align: left | center | right
     (quale punto del testo va lì); offset: distanza dalla curva in mm (+ verso sinistra rispetto al verso di
@@ -277,7 +277,13 @@ def follow_path(path, curve, start=0.5, align="center", offset=0.0, reverse=Fals
     finiva amplificato dentro le lettere, tanto più quanto più il punto è lontano dalla linea di base. Adesso ogni
     lettera è **rigida**: si sposta e si ruota tutta insieme, senza deformarsi. Il centro della lettera va sulla
     curva, e la rotazione è quella della corda fra i due punti della curva sotto il bordo sinistro e il bordo destro
-    della lettera, quindi gli spigolini più corti di una lettera non la fanno ballare."""
+    della lettera, quindi gli spigolini più corti di una lettera non la fanno ballare.
+
+    0.23.13 (Ale, 6/12: «le lettere non collidano tra loro… si allontanino il minimo indispensabile»): lettere rigide
+    sul lato interno di una curva stretta o a uno spigolo si chiudevano una sull'altra. La lettera che arriverebbe più
+    vicina di un «filo» a una delle tre precedenti scorre in avanti lungo la curva del minimo che basta, e con lei
+    tutte quelle dopo (vedi _separa). Dove non ci sono urti tutto resta identico, punto per punto. info (dict, se dato)
+    riceve «spinta» (mm aggiunti in tutto lungo la curva) e «manca» (curva chiusa più corta del testo)."""
     from . import geom
 
     if path.isEmpty() or curve.isEmpty():
@@ -318,11 +324,13 @@ def follow_path(path, curve, start=0.5, align="center", offset=0.0, reverse=Fals
         return x1 + (x2 - x1) * t, y1 + (y2 - y1) * t
 
     h = max(b.height(), 1.0)
-    out = []
-    for x0, x1, pls in glyph_groups(geom.flatten(path, 0.01)):
+    groups = glyph_groups(geom.flatten(path, 0.01))
+
+    def place(g, s):
+        """La lettera g (rigida) con il centro alla lunghezza s della curva -> [Poly]."""
+        x0, x1, pls = g
         xc = (x0 + x1) / 2.0
         half = max((x1 - x0) / 2.0, 0.15 * h)  # anche per le lettere strette (i, l, 1) la corda non è un punto
-        s = s0 + xc
         ax, ay = at(s - half)
         bx, by = at(s + half)
         tx, ty = bx - ax, by - ay
@@ -332,10 +340,160 @@ def follow_path(path, curve, start=0.5, align="center", offset=0.0, reverse=Fals
         else:
             tx, ty = tx / n, ty / n
         px, py = at(s)
+        out = []
         for pl in pls:
             warped = []
             for x, y in pl.pts:
                 u, d = x - xc, y + offset
                 warped.append((px + tx * u - ty * d, py + ty * u + tx * d))
             out.append(geom.Poly(warped, pl.closed))
+        return out
+
+    centri = [(g[0] + g[1]) / 2.0 for g in groups]
+    spinte = [0.0] * len(groups)
+    frac = {"left": 0.0, "center": 0.5, "right": 1.0}.get(align, 0.5)
+    base = s0
+    if len(groups) > 1:
+        dritte = _distanze_dritte(groups)
+        # il punto d'aggancio resta dov'era: la partenza si sposta indietro della metà (o di tutta) la spinta; la
+        # spinta può cambiare un poco con la partenza (curva non uniforme), quindi qualche giro di assestamento. Vale
+        # l'ultima partenza provata, con le spinte calcolate proprio per quella
+        prova = s0
+        for _giro in range(6):
+            spinte = _separa(groups, centri, prova, place, dritte, h)
+            s0 = prova
+            if not frac:
+                break
+            prova = base - frac * spinte[-1]
+            if abs(prova - s0) < 1e-3:
+                break
+    out = []
+    for g, xc, sp in zip(groups, centri, spinte):
+        out.extend(place(g, s0 + xc + sp))
+    if info is not None:
+        info["spinta"] = spinte[-1] if spinte else 0.0
+        info["partenza"] = s0
+        lung = (groups[-1][1] - groups[0][0] + spinte[-1]) if groups else 0.0
+        info["manca"] = bool(cp.closed and lung > total + 1e-6)
     return geom.polys_to_path(out)
+
+
+FILO_FRAZ = 0.03  # 0.23.13: distanza minima fra due lettere sulla curva, frazione dell'altezza del testo…
+FILO_MIN = 0.15  # …e mai meno di così (mm): due righe del laser più strette si fondono
+
+
+def _segmenti(polys):
+    import numpy as np
+
+    segs = []
+    for pl in polys:
+        pts = pl.pts
+        if len(pts) < 2:
+            continue
+        a = np.asarray(pts, float)
+        b = np.roll(a, -1, axis=0) if pl.closed else a[1:]
+        segs.append(np.hstack([a[:len(b)], b]))
+    return np.vstack(segs) if segs else np.zeros((0, 4))
+
+
+def _distanza(A, B, oltre=None):
+    """Distanza minima fra due gruppi di contorni (0 se si toccano, si incrociano o uno sta dentro l'altro).
+    oltre: se i riquadri sono più lontani di così si risponde con la distanza dei riquadri, senza altri conti."""
+    import numpy as np
+
+    from . import geom
+
+    SA, SB = _segmenti(A), _segmenti(B)
+    if not len(SA) or not len(SB):
+        return math.inf
+    ax0, ay0 = SA[:, [0, 2]].min(), SA[:, [1, 3]].min()
+    ax1, ay1 = SA[:, [0, 2]].max(), SA[:, [1, 3]].max()
+    bx0, by0 = SB[:, [0, 2]].min(), SB[:, [1, 3]].min()
+    bx1, by1 = SB[:, [0, 2]].max(), SB[:, [1, 3]].max()
+    gap = math.hypot(max(0.0, bx0 - ax1, ax0 - bx1), max(0.0, by0 - ay1, ay0 - by1))
+    if oltre is not None and gap > oltre:
+        return gap
+    # incroci fra i lati
+    p, r = SA[:, None, 0:2], SA[:, None, 2:4] - SA[:, None, 0:2]
+    q, sv = SB[None, :, 0:2], SB[None, :, 2:4] - SB[None, :, 0:2]
+    rxs = r[..., 0] * sv[..., 1] - r[..., 1] * sv[..., 0]
+    qp = q - p
+    with np.errstate(divide="ignore", invalid="ignore"):
+        t = (qp[..., 0] * sv[..., 1] - qp[..., 1] * sv[..., 0]) / rxs
+        u = (qp[..., 0] * r[..., 1] - qp[..., 1] * r[..., 0]) / rxs
+    if np.any((np.abs(rxs) > 1e-15) & (t >= 0) & (t <= 1) & (u >= 0) & (u <= 1)):
+        return 0.0
+    # una dentro l'altra (contorni chiusi)
+    for X, Y in ((A, B), (B, A)):
+        for pl in Y:
+            if pl.closed and len(pl.pts) >= 3 and any(geom.point_in_poly(o.pts[0], pl.pts) for o in X if o.pts):
+                return 0.0
+
+    def punti_lati(P, S):
+        a, b = S[None, :, 0:2], S[None, :, 2:4]
+        ab = b - a
+        L2 = (ab ** 2).sum(-1)
+        ap = P[:, None, :] - a
+        with np.errstate(divide="ignore", invalid="ignore"):
+            tt = np.where(L2 > 0, (ap * ab).sum(-1) / L2, 0.0)
+        tt = np.clip(tt, 0.0, 1.0)
+        d = ap - tt[..., None] * ab
+        return float(np.sqrt((d ** 2).sum(-1)).min())
+
+    PA = np.vstack([np.asarray(pl.pts, float) for pl in A if pl.pts])
+    PB = np.vstack([np.asarray(pl.pts, float) for pl in B if pl.pts])
+    return min(punti_lati(PA, SB), punti_lati(PB, SA))
+
+
+def _filo(h):
+    return max(FILO_FRAZ * h, FILO_MIN)
+
+
+def _distanze_dritte(groups):
+    """Per ogni lettera, la distanza dalle tre precedenti nel testo dritto (com'è scritto)."""
+    out = []
+    for k, g in enumerate(groups):
+        out.append([_distanza(groups[j][2], g[2]) for j in range(max(0, k - 3), k)])
+    return out
+
+
+def _separa(groups, centri, s0, place, dritte, h):
+    """Le spinte (mm lungo la curva, crescenti) che tengono ogni lettera almeno a un filo dalle tre precedenti.
+    Filo = 3 % dell'altezza del testo (almeno 0,15 mm), oppure la distanza che le due lettere hanno nel testo dritto se
+    è già più piccola: le lettere che si toccano apposta (corsivi, spaziatura stretta, tratti di una lettera a linea
+    singola) restano come sono. La spinta è la più piccola che basta: passi in avanti, poi bisezione al millesimo."""
+    filo = _filo(h)
+    spinta = 0.0
+    spinte, messe = [], []
+    passo = max(0.05 * h, 0.05)
+    for k, g in enumerate(groups):
+        vicine = [(messe[j], min(filo, dritte[k][j - max(0, k - 3)])) for j in range(max(0, k - 3), k)]
+        vicine = [(m, f) for m, f in vicine if f > 1e-6]
+
+        def libera(extra):
+            pg = place(g, s0 + centri[k] + spinta + extra)
+            return all(_distanza(m, pg, oltre=f) >= f - 1e-9 for m, f in vicine), pg
+
+        ok, pg = libera(0.0)
+        if not ok:
+            lo, hi = 0.0, None
+            for i in range(1, 400):  # fino a 20 volte l'altezza del testo
+                ok, _pg = libera(passo * i)
+                if ok:
+                    hi = passo * i
+                    break
+                lo = passo * i
+            if hi is None:
+                hi = 0.0  # nessun posto libero entro 20 altezze: la lettera resta dov'era (la finestra lo dice)
+            else:
+                while hi - lo > 1e-3:
+                    mid = (lo + hi) / 2.0
+                    if libera(mid)[0]:
+                        hi = mid
+                    else:
+                        lo = mid
+            spinta += hi
+            pg = place(g, s0 + centri[k] + spinta)
+        spinte.append(spinta)
+        messe.append(pg)
+    return spinte

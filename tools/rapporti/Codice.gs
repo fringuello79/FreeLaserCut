@@ -83,7 +83,8 @@ function doPost(e) {
     const txt = dir.createFile('rapporto-' + codice + '.txt', testo, MimeType.PLAIN_TEXT);
 
     const v = valuta_(codice, versione, oggetto, descrizione, contatto, riassunto);
-    registro_().appendRow([new Date(), codice, versione, oggetto, compatto_(descrizione, 300),
+    // l'apostrofo tiene la versione come testo: senza, il foglio legge «0.23.12» come l'orario 00:23:12
+    registro_().appendRow([new Date(), codice, "'" + versione, oggetto, compatto_(descrizione, 300),
       contatto ? 'sì' : 'no', v.firma, v.stato, v.nota, '', txt.getUrl(), zip.getUrl()]);
 
     MailApp.sendEmail({
@@ -143,11 +144,11 @@ function lotto_(minimo) {
     + ' · ultima versione pubblicata: ' + (ultimaVersione_() || '?'), ''];
   ordine.forEach((f, n) => {
     const g = gruppi[f];
-    const versioni = Array.from(new Set(g.map(r => r[col.Versione]))).join(', ');
+    const versioni = Array.from(new Set(g.map(r => versioneTesto_(r[col.Versione])))).join(', ');
     out.push('## Problema ' + (n + 1) + ' — ' + g.length + (g.length === 1 ? ' rapporto' : ' rapporti') + ' · versioni ' + versioni);
     out.push('Firma: ' + f);
     g.forEach(r => {
-      out.push('- ' + r[col.Codice] + ' · ' + r[col.Versione] + ' · contatto ' + r[col.Contatto]
+      out.push('- ' + r[col.Codice] + ' · ' + versioneTesto_(r[col.Versione]) + ' · contatto ' + r[col.Contatto]
         + (r[col.Nota] ? ' · ' + r[col.Nota] : '') + ' · ' + r[col.Oggetto]);
       out.push('  ' + String(r[col.Descrizione]).replace(/\s+/g, ' '));
       out.push('  testo completo: ' + r[col.Testo]);
@@ -233,6 +234,14 @@ function confronta_(a, b) {
     if (d) return d;
   }
   return 0;
+}
+
+/** Le righe già nel registro hanno la versione diventata un orario (0.23.12 → 00:23:12): la rimette a posto. */
+function versioneTesto_(v) {
+  if (v instanceof Date) {
+    return [v.getHours(), v.getMinutes(), v.getSeconds()].join('.');
+  }
+  return String(v);
 }
 
 function ultimaVersione_() {

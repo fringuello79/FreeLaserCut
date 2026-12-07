@@ -503,7 +503,8 @@ SCHEDE = [{'id': 'livello_spento',
  {'id': 'rapporto',
   'titolo': 'Mandare una segnalazione',
   'risposta': "Aiuto → «Invia un rapporto all'assistenza…»: racconti cosa è successo e FreeLaserCut aggiunge le "
-              'informazioni tecniche (niente progetti né foto). Lo puoi vedere prima di mandarlo.',
+              "informazioni tecniche (niente progetti). Le foto entrano solo se le scegli tu: quelle salvate dalla "
+              "camera con la loro casella, fino a 3 tue con «Aggiungi foto…». Lo puoi vedere prima di mandarlo.",
   'refs': ['H:send_report'],
   'domande': ['come segnalo un problema',
               'mandare un rapporto',
@@ -976,6 +977,24 @@ SCHEDE = [{'id': 'livello_spento',
               'che vuol dire T1',
               'assegnare un colore',
               'colori dei livelli']},
+ {'id': 'livello_nuovo',
+  'titolo': 'Creare un livello nuovo o cambiare colore (anche nel Banco)',
+  'risposta': 'Nel Banco, a sinistra negli Strati: «+ Nuovo strato…» e scegli un colore; se hai una forma selezionata '
+              'passa su quello strato, altrimenti ci nascono i prossimi disegni. Per cambiare colore a una forma: '
+              'selezionala e clic sul colore accanto al nome dello strato, oppure sul pulsante del livello nella barra '
+              'della selezione, oppure tasto destro e «Livello» al centro. Nell\'interfaccia Classica: seleziona la forma '
+              'e clic su un colore della barra in basso. In tutte e due: Modifica → «Cambia livello (colore)…».',
+  'refs': ['T:+ Nuovo strato…', 'A:change_layer', 'H:banco:strato_colore', 'H:banco:strato_nuovo', 'T:Livelli (colori)'],
+  'domande': ['come aggiungo un livello',
+              'creare un nuovo livello',
+              'non riesco a creare nuovi livelli con colori diversi',
+              'mi fa lavorare solo sul livello azzurro',
+              'aggiungere uno strato',
+              'nuovo strato nel banco',
+              'cambiare colore allo strato',
+              'dove sono i colori dei livelli nel banco',
+              'non trovo le caselle colorate dei livelli',
+              'mettere una forma su un altro strato']},
  {'id': 'movimento',
   'titolo': 'Muovere la testa: frecce, passo e joystick',
   'risposta': 'Pannello «Movimento»: le frecce spostano la testa del passo scelto (0,1–100 mm); il «Joystick» la '
@@ -1845,4 +1864,65 @@ SCHEDE += [
   'domande': ['i dischi della calibrazione vengono incisi spostati', 'la testa si sposta da ferma',
               'i motori si spengono da fermi', 'a cosa serve tieni alimentati i motori',
               'calibrazione della camera con le righe sempre più in basso', 'motori senza corrente durante la calibrazione']},
+]
+
+# 0.23.13 (lotto del 7/12): domande a Lucio rimaste senza risposta (LUCIO-20261206-1518-DE1C, -1750-348A)
+SCHEDE += [
+ {'id': 'telecamera_da_comprare',
+  'titolo': 'Quale telecamera comprare per vedere il piano',
+  'risposta': "Va bene quasi ogni webcam USB che funziona senza programmi da installare (il computer la vede come una "
+              "webcam normale), meglio Full HD (1920 × 1080) e grandangolare, perché deve vedere tutto il piano. Non "
+              "c'è nessuno schema di collegamento: basta il cavo USB. Fissala sopra il piano, ferma e dritta, sempre "
+              "alla stessa altezza. Poi nel pannello Camera sceglila in «Telecamera del piano (guarda dall'alto)» e "
+              "premi ◎ Calibra automaticamente. Per provare senza spendere c'è il telefono: «📱 Foto del piano dal "
+              "telefono».",
+  'refs': ["T:Telecamera del piano (guarda dall'alto)", 'T:📱 Foto del piano dal telefono',
+           'T:◎  Calibra automaticamente'],
+  'domande': ['che telecamera consigli da acquistare', 'quale webcam comprare per il laser',
+              'telecamera economica per vedere il piano', 'come collego una telecamera al laser',
+              'schema di collegamento della telecamera', 'che camera serve per FreeLaserCut',
+              'consigliami una webcam che costi poco']},
+]
+for _sc in SCHEDE:
+    if _sc['id'] == 'colori':
+        _sc['domande'] = _sc['domande'] + ['come dare i vari livelli ad una lavorazione',
+                                           'usare più livelli nello stesso lavoro', 'come assegno un livello a una forma',
+                                           'potenze diverse per parti diverse del disegno']
+
+# 0.23.13: novità di questa versione (stesso ordine in schede_en e schede_de)
+SCHEDE += [
+ {'id': 'test_materiale_scritte',
+  'titolo': 'Test materiale: scritte più piccole, note e cornice',
+  'risposta': "Nella finestra Laser → «Test materiale…»: «Altezza delle scritte» rimpicciolisce numeri, titolo e spazi "
+              "(con i quadrati piccoli il test occupa meno materiale); «Note» incide una riga sotto il titolo "
+              "(materiale, data, impostazioni). Spuntando «Ritaglia il test con una cornice», nella riga «Cornice» "
+              "scegli potenza, velocità e passate del taglio. Altezza e cornice restano per il test successivo.",
+  'refs': ['H:material_test', 'T:Altezza delle scritte', 'T:Note', 'T:Ritaglia il test con una cornice', 'T:Cornice'],
+  'domande': ['le scritte del test materiale sono troppo grandi', 'rimpicciolire i numeri del test',
+              'test materiale più piccolo', 'scrivere una nota nel test materiale', 'la cornice del test non taglia',
+              'passate della cornice del test', 'potenza della cornice del test materiale']},
+ {'id': 'camera_coperchio',
+  'titolo': 'La camera del coperchio non è la camera della testa',
+  'risposta': "Una camera fissata al coperchio o sopra il piano (come quella del Creality Falcon A1) guarda il piano da "
+              "ferma: nel pannello Camera sceglila in «Telecamera del piano (guarda dall'alto)» e premi ◎ Calibra "
+              "automaticamente. La camera della testa è solo quella montata sulla testa del laser, che si muove con "
+              "lei: se calibri come camera della testa una camera che resta ferma, la calibrazione non riesce e il "
+              "messaggio lo dice.",
+  'refs': ["T:Telecamera del piano (guarda dall'alto)", 'T:◎  Calibra automaticamente'],
+  'domande': ['ho una camera sul coperchio come la calibro', 'la calibrazione della camera della testa non riesce',
+              'come si calibra la camera del falcon a1', 'camera della testa o camera del piano',
+              "l'immagine della camera non si è mossa", 'la camera non si muove con la testa',
+              'camera sul coperchio del laser']},
+ {'id': 'aggiornamento_non_arriva',
+  'titolo': 'Cerca aggiornamenti dice che non si collega',
+  'risposta': "Il messaggio dice il motivo. Se non si collega in modo sicuro, di solito è l'antivirus che controlla le "
+              "connessioni HTTPS, oppure data e ora del computer sono sbagliate. Se non trova l'indirizzo o il "
+              "collegamento è rifiutato, la rete o un firewall bloccano GitHub. Se GitHub non risponde in tempo, "
+              "riprova più tardi. Puoi sempre scaricare "
+              "l'installatore dal sito e installarlo sopra. Se succede sempre, manda un rapporto all'assistenza: "
+              "contiene l'esito dell'ultimo controllo.",
+  'refs': ['H:updates', 'H:send_report'],
+  'domande': ['gli aggiornamenti non arrivano', 'cerca aggiornamenti dice che manca la connessione',
+              'non riesco ad aggiornare', "l'aggiornamento non funziona", 'errore di collegamento a github',
+              'non si collega a github', "l'aggiornamento automatico non parte"]},
 ]

@@ -657,6 +657,10 @@ class HeadGridCalibration(hc.HeadCalibration):
         mmpx = prov.mm_per_px()
         L0 = np.asarray(self.mark_bed, float)
         rep.update(mm_per_px=mmpx, provisional=prov)
+        # 0.23.13: le misure che servono per capire da lontano una calibrazione fallita si segnano man mano (prima
+        # arrivavano solo a calcolo finito: del tentativo di Leone, issue #35, non restava quasi niente)
+        rep.update(frame_size=tuple(size), bed=(self.profile.bed_x, self.profile.bed_y), mark=tuple(L0),
+                   phase="luce")
         # 2. luce sul cartone (camera sopra il puntino di prova)
         self.progress.emit(2, 9, tr("Controllo la luce sul cartone…"))
         Lc = self._go_to(*prov.head_for_camera(L0))
@@ -709,13 +713,14 @@ class HeadGridCalibration(hc.HeadCalibration):
                                   "cartone più chiaro o un compensato chiaro", power))
         spread = (2 * r_px * mmpx) / 1.6  # il puntino di prova è largo 1,6 mm
         grid_power = power * (0.7 if spread > 2.0 else 1.0)  # bruciato e allargato: la griglia più delicata
-        rep.update(spread=spread, grid_power=grid_power)
+        rep.update(spread=spread, grid_power=grid_power, phase="schema")
         # 4. schema della griglia per questa camera
         view = prov.view_mm()
         plan, why = plan_grid(mmpx, view, spread, hole_r=3.5 if k_extra else 0.0)
         if plan is None:
             raise RuntimeError(why)
         self.plan = plan
+        rep.update(view_mm=tuple(view), plan_size=tuple(plan.size), grid_dots=len(plan), pitch=plan.pitch, dot=plan.dot)
         G = L0
         self.grid_center = tuple(G)
         offs = photo_offsets(plan, view)
@@ -729,6 +734,7 @@ class HeadGridCalibration(hc.HeadCalibration):
             return APPROACH <= Lh[0] <= bx - APPROACH and APPROACH <= Lh[1] <= by - APPROACH
 
         usable = [i for i, Lh in enumerate(heads) if inside(Lh)]
+        rep.update(heads=[tuple(h) for h in heads], usable=list(usable), phase="posizioni")
         if 0 not in usable or len(usable) < 4:
             raise RuntimeError(tr("da qui la camera non riesce a fotografare la griglia in tutte le zone "
                                   "dell'immagine (troppo vicino al bordo del piano): metti il cartone più verso il "
@@ -738,10 +744,13 @@ class HeadGridCalibration(hc.HeadCalibration):
         self.progress.emit(3, 9, tr("Controllo che il cartone copra la zona della griglia…"))
         ref = _patch_stats(frame, pk, int(4 * self._mark_r + 20), exclude=self._mark_r * 2.5)
         hx, hy = plan.size[0] / 2, plan.size[1] / 2
+        cover = rep["cover"] = []  # per ogni angolo: [x, y, esito, media, rumore] (esito: fuori, visto, scoperto…)
+        rep["phase"] = "cartone"
         for cx_, cy_ in ((-hx, -hy), (hx, -hy), (hx, hy), (-hx, hy)):
             Pc = G + [cx_, cy_]
             target = prov.head_for_camera(Pc)
             if not (0 <= target[0] <= bx and 0 <= target[1] <= by):
+                cover.append([float(Pc[0]), float(Pc[1]), "fuori"])  # la camera non ci arriva: angolo non controllato
                 continue
             Lq = self._go_to(*target)
             fq = cc._avg([f for f in self._shot(3) if frame_ok(f)[0]] or self._shot(2)).astype(np.uint8)
@@ -750,14 +759,18 @@ class HeadGridCalibration(hc.HeadCalibration):
                 continue
             s = _patch_stats(fq, pq, int(4 * self._mark_r + 20))
             if s is None or ref is None:
+                cover.append([float(Pc[0]), float(Pc[1]), "non misurato"])
                 continue
-            if abs(s[0] - ref[0]) > 0.35 * max(ref[0], 30) or s[1] > 3 * ref[1] + 15:
+            bad = abs(s[0] - ref[0]) > 0.35 * max(ref[0], 30) or s[1] > 3 * ref[1] + 15
+            cover.append([float(Pc[0]), float(Pc[1]), "scoperto" if bad else "visto", float(s[0]), float(s[1]),
+                          float(ref[0]), float(ref[1])])
+            if bad:
                 raise RuntimeError(tr("il cartone non copre tutta la zona della griglia (circa {0:.0f} × {1:.0f} mm "
                                       "attorno al puntino): mettilo centrato sotto il laser, o usane uno più "
                                       "grande, e riprova", plan.size[0] + 10, plan.size[1] + 10))
         # 6. incisione della griglia
         secs = plan.seconds()
-        rep.update(grid_dots=len(plan), pitch=plan.pitch, dot=plan.dot, grid_seconds=secs)
+        rep.update(grid_dots=len(plan), pitch=plan.pitch, dot=plan.dot, grid_seconds=secs, phase="griglia")
         self.progress.emit(4, 9, tr("Incido la griglia: {0} puntini al {1:.0f}%…", len(plan), grid_power))
         self._go_to(*G)
         lines = plan.gcode(self._work_origin(G), self._s(grid_power))
@@ -765,6 +778,7 @@ class HeadGridCalibration(hc.HeadCalibration):
         self.ctl.send_line("M5 S0")
         # 7. foto: centro (due volte, a 10 s), dalla parte opposta (gioco), le altre zone, di nuovo il centro
         self.progress.emit(5, 9, tr("Fotografo la griglia…"))
+        rep["phase"] = "foto"
         shots = []
         L_a, f_a = self._photo_at(heads[0])
         shots.append((L_a, f_a, "first"))
@@ -784,6 +798,8 @@ class HeadGridCalibration(hc.HeadCalibration):
         L_z, f_z = self._photo_at(heads[0])
         shots.append((L_z, f_z, "last"))
         rep["photos"] = len(shots)
+        rep.update(shot_heads=[tuple(float(v) for v in L) for L, _f, _k in shots], shot_kinds=[k for _L, _f, k in shots],
+                   phase="calcolo")
         # 8. riconoscimento, calcolo, verifica
         self.progress.emit(6, 9, tr("Riconosco i puntini…"))
         model, msg = self._solve(shots, prov, size)
@@ -864,6 +880,9 @@ class HeadGridCalibration(hc.HeadCalibration):
         occl = find_occluded([frames[s] for s, (_L, _f, k) in enumerate(shots) if k in ("first", "zone")], 32,
                              pts_seen)
         rep["occluded"] = occl
+        rep["seen_before_occluded"] = list(seen)
+        rep["detected"] = [int(len(d)) for d in dets]
+        save_shot_pictures(shots, dets, matches, mdl, X_all, occl)  # 0.23.13: per il rapporto, se la persona le allega
         if occl:
             for s, (L, _f, _k) in enumerate(shots):
                 if keep_shot[s]:
@@ -1106,7 +1125,11 @@ def save_measures(report, msg="", kept=False, path=None):
         d = {"quando": time.strftime("%Y-%m-%d %H:%M:%S"), "tenuta": bool(kept), "messaggio": str(msg or ""),
              "immagine": list(report.get("frame_size") or ())}
         for k in ("mm_per_px", "grid_dots", "pitch", "dot", "stable_shift_px", "stable_scale", "return_shift_mm",
-                  "old_p95_px", "new_p95_px", "by_kind", "params", "quality", "seconds"):
+                  "old_p95_px", "new_p95_px", "by_kind", "params", "quality", "seconds",
+                  # 0.23.13: anche di una calibrazione che si ferma prima del calcolo
+                  "phase", "bed", "mark", "view_mm", "plan_size", "heads", "usable", "cover", "photos", "shot_heads",
+                  "shot_kinds", "seen", "seen_before_occluded", "detected", "occluded", "spread", "grid_power",
+                  "test_dots", "positions"):
             v = report.get(k)
             if v is not None:
                 d[k] = v
@@ -1126,6 +1149,45 @@ def save_measures(report, msg="", kept=False, path=None):
         return path
     except Exception:  # noqa: BLE001 — è un aiuto per l'assistenza: non deve mai fermare la calibrazione
         return None
+
+
+SHOT_PICTURE = "testa-griglia-{0}.jpg"  # nella cartella della diagnostica; sempre gli stessi nomi (si riscrivono)
+
+
+def save_shot_pictures(shots, dets, matches, model, X_all, occluded=(), folder=None, width=480):
+    """0.23.13: una miniatura per ogni foto della griglia, con i puntini attesi (cerchi verdi), quelli riconosciuti
+    (punti rossi) e le zone giudicate coperte (riquadri gialli). Restano sul computer; entrano nel rapporto solo se
+    la persona sceglie di allegare le foto. -> elenco dei file scritti. Mai un errore."""
+    out = []
+    try:
+        from . import diag
+
+        folder = folder or diag.diag_dir()
+        for old in os.listdir(folder):  # quelle della calibrazione di prima
+            if old.startswith("testa-griglia-") and old.endswith(".jpg"):
+                try:
+                    os.remove(os.path.join(folder, old))
+                except OSError:
+                    pass
+        for s, (L, frame, kind) in enumerate(shots):
+            img = frame if frame.ndim == 3 else cv2.cvtColor(frame, cv2.COLOR_GRAY2BGR)
+            k = width / float(img.shape[1])
+            img = cv2.resize(img, (width, max(1, int(round(img.shape[0] * k)))), interpolation=cv2.INTER_AREA)
+            for x0, y0, x1, y1 in occluded or ():
+                cv2.rectangle(img, (int(x0 * k), int(y0 * k)), (int(x1 * k), int(y1 * k)), (0, 220, 255), 1)
+            pred = model.bed_to_img(L, X_all)
+            for q in pred:
+                if np.all(np.isfinite(q)):
+                    cv2.circle(img, (int(round(q[0] * k)), int(round(q[1] * k))), 5, (0, 200, 0), 1)
+            for j in matches[s].values():
+                q = dets[s][j, :2]
+                cv2.circle(img, (int(round(q[0] * k)), int(round(q[1] * k))), 2, (0, 0, 255), -1)
+            path = os.path.join(folder, SHOT_PICTURE.format(f"{s + 1}-{kind}"))
+            if cv2.imwrite(path, img, [cv2.IMWRITE_JPEG_QUALITY, 80]):
+                out.append(path)
+    except Exception:  # noqa: BLE001 — è un aiuto per l'assistenza: non deve mai fermare la calibrazione
+        pass
+    return out
 
 
 def _mmss(s):

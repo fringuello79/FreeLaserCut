@@ -7,7 +7,8 @@ from PySide6.QtWidgets import (
 )
 
 from ..core.document import GroupShape, ImageShape, PathShape, TextPathShape, TextShape
-from freelasercut.i18n import tr  # noqa: E402
+from freelasercut.i18n import language, tr  # noqa: E402
+from freelasercut.theme import C  # noqa: E402
 
 
 def _elements(path):
@@ -61,6 +62,11 @@ class TextPathDialog(QDialog):
         hint.setWordWrap(True)
         hint.setObjectName("muted")
         v.addWidget(hint)
+        # 0.23.13: le lettere che si toccherebbero (curva stretta, spigolo) vengono allontanate del minimo: qui si dice
+        # di quanto, o che sulla curva chiusa il testo non ci sta
+        self.fit = QLabel()
+        self.fit.setWordWrap(True)
+        v.addWidget(self.fit)
         bb = QDialogButtonBox(QDialogButtonBox.Ok | QDialogButtonBox.Cancel)
         bb.button(QDialogButtonBox.Cancel).setText(tr("Annulla"))
         bb.accepted.connect(self.accept)
@@ -71,6 +77,26 @@ class TextPathDialog(QDialog):
         self.align.currentIndexChanged.connect(self._live)
         self.offset.valueChanged.connect(self._live)
         self.reverse.toggled.connect(self._live)
+        self._fit_text()
+
+    def _fit_text(self):
+        s = self.s
+        s.local_path()
+        info = getattr(s, "fit_info", None) or {}
+        if info.get("manca"):
+            self.fit.setText(tr("La curva è più corta del testo: le lettere non ci stanno senza toccarsi. "
+                                "Rimpicciolisci il testo o allunga la curva"))
+            self.fit.setStyleSheet(f"color: {C['warn']};")
+        elif info.get("spinta", 0.0) >= 0.01:
+            num = f"{info['spinta']:.1f}"
+            if language() in ("it", "es", "fr", "pt", "de"):
+                num = num.replace(".", ",")
+            self.fit.setText(tr("Lettere allontanate di {0} mm in tutto lungo la curva, perché non si tocchino", num))
+            self.fit.setStyleSheet("")
+        else:
+            self.fit.setText("")
+            self.fit.setStyleSheet("")
+        self.fit.setVisible(bool(self.fit.text()))
 
     def _live(self, *_):
         s = self.s
@@ -80,6 +106,7 @@ class TextPathDialog(QDialog):
         s.reverse = self.reverse.isChecked()
         s.invalidate()
         self.ed.preview_changed()
+        self._fit_text()
 
     def accept(self):
         self._live()

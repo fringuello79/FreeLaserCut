@@ -564,6 +564,7 @@ class CameraPanel(QWidget):
             elif is_net(idx):
                 self.src = NetCamera(idx)
             else:
+                self.state.setText(tr("Apro la telecamera…"))  # 0.23.13: si legge se l'apertura è lunga
                 self.src = CameraSource(idx)
         except Exception as exc:  # noqa: BLE001
             self.src = None
@@ -753,8 +754,13 @@ class CameraPanel(QWidget):
         elif cal_ok:
             m = self.model
             how = (self.saved or {}).get("method", "")
-            self.state.setText(tr("✓ Calibrata il {0} ({1})  ·  precisione ±{2:.2f} mm", m.created, how, m.rms_mm))
-            self.state.setStyleSheet(f"color:{C['success']};")
+            if not camera_mod.spot_usable(m):  # 0.23.13: una calibrazione salvata con un errore enorme si dice
+                self.state.setText(tr("La calibrazione salvata il {0} sbaglia di circa {1:.0f} mm: non è affidabile. "
+                                      "Rifalla con «Calibra automaticamente».", m.created, camera_mod.shown_error_mm(m)))
+                self.state.setStyleSheet(f"color:{C['warn']};")
+            else:
+                self.state.setText(tr("✓ Calibrata il {0} ({1})  ·  precisione ±{2:.2f} mm", m.created, how, m.rms_mm))
+                self.state.setStyleSheet(f"color:{C['success']};")
         else:
             self.state.setText(tr("Camera pronta, non ancora calibrata: premi «Calibra automaticamente»"))
             self.state.setStyleSheet(f"color:{C['warn']};")

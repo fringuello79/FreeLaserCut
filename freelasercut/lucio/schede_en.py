@@ -269,7 +269,8 @@ SCHEDE = [
        ["how do I update", "new version", "update", "download the latest version", "which version do I have"]),
     _s("rapporto", "Sending a report",
        "Help → «Send a report to support…»: you say what happened and FreeLaserCut adds the technical information (no "
-       "projects, no photos). You can read it before sending.",
+       "projects). Photos go in only if you choose them: the ones saved by the camera with their box, up to 3 of your "
+       "own with «Add photos…». You can read it before sending.",
        ["how do I report a problem", "send a report", "contact support", "there's an error, what do I do",
         "report a bug"]),
     _s("installazione", "It won't install on Windows",
@@ -486,6 +487,16 @@ SCHEDE = [
        ["what are the colours at the bottom for", "what are the little coloured squares", "the colour bar",
         "change the colour of a shape", "put some text on another layer", "what does T1 mean", "assign a colour",
         "layer colours"]),
+    _s("livello_nuovo", "Making a new layer or changing colour (in the Workbench too)",
+       "In the Workbench, on the left in the layers column: «+ New layer…» and choose a colour; if a shape is selected "
+       "it moves to that layer, otherwise the next drawings are made on it. To change the colour of a shape: select it "
+       "and click the colour next to the layer's name, or the layer button in the selection bar, or right-click and "
+       "«Layer» in the centre. In the Classic interface: select the shape and click a colour in the bar at the bottom. "
+       "In both: Edit → «Change layer (colour)…».",
+       ["how do I add a layer", "create a new layer", "I can't create new layers with different colours",
+        "it only lets me work on the light blue layer", "add a layer", "new layer in the workbench",
+        "change the colour of a layer", "where are the layer colours in the workbench",
+        "I can't find the coloured layer squares", "put a shape on another layer"]),
     _s("movimento", "Moving the head: arrows, step and joystick",
        "«Movement» panel: the arrows move the head by the chosen step (0.1–100 mm); the «Joystick» moves it "
        "continuously while you hold and drag, further = faster. From the keyboard: the arrow keys, Alt+1…5 for the "
@@ -1237,4 +1248,64 @@ SCHEDE += [
   'domande': ['the calibration discs are engraved shifted', 'the head moves while idle',
               'the motors switch off when idle', 'what is keep the motors powered for',
               'camera calibration with rows lower and lower', 'motors without power during calibration']},
+]
+
+# 0.23.13 (lotto del 7/12): questions to Lucio left without an answer (LUCIO-20261206-1518-DE1C, -1750-348A)
+SCHEDE += [
+ {'id': 'telecamera_da_comprare',
+  'titolo': 'Which camera to buy to see the bed',
+  'risposta': "Almost any USB webcam that works without installing software (the computer sees it as a normal "
+              "webcam) will do; Full HD (1920 × 1080) and wide-angle is better, because it has to see the whole bed. "
+              "There is no wiring diagram: the USB cable is all it needs. Fix it above the bed, still and straight, "
+              "always at the same height. Then in the Camera panel choose it under «Bed camera (looks from above)» "
+              "and press ◎ Calibrate automatically. To try without spending anything there is the phone: «📱 Photo "
+              "of the bed from the phone».",
+  'refs': ["T:Telecamera del piano (guarda dall'alto)", 'T:📱 Foto del piano dal telefono',
+           'T:◎  Calibra automaticamente'],
+  'domande': ['which camera do you recommend buying', 'which webcam to buy for the laser',
+              'cheap camera to see the bed', 'how do i connect a camera to the laser',
+              'camera wiring diagram', 'what camera do i need for FreeLaserCut',
+              'recommend a cheap webcam']},
+]
+for _sc in SCHEDE:
+    if _sc['id'] == 'colori':
+        _sc['domande'] = _sc['domande'] + ['how to give different layers to a job', 'use several layers in the same job',
+                                           'how do i assign a layer to a shape',
+                                           'different powers for different parts of the drawing']
+
+# 0.23.13: novità di questa versione (stesso ordine in schede_it e schede_de)
+SCHEDE += [
+ {'id': 'test_materiale_scritte',
+  'titolo': 'Material test: smaller text, notes and frame',
+  'risposta': "In Laser → «Material test…»: «Text height» makes numbers, title and spacing smaller (with small squares "
+              "the test uses less material); «Notes» engraves a line under the title (material, date, settings). If "
+              "you tick «Cut out the test with a frame», the «Frame» row sets power, speed and passes of the cut. "
+              "Height and frame are kept for the next test.",
+  'refs': ['H:material_test', 'T:Altezza delle scritte', 'T:Note', 'T:Ritaglia il test con una cornice', 'T:Cornice'],
+  'domande': ['the text of the material test is too big', 'make the numbers of the test smaller',
+              'smaller material test', 'write a note on the material test', "the test frame doesn't cut through",
+              'passes of the test frame', 'power of the material test frame']},
+ {'id': 'camera_coperchio',
+  'titolo': 'The lid camera is not the head camera',
+  'risposta': "A camera fixed to the lid or above the bed (like the one of the Creality Falcon A1) looks at the bed "
+              "without moving: in the Camera panel choose it under «Bed camera (looks from above)» and press "
+              "◎ Calibrate automatically. The head camera is only the one mounted on the laser head, which moves with "
+              "it: if you calibrate a camera that stays still as a head camera, the calibration fails and the message "
+              "says so.",
+  'refs': ["T:Telecamera del piano (guarda dall'alto)", 'T:◎  Calibra automaticamente'],
+  'domande': ['i have a camera in the lid, how do i calibrate it', 'the head camera calibration fails',
+              'how do i calibrate the falcon a1 camera', 'head camera or bed camera',
+              "the camera image didn't move", "the camera doesn't move with the head", 'camera on the laser lid']},
+ {'id': 'aggiornamento_non_arriva',
+  'titolo': "Check for updates says it can't connect",
+  'risposta': "The message says why. If it cannot connect securely, usually the antivirus is inspecting HTTPS "
+              "connections, or the computer's date and time are wrong. If it cannot find the address or the "
+              "connection is refused, the network or a firewall is blocking GitHub. If GitHub does not answer in "
+              "time, try again later. You can always download the "
+              "installer from the website and install it over the old one. If it keeps happening, send a report to "
+              "support: it contains the result of the last check.",
+  'refs': ['H:updates', 'H:send_report'],
+  'domande': ["updates don't arrive", 'check for updates says there is no connection', "i can't update",
+              "the update doesn't work", 'error connecting to github', "it can't connect to github",
+              "the automatic update doesn't start"]},
 ]

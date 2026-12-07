@@ -39,7 +39,9 @@ from .. import units
 ASSETS = style.ASSETS
 STOP_KEYS = ("Ctrl+Pause", "Ctrl+Cancel", "Shift+Esc")  # Stop del lavoro: vedi _build_actions
 STATE_IT = {"Idle": tr("Pronta"), "Run": tr("In lavoro"), "Jog": "Jog", "Hold": tr("In pausa"), "Door": tr("Porta aperta"),
-            "Home": tr("Homing"), "Alarm": tr("Allarme"), "Check": tr("Verifica"), "Sleep": tr("Riposo"), "Disconnesso": tr("Disconnessa")}
+            "Home": tr("Homing"), "Alarm": tr("Allarme"), "Check": tr("Verifica"), "Sleep": tr("Riposo"), "Disconnesso": tr("Disconnessa"),
+            # 0.23.13 (rapporto 9955): collegati ma la scheda non ha ancora risposto; non è «Pronta»
+            "Attesa": tr("In attesa"), "Muta": tr("Non risponde")}
 
 
 PARK_VALE_S = 180.0  # 0.23.11: per quanto vale «dopo questo homing parcheggia» (un homing dura al più un paio di minuti)
@@ -461,6 +463,8 @@ class MainWindow(QMainWindow):
             "simplify": A(tr("Semplifica tracciati…"), self.simplify_dialog, "Ctrl+Alt+S", "simplify",
                           tr("Meno nodi, curve lisce e tratti dritti entro una tolleranza in mm: per vettorizzazioni "
                              "e DXF pesanti")),
+            # 0.23.13 (Ale, 6/12): la scelta del livello raggiungibile da ogni parte (menu, ricerca, menu radiale)
+            "change_layer": A(tr("Cambia livello (colore)…"), self.change_layer, None, "layers"),
             "lock": A(tr("Blocca"), lambda: e.lock(True), "Ctrl+L", "lock"),
             "unlock": A(tr("Sblocca"), lambda: e.lock(False), "Ctrl+Shift+L", "unlock"),
             "group": A(tr("Raggruppa"), e.group, "Ctrl+G", "group"),
@@ -861,7 +865,7 @@ class MainWindow(QMainWindow):
         m_edit = menu(tr("&Modifica"), ["undo", "redo", "-", "cut", "copy", "paste", "paste_in_place", "duplicate", "delete", "-",
                            "select_all", "invert_sel", (tr("Seleziona speciale"), ["sel_open", "sel_open_fill", "sel_contained"]),
                            "-", "to_path", "trace", "close_paths", "join", "break", "reverse", "duplicates", "offset",
-                           "simplify", (tr("Deforma"), ["deform4", "deform16"]), "slots", "slots_thick", "-", "lock", "unlock"])
+                           "simplify", (tr("Deforma"), ["deform4", "deform16"]), "slots", "slots_thick", "-", "change_layer", "lock", "unlock"])
         m_edit.addSeparator()
         self.m_plates = m_edit.addMenu(tr("Piani di lavoro"))
         for k in ("plate_new", "plate_dup", "-", "plate_next", "plate_prev", "-"):
@@ -1034,6 +1038,13 @@ class MainWindow(QMainWindow):
             for k in ("light_bed", "snap_obj", "snap_grid", "dither_prev", "guides_show", "guides_snap", "guides_add",
                       "guides_clear", "ties_show"):
                 m.addAction(self.acts[k])
+
+    def change_layer(self, *_):
+        """Modifica → «Cambia livello (colore)…» (anche dalla ricerca dei comandi e dal centro del menu radiale): la
+        scelta dei colori vicino al puntatore. Con una selezione vale per quegli oggetti, senza per i prossimi disegni."""
+        from .banco import choose_layer
+
+        return choose_layer(self)
 
     def preferences_dialog(self, *_, section=None):
         from .dialogs_prefs import PreferencesDialog
@@ -3328,7 +3339,9 @@ class MainWindow(QMainWindow):
                                     "e che nessun altro programma usi la porta."))
         else:
             self._quiet_connect = False
-            self.set_pill("Idle")
+            self._scheda_muta = False
+            # 0.23.13: «Pronta» solo quando la scheda lo dice; fino al primo stato, «In attesa»
+            self.set_pill("Attesa" if getattr(self.ctl, "board_silent", lambda: False)() else "Idle")
             self.statusBar().showMessage(msg, 4000)
             QTimer.singleShot(2500, self._after_connect)
             t0 = time.time()
@@ -4296,6 +4309,11 @@ class MainWindow(QMainWindow):
         if not ctl.connected or ctl.status_time >= t0 or ctl.last_reply > t0 + 0.5 or port == SIM_PORT \
                 or netport.is_net(port):
             return
+        self._scheda_muta = True  # 0.23.13: anche per la pastiglia del Banco
+        self.set_pill("Muta")
+        b = getattr(self, "banco", None)
+        if b is not None and hasattr(b, "_status"):
+            b._status(None)
         self.show_banner(tr("Collegato a {0}, ma la scheda non risponde a {1} baud. Di solito è la velocità della porta: "
                             "«Riconosci la macchina» prova da solo quelle più comuni; se sai quale usa la tua scheda, "
                             "sceglila a mano.", port, self.profile.baud), "warn",
@@ -5045,7 +5063,9 @@ class MainWindow(QMainWindow):
         zw = zone_ui.avviso_partenza(self, self.laser.start_from.currentData()) if plate is not None else ""
         if zw:  # 0.23.10: zone del progetto ferme sul piano, disegno che parte dalla testa
             warn = list(warn) + [zw]
-        txt = (f"<b>Tempo stimato {_hms(job.seconds)}</b> · {b.width():.1f} × {b.height():.1f} mm · {len(job.lines)} righe<br><br>"
+        # 0.23.13 (Tutorial 8): la prima riga era fuori da tr(): restava in italiano in tutte le lingue
+        txt = (tr("<b>Tempo stimato {0}</b> · {1:.1f} × {2:.1f} mm · {3} righe", _hms(job.seconds), b.width(),
+                  b.height(), len(job.lines)) + "<br><br>"
                + ("".join(f"⚠ {w}<br>" for w in warn) + "<br>" if warn else "")
                + stream
                + (tr("<b>⟳ Rotativo sulla Z: l'interruttore della macchina è su «Rotary»? Il piano non deve "

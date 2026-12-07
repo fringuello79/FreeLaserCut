@@ -269,13 +269,58 @@ def mac_camera_permission(then=None):
     return "asked"
 
 
+OPENING = set()  # 0.23.13: indici delle camere che si stanno aprendo adesso (open_patient): nessun altro le apre
+OPEN_QUICK = 0.25  # s: un'apertura più corta di così non ha bisogno di tenere viva la finestra
+
+
+def open_patient(index, **kw):
+    """0.23.13 (rapporto 52F9): open_capture senza fermare la finestra. Alcune camere impiegano 10–15 s ad aprirsi e
+    l'apertura si faceva nel filo della finestra, che restava ferma («non risponde»). Qui, se a chiamare è il filo
+    della finestra, l'apertura va in un filo a parte e intanto la finestra continua a disegnarsi; clic e tasti
+    restano in attesa (così nessuno cambia camera a metà) e chi chiama riceve il risultato come prima.
+    Su macOS le camere si aprono dal filo che le chiede, come prima."""
+    if index in OPENING:
+        raise RuntimeError(tr("la camera {0} si sta già aprendo", index))
+    app = thread_app = None
+    try:
+        from PySide6.QtCore import QCoreApplication, QEventLoop, QThread
+
+        app = QCoreApplication.instance()
+        thread_app = app is not None and QThread.currentThread() is app.thread()
+    except Exception:  # noqa: BLE001
+        app = None
+    OPENING.add(index)
+    try:
+        if not thread_app or sys.platform == "darwin" or os.environ.get("FLC_CAMERA_OPEN_INLINE"):
+            return open_capture(index, **kw)
+        box = {}
+
+        def work():
+            try:
+                box["r"] = open_capture(index, **kw)
+            except BaseException as exc:  # noqa: BLE001 — l'errore torna a chi ha chiesto la camera
+                box["e"] = exc
+
+        t = threading.Thread(target=work, daemon=True, name="flc-apre-camera")
+        t.start()
+        t.join(OPEN_QUICK)
+        while t.is_alive():
+            app.processEvents(QEventLoop.ExcludeUserInputEvents, 50)
+            t.join(0.02)
+        if "e" in box:
+            raise box["e"]
+        return box["r"]
+    finally:
+        OPENING.discard(index)
+
+
 def list_cameras(max_index=6, skip=()):
     """[(indice, etichetta, (w, h), miniatura_bgr)] delle camere che danno immagini.
     `skip`: indici già aperti da FreeLaserCut (non vanno riaperti)."""
     found = []
     misses = 0
     for i in range(max_index):
-        if i in skip:
+        if i in skip or i in OPENING:  # 0.23.13: quella che la finestra sta aprendo adesso non si tocca
             misses = 0
             continue
         if misses >= 2 and i >= len(NAMES):
@@ -785,13 +830,13 @@ class CameraSource(_FrameSource):
         probe = LAST_PROBE.get(index)
         if size is not None:  # 0.20.0, camera della testa: 1280 × 720, di preferenza MJPG (meno banda USB)
             first = remembered_mode(index) if remembered_mode(index) in [m[0] for m in modes()] else prefer
-            self.cap, self.mode, frame, self.black = open_capture(index, warm=1.0, first=first, size=size)
+            self.cap, self.mode, frame, self.black = open_patient(index, warm=1.0, first=first, size=size)
         elif probe and probe.get("mode"):  # la ricerca (in un thread a parte) ha già provato i modi: niente attese qui
             warm = 0.5 if probe.get("black") else 1.0  # già vista nera: inutile aspettare l'esposizione
-            self.cap, self.mode, frame, self.black = open_capture(index, warm=warm, first=probe["mode"],
+            self.cap, self.mode, frame, self.black = open_patient(index, warm=warm, first=probe["mode"],
                                                                   only_first=True)
         else:
-            self.cap, self.mode, frame, self.black = open_capture(index, warm=1.0, only_first=True)
+            self.cap, self.mode, frame, self.black = open_patient(index, warm=1.0, only_first=True)
         if self.cap is None:
             raise RuntimeError(tr("camera {0} non disponibile", index))
         self.cap.set(cv2.CAP_PROP_BUFFERSIZE, 1)
@@ -1112,6 +1157,27 @@ def test_disc_lines(s, feed):
     return out + ["M5 S0", "G90"]
 
 
+SPOT_MAX_MM = 5.0  # 0.23.13: oltre, una calibrazione del piano non si tiene (e una già salvata si segnala)
+
+
+def spot_usable(model):
+    """La calibrazione ha un errore sensato? (numeri finiti, errore medio entro SPOT_MAX_MM)"""
+    try:
+        r = float(model.rms_mm)
+    except (TypeError, ValueError, AttributeError):
+        return False
+    return math.isfinite(r) and 0.0 <= r <= SPOT_MAX_MM
+
+
+def shown_error_mm(model):
+    """L'errore da scrivere in un messaggio: un numero finito, al più 9999."""
+    try:
+        r = float(model.rms_mm)
+    except (TypeError, ValueError, AttributeError):
+        return 9999.0
+    return min(r, 9999.0) if math.isfinite(r) and r >= 0 else 9999.0
+
+
 class AutoCam(QObject):
     progress = Signal(int, int, str)  # passo, totale, testo
     detected = Signal(object)  # lista di (u, v) trovati finora, per disegnarli sull'anteprima
@@ -1332,9 +1398,15 @@ class AutoCam(QObject):
             pairs = self._spot_method(grid)
             if pairs is not None and len(pairs) >= 9:
                 model = cc.fit_with_validation([p[0] for p in pairs], [p[1] for p in pairs], (bx, by), self.cam.size)
-                if model.rms_mm <= 1.5 or self.method == "spot":
+                # 0.23.13 (rapporto 4B3A): scelto a mano, il puntino laser passava con qualunque errore; è stata
+                # salvata una calibrazione che sbagliava di 1,6 metri. Oltre SPOT_MAX_MM non si tiene.
+                if model.rms_mm <= 1.5 or (self.method == "spot" and spot_usable(model)):
                     self.used_method = "puntino laser"
                     return model, self._result_text(model, len(pairs), len(grid))
+                if self.method == "spot":
+                    self._note(f"calibrazione della camera: puntino laser scartato, errore {model.rms_mm:.1f} mm")
+                    return None, tr("Calibrazione non riuscita: con il puntino laser l'errore è di circa {0:.0f} mm, "
+                                    "troppo per usarla. Prova il metodo con il bersaglio inciso.", shown_error_mm(model))
             if self.method == "spot":
                 return None, tr("Il puntino laser non è stato visto abbastanza: prova il metodo con bersaglio inciso")
             self._spot_failed = True  # 0.21.2: nel messaggio del cartone si spiega che i lampi erano il primo metodo

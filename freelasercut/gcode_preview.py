@@ -265,6 +265,14 @@ def con_strade(pv, strade, profile=None):
             q.saltate += 1
             continue
         i0, i1 = int(idx[0]), int(idx[-1])
+        # 0.23.13: l'anteprima è già girata come il piano (assi invertiti, piano ruotato: gcode.orient_job_preview e
+        # unmap_preview); i punti della strada, in coordinate macchina, si girano allo stesso modo prima dello
+        # spostamento. Senza questo, con un asse invertito il giro veniva disegnato specchiato (dentro la zona) o
+        # saltato. Con gli assi diritti (o senza profilo) non cambia niente
+        gira = getattr(profile, "from_machine_delta", None) if profile is not None else None
+        x0, y0 = pts[0]
+        if gira is not None:
+            pts = [(x0 + dx, y0 + dy) for dx, dy in (gira(x - x0, y - y0) for x, y in pts)]
         tx, ty = S[i0, 0] - pts[0][0], S[i0, 1] - pts[0][1]
         if abs(pts[-1][0] + tx - S[i1, 2]) > 0.05 or abs(pts[-1][1] + ty - S[i1, 3]) > 0.05:
             q.saltate += 1

@@ -132,10 +132,15 @@ class UpdateManager(QObject):
     def _on_checked(self, rel, err, manual):
         self.busy = False
         if err:
+            # 0.23.13: l'esito resta nelle impostazioni e finisce nel rapporto all'assistenza (updater.status_text)
+            self.qs.setValue("update_fail_time", time.time())
+            self.qs.setValue("update_fail_text", str(err))
             if manual:
                 self._error(tr("Controllo degli aggiornamenti"), err)
             return
         self.qs.setValue("update_last", time.time())
+        self.qs.remove("update_fail_time")
+        self.qs.remove("update_fail_text")
         if rel is None or not updater.is_newer(rel.version):
             if manual:
                 QMessageBox.information(self.win, tr("Aggiornamenti"),

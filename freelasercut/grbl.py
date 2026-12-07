@@ -409,6 +409,7 @@ class GrblController(QObject):
         self.garbled_lines = 0
         self._settings_retry = False
         self.last_reply = time.time()
+        self.connected_t = self.last_reply  # 0.23.13: da qui si conta se la scheda ha mai risposto (board_silent)
         self._check = None
         self._clear_queues()
         self._running = True
@@ -424,6 +425,12 @@ class GrblController(QObject):
         return True
 
     WAKE_AFTER_S = 2.5
+    connected_t = 0.0
+
+    def board_silent(self):
+        """0.23.13 (rapporto 9955, iKier: collegato ma la scheda muta, e la finestra diceva «Pronta»). Porta aperta ma
+        dalla scheda non è ancora arrivato niente: né uno stato né una risposta."""
+        return self.connected and self.status_time <= self.connected_t and self.last_reply <= self.connected_t
     k40_links = None  # prove: funzione che dà i collegamenti grezzi (la scheda finta); None = quelli veri
     k40_board = "M2"
     k40_time_scale = 1.0
@@ -475,6 +482,7 @@ class GrblController(QObject):
         if self.status_time > t0 or self.last_reply > t0:
             return False
         self.message.emit(tr("La scheda non risponde: le mando un reset (Ctrl+X), come il pulsante sulla scheda"))
+        self.note.emit(f"la scheda non ha mai risposto in {time.time() - t0:.1f} s: reset morbido (Ctrl+X)")  # 0.23.13
         self.realtime(0x18)
         self._clear_queues()  # $I e $$ mandati prima sono persi: li richiedo quando la scheda è ripartita
 
@@ -491,6 +499,8 @@ class GrblController(QObject):
 
         def again_info():
             if self.connected:
+                if self.board_silent():  # 0.23.13
+                    self.note.emit("dopo i riavvii la scheda non ha ancora mandato niente")
                 self.request_info()
                 self.request_settings()
         _timer(1.5, again).start()
@@ -513,7 +523,11 @@ class GrblController(QObject):
                              "di reset"))
         self._reset_asked_t = time.time()
         if not hard_reset(ser):  # porta che non gestisce le linee: resta l'avviso della finestra
+            self.note.emit("muta anche dopo il Ctrl+X; la porta non lascia muovere le linee DTR/RTS")  # 0.23.13
             return False
+        # 0.23.13: nel registro, così un rapporto dice che cosa è stato provato (prima andava solo nella barra)
+        self.note.emit("muta anche dopo il Ctrl+X: riavvio dalle linee DTR/RTS della porta USB, attendo "
+                       f"{self.BOOT_WAIT_S:.0f} s")
         self._reset_asked_t = time.time() + self.BOOT_WAIT_S  # il banner arriva dopo l'avvio dell'ESP32
         self.line_resets += 1
         self._zone_z_lost()  # 0.23.9: riavvio vero della scheda: il contatore della Z riparte da zero

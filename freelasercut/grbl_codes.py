@@ -172,4 +172,6 @@ STATE_COLORS = {
     "Alarm": "#E5484D",
     "Check": "#8A9BBE",
     "Sleep": "#8A9BBE",
+    "Attesa": "#8A9BBE",  # 0.23.13: porta aperta, la scheda non ha ancora risposto
+    "Muta": "#F5A524",  # 0.23.13: porta aperta, la scheda non risponde
 }

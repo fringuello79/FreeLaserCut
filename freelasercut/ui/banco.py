@@ -19,7 +19,7 @@ import unicodedata
 from PySide6.QtCore import QEvent, QObject, QPoint, QPointF, QRectF, QSettings, QSize, Qt, QTimer, Signal
 from PySide6.QtGui import QAction, QColor, QFont, QGuiApplication, QKeySequence, QPainter, QPen, QRegion
 from PySide6.QtWidgets import (
-    QAbstractItemView, QCheckBox, QComboBox, QDialog, QFrame, QHBoxLayout, QLabel, QLineEdit, QListWidget,
+    QAbstractItemView, QCheckBox, QComboBox, QDialog, QFrame, QGridLayout, QHBoxLayout, QLabel, QLineEdit, QListWidget,
     QListWidgetItem, QMenu, QPushButton, QScrollArea, QSizePolicy, QSlider, QSpinBox, QStyledItemDelegate,
     QTabWidget, QToolBar, QToolButton, QVBoxLayout, QWidget,
 )
@@ -693,7 +693,7 @@ class RadialMenu(QWidget):
     R = 104
     SIZE = 300
 
-    def __init__(self, parent, title, items):
+    def __init__(self, parent, title, items, center=None):
         super().__init__(parent, Qt.Popup | Qt.FramelessWindowHint | Qt.NoDropShadowWindowHint)
         self.setAttribute(Qt.WA_TranslucentBackground)
         self.setAttribute(Qt.WA_DeleteOnClose)
@@ -722,6 +722,26 @@ class RadialMenu(QWidget):
             b.move(int(c + self.R * math.cos(a) - 40), int(c + self.R * math.sin(a) - 40))
             b.clicked.connect(lambda _=False, act=act: self._go(act))
             self.buttons.append(b)
+        # 0.23.13: con una selezione, al centro c'è il livello (colore) degli oggetti: un clic e lo si cambia
+        self.center = None
+        if center is not None:
+            label, act, icon = center
+            b = QToolButton(self)
+            b.setObjectName("bcRadC")
+            b.setIcon(icon)
+            b.setIconSize(QSize(18, 18))
+            b.setText(label)
+            b.setToolButtonStyle(Qt.ToolButtonTextUnderIcon)
+            b.setFixedSize(84, 84)
+            b.setCursor(Qt.PointingHandCursor)
+            b.setToolTip(f"{title} · {_clean(act.text())}")
+            b.setStyleSheet(fontscale.css(css(
+                            "QToolButton { background: #0D1320; border: 1px solid #2E3A56; border-radius: 42px; "
+                            "color: #E8EDF7; font-size: 7.5pt; font-weight: 700; } "
+                            "QToolButton:hover { background: " + ORANGE + "; color: #1A0E05; border-color: " + ORANGE + "; }")))
+            b.move(int(c - 42), int(c - 42))
+            b.clicked.connect(lambda _=False, act=act: self._go(act))
+            self.center = b
 
     def _go(self, act):
         self.close()
@@ -740,9 +760,10 @@ class RadialMenu(QWidget):
         p.drawEllipse(c, 148, 148)
         p.setBrush(QColor(tc("#0D1320")))
         p.drawEllipse(c, 46, 46)
-        p.setPen(QColor(tc("#C9D3E6")))
-        p.setFont(style.ui_font(8, QFont.Weight.Bold))
-        p.drawText(QRectF(c.x() - 44, c.y() - 20, 88, 40), Qt.AlignCenter | Qt.TextWordWrap, self.title)
+        if self.center is None:  # con il pulsante del livello al centro il titolo sta nel suo suggerimento
+            p.setPen(QColor(tc("#C9D3E6")))
+            p.setFont(style.ui_font(8, QFont.Weight.Bold))
+            p.drawText(QRectF(c.x() - 44, c.y() - 20, 88, 40), Qt.AlignCenter | Qt.TextWordWrap, self.title)
         p.end()
 
 
@@ -774,9 +795,266 @@ class _ClickFrame(QFrame):
         super().mouseDoubleClickEvent(e)
 
 
+class _ColorBar(QToolButton):
+    """0.23.13 (Ale, 6/12): il colore accanto al nome dello strato è un pulsante. Un clic apre la scelta dei colori:
+    con degli oggetti selezionati cambia livello a quelli, senza selezione a tutto lo strato. Prima l'unico modo, nel
+    Banco, era la casella «Livello» della barra delle misure, che sugli schermi stretti finiva dietro la freccetta."""
+
+    W, H = 24, 34
+
+    def __init__(self, color, fn):
+        super().__init__()
+        self.color = color
+        self.setObjectName("bcColorBar")
+        # le misure anche nel foglio di stile: quello del Banco dà ai pulsanti un'altezza sua, che qui non deve valere
+        self.setStyleSheet(f"QToolButton#bcColorBar {{ min-width: {self.W}px; max-width: {self.W}px; "
+                           f"min-height: {self.H}px; max-height: {self.H}px; padding: 0; margin: 0; border: none; "
+                           "background: transparent; }")
+        self.setFixedSize(self.W, self.H)
+        self.setCursor(Qt.PointingHandCursor)
+        self.setFocusPolicy(Qt.TabFocus)
+        self.setProperty("help_key", "banco:strato_colore")
+        self.setAccessibleName(tr("Cambia colore"))
+        self.setToolTip(tr("Cambia colore: con degli oggetti selezionati sposta quelli su un altro livello, senza "
+                           "selezione tutto lo strato"))
+        self.clicked.connect(fn)
+
+    def paintEvent(self, _e):
+        p = QPainter(self)
+        p.setRenderHint(QPainter.Antialiasing)
+        on = self.underMouse() or self.hasFocus()
+        r = QRectF(self.rect()).adjusted(1.5, 1.5, -1.5, -1.5)
+        p.setPen(QPen(QColor("#FFFFFF" if on else "#3A4868"), 2 if on else 1))
+        p.setBrush(QColor(self.color))
+        p.drawRoundedRect(r, 6, 6)
+        # la freccetta dice «qui si sceglie»: bianca con il bordo scuro, si legge su tutti i colori
+        cx, cy = r.center().x(), r.bottom() - 7.0
+        for col, wd in (("#0A0E17", 3.4), ("#FFFFFF", 1.6)):
+            pen = QPen(QColor(col), wd)
+            pen.setCapStyle(Qt.RoundCap)
+            pen.setJoinStyle(Qt.RoundJoin)
+            p.setPen(pen)
+            p.drawPolyline([QPointF(cx - 3.5, cy - 1.5), QPointF(cx, cy + 2.0), QPointF(cx + 3.5, cy - 1.5)])
+
+
+class ColorPicker(QFrame):
+    """La scelta dei colori di uno strato (0.23.13): i 30 livelli e il livello strumenti T1, in una finestrella che si
+    chiude da sola. Il titolo dice a che cosa si applica la scelta."""
+
+    picked = Signal(int)
+    COLS = 6
+
+    def __init__(self, parent, title, current, used, note):
+        super().__init__(parent, Qt.Popup | Qt.FramelessWindowHint)
+        from ..core.document import LAYER_COLORS
+        from .canvas import TOOL_LAYER_COLOR
+        from .widgets import Swatch
+
+        self.setObjectName("bcColorPick")
+        self.setStyleSheet(css(
+            "QFrame#bcColorPick { background: #121826; border: 1px solid #2E3A56; } "
+            "QFrame#bcColorPick QLabel { color: #E8EDF7; background: transparent; } "
+            "QFrame#bcColorPick QLabel#bcMuted { color: #94A0B8; }"))
+        v = QVBoxLayout(self)
+        v.setContentsMargins(12, 10, 12, 12)
+        v.setSpacing(8)
+        head = _label(title, "bcTitle", True)
+        v.addWidget(head)
+        grid = QGridLayout()
+        grid.setContentsMargins(0, 0, 0, 0)
+        grid.setSpacing(4)
+        self.swatches = {}
+        for i, col in enumerate(LAYER_COLORS):
+            sw = Swatch(col, f"{i:02d}", tr("Livello {0:02d}: già usato, gli oggetti si uniscono a questo strato", i)
+                        if i in used else tr("Livello {0:02d}: libero", i))
+            sw.setFixedSize(36, 28)
+            sw.current, sw.used = (i == current), (i in used)
+            sw.clicked.connect(lambda _=False, i=i: self._pick(i))
+            grid.addWidget(sw, i // self.COLS, i % self.COLS)
+            self.swatches[i] = sw
+        v.addLayout(grid)
+        row = QHBoxLayout()
+        row.setSpacing(8)
+        t1 = Swatch(TOOL_LAYER_COLOR, "T1", tr("Livello strumenti T1: guide e contorni che non vengono mai incisi"))
+        t1.setFixedSize(36, 28)
+        t1.current, t1.used = (current == TOOL_LAYER), (TOOL_LAYER in used)
+        t1.clicked.connect(lambda: self._pick(TOOL_LAYER))
+        self.swatches[TOOL_LAYER] = t1
+        row.addWidget(t1)
+        row.addWidget(_label(tr("Strumenti: non viene mai inciso"), "bcMuted"), 1)
+        v.addLayout(row)
+        foot = _label(note, "bcMuted", True)
+        v.addWidget(foot)
+        self.setFixedWidth(self.COLS * 36 + (self.COLS - 1) * 4 + 26)
+
+    def _pick(self, i):
+        self.close()
+        self.picked.emit(i)
+
+    def open_at(self, anchor):
+        """Sotto il pulsante, senza uscire dallo schermo."""
+        self.adjustSize()
+        pos = anchor.mapToGlobal(QPoint(0, anchor.height() + 4))
+        scr = anchor.screen() or QGuiApplication.primaryScreen()
+        if scr is not None:
+            g = scr.availableGeometry()
+            pos.setX(max(g.left() + 4, min(pos.x(), g.right() - self.width() - 4)))
+            if pos.y() + self.height() > g.bottom() - 4:
+                pos.setY(max(g.top() + 4, anchor.mapToGlobal(QPoint(0, 0)).y() - self.height() - 4))
+        self.move(pos)
+        self.show()
+
+    def open_near(self, pos=None):
+        """Vicino al puntatore (comando dal menu, dalla ricerca o dal menu radiale), dentro lo schermo."""
+        from PySide6.QtGui import QCursor
+
+        self.adjustSize()
+        pos = QPoint(pos) if pos is not None else QCursor.pos()
+        scr = QGuiApplication.screenAt(pos) or QGuiApplication.primaryScreen()
+        pos -= QPoint(self.width() // 2, 24)
+        if scr is not None:
+            g = scr.availableGeometry()
+            pos.setX(max(g.left() + 4, min(pos.x(), g.right() - self.width() - 4)))
+            pos.setY(max(g.top() + 4, min(pos.y(), g.bottom() - self.height() - 4)))
+        self.move(pos)
+        self.show()
+
+
+def layer_swatch(colors, size=14):
+    """Quadratino del livello: un colore pieno, oppure a strisce quando gli oggetti stanno su più livelli."""
+    from PySide6.QtGui import QIcon, QPainterPath, QPixmap
+
+    pm = QPixmap(size, size)
+    pm.fill(Qt.transparent)
+    p = QPainter(pm)
+    p.setRenderHint(QPainter.Antialiasing)
+    clip = QPainterPath()
+    clip.addRoundedRect(QRectF(0, 0, size, size), 3, 3)
+    p.setClipPath(clip)
+    p.setPen(Qt.NoPen)
+    colors = list(colors)[:4] or ["#55627E"]
+    step = size / len(colors)
+    for i, col in enumerate(colors):
+        p.setBrush(QColor(col))
+        p.drawRect(QRectF(i * step, 0, step + 0.5, size))
+    p.end()
+    return QIcon(pm)
+
+
+def selection_layers(ed):
+    """I livelli degli oggetti selezionati che si possono modificare, in ordine."""
+    return sorted({leaf.layer for s in ed.editable() for leaf, _ in s.leaves()})
+
+
+def choose_layer(win, anchor=None, strato=None, pos=None):
+    """0.23.13 (Ale, 6/12: «la gestione dei livelli facile da raggiungere ovunque»): la scelta del colore, la stessa
+    da ogni punto del programma (colore di uno strato, «Nuovo strato», barra della selezione, centro del menu radiale,
+    comando «Cambia livello (colore)…», anche nell'interfaccia Classica). A che cosa si applica lo dice il titolo:
+    - degli oggetti selezionati → quegli oggetti;
+    - niente di selezionato e uno strato (clic sul suo colore) → tutto lo strato;
+    - niente di selezionato e nessuno strato → i prossimi disegni.
+    -> la finestrella, o None se non c'è niente da fare."""
+    from ..core.document import default_layer
+
+    ed = win.editor
+    sel = ed.editable()
+    if ed.selection and not sel:
+        win.statusBar().showMessage(tr("Gli oggetti selezionati sono bloccati: sbloccali per cambiare loro "
+                                       "il livello"), 6000)
+        return None
+    used = ed.doc.used_layer_indices()
+    if sel:
+        title = (tr("Colore per i {0} oggetti selezionati", len(sel)) if len(sel) != 1
+                 else tr("Colore per l'oggetto selezionato"))
+        mine = selection_layers(ed)
+        current = mine[0] if len(mine) == 1 else None
+    elif strato is not None:
+        cs = ed.doc.layers.get(strato) or default_layer(strato, user=True)
+        title = tr("Colore per tutto lo strato {0}", cs.label())
+        current = strato
+    else:
+        title = tr("Colore per i prossimi disegni")
+        current = ed.current_layer
+    note = tr("Ogni colore è un livello, con la sua velocità e la sua potenza. Il pallino bianco segna i colori già "
+              "usati.")
+    rail = getattr(getattr(win, "banco", None), "rail", None)
+    pop = ColorPicker(rail if rail is not None else win, title, current, used, note)
+    pop.picked.connect(lambda j: apply_layer(win, strato, j))
+    win._layer_pop = pop
+    if rail is not None:
+        rail._color_pop = pop
+    if anchor is not None:
+        pop.open_at(anchor)
+    else:
+        pop.open_near(pos)
+    return pop
+
+
+def apply_layer(win, strato, j):
+    """La scelta fatta nella finestrella (vedi choose_layer)."""
+    ed = win.editor
+    bar = win.statusBar()
+    rail = getattr(getattr(win, "banco", None), "rail", None)
+    sel = ed.editable()
+    if ed.selection and not sel:
+        return
+    if sel:
+        if all(leaf.layer == j for s in sel for leaf, _ in s.leaves()):
+            return
+        new = j != TOOL_LAYER and j not in ed.doc.used_layer_indices()
+        ed.set_layer(j)
+        name = ed.doc.layer(j).label()
+        if j == TOOL_LAYER:
+            bar.showMessage(tr("Oggetti selezionati sul livello strumenti T1: non verranno incisi"), 6000)
+        elif new:
+            bar.showMessage(tr("Nuovo strato {0}: regola qui a sinistra velocità e potenza", name) if rail is not None
+                            else tr("Oggetti selezionati spostati sullo strato {0}", name), 8000)
+            if rail is not None:
+                rail.open_index = j
+        else:
+            bar.showMessage(tr("Oggetti selezionati spostati sullo strato {0}", name), 6000)
+    elif strato is not None and (rail is None or strato != rail.pending):
+        n, how, left = ed.recolor_layer(strato, j)
+        if not n:
+            if left:
+                bar.showMessage(tr("Gli oggetti di questo strato sono bloccati: sbloccali per cambiare colore"), 6000)
+            return
+        name = ed.doc.layer(j).label()
+        if j == TOOL_LAYER:
+            text = tr("Strato spostato sul livello strumenti T1: non verrà inciso")
+        elif how == "colore":
+            text = tr("Lo strato ha cambiato colore: ora è {0}, con le stesse impostazioni", name)
+        else:
+            text = tr("Strato unito a {0}: valgono velocità e potenza di {0}", name)
+        if left:
+            text += " · " + tr("{0} oggetti bloccati sono rimasti dov'erano", left)
+        bar.showMessage(text, 8000)
+        if rail is not None and rail.open_index == strato:
+            rail.open_index = j if j != TOOL_LAYER else None
+    else:  # i prossimi disegni: nel Banco lo strato scelto si vede subito nella colonna, anche se è ancora vuoto
+        ed.set_layer(j)
+        for name in ("palette", "numeric"):  # Classica: la barra dei colori e la casella del livello segnano la scelta
+            refresh = getattr(getattr(win, name, None), "refresh", None)
+            if callable(refresh):
+                refresh()
+        if j == TOOL_LAYER:
+            bar.showMessage(tr("I prossimi disegni vanno sul livello strumenti T1: non verranno incisi"), 8000)
+        else:
+            from ..core.document import default_layer
+
+            # il livello entra nel progetto solo quando ci si disegna o lo si apre: qui serve solo il suo nome
+            cs = ed.doc.layers.get(j) or default_layer(j, user=True)
+            bar.showMessage(tr("I prossimi disegni nascono sullo strato {0}", cs.label()), 8000)
+        if rail is not None:
+            rail.pending = j if j != TOOL_LAYER else None
+    if rail is not None:
+        rail.schedule()
+
+
 class LayerRail(QWidget):
     def __init__(self, win):
         super().__init__(win.canvas)
+        self.pending = None  # 0.23.13: lo strato scelto per i prossimi disegni, finché è vuoto
         self.win, self.ed = win, win.editor
         self.open_index = None
         self.compact = win.qs.value("banco_rail_compact", "false") in (True, "true")
@@ -808,6 +1086,14 @@ class LayerRail(QWidget):
         fl = QVBoxLayout(self.foot)
         fl.setContentsMargins(0, 0, 0, 0)
         fl.setSpacing(6)
+        self.b_new = _chip(tr("+ Nuovo strato…"), lambda: self.pick_color(None),
+                           tr("Scegli un colore: gli oggetti selezionati passano su quello strato; senza selezione ci "
+                              "nascono i prossimi disegni"))
+        self.b_new.setProperty("help_key", "banco:strato_nuovo")
+        fl.addWidget(self.b_new)
+        self.color_hint = _label(tr("Clic sul colore di uno strato per cambiarlo. Con degli oggetti selezionati "
+                                    "cambia solo quelli: così nasce uno strato nuovo."), "bcMuted", True)
+        fl.addWidget(self.color_hint)
         fl.addWidget(_chip(tr("Libreria materiali…"), win.material_library,
                            tr("Applica i valori di un materiale agli strati")))
         fl.addWidget(_chip(tr("Tabella completa degli strati"), lambda: win.banco.officina_show("layers")))
@@ -892,6 +1178,12 @@ class LayerRail(QWidget):
             self.box.addWidget(card)
         for cs in layers:
             self.box.addWidget(self._compact_card(cs) if self.compact else self._card(cs))
+        # 0.23.13: lo strato scelto con «Nuovo strato» si vede subito, anche prima di disegnarci
+        if self.pending is not None and (self.pending != self.ed.current_layer
+                                         or self.pending in self.ed.doc.used_layer_indices()):
+            self.pending = None
+        if self.pending is not None and not self.compact:
+            self.box.addWidget(self._card(self._pending_settings(), empty=True))
         self.box.addStretch(1)
         banco = getattr(self.win, "banco", None)
         if banco is not None:
@@ -919,7 +1211,14 @@ class LayerRail(QWidget):
         b.clicked.connect(open_full)
         return b
 
-    def _card(self, cs):
+    def _pending_settings(self):
+        """Le impostazioni dello strato ancora vuoto: quelle del progetto se ci sono già, altrimenti quelle di partenza
+        (il livello entra nel progetto solo quando lo si apre per regolarlo o ci si disegna)."""
+        from ..core.document import default_layer
+
+        return self.ed.doc.layers.get(self.pending) or default_layer(self.pending, user=True)
+
+    def _card(self, cs, empty=False):
         from ..core.document import MODE_LABELS
 
         is_open = self.open_index == cs.index
@@ -934,9 +1233,10 @@ class LayerRail(QWidget):
         hl = QHBoxLayout(head)
         hl.setContentsMargins(0, 0, 0, 0)
         hl.setSpacing(10)
-        bar = QLabel()
-        bar.setFixedSize(10, 34)
-        bar.setStyleSheet(f"background: {cs.color}; border-radius: 5px;")
+        # 0.23.13: clic = scegli il colore (di uno strato vuoto: il colore dei prossimi disegni)
+        bar = _ColorBar(cs.color, lambda: self.pick_color(None if empty else cs.index))
+        bar.setProperty("layer_index", cs.index)
+        card.setProperty("strato_vuoto", bool(empty))
         txt = QVBoxLayout()
         txt.setSpacing(0)
         # 0.22.10 (Rino; Ale 25/11): «non inciso» sta sulla riga del nome, dove c'è spazio, e nessuna delle due righe
@@ -953,7 +1253,8 @@ class LayerRail(QWidget):
         if not cs.output:
             off = _label(tr("non inciso"), "bcOff")
             top.addWidget(off)
-        summ = _ElideLabel(tr("{0} · {1:g}% · {2}×", units.fmt(cs.speed), cs.power_max, cs.passes)
+        summ = _ElideLabel(tr("Vuoto · i prossimi disegni") if empty else
+                           tr("{0} · {1:g}% · {2}×", units.fmt(cs.speed), cs.power_max, cs.passes)
                            + (tr(" · aria") if cs.air else "")
                            + (tr(" · pausa prima") if getattr(cs, "pause_before", False) else ""), "bcMuted")
         txt.addLayout(top)
@@ -961,7 +1262,7 @@ class LayerRail(QWidget):
         head.setToolTip(name.fulltext + (" · " + tr("non inciso") if off is not None else "") + "\n" + summ.fulltext
                         + ("\n" + mark.toolTip() if mark is not None else ""))
         tag = _label(MODE_LABELS.get(cs.mode, cs.mode).upper(), "bcTag")
-        for w in (bar, name, summ, tag) + ((off,) if off is not None else ()):
+        for w in (name, summ, tag) + ((off,) if off is not None else ()):
             w.setAttribute(Qt.WA_TransparentForMouseEvents)
         hl.addWidget(bar)
         hl.addLayout(txt, 1)
@@ -973,7 +1274,24 @@ class LayerRail(QWidget):
 
     def _toggle_open(self, idx):
         self.open_index = None if self.open_index == idx else idx
+        if self.open_index is not None and idx == self.pending:
+            self.ed.doc.layer(idx)  # lo strato vuoto entra nel progetto quando lo si apre per regolarlo
         self.rebuild()
+
+    # ------------------------------------------------------------ 0.23.13: il colore dello strato
+    def _color_bar(self, idx):
+        for b in self.inner.findChildren(_ColorBar):
+            if b.property("layer_index") == idx:
+                return b
+        return None
+
+    def pick_color(self, idx):
+        """Apre la scelta dei colori dal colore dello strato idx (None = «Nuovo strato»): vedi choose_layer."""
+        anchor = self._color_bar(idx) if idx is not None else self.b_new
+        return choose_layer(self.win, anchor=anchor or self, strato=idx)
+
+    def apply_color(self, idx, j):
+        apply_layer(self.win, idx, j)
 
     def _apply(self, idx, vals, label):
         def later():
@@ -1299,13 +1617,48 @@ class ContextBar(QFrame):
         # 0.18.2: etichette X, Y, L, A, R chiare: sul pannello scuro il grigio del tema chiaro quasi non si leggeva
         # 0.20.3: i campi si sono allargati perché il numero si legga intero (la prima cifra usciva tagliata); il
         # posto in più si prende da etichette e separatori, così nella barra entra quello che entrava prima
-        win.numeric.setStyleSheet("QToolBar { background: transparent; border: none; } "
+        win.numeric.setStyleSheet(css("QToolBar { background: transparent; border: none; } "
                                   "QLabel#numlabel { color: #C3CEE3; padding: 0 2px 0 3px; } "
-                                  "QToolBar::separator { margin: 4px 3px; }")
+                                  "QToolBar::separator { margin: 4px 3px; } "
+                                  # 0.23.13: la freccetta delle altre misure si deve vedere (era larga 12 px e grigia)
+                                  "QToolBar QToolButton#qt_toolbar_ext_button { background: #22304D; border: 1px solid "
+                                  "#3A4868; border-radius: 5px; min-width: 16px; } "
+                                  "QToolBar QToolButton#qt_toolbar_ext_button:hover { border-color: #4FB4FF; }"))
         win.numeric.set_compact(True)
-        for act in win.numeric.actions():  # il tipo di forma è già scritto nella scheda Proprietà: qui toglie posto
+        acts_num = win.numeric.actions()
+        for k, act in enumerate(acts_num):  # il tipo di forma è già scritto nella scheda Proprietà: qui toglie posto
             if win.numeric.widgetForAction(act) is getattr(win.numeric, "info", None):
                 act.setVisible(False)
+            # 0.23.13: il livello della selezione sta nel pulsante qui accanto, sempre in vista (la casella della barra
+            # finiva dietro la freccetta sugli schermi stretti); la casella e la sua etichetta escono dalla barra
+            if win.numeric.widgetForAction(act) is getattr(win.numeric, "layer_combo", None):
+                act.setVisible(False)
+                if k and isinstance(win.numeric.widgetForAction(acts_num[k - 1]), QLabel):
+                    acts_num[k - 1].setVisible(False)
+        self.chip = QToolButton()
+        self.chip.setObjectName("bcLayerChip")
+        self.chip.setCursor(Qt.PointingHandCursor)
+        self.chip.setToolButtonStyle(Qt.ToolButtonTextBesideIcon)
+        self.chip.setIconSize(QSize(14, 14))
+        self.chip.setFixedHeight(22)
+        self.chip.setProperty("help_key", "banco:strato_colore")
+        self.chip.setAccessibleName(tr("Cambia colore"))
+        self.chip.setStyleSheet(fontscale.css(css(
+            "QToolButton#bcLayerChip { background: #172034; border: 1px solid #2A3550; border-radius: 6px; "
+            "color: #E8EDF7; padding: 0 6px; font-size: 8pt; font-weight: 600; } "
+            "QToolButton#bcLayerChip:hover, QToolButton#bcLayerChip:focus { border-color: #4FB4FF; }")))
+        self.chip.clicked.connect(lambda: choose_layer(win, anchor=self.chip))
+        self.expanded = False  # 0.23.13: la freccetta delle misure allarga davvero la barra
+        self.b_less = QToolButton()
+        self.b_less.setObjectName("bcFold")
+        self.b_less.setCursor(Qt.PointingHandCursor)
+        self.b_less.setAutoRaise(True)
+        self.b_less.setFixedSize(22, 22)
+        self.b_less.setIconSize(QSize(14, 14))
+        self.b_less.setIcon(style.icon("chevron_left", tc("#C3CEE3"), 14))
+        self.b_less.setToolTip(tr("Riduci la barra delle misure"))
+        self.b_less.clicked.connect(lambda: self.set_expanded(False))
+        self.b_less.hide()
         self.b_fold = QToolButton()
         self.b_fold.setObjectName("bcFold")
         self.b_fold.setCursor(Qt.PointingHandCursor)
@@ -1314,14 +1667,21 @@ class ContextBar(QFrame):
         self.b_fold.setIconSize(QSize(14, 14))
         self.b_fold.clicked.connect(self.toggle_fold)
         ext = win.numeric.findChild(QToolButton, "qt_toolbar_ext_button")
+        self._ext = ext
         if ext is not None:  # «»» delle misure che non entrano: l'icona di Qt è scura, sul pannello scuro non si vede
-            ext.setIcon(style.icon("chevron_right", "#C3CEE3", 14))
+            ext.setIcon(style.icon("chevron_right", tc("#E8EDF7"), 16))  # chiara sul fondo scuro, scura nel tema chiaro
             ext.setToolTip(tr("Le altre misure della selezione"))
+            ext.setCursor(Qt.PointingHandCursor)
+            # 0.23.13 (Ale, 6/12): fuori dalla finestra principale il pulsante di Qt non fa niente (il suo menu non può
+            # mostrare le caselle). Il clic lo prende la barra, che si allarga quanto serve sopra i pannelli di fianco
+            ext.installEventFilter(self)
         win.numeric.show()
         top = QHBoxLayout()
         top.setContentsMargins(0, 0, 0, 0)
         top.setSpacing(4)
+        top.addWidget(self.chip, 0, Qt.AlignVCenter)
         top.addWidget(win.numeric, 1)
+        top.addWidget(self.b_less, 0, Qt.AlignVCenter)
         top.addWidget(self.b_fold, 0, Qt.AlignVCenter)
         v.addLayout(top)
         self.row2 = QWidget()
@@ -1357,6 +1717,50 @@ class ContextBar(QFrame):
         self._apply_fold()
         self.hide()
 
+    # -- 0.23.13: la freccetta delle misure che non entrano
+    def eventFilter(self, obj, e):
+        if obj is getattr(self, "_ext", None):
+            t = e.type()
+            if t in (QEvent.MouseButtonPress, QEvent.MouseButtonDblClick):
+                if e.button() == Qt.LeftButton:
+                    QTimer.singleShot(0, lambda: self.set_expanded(not self.expanded))
+                return True
+            if t == QEvent.MouseButtonRelease:
+                return True
+            if t == QEvent.KeyPress and e.key() in (Qt.Key_Space, Qt.Key_Return, Qt.Key_Enter):
+                QTimer.singleShot(0, lambda: self.set_expanded(not self.expanded))
+                return True
+        return super().eventFilter(obj, e)
+
+    def set_expanded(self, on):
+        """Barra larga quanto serve a tutte le misure (anche sopra i pannelli di fianco), o di nuovo stretta."""
+        self.expanded = bool(on)
+        self.place(self.win.canvas, *getattr(self, "_last_insets", (300, 300)))
+
+    def sync_layer(self):
+        """Il pulsante del livello: colore e nome del livello della selezione (a strisce se sono più d'uno)."""
+        ed = self.win.editor
+        mine = selection_layers(ed) or sorted({leaf.layer for s in ed.selection for leaf, _ in s.leaves()})
+        from ..core.document import default_layer
+
+        def cs(i):
+            return ed.doc.layers.get(i) or default_layer(i, user=True)
+        key = tuple((i, cs(i).label()) for i in mine)
+        if key == getattr(self, "_chip_key", None):
+            return
+        self._chip_key = key
+        from .canvas import TOOL_LAYER_COLOR
+
+        cols = [TOOL_LAYER_COLOR if i == TOOL_LAYER else cs(i).color for i in mine]
+        self.chip.setIcon(layer_swatch(cols))
+        if len(mine) == 1:
+            name = "T1" if mine[0] == TOOL_LAYER else cs(mine[0]).label()
+            self.chip.setText((name if len(name) <= 10 else name[:9] + "…") + " ▾")
+            self.chip.setToolTip(tr("Livello della selezione: {0}. Clic per cambiare colore", name))
+        else:
+            self.chip.setText(tr("Più livelli") + " ▾")
+            self.chip.setToolTip(tr("La selezione sta su più livelli. Clic per metterla tutta su un colore"))
+
     # -- riga dei comandi richiudibile
     def folded(self):
         if self._fold_choice in ("open", "closed"):
@@ -1391,8 +1795,11 @@ class ContextBar(QFrame):
         ed = self.win.editor
         self._last_insets = (rail_w, right_w)
         if not ed.selection or self.win.banco.dragging or self.win.banco.locked():
+            if not ed.selection:
+                self.expanded = False  # la prossima selezione riparte dalla barra stretta
             self.hide()
             return
+        self.sync_layer()
         r = ed.selection_bounds()
         cv = canvas
         pts = [cv.to_view(QPointF(x, y)) for x in (r.left(), r.right()) for y in (r.top(), r.bottom())]
@@ -1405,12 +1812,24 @@ class ContextBar(QFrame):
         band = cv.width() - right_w - 14 - 12 - lo  # fino alla colonna destra
         self._apply_fold()
         self._set_narrow(False)
+        self.b_less.setVisible(False)
         self.adjustSize()
-        if self.sizeHint().width() > band:  # non ci sta: i tre comandi in più passano nel menu «Altro»
+        if self.sizeHint().width() <= band:
+            self.expanded = False  # ci sta tutto: non c'è niente da allargare
+        # 0.23.13: allargata con la freccetta, la barra può stare sopra gli strati e la colonna destra (finché la
+        # persona non la riduce o cambia selezione); lo spazio è tutto il piano
+        room = cv.width() - RULER - 16
+        if self.expanded:
+            self.b_less.setVisible(True)
+            self.adjustSize()
+            band_now = room
+        else:
+            band_now = band
+        if self.sizeHint().width() > band_now:  # non ci sta: i tre comandi in più passano nel menu «Altro»
             self._set_narrow(True)
             self.adjustSize()
-        # mai più larga dello spazio libero: la riga delle misure, se serve, mostra il resto dietro «»»
-        w = min(self.sizeHint().width(), max(band, 320))
+        # mai più larga dello spazio libero: la riga delle misure, se serve, mostra il resto con la freccetta «›»
+        w = min(self.sizeHint().width(), max(band_now, 320))
         self.resize(w, self.sizeHint().height())
         h = self.height()
         x = int((left + right) / 2 - w / 2)
@@ -1418,8 +1837,14 @@ class ContextBar(QFrame):
         if y + h > cv.height() - 96:
             y = int(top - h - 16)
         y = max(8, min(y, cv.height() - h - 96))
-        hi = lo + band - w
-        x = max(lo, min(x, hi)) if hi >= lo else max(RULER + 8, hi)
+        if self.expanded:
+            x = max(RULER + 8, min(x, cv.width() - w - 8))
+        else:
+            hi = lo + band - w
+            x = max(lo, min(x, hi)) if hi >= lo else max(RULER + 8, hi)
+        if self._ext is not None:
+            self._ext.setToolTip(tr("Riduci la barra delle misure") if self.expanded
+                                 else tr("Le altre misure della selezione"))
         self.move(x, y)
         self.show()
         self.raise_()
@@ -1919,6 +2344,9 @@ class Banco(QObject):
             return
         st = st or getattr(ctl, "last_status", None) or {}
         state = st.get("state", "Idle") if isinstance(st, dict) else "Idle"
+        if getattr(ctl, "board_silent", lambda: False)():  # 0.23.13: niente «Pronta» finché la scheda non risponde
+            st = {}
+            state = "Muta" if getattr(self.win, "_scheda_muta", False) else "Attesa"
         pos = st.get("MPos") if isinstance(st, dict) else None
         name = getattr(self.win.profile, "name", "")
         txt = f"●  {name} · {stato_testo(ctl, state)}"  # 0.23.11: «· simulatore» quando non è il laser vero
@@ -1930,7 +2358,8 @@ class Banco(QObject):
                 pass
         self.pill.setText(txt)
         col = {"Alarm": ("#3A1418", "#E5484D", "#FFD9DA"), "Run": ("#3A1D08", ORANGE, "#FFD3B3"),
-               "Hold": ("#3A2A0A", "#F5A524", "#FFE8B8")}.get(state, ("#0F2A1E", "#1D5A3C", "#BFF2D6"))
+               "Hold": ("#3A2A0A", "#F5A524", "#FFE8B8"), "Muta": ("#3A2A0A", "#F5A524", "#FFE8B8"),
+               "Attesa": ("#161B26", "#2A3550", "#C9D3E6")}.get(state, ("#0F2A1E", "#1D5A3C", "#BFF2D6"))
         if sul_simulatore(ctl) and state == "Idle":
             col = ("#3A2A0A", "#F5A524", "#FFE8B8")
         col = tuple(tc(x) for x in col)
@@ -2164,6 +2593,7 @@ class Banco(QObject):
             hit = cv.hit_shape(cv.to_bed(view_pt))
             if hit is not None and hit not in ed.selection:
                 ed.select([hit])
+        self._radial_center = bool(ed.selection)  # 0.23.13: al centro, il livello (colore) della selezione
         if ed.selection:
             n = len(ed.selection)
             title = tr("{0} oggetti", n) if n > 1 else tr("Selezione")
@@ -2183,8 +2613,19 @@ class Banco(QObject):
         return title, items
 
     def open_radial(self, view_pt, global_pt):
+        self._radial_center = False
         title, items = self.radial_items(view_pt)
-        m = RadialMenu(self.win, title, items)
+        center = None
+        if self._radial_center:
+            from ..core.document import default_layer
+            from .canvas import TOOL_LAYER_COLOR
+
+            ed = self.win.editor
+            mine = sorted({leaf.layer for s in ed.selection for leaf, _ in s.leaves()})
+            cols = [TOOL_LAYER_COLOR if i == TOOL_LAYER else (ed.doc.layers.get(i) or default_layer(i, user=True)).color
+                    for i in mine]
+            center = (tr("Livello"), self.win.acts["change_layer"], layer_swatch(cols, 18))
+        m = RadialMenu(self.win, title, items, center)
         m.popup_at(global_pt)
         self.radial = m
         return m

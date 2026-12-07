@@ -535,6 +535,11 @@ class LaserPanel(QWidget):
             self.state.setText(tr("Laser non connesso: scegli la porta qui sopra e premi Connetti (Ctrl+K). "
                                "Intanto puoi disegnare, vedere l'anteprima e salvare il G-code."))
             self.state.setStyleSheet(f"color:{C['muted']}; font-weight:600;")
+        elif getattr(self.ctl, "board_silent", lambda: False)():
+            # 0.23.13 (rapporto 9955): collegati, ma la scheda non ha ancora risposto. Prima restava «Laser non
+            # connesso» con il pulsante «Disconnetti» accanto; la riga cambia al primo stato della scheda
+            self.state.setText(tr("Porta aperta: aspetto che la scheda risponda…"))
+            self.state.setStyleSheet(f"color:{C['muted']}; font-weight:600;")
 
     def update_running(self):
         busy = self.ctl.job_active or self.ctl.checking

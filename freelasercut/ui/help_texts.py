@@ -747,6 +747,22 @@ HELP = {
     "layers:up": (tr("Sposta su"), tr("Il livello viene lavorato prima."), None),
     "layers:down": (tr("Sposta giù"), tr("Il livello viene lavorato dopo."), None),
     "layers:select": (tr("Seleziona le forme"), tr("Seleziona sulla tela tutte le forme del livello."), None),
+    # 0.23.13 (Ale, 6/12): nel Banco il colore accanto al nome dello strato è un pulsante
+    "banco:strato_colore": (tr("Colore dello strato"),
+                            tr("Clic sul colore per sceglierne un altro. Con degli oggetti selezionati sposta solo quelli "
+                               "sul livello di quel colore: se il colore non era ancora usato nasce uno strato nuovo, con "
+                               "le sue impostazioni. Senza selezione cambia colore a tutto lo strato, che tiene velocità e "
+                               "potenza; se il colore scelto è già usato i due strati si uniscono. T1 è il livello "
+                               "strumenti, mai inciso. Annulla rimette tutto com'era."), None),
+    "banco:strato_nuovo": (tr("Nuovo strato"),
+                           tr("Scegli un colore: se hai degli oggetti selezionati passano su quello strato; se non hai "
+                              "selezionato niente, i prossimi disegni nascono lì e lo strato compare subito nella colonna, "
+                              "ancora vuoto, pronto da regolare."), None),
+    "change_layer": (tr("Cambia livello (colore)"),
+                     tr("Apre la scelta dei colori vicino al puntatore. Con degli oggetti selezionati li sposta sul livello "
+                        "di quel colore; senza selezione sceglie il livello dei prossimi disegni. Nel Banco lo trovi anche "
+                        "sul colore di ogni strato, nel pulsante del livello della barra della selezione e al centro del "
+                        "menu del tasto destro."), None),
     "layers:settings": (tr("Tutte le impostazioni"), tr("Apre l'editor completo del livello: kerf, ponticelli, interlinea, "
                         "angolo, overscan, metodo immagine e altro."), None),
     "layers:sort": (tr("Tagli per ultimi"), tr("Ordina i livelli: prima incisioni e riempimenti, per ultime le linee di taglio, "

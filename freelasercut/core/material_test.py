@@ -41,7 +41,10 @@ class TestSpec:
     border: bool = False
     border_power: float = 100.0
     border_speed: float = 600.0
+    border_passes: int = 1  # 0.23.13 (MicheleM): passate della cornice
     title: str = ""
+    notes: str = ""  # 0.23.13 (MicheleM): una riga libera sotto il titolo (materiale, data, note)
+    text_size: float = 2.6  # 0.23.13 (MicheleM): altezza dei numeri in mm; spazi e altre scritte in proporzione
     markers: bool = False  # quattro riferimenti agli angoli per leggere la foto del test (solo riempimento)
     content: object = None  # 0.22.5: CellContent (forma o pezzo di foto in ogni quadrato); None = quadrati pieni
 
@@ -169,12 +172,32 @@ def marker_bits(marker_id):
     return [[bool(img[i, j] == 0) for j in range(6)] for i in range(6)]
 
 
+TEXT_MIN, TEXT_MAX, TEXT_STD = 1.2, 10.0, 2.6
+NOTE_H = 4.5  # spazio della riga delle note (con i numeri alti TEXT_STD)
+
+
+def text_scale(spec):
+    """0.23.13: quanto sono grandi le scritte rispetto alla grandezza di sempre (numeri alti 2,6 mm). Senza
+    etichette 1: lo spazio del titolo resta quello di prima. Un valore assurdo (impostazioni vecchie o rovinate)
+    torna dentro i limiti."""
+    if not spec.labels:
+        return 1.0
+    try:
+        t = float(spec.text_size)
+    except (TypeError, ValueError):
+        return 1.0
+    if not math.isfinite(t):
+        return 1.0
+    return min(TEXT_MAX, max(TEXT_MIN, t)) / TEXT_STD
+
+
 def layout(spec: TestSpec):
     """Posizioni (coordinate piano, mm) di griglia, etichette e riferimenti. Usato per incidere e per leggere la foto."""
-    lab = 8.0 if spec.labels else 0.0
+    k = text_scale(spec)
+    lab = 8.0 * k if spec.labels else 0.0
     pitch = spec.cell + spec.gap
     W = lab + spec.cols * pitch - spec.gap
-    H = lab + spec.rows * pitch - spec.gap + (7.0 if spec.title else 0.0)
+    H = lab + spec.rows * pitch - spec.gap + (7.0 * k if spec.title else 0.0) + (NOTE_H * k if spec.notes else 0.0)
     use_marks = bool(spec.markers) and spec.mode == "fill" and spec.content is None
     if use_marks:
         x0c = spec.x0 + MARK + MARK_GAP + 3.0
@@ -182,7 +205,7 @@ def layout(spec: TestSpec):
     else:
         x0c, y0c = spec.x0, spec.y0
     L = SimpleNamespace(lab=lab, pitch=pitch, W=W, H=H, x0c=x0c, y0c=y0c, gx0=x0c + lab, gy0=y0c + lab, marks=[],
-                        outer=None)
+                        outer=None, k=k)
     if use_marks:
         xa, ya = spec.x0, spec.y0
         xb = x0c + W + MARK_GAP + MARK
@@ -191,6 +214,14 @@ def layout(spec: TestSpec):
         # 0 in basso a sinistra, 1 in basso a destra, 2 in alto a destra, 3 in alto a sinistra
         L.marks = [(0, xa, ya), (1, xb - MARK, ya), (2, xb - MARK, yb - MARK), (3, xa, yb - MARK)]
     return L
+
+
+def border_passes(spec):
+    try:
+        n = int(spec.border_passes)
+    except (TypeError, ValueError):
+        return 1
+    return min(50, max(1, n))
 
 
 def cell_rect(spec, L, r, c):
@@ -305,6 +336,7 @@ def build(spec: TestSpec, profile):
                     _emit_scan(w, [(yy, [(a, b, p) for a, b in segs]) for yy, segs in lines], rot, cs, bed, 6.0)
     kind = spec.mode if content is None or content.kind != "image" else "image"
     job.layers.append(LayerStats(0, "celle", kind, len(cells), w.cut - cut0, 0))
+    text_right = -math.inf
     if spec.labels:
         lc = CutSettings(mode="line", speed=spec.label_speed, power_max=spec.label_power)
         polys = []
@@ -324,24 +356,40 @@ def build(spec: TestSpec, profile):
 
         # 0.20.6: tutte le velocità alla stessa grandezza, la più grande che entra nella colonna; se verrebbero
         # troppo piccole per leggerle, una sì e una no si scrivono su una seconda riga (doppio spazio)
+        # 0.23.13: con «Altezza delle scritte» (k) cambiano in proporzione scritte e spazi; con 2,6 mm è come prima
+        k = L.k
+        top = 2.6 * k
         texts = [speed_label(s) for s in speeds]
         widest = max(textmod.text_path(t, "futural", 2.6, align="center").boundingRect().width() for t in texts)
-        size = min(2.6, 2.6 * (pitch - 0.8) / max(widest, 1e-6))
-        two_rows = size < 1.8 and len(texts) > 1
+        size = min(top, 2.6 * (pitch - 0.8) / max(widest, 1e-6))
+        two_rows = size < 1.8 * k and len(texts) > 1
         if two_rows:
-            size = max(1.2, min(2.6, 2.6 * (2 * pitch - 0.8) / max(widest, 1e-6)))
+            size = max(min(1.2, top), min(top, 2.6 * (2 * pitch - 0.8) / max(widest, 1e-6)))
         right = gx0 + spec.cols * pitch - spec.gap
         for c, t in enumerate(texts):
             half = textmod.text_path(t, "futural", size, align="center").boundingRect().width() / 2
             cx = min(max(gx0 + c * pitch + spec.cell / 2, gx0 + half), right - half)  # mai fuori dal test
-            put(t, cx, spec.y0 + (4.6 if two_rows and c % 2 else 1.0), size)
+            put(t, cx, spec.y0 + (4.6 if two_rows and c % 2 else 1.0) * k, size)
         for r, p in enumerate(powers):
-            put(power_label(p), spec.x0 + 5.5, gy0 + r * pitch + spec.cell / 2 - 1.3, 2.6, 0, "right", room=7.0)
-        put(units.speed_unit() + " →", gx0 + spec.cols * pitch - spec.gap, spec.y0 - 3.5, 2.2, 0, "right")
+            put(power_label(p), spec.x0 + 5.5 * k, gy0 + r * pitch + spec.cell / 2 - 1.3 * k, top, 0, "right",
+                room=7.0 * k)
+        put(units.speed_unit() + " →", gx0 + spec.cols * pitch - spec.gap, spec.y0 - 3.5 * k, 2.2 * k, 0, "right")
+        # titolo e note: mai più larghi della griglia (prima un titolo lungo usciva dalla cornice)
+        if k == 1.0:
+            y_top = gy0 + spec.rows * pitch + 1.5
+        else:  # anche la distanza dalla griglia in proporzione: il titolo resta nello spazio che gli tocca
+            y_top = gy0 + spec.rows * pitch - spec.gap + (spec.gap + 1.5) * k
+        room = spec.cols * pitch - spec.gap
+        n_num = len(polys)
+        if spec.notes:
+            put(spec.notes, gx0, y_top, top, 0, "left", room=room)
+            y_top += NOTE_H * k
         if spec.title:
-            put(spec.title, gx0, gy0 + spec.rows * pitch + 1.5, 3.5, 0, "left")
+            put(spec.title, gx0, y_top, 3.5 * k, 0, "left", room=room)
         from .gcode import order_polys
 
+        # 0.23.13: un titolo o una nota che anche al minimo restano più larghi della griglia allargano la cornice
+        text_right = max((x for poly in polys[n_num:] for x, _y in poly.pts), default=-math.inf)
         _emit_polys(w, order_polys(polys, w.pb or (0, 0), False, True), lc)
     if L.marks:
         mp_, ms_ = marker_settings(outer)
@@ -373,11 +421,15 @@ def build(spec: TestSpec, profile):
         m = 3.0
         if L.outer:
             xa, ya, xb, yb = L.outer
+            xb = max(xb, text_right)
             b = geom.Poly([(xa - m, ya - m), (xb + m, ya - m), (xb + m, yb + m), (xa - m, yb + m)], True)
         else:
-            b = geom.Poly([(spec.x0 - m, spec.y0 - m - 4), (spec.x0 + W + m, spec.y0 - m - 4),
-                           (spec.x0 + W + m, spec.y0 + H + m), (spec.x0 - m, spec.y0 + H + m)], True)
-        _emit_polys(w, [b], bc)
+            d = 4.0 * L.k  # sotto, la scritta dell'unità di misura
+            xr = max(spec.x0 + W, text_right)
+            b = geom.Poly([(spec.x0 - m, spec.y0 - m - d), (xr + m, spec.y0 - m - d),
+                           (xr + m, spec.y0 + H + m), (spec.x0 - m, spec.y0 + H + m)], True)
+        for _ in range(border_passes(spec)):  # 0.23.13: più passate per tagliare i materiali spessi
+            _emit_polys(w, [b], bc)
     w.raw("M5 S0")
     if air_cmd_off:
         w.raw(air_cmd_off)

@@ -39,6 +39,15 @@ def _dspin(lo, hi, val, dec=2, step=1.0, suffix=""):
     return w
 
 
+
+MATERIAL_LABELS = {"betulla": "Betulla", "pioppo": "Pioppo", "noce": "Noce", "cartone": "Cartone", "pelle": "Pelle",
+                   "ardesia": "Ardesia", "anodizzato nero": "Alluminio anodizzato nero"}
+
+
+def material_label(key):
+    """0.23.13: nome tradotto di un materiale della resa realistica (render.MATERIALS ha chiavi in italiano)."""
+    return tr(MATERIAL_LABELS[key]) if key in MATERIAL_LABELS else str(key).capitalize()
+
 class OffsetDialog(QDialog):
     """Offset forme. 0.20.5 (Stefano Modena, 16/11): con l'editor e il piano, il risultato si vede tratteggiato sul
     piano mentre si cambiano distanza, direzione e angoli. È solo un disegno provvisorio: il documento non cambia
@@ -348,8 +357,8 @@ class PreviewDialog(QDialog):
         grp.addButton(self.r_lines)
         grp.addButton(self.r_real)
         self.material = QComboBox()
-        for m in renderer.MATERIALS:
-            self.material.addItem(m.capitalize(), m)
+        for m in renderer.MATERIALS:  # 0.23.13 (Tutorial 8): il nome si traduce, la chiave resta il dato
+            self.material.addItem(material_label(m), m)
         self._add_learned(parent)
         self.travel = QCheckBox(tr("Mostra trasferimenti"))
         self.travel.setChecked(True)

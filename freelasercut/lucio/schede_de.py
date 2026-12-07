@@ -282,7 +282,8 @@ SCHEDE = [
         "welche version habe ich", "update"]),
     _s("rapporto", "Einen Bericht senden",
        "Hilfe → «Supportbericht senden»: Du sagst, was passiert ist, und FreeLaserCut fügt die technischen Angaben "
-       "hinzu (keine Projekte, keine Fotos). Du kannst alles vor dem Senden lesen.",
+       "hinzu (keine Projekte). Fotos kommen nur hinein, wenn du sie auswählst: die von der Kamera gespeicherten mit "
+       "ihrem Kästchen, bis zu 3 eigene mit «Fotos hinzufügen…». Du kannst alles vor dem Senden lesen.",
        ["wie melde ich ein problem", "bericht senden", "support kontaktieren", "es gibt einen fehler was tun",
         "fehler melden"]),
     _s("installazione", "Lässt sich unter Windows nicht installieren",
@@ -514,6 +515,17 @@ SCHEDE = [
        ["wozu sind die farben unten", "was sind die kleinen farbigen quadrate", "die farbleiste",
         "die farbe einer form aendern", "einen text auf eine andere ebene legen", "was bedeutet t1",
         "eine farbe zuweisen", "farben der ebenen"]),
+    _s("livello_nuovo", "Eine neue Ebene anlegen oder die Farbe ändern (auch in der Werkbank)",
+       "In der Werkbank, links in der Ebenenspalte: «+ Neue Ebene…» und eine Farbe wählen; ist eine Form ausgewählt, "
+       "kommt sie auf diese Ebene, sonst entstehen die nächsten Zeichnungen dort. Die Farbe einer Form ändern: Form "
+       "auswählen und auf die Farbe neben dem Namen der Ebene klicken, oder auf den Ebenen-Knopf in der Auswahlleiste, "
+       "oder Rechtsklick und «Ebene» in der Mitte. In der klassischen Oberfläche: Form auswählen und unten in der "
+       "Leiste auf eine Farbe klicken. In beiden: Bearbeiten → «Ebene wechseln (Farbe)…».",
+       ["wie fuege ich eine ebene hinzu", "eine neue ebene anlegen",
+        "ich kann keine neuen ebenen mit anderen farben anlegen", "ich kann nur auf der hellblauen ebene arbeiten",
+        "ebene hinzufuegen", "neue ebene in der werkbank", "die farbe einer ebene aendern",
+        "wo sind die farben der ebenen in der werkbank", "ich finde die farbigen ebenen quadrate nicht",
+        "eine form auf eine andere ebene legen"]),
     _s("movimento", "Den Kopf bewegen: Pfeile, Schritt und Joystick",
        "Bedienfeld «Bewegung»: Die Pfeile bewegen den Kopf um den gewählten Schritt (0,1–100 mm); der «Joystick» "
        "bewegt ihn fortlaufend, solange du hältst und ziehst, weiter = schneller. Mit der Tastatur: die Pfeiltasten, "
@@ -1282,4 +1294,67 @@ SCHEDE += [
   'domande': ['die kalibrierscheiben werden verschoben graviert', 'der kopf verschiebt sich im stillstand',
               'die motoren schalten im stillstand ab', 'wozu dient motoren bestromt lassen',
               'kamerakalibrierung mit reihen immer weiter unten', 'motoren ohne strom bei der kalibrierung']},
+]
+
+# 0.23.13 (lotto del 7/12): Fragen an Lucio ohne Antwort (LUCIO-20261206-1518-DE1C, -1750-348A)
+SCHEDE += [
+ {'id': 'telecamera_da_comprare',
+  'titolo': 'Welche Kamera kaufen, um den Arbeitsbereich zu sehen',
+  'risposta': "Fast jede USB-Webcam, die ohne Zusatzsoftware funktioniert (der Computer erkennt sie als normale "
+              "Webcam), ist geeignet; besser Full HD (1920 × 1080) und Weitwinkel, denn sie muss den ganzen "
+              "Arbeitsbereich sehen. Es gibt keinen Schaltplan: Das USB-Kabel genügt. Befestige sie über dem "
+              "Arbeitsbereich, fest und gerade, immer in derselben Höhe. Dann wähle sie im Kamera-Panel unter "
+              "«Arbeitsbereichskamera (Blick von oben)» und drücke ◎ Automatisch kalibrieren. Zum Ausprobieren ohne "
+              "Kosten gibt es das Smartphone: «📱 Foto des Arbeitsbereichs vom Smartphone».",
+  'refs': ["T:Telecamera del piano (guarda dall'alto)", 'T:📱 Foto del piano dal telefono',
+           'T:◎  Calibra automaticamente'],
+  'domande': ['welche kamera empfiehlst du zum kaufen', 'welche webcam für den laser kaufen',
+              'günstige kamera für den arbeitsbereich', 'wie schließe ich eine kamera an den laser an',
+              'schaltplan für die kamera', 'welche kamera brauche ich für FreeLaserCut',
+              'empfiehl mir eine günstige webcam']},
+]
+for _sc in SCHEDE:
+    if _sc['id'] == 'colori':
+        _sc['domande'] = _sc['domande'] + ['wie gebe ich einem auftrag verschiedene ebenen',
+                                           'mehrere ebenen im selben auftrag verwenden',
+                                           'wie weise ich einer form eine ebene zu',
+                                           'verschiedene leistungen für verschiedene teile der zeichnung']
+
+# 0.23.13: novità di questa versione (stesso ordine in schede_it e schede_en)
+SCHEDE += [
+ {'id': 'test_materiale_scritte',
+  'titolo': 'Materialtest: kleinere Schrift, Notizen und Rahmen',
+  'risposta': "Unter Laser → «Materialtest…»: «Schrifthöhe» verkleinert Zahlen, Titel und Abstände (mit kleinen "
+              "Quadraten braucht der Test weniger Material); «Notizen» graviert eine Zeile unter dem Titel (Material, "
+              "Datum, Einstellungen). Wenn du «Test mit einem Rahmen ausschneiden» ankreuzt, stellst du in der Zeile "
+              "«Rahmen» Leistung, Geschwindigkeit und Durchgänge des Schnitts ein. Höhe und Rahmen bleiben für den "
+              "nächsten Test.",
+  'refs': ['H:material_test', 'T:Altezza delle scritte', 'T:Note', 'T:Ritaglia il test con una cornice', 'T:Cornice'],
+  'domande': ['die schrift des materialtests ist zu groß', 'die zahlen des tests verkleinern', 'kleinerer materialtest',
+              'eine notiz auf den materialtest schreiben', 'der rahmen des tests schneidet nicht durch',
+              'durchgänge des testrahmens', 'leistung des rahmens beim materialtest']},
+ {'id': 'camera_coperchio',
+  'titolo': 'Die Deckelkamera ist keine Kopfkamera',
+  'risposta': "Eine Kamera am Deckel oder über dem Arbeitsbereich (wie die des Creality Falcon A1) sieht den "
+              "Arbeitsbereich, ohne sich zu bewegen: Wähle sie im Kamera-Panel unter «Arbeitsbereichskamera (Blick von "
+              "oben)» und drücke ◎ Automatisch kalibrieren. Die Kopfkamera ist nur die am Laserkopf montierte, die "
+              "sich mit ihm bewegt: Kalibrierst du eine stillstehende Kamera als Kopfkamera, schlägt die Kalibrierung "
+              "fehl und die Meldung sagt es.",
+  'refs': ["T:Telecamera del piano (guarda dall'alto)", 'T:◎  Calibra automaticamente'],
+  'domande': ['ich habe eine kamera im deckel wie kalibriere ich sie', 'die kalibrierung der kopfkamera klappt nicht',
+              'wie kalibriere ich die kamera des falcon a1', 'kopfkamera oder kamera des arbeitsbereichs',
+              'das kamerabild hat sich nicht bewegt', 'die kamera bewegt sich nicht mit dem kopf',
+              'kamera im deckel des lasers']},
+ {'id': 'aggiornamento_non_arriva',
+  'titolo': 'Nach Updates suchen meldet, dass keine Verbindung möglich ist',
+  'risposta': "Die Meldung nennt den Grund. Ist keine sichere Verbindung möglich, prüft meist das Antivirenprogramm "
+              "die HTTPS-Verbindungen, oder Datum und Uhrzeit des Computers sind falsch. Wird die Adresse nicht "
+              "gefunden oder die Verbindung abgelehnt, blockiert das Netzwerk oder eine Firewall GitHub. Antwortet "
+              "GitHub nicht rechtzeitig, später noch einmal versuchen. Du "
+              "kannst das Installationsprogramm immer von der Website laden und darüber installieren. Wenn es immer "
+              "wieder passiert, sende einen Supportbericht: Er enthält das Ergebnis der letzten Prüfung.",
+  'refs': ['H:updates', 'H:send_report'],
+  'domande': ['die updates kommen nicht an', 'nach updates suchen meldet keine verbindung',
+              'ich kann nicht aktualisieren', 'das update funktioniert nicht', 'fehler bei der verbindung zu github',
+              'keine verbindung zu github', 'das automatische update startet nicht']},
 ]

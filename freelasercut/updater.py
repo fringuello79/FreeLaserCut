@@ -222,21 +222,97 @@ def _net_error(exc):
                                   "oppure scarica l'installatore dal sito.", exc.code))
         return UpdateError(tr("GitHub ha risposto con l'errore {0}.", exc.code))
     reason = getattr(exc, "reason", exc)
+    kind = net_kind(exc)
+    # 0.23.13 (rapporto 6061): il motivo vero, con che cosa fare; prima un solo messaggio per tutti i casi
+    if kind == "certificato":
+        return UpdateError(tr("Non riesco a collegarmi a GitHub in modo sicuro ({0}). Di solito è l'antivirus che "
+                              "controlla le connessioni protette (HTTPS), oppure data e ora del computer sbagliate. "
+                              "Controlla data e ora; se sono giuste, scarica l'installatore dal sito.", reason))
+    if kind == "nome":
+        return UpdateError(tr("Il computer non trova l'indirizzo di GitHub ({0}). Controlla la connessione a "
+                              "internet; se il resto di internet funziona, un filtro della rete o dell'antivirus sta "
+                              "bloccando GitHub: scarica l'installatore dal sito.", reason))
+    if kind == "tempo":
+        return UpdateError(tr("GitHub non ha risposto in tempo ({0}). Riprova tra poco; se succede sempre, la rete o "
+                              "l'antivirus rallentano il collegamento: scarica l'installatore dal sito.", reason))
+    if kind == "rifiutato":
+        return UpdateError(tr("Il collegamento a GitHub è stato rifiutato ({0}). Controlla la connessione a "
+                              "internet; se funziona, un firewall o l'antivirus blocca GitHub: scarica "
+                              "l'installatore dal sito.", reason))
     return UpdateError(tr("Non riesco a collegarmi a GitHub ({0}). Controlla la connessione a internet.", reason))
 
 
-def fetch_latest(timeout=10.0, url=None, preview=False):
+def net_kind(exc):
+    """Che tipo di errore di rete è: «certificato», «nome» (indirizzo non trovato), «tempo», «rifiutato» o «altro»."""
+    import socket
+    import ssl
+
+    seen = set()
+    e = exc
+    while e is not None and id(e) not in seen:  # l'errore vero sta spesso dentro URLError.reason
+        seen.add(id(e))
+        if isinstance(e, ssl.SSLError):
+            return "certificato"
+        if isinstance(e, socket.gaierror):
+            return "nome"
+        if isinstance(e, (TimeoutError, socket.timeout)):
+            return "tempo"
+        if isinstance(e, ConnectionRefusedError):
+            return "rifiutato"
+        nxt = getattr(e, "reason", None)
+        e = nxt if isinstance(nxt, BaseException) else (e.__cause__ or e.__context__)
+    text = str(getattr(exc, "reason", exc)).lower()
+    if "certificate" in text or "ssl" in text:
+        return "certificato"
+    if "timed out" in text:
+        return "tempo"
+    return "altro"
+
+
+def fetch_latest(timeout=10.0, url=None, preview=False, wait=None):
     """Ultima Release pubblicata (o None se non ce n'è una utilizzabile). Errori di rete → UpdateError.
-    preview=True: conta anche le versioni in anteprima (si legge l'elenco delle ultime, non «latest»)."""
+    preview=True: conta anche le versioni in anteprima (si legge l'elenco delle ultime, non «latest»).
+    0.23.13: gli errori passeggeri si riprovano (RETRIES volte in tutto), come per lo scaricamento."""
     url = url or (API_RECENT if preview else API_LATEST)
-    try:
+
+    def get():
         with _request(url, timeout, "application/vnd.github+json") as r:
-            data = json.loads(r.read(4_000_000 if preview else 2_000_000).decode("utf-8"))
+            return json.loads(r.read(4_000_000 if preview else 2_000_000).decode("utf-8"))
+
+    try:
+        data = _retrying(get, None, wait)
     except urllib.error.URLError as exc:
         raise _net_error(exc) from exc
     except (OSError, ValueError) as exc:
         raise UpdateError(tr("Risposta di GitHub non valida ({0}).", exc)) from exc
     return newest(data) if preview else parse_release(data)
+
+
+def status_text(qs=None):
+    """0.23.13: una riga per il rapporto all'assistenza: come si aggiorna questa copia e com'è andato l'ultimo
+    controllo. Dal rapporto 6061 non si capiva se il controllo non partiva o non arrivava a GitHub."""
+    try:
+        if qs is None:
+            from .settings_store import app_settings
+
+            qs = app_settings()
+        auto = {None: "mai chiesto", "true": "sì", True: "sì"}.get(qs.value("update_check"), "no")
+        parts = [f"Aggiornamenti: modo {mode()}", f"controllo automatico {auto}"]
+        for key, label in (("update_last", "ultimo riuscito"), ("update_fail_time", "ultimo non riuscito")):
+            try:
+                t = float(qs.value(key, 0) or 0)
+            except (TypeError, ValueError):
+                t = 0.0
+            if t > 0:
+                import time
+
+                parts.append(f"{label} {time.strftime('%Y-%m-%d %H:%M', time.localtime(t))}")
+        why = str(qs.value("update_fail_text", "") or "")
+        if why:
+            parts.append(f"motivo: {why[:300]}")
+        return " · ".join(parts)
+    except Exception as exc:  # noqa: BLE001 — una riga del rapporto non deve mai fermarlo
+        return f"Aggiornamenti: stato non letto ({exc})"
 
 
 def expected_sha(sums_text, name):

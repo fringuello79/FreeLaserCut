@@ -714,6 +714,8 @@ def stage(key):
     Nelle prove, FLC_PROVA_GUASTO=<fase> fa nascere lì un errore di Python e «nativo:<fase>» un crash nativo."""
     _state["stage"] = key
     _write_mark()
+    if key == "apri":
+        note_window()
     fault = os.environ.get(FAULT_ENV, "")
     if fault == key:
         raise RuntimeError(f"guasto di prova nella fase «{key}»")
@@ -721,6 +723,53 @@ def stage(key):
         import faulthandler
 
         faulthandler._sigsegv()
+
+
+def window_line():
+    """0.23.13 (crash all'avvio di Rino sul Mac): con quale interfaccia e con quale disposizione salvata si apre la
+    finestra. Senza, da flc_crash.log non si poteva contare quanti avvii del Banco vanno bene e quanti no."""
+    parts = []
+    try:
+        banco = sys.modules.get("freelasercut.ui.banco")
+        parts.append("interfaccia " + (str(banco.ui_mode()) if banco is not None else "?"))
+    except Exception as exc:  # noqa: BLE001
+        parts.append(f"interfaccia ? ({type(exc).__name__})")
+    try:
+        from .settings_store import app_settings
+
+        qs = app_settings()
+        sizes = []
+        for k in sorted(qs.allKeys()):
+            low = k.lower()
+            if low.startswith(("win_", "banco")) or "geom" in low or "state" in low:
+                v = qs.value(k)
+                n = len(v) if hasattr(v, "__len__") else (v.size() if hasattr(v, "size") else 0)
+                sizes.append(f"{k}={n}")
+        parts.append("disposizione salvata: " + (", ".join(sizes[:12]) if sizes else "nessuna"))
+    except Exception as exc:  # noqa: BLE001
+        parts.append(f"disposizione salvata: non letta ({type(exc).__name__})")
+    try:
+        qg = sys.modules.get("PySide6.QtGui")
+        if qg is not None and qg.QGuiApplication.instance() is not None:
+            parts.append("schermi: " + ", ".join(
+                f"{sc.geometry().width()}×{sc.geometry().height()}@{sc.devicePixelRatio():g}"
+                for sc in qg.QGuiApplication.screens()))
+    except Exception:  # noqa: BLE001
+        pass
+    return "apertura della finestra: " + " · ".join(parts)
+
+
+def note_window():
+    """Scrive window_line() in flc_crash.log, subito prima di aprire la finestra. Mai un errore."""
+    try:
+        app_mod = sys.modules.get("freelasercut.app")
+        for fh in (_state["fault"], getattr(app_mod, "_FAULT_FH", None)):
+            if fh is not None and not fh.closed:
+                fh.write(window_line() + "\n")
+                fh.flush()
+                break
+    except Exception:  # noqa: BLE001
+        pass
 
 
 def done():

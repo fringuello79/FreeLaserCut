@@ -64,6 +64,7 @@ VENDORS = (
     ("Carverall", ("CARVERALL",)),  # 0.23.11: «[MSG:Using machine:Carverall K15 Pro _C_V02]» (LASER-8E0D)
     ("Mecpow", ("MECPOW",)),
     ("iKier", ("IKIER",)),  # 0.23.12
+    ("ATEZR", ("ATEZR",)),  # 0.23.13
 )
 
 # 0.18.16: 460800 è la velocità del profilo ufficiale dell'Atomstack Swift
@@ -158,6 +159,13 @@ CATALOG = (
     # la nota lo dice. Non c'è una pagina ufficiale del prodotto: niente voce in SOURCES. Stessa area della Atomstack
     # A10 Pro V2: una scheda che non dice la marca non può distinguerle, e il riconoscimento lascia scegliere.
     ("iKier X5 Pro 5W", "iKier", 410, 380, "5 W", 10000),
+    # 0.23.13: chiesto da un utente (LASER-20261206-1753-7695, «Atezr 20W», 430 × 430 mm). Il modello da 20 W con
+    # quell'area è il P20 Plus. Dal comunicato del produttore (PR Newswire, «Atezr Announces Launch of P20 PLUS 20W»,
+    # letto il 7/12/2026): area 430 × 430 mm, punto 0,08 × 0,06 mm, scheda a 32 bit. Il manuale d'uso (copia su
+    # manuals.plus, ASIN B0BL7M51DV) elenca fra i programmi da usare quelli per schede GRBL: la scheda parla GRBL. La velocità
+    # massima non è dichiarata in una scheda tecnica (solo in un grafico pubblicitario): 10000 mm/min, prudente, e la
+    # nota lo dice. Nessuna pagina ufficiale del prodotto raggiungibile: niente voce in SOURCES.
+    ("ATEZR P20 Plus 20W", "ATEZR", 430, 430, "20 W", 10000),
     # 0.17.2: richiesta da un utente; dati dalle pagine ufficiali Mecpow (SOURCES), lette il 07/11/2026
     ("Mecpow X3S 7W", "Mecpow", 360, 360, "7 W", 10000),
     ("Mecpow X3S 12W", "Mecpow", 360, 360, "12 W", 10000),
@@ -394,6 +402,10 @@ NOTES["iKier X5 Pro 5W"] = tr(
     "Area e punto del laser vengono dal manuale del produttore, che non dichiara la velocità massima: 10.000 mm/min è "
     "un valore di partenza prudente. Collegando la macchina, «Leggi dalla macchina» legge area e velocità vere dalla "
     "scheda.")
+NOTES["ATEZR P20 Plus 20W"] = tr(
+    "Area e punto del laser vengono dal comunicato del produttore, che non dichiara la velocità massima: 10.000 mm/min "
+    "è un valore di partenza prudente. Collegando la macchina, «Leggi dalla macchina» legge area e velocità vere "
+    "dalla scheda.")
 NOTES["Mecpow X5 22W"] = tr(
     "Area, velocità e punto del laser vengono dalla scheda di un rivenditore: la pagina ufficiale Mecpow oggi descrive "
     "solo l'X5 Pro 33W. Collegando la macchina, «Leggi dalla macchina» legge area e velocità vere dalla scheda.")
@@ -504,6 +516,7 @@ NOTES["Atomstack X30 Pro / S30 Pro / A30 Pro"] = tr(
     "(6000 mm/min) è quella letta dalla scheda su due macchine vere; Atomstack non la dichiara.")
 SPOTS = {"Mecpow X3 5W": (0.05, 0.07), "Mecpow X3 Pro 10W": (0.06, 0.08), "Mecpow X4 22W / X4 Pro 22W": (0.08, 0.10),
          "Mecpow X4 Pro 40W": (0.10, 0.15), "Mecpow X5 Pro 33W": (0.08, 0.10), "Mecpow X5 22W": (0.08, 0.10), "iKier X5 Pro 5W": (0.06, 0.06),
+         "ATEZR P20 Plus 20W": (0.08, 0.06),
          "Longer Ray5 Mini": (0.04, 0.04),
          "Mecpow X3S 7W": (0.05, 0.07), "Mecpow X3S 12W": (0.06, 0.08),
          "Creality CR-Laser Falcon 5W": (0.06, 0.06),

@@ -323,6 +323,12 @@ def env_text(win=None, code=""):
     except Exception:  # noqa: BLE001
         pass
     lines.append(f"Fuso orario: {time.strftime('%z')} · processori: {os.cpu_count()}")
+    try:  # 0.23.13: come si aggiorna questa copia e com'è andato l'ultimo controllo
+        from . import updater
+
+        lines.append(sanitize(updater.status_text(getattr(win, "qs", None))))
+    except Exception:  # noqa: BLE001
+        ignored("rapporto: stato degli aggiornamenti")
     from . import moduli
 
     if moduli.summary():  # 0.21.2
@@ -567,10 +573,102 @@ def user_text(user):
     return text
 
 
-def make_report(path, win=None, comm=None, extra=None, user=None, screenshot=None, code="", photo=True):
+
+# ---------------------------------------------------------------- 0.23.13: immagini nel rapporto
+TEXT_EXT = (".log", ".txt", ".csv", ".json")
+IMAGE_EXT = (".jpg", ".jpeg", ".png")
+IMAGES_MAX_BYTES = 3 * 1024 * 1024  # tutte le foto della diagnostica insieme
+IMAGES_MAX = 12
+PHOTOS_MAX = 3  # foto scelte dalla persona
+PHOTO_SIDE = 1600
+
+
+def _kind(name):
+    n = str(name).lower()
+    return "text" if n.endswith(TEXT_EXT) else "image" if n.endswith(IMAGE_EXT) else None
+
+
+def diag_image_names(folder=None):
+    """Le foto della camera salvate nella diagnostica (guardia fiamme, calibrazioni)."""
+    d = folder or os.path.join(config_dir(), "diagnostica")
+    try:
+        return sorted(f for f in os.listdir(d) if _kind(f) == "image")
+    except OSError:
+        return []
+
+
+def diag_images(folder, names, budget=IMAGES_MAX_BYTES, limit=IMAGES_MAX):
+    """Le foto più nuove, byte per byte come sono sul disco, finché stanno nel limite.
+    -> ([(nome, byte)], {nome: perché non è entrata})."""
+    def age(fn):
+        try:
+            return os.path.getmtime(os.path.join(folder, fn))
+        except OSError:
+            return 0.0
+
+    got, why, used = [], {}, 0
+    for fn in sorted(names, key=lambda f: (-age(f), f)):
+        fp = os.path.join(folder, fn)
+        try:
+            size = os.path.getsize(fp)
+            if len(got) >= limit or used + size > budget:
+                why[fn] = f"non allegata: oltre il limite ({size} byte)"
+                continue
+            with open(fp, "rb") as fh:
+                data = fh.read()
+        except OSError:
+            why[fn] = "non si legge"
+            continue
+        used += len(data)
+        got.append((fn, data))
+    return sorted(got), why
+
+
+def user_photos(paths, side=PHOTO_SIDE, limit=PHOTOS_MAX):
+    """Le foto scelte dalla persona, rimpicciolite a `side` pixel di lato e salvate in JPEG (senza i dati della
+    fotocamera: posizione, modello). Un file che non è un'immagine si salta."""
+    out = []
+    for p in list(paths or ())[:limit]:
+        try:
+            import cv2
+            import numpy as np
+
+            with open(p, "rb") as fh:
+                img = cv2.imdecode(np.frombuffer(fh.read(), np.uint8), cv2.IMREAD_COLOR)
+            if img is None:
+                continue
+            h, w = img.shape[:2]
+            k = side / float(max(h, w))
+            if k < 1.0:
+                img = cv2.resize(img, (max(1, int(round(w * k))), max(1, int(round(h * k)))), interpolation=cv2.INTER_AREA)
+            ok, buf = cv2.imencode(".jpg", img, [cv2.IMWRITE_JPEG_QUALITY, 85])
+            if ok:
+                out.append(buf.tobytes())
+        except Exception:  # noqa: BLE001 — una foto che non si apre non ferma il rapporto
+            ignored("rapporto: foto scelta dalla persona")
+    return out
+
+
+def contents_text(z, skipped=()):
+    """Elenco dei file del rapporto con misura e impronta SHA-256: da lontano si vede se un file è arrivato intero."""
+    import hashlib
+
+    lines = ["File del rapporto: nome · byte · SHA-256"]
+    for info in z.infolist():
+        lines.append(f"{info.filename} · {info.file_size} · {hashlib.sha256(z.read(info.filename)).hexdigest()}")
+    if skipped:
+        lines.append("")
+        lines.append("Non allegati:")
+        lines += [f"{sanitize(str(n))} · {r}" for n, r in skipped]
+    return "\n".join(lines) + "\n"
+
+
+def make_report(path, win=None, comm=None, extra=None, user=None, screenshot=None, code="", photo=True, images=False,
+                attach=()):
     """Crea il rapporto .zip in `path`. Ritorna l'elenco dei file messi dentro.
     user: descrizione scritta dalla persona (dict); screenshot: PNG della finestra (bytes), solo se l'ha scelto;
-    photo: impostazioni di Prepara foto delle foto selezionate."""
+    photo: impostazioni di Prepara foto delle foto selezionate. images: anche le foto della camera salvate nella
+    diagnostica (solo se la persona lo ha scelto: mostrano il suo piano di lavoro); attach: foto scelte da lei."""
     cfg = config_dir()
     names = []
     with zipfile.ZipFile(path, "w", zipfile.ZIP_DEFLATED) as z:
@@ -619,11 +717,28 @@ def make_report(path, win=None, comm=None, extra=None, user=None, screenshot=Non
                 z.writestr(fn, sanitize(txt))
                 names.append(fn)
         d = os.path.join(cfg, "diagnostica")
+        skipped = []
         if os.path.isdir(d):
-            for fn in sorted(os.listdir(d))[-KEEP_FILES:]:
-                with open(os.path.join(d, fn), encoding="utf-8", errors="replace") as fh:
-                    z.writestr("diagnostica/" + fn, sanitize(fh.read()))
+            # 0.23.13: i testi e le immagini si contano a parte (le foto toglievano il posto ai registri) e le
+            # immagini entrano come byte: lette come testo arrivavano rovinate (rapporto 4B3A, guardia fiamme)
+            every = sorted(os.listdir(d))
+            for fn in [f for f in every if _kind(f) == "text"][-KEEP_FILES:]:
+                try:
+                    with open(os.path.join(d, fn), encoding="utf-8", errors="replace") as fh:
+                        z.writestr("diagnostica/" + fn, sanitize(fh.read()))
+                    names.append("diagnostica/" + fn)
+                except OSError:
+                    skipped.append((fn, "non si legge"))
+            pics = [f for f in every if _kind(f) == "image"]
+            got, why = diag_images(d, pics) if images else ([], {f: "foto non allegate (non richieste)" for f in pics})
+            for fn, data in got:
+                z.writestr("diagnostica/" + fn, data)
                 names.append("diagnostica/" + fn)
+            skipped += sorted(why.items())
+            skipped += [(f, "tipo di file non previsto") for f in every if _kind(f) is None]
+        for i, data in enumerate(user_photos(attach)):  # 0.23.13: foto scelte dalla persona (al più 3, rimpicciolite)
+            z.writestr(f"foto-{i + 1}.jpg", data)
+            names.append(f"foto-{i + 1}.jpg")
         try:  # 0.22.3: i diari di «Studia la macchina» (solo dati della macchina, scritti man mano)
             from .studio import file_per_rapporto
 
@@ -635,4 +750,6 @@ def make_report(path, win=None, comm=None, extra=None, user=None, screenshot=Non
         for name, data in (extra or {}).items():
             z.writestr(name, sanitize(data if isinstance(data, str) else json.dumps(data, indent=1, ensure_ascii=False)))
             names.append(name)
+        z.writestr("contenuto.txt", contents_text(z, skipped))
+        names.append("contenuto.txt")
     return names

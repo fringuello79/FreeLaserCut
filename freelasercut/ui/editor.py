@@ -648,6 +648,48 @@ class Editor(QObject):
         # 0.20.5 (Stefano Modena, 16/11): nell'elenco Livelli la riga evidenziata restava quella di prima
         self.layer_assigned.emit(index)
 
+    def recolor_layer(self, src, dst):
+        """0.23.13 (Ale, 6/12: nel Banco, clic sul colore di uno strato): tutto lo strato `src` del piano aperto passa
+        al livello `dst`. Se `dst` è libero (nessuna forma, in nessun piano) lo strato si porta dietro le sue
+        impostazioni (modalità, velocità, potenza, passate, nome…): per chi guarda ha solo cambiato colore. Se `dst` è
+        già usato, o è il livello strumenti, le forme si uniscono a quello e valgono le sue impostazioni. Le forme
+        bloccate restano dove sono. Un'azione sola per Annulla.
+        -> (forme spostate, "colore" | "unito" | "", forme bloccate lasciate)"""
+        from ..core.document import CutSettings
+
+        if src == dst or src == TOOL_LAYER:
+            return 0, "", 0
+        mine = [s for s in self.doc.shapes if any(leaf.layer == src for leaf, _ in s.leaves())]
+        todo = [s for s in mine if not s.locked]
+        left = len(mine) - len(todo)
+        if not todo:
+            return 0, "", left
+        free = dst != TOOL_LAYER and dst not in self.doc.used_layer_indices()
+        moved, shown = [], []
+
+        def do():
+            if free:
+                self.doc.layers[dst] = CutSettings.from_dict({**self.doc.layer(src).to_dict(), "index": dst})
+            else:
+                self.doc.layer(dst)
+            for s in todo:
+                for leaf, _ in s.leaves():
+                    if leaf.layer == src:
+                        leaf.layer = dst
+                if s.layer == src:
+                    s.layer = dst
+                s.invalidate()
+            moved[:] = self.doc.keep_photos_apart(todo, TOOL_LAYER)
+            shown[:] = self._show_layers_of(todo)
+        self.run(tr("Cambia colore dello strato"), do)
+        self.current_layer = dst
+        self._tell_moved(moved)
+        if shown:
+            self.message.emit(tr("Il livello {0} era nascosto: ora si vede, altrimenti quello che hai appena spostato "
+                                 "lì sparirebbe dal piano.", ", ".join(shown)))
+        self.layer_assigned.emit(dst)
+        return len(todo), ("colore" if free else "unito"), left
+
     def replace(self, old, new, label):
         """Sostituisce forme mantenendo la posizione nell'ordine di disegno."""
         new = [n for n in (new if isinstance(new, list) else [new]) if n is not None]

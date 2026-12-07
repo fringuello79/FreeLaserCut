@@ -15,6 +15,7 @@ scheda; file .lbdev con gli stessi valori; conteggio del catalogo; traduzioni de
 """
 import json
 import os
+import re
 import sys
 import tempfile
 
@@ -44,7 +45,7 @@ check("1 le tre Acmer P2 sono nel catalogo, sceglibili, senza doppioni: 64 model
       len(machines.CATALOG))
 check("1 …nell'elenco stanno insieme, prima delle P3, e si trovano cercando «P2»",
       [names.index(n) for n in P2] == list(range(names.index(P2[0]), names.index(P2[0]) + 3))
-      and names.index(P2[2]) + 1 == names.index("Acmer P3 2-in-1 (diodo + IR)") and [n for n in names if "P2" in n] == list(P2),
+      and names.index(P2[2]) + 1 == names.index("Acmer P3 2-in-1 (diodo + IR)") and [n for n in names if re.search(r"\bP2\b", n)] == list(P2),  # 0.23.13: «P20 Plus» (ATEZR) è un altro modello
       [n for n in names if "Acmer" in n])
 pr = {n: machines.preset_profile(n) for n in P2}
 check("2 area 420 × 400 mm con X sul lato lungo (profilo ufficiale: Width 420, Height 400)",

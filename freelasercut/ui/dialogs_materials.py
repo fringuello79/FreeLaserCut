@@ -554,6 +554,10 @@ class MaterialTestDialog(QDialog):
         f = QFormLayout()
         self.title = QLineEdit()
         self.title.setPlaceholderText(tr("Es. Tiglio 3 mm"))
+        # 0.23.13 (MicheleM): una riga libera sotto il titolo, incisa con le scritte
+        self.notes = QLineEdit()
+        self.notes.setPlaceholderText(tr("Es. 7/12, aria accesa, fuoco a 50 mm"))
+        self.notes.setToolTip(tr("Una riga incisa sotto il titolo: materiale, data, impostazioni particolari"))
         self.mode = QComboBox()
         self.mode.addItem(tr("Riempimento (incisione)"), "fill")
         self.mode.addItem(tr("Linea (taglio / contorno)"), "line")
@@ -605,7 +609,33 @@ class MaterialTestDialog(QDialog):
         lr = QHBoxLayout()
         lr.addWidget(self.label_power)
         lr.addWidget(self.label_speed)
+        # 0.23.13 (MicheleM): altezza delle scritte (con quadrati piccoli il test si stringe) e cornice regolabile.
+        # Prima: scritte sempre alte 2,6 mm, cornice sempre al 100 %, 600 mm/min, una passata. Si ricordano.
+        def _f(key, dflt, lo, hi):
+            try:
+                v = float(qs.value(key, dflt))
+            except (TypeError, ValueError):
+                return dflt
+            return min(max(v, lo), hi) if v == v else dflt
+
+        self.text_size = _dspin(mtest.TEXT_MIN, mtest.TEXT_MAX, _f("material_test_text_size", mtest.TEXT_STD,
+                                                                   mtest.TEXT_MIN, mtest.TEXT_MAX), 1, 0.2, " mm")
+        self.text_size.setToolTip(tr("Altezza dei numeri: più piccola per i quadrati piccoli. Titolo, note e spazi "
+                                     "cambiano in proporzione"))
+        self.text_size_row = QLabel(tr("Altezza delle scritte"))
         self.border = QCheckBox(tr("Ritaglia il test con una cornice"))
+        self.border_power = _dspin(0.5, 100, _f("material_test_border_power", 100.0, 0.5, 100.0), 1, 5, " %")
+        self.border_speed = units.SpeedSpin(10, 36000, _f("material_test_border_speed", 600.0, 10.0, 36000.0), 50)
+        self.border_passes = _ispin(1, 50, int(_f("material_test_border_passes", 1, 1, 50)))
+        self.border_power.setToolTip(tr("Potenza della cornice"))
+        self.border_speed.setToolTip(tr("Velocità della cornice"))
+        self.border_passes.setToolTip(tr("Passate della cornice: aumentale per tagliare i materiali spessi"))
+        br = QHBoxLayout()
+        br.addWidget(self.border_power)
+        br.addWidget(self.border_speed)
+        br.addWidget(QLabel("×"))
+        br.addWidget(self.border_passes)
+        self.border_row = QLabel(tr("Cornice"))
         self.markers = QCheckBox(tr("Riferimenti per leggere la foto (4 quadratini agli angoli)"))
         self.markers.setToolTip(tr("Servono per la taratura da foto: FreeLaserCut ritrova la griglia nella foto e "
                                    "misura quanto è scuro ogni quadrato"))
@@ -636,6 +666,8 @@ class MaterialTestDialog(QDialog):
         self.b_head.clicked.connect(self._at_head)
         posr.addWidget(self.b_head)
         f.addRow(tr("Titolo"), self.title)
+        self.notes_row = QLabel(tr("Note"))
+        f.addRow(self.notes_row, self.notes)
         f.addRow(tr("Tipo"), self.mode)
         cr0 = QHBoxLayout()
         cr0.addWidget(self.content, 1)
@@ -661,7 +693,9 @@ class MaterialTestDialog(QDialog):
         f.addRow("", self.labels)
         self.label_row = QLabel(tr("Scritte"))
         f.addRow(self.label_row, lr)
+        f.addRow(self.text_size_row, self.text_size)
         f.addRow("", self.border)
+        f.addRow(self.border_row, br)
         f.addRow("", self.markers)
         left.addWidget(section(tr("Griglia")))
         left.addLayout(f)
@@ -735,8 +769,16 @@ class MaterialTestDialog(QDialog):
         self.label_power.valueChanged.connect(lambda v: self._qs().setValue("material_test_label_power", v))
         self.label_speed.valueChanged.connect(lambda v: self._qs().setValue("material_test_label_speed", v))
         self.border.toggled.connect(self._changed)
+        self.border.toggled.connect(self._border_toggled)
+        self._border_toggled(False)
+        for w, key in ((self.text_size, "material_test_text_size"), (self.border_power, "material_test_border_power"),
+                       (self.border_speed, "material_test_border_speed"),
+                       (self.border_passes, "material_test_border_passes")):
+            w.valueChanged.connect(self._changed)
+            w.valueChanged.connect(lambda v, key=key: self._qs().setValue(key, v))
         self.markers.toggled.connect(self._changed)
         self.title.textChanged.connect(self._changed)
+        self.notes.textChanged.connect(self._changed)
         if seed is not None:
             self.seed(seed)
         self._content_changed()
@@ -759,7 +801,13 @@ class MaterialTestDialog(QDialog):
             self.cols.setValue(4)
 
     def _labels_toggled(self, on):
-        for w in (self.label_row, self.label_power, self.label_speed):
+        # 0.23.13: anche le note e l'altezza vanno con le scritte (senza etichette non si incidono)
+        for w in (self.label_row, self.label_power, self.label_speed, self.text_size_row, self.text_size,
+                  self.notes_row, self.notes):
+            w.setEnabled(on)
+
+    def _border_toggled(self, on):
+        for w in (self.border_row, self.border_power, self.border_speed, self.border_passes):
             w.setEnabled(on)
 
     def _mode_changed(self):
@@ -874,7 +922,9 @@ class MaterialTestDialog(QDialog):
                               y0=self.y0.value(), labels=self.labels.isChecked(), border=self.border.isChecked(),
                               title=self.title.text().strip(), markers=self.markers.isChecked(),
                               label_power=self.label_power.value(), label_speed=self.label_speed.value(),
-                              content=self.cell_content())
+                              notes=self.notes.text().strip(), text_size=self.text_size.value(),
+                              border_power=self.border_power.value(), border_speed=self.border_speed.value(),
+                              border_passes=self.border_passes.value(), content=self.cell_content())
 
     def _changed(self, *_):
         s = self.spec()

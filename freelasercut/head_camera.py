@@ -1310,6 +1310,11 @@ def head_on_bed(ctl, profile):
     return np.array(profile.to_bed(m[0], m[1]), float)
 
 
+STILL_STEP = 6.0  # mm: passo lungo della prova della trama
+STILL_PX = 2.0  # pixel: sotto, dopo STILL_STEP mm, l'immagine «non si è mossa» (oltre 3 mm per pixel: nessuna camera
+#                 montata su una testa inquadra così largo)
+
+
 def clamp_to_bed(profile, x, y):
     return (min(max(float(x), 0.0), float(profile.bed_x)), min(max(float(y), 0.0), float(profile.bed_y)))
 
@@ -1339,6 +1344,7 @@ class HeadCalibration(AutoCam):
         self._click = None
         self.mark_bed = None  # dove è stato inciso il puntino (mm)
         self._mark_r = 10.0  # raggio del puntino nell'immagine (pixel)
+        self._still = False  # 0.23.13: spostando la testa l'immagine non si è mossa (camera non sulla testa?)
 
     def _p(self, i, n, text):
         self.progress.emit(i, n, text)
@@ -1460,8 +1466,20 @@ class HeadCalibration(AutoCam):
             self._fine(None, tr("Calibrazione annullata"))
         except Exception as exc:  # noqa: BLE001
             self._safe_off()
-            self._note(f"calibrazione della camera della testa: interrotta · {exc}")
-            self._fine(None, tr("Calibrazione interrotta: {0}", exc))
+            self._note(f"calibrazione della camera della testa: interrotta · {exc}"
+                       + (" · immagine ferma spostando la testa" if getattr(self, "_still", False) else ""))
+            self._fine(None, tr("Calibrazione interrotta: {0}", exc) + self.still_hint())
+
+    def still_hint(self):
+        """0.23.13 (rapporti 52F9 e 75F5): tre persone hanno scelto come camera della testa una camera che non sta
+        sulla testa (quella del coperchio). Se spostando la testa l'immagine non si è mossa, lo si dice: solo come
+        nota a una calibrazione che non è riuscita, mai come blocco (su un cartone liscio la trama può ingannare)."""
+        if not getattr(self, "_still", False):
+            return ""
+        return "\n\n" + tr("Nota: spostando la testa di {0:.0f} mm l'immagine della camera non si è mossa. Se questa "
+                             "telecamera non è montata sulla testa del laser (per esempio è quella del coperchio), "
+                             "non è una camera della testa: nel pannello Camera sceglila come «Telecamera del piano» "
+                             "e calibrala da lì.", STILL_STEP)
 
     def _texture_matrix(self, L0, size):
         """Scala, rotazione e specchio dal movimento della trama del materiale (laser spento), prima di incidere:
@@ -1473,8 +1491,9 @@ class HeadCalibration(AutoCam):
         if tpl is None or float(tpl.std()) < 3.0:
             return None
         pairs = []
+        far = []  # spostamento dell'immagine (pixel) dopo il passo più lungo, per ogni asse misurato
         for dx, dy in ((1, 0), (0, 1)):
-            for step in (2.0, 6.0):
+            for step in (2.0, STILL_STEP):
                 ddx, ddy = self._inside(L0, dx * step, dy * step)
                 Li = self._go_to(L0[0] + ddx, L0[1] + ddy)
                 f = cc._avg(self._shot(2)).astype(np.uint8)
@@ -1482,10 +1501,13 @@ class HeadCalibration(AutoCam):
                 if p is None or score < 0.6:
                     break
                 d = np.array(p) - c
-                if np.hypot(*d) >= 6.0 or step == 6.0:
+                if np.hypot(*d) >= 6.0 or step == STILL_STEP:
                     pairs.append((d, L0 - Li))
+                    far.append((float(np.hypot(*d)), float(np.hypot(*(L0 - Li)))))
                     break
         self._go_to(*L0)
+        # immagine ferma: sui due assi la testa si è spostata davvero di STILL_STEP e la trama meno di STILL_PX
+        self._still = len(far) == 2 and all(px < STILL_PX and mm >= STILL_STEP - 0.5 for px, mm in far)
         M, _ = solve_matrix([a for a, _b in pairs], [b for _a, b in pairs])
         return M
 

@@ -97,11 +97,29 @@ class ReportDialog(QDialog):
         self.with_photo = QCheckBox(tr("Aggiungi le impostazioni di Prepara foto della foto selezionata (senza la foto)"))
         self.with_photo.setChecked(True)
         v.addWidget(self.with_photo)
+        # 0.23.13: le foto della camera salvate nella diagnostica (guardia fiamme, calibrazioni) entrano solo se la
+        # persona lo sceglie: mostrano il suo piano di lavoro. E può aggiungere fino a 3 foto sue.
+        self._diag_pics = diag.diag_image_names()
+        self.with_images = QCheckBox(tr("Aggiungi le foto della camera salvate da FreeLaserCut (guardia fiamme, "
+                                        "calibrazioni): {0}", len(self._diag_pics)))
+        self.with_images.setVisible(bool(self._diag_pics))
+        v.addWidget(self.with_images)
+        self.photos = []
+        row = QHBoxLayout()
+        self.b_photo = QPushButton(tr("Aggiungi foto…"))
+        self.b_photo.setToolTip(tr("Fino a 3 foto tue (per esempio del pezzo o della macchina): entrano nel rapporto "
+                                   "rimpicciolite"))
+        self.b_photo.clicked.connect(self.add_photos)
+        self.photos_label = QLabel("")
+        self.photos_label.setObjectName("muted")
+        row.addWidget(self.b_photo)
+        row.addWidget(self.photos_label, 1)
+        v.addLayout(row)
         priv = QLabel(tr(
             "<b>Privacy.</b> Il rapporto contiene: la tua descrizione, versione di FreeLaserCut e del sistema operativo, profilo "
             "e impostazioni della macchina, registro della comunicazione con la scheda, porte USB, l'ultimo lavoro "
             "(impostazioni e righe di G-code, non il disegno) ed eventuali errori. Il nome della tua cartella utente "
-            "viene tolto. Niente progetti né foto, salvo l'immagine della finestra se la scegli. Serve solo a "
+            "viene tolto. Niente progetti né foto, salvo le immagini che scegli tu con le caselle qui sopra. Serve solo a "
             "trovare e correggere i problemi di FreeLaserCut (anche con strumenti di intelligenza artificiale), resta "
             "nell'account Google del progetto e si cancella dopo 12 mesi. Puoi chiederne la cancellazione con il "
             "codice <b>{0}</b>. <a href='{1}'>Informativa completa</a>", self.code, support.PRIVACY_URL))
@@ -170,6 +188,17 @@ class ReportDialog(QDialog):
             d["grazie"] = name
         return d
 
+    def add_photos(self, paths=None):
+        """Sceglie le foto da allegare (al più 3). paths: per le prove, senza la finestra di scelta."""
+        if not paths:
+            paths, _f = QFileDialog.getOpenFileNames(self, tr("Aggiungi foto…"), "",
+                                                     tr("Immagini") + " (*.jpg *.jpeg *.png *.bmp *.webp)")
+        for p in paths or []:
+            if p not in self.photos and len(self.photos) < diag.PHOTOS_MAX:
+                self.photos.append(p)
+        self.photos_label.setText(", ".join(os.path.basename(p) for p in self.photos))
+        self.b_photo.setEnabled(len(self.photos) < diag.PHOTOS_MAX)
+
     # ---------------------------------------------------------------- il rapporto
     def build(self, path=None):
         if path is None:
@@ -178,7 +207,8 @@ class ReportDialog(QDialog):
             path = os.path.join(d, f"{self.code}.zip")
         diag.make_report(path, self.win, getattr(self.win, "comm_log", None), user=self.user(),
                          screenshot=self.shot if self.with_shot.isChecked() else None, code=self.code,
-                         photo=self.with_photo.isChecked())
+                         photo=self.with_photo.isChecked(),
+                         images=bool(self._diag_pics) and self.with_images.isChecked(), attach=self.photos)
         self.zip_path = path
         return path
 

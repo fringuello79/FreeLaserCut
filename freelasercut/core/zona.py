@@ -664,9 +664,10 @@ def riscrivi(line, t, strada, mm=1.0):
     if t.jog:
         f = _feed(line)
         out = [f"$J=G53 G90 G21 X{_num(x)} Y{_num(y)} F{_num(f)}" for x, y in pezzi]
-        if t.relativo:
+        if t.relativo or not _xy_tutti(line):
+            # 0.23.13: un jog assoluto senza X o senza Y lascerebbe l'altro asse dove è finita la strada intorno
             out.append(f"$J=G53 G90 G21 X{_num(t.b[0])} Y{_num(t.b[1])} F{_num(f)}")
-        else:
+        if not t.relativo:
             out.append(line)
         return out
     modo = "G0" if t.rapido else "G1"
@@ -688,8 +689,20 @@ def riscrivi(line, t, strada, mm=1.0):
         if z:
             out.append(f"Z{_num(z[-1])}")  # di nuovo in G91: lo Z si muove di quanto chiedeva la riga
     else:
+        if not _xy_tutti(line):
+            # 0.23.13: la riga com'era non scrive l'asse che non cambia («G0 X295»): per GRBL l'asse non scritto resta
+            # dove si trova, cioè all'ultimo punto della strada intorno, e il disegno dopo verrebbe spostato. Prima si
+            # arriva in G53 con tutti e due gli assi; la riga com'era resta dopo (modo G0/G1, Z) e non sposta più X e Y
+            out.append(f"G53 {modo} X{_num(t.b[0] / mm, dec)} Y{_num(t.b[1] / mm, dec)}")
         out.append(line)
     return out
+
+
+def _xy_tutti(line):
+    """La riga (anche un jog «$J=») scrive sia X sia Y?"""
+    parole, _ = _parole(line.split("=", 1)[-1] if line.lstrip().upper().startswith("$J=") else line)
+    lettere = {l for l, _v in parole}
+    return "X" in lettere and "Y" in lettere
 
 
 def riscrivi_alzata(line, t, strada, alzata, mm=1.0):

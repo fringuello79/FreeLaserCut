@@ -17,6 +17,10 @@ from ..i18n import tr
 from ..theme import css
 from freelasercut import fontscale  # noqa: E402
 
+# si usa sempre come fontscale.css(css(ALARM_CSS)): colori del tema e grandezza dei caratteri scelta
+ALARM_CSS = "QMessageBox { background:#3A1418; } QLabel { color:#FFD9DA; font-size:14px; }"
+
+
 def level_names():
     return {"alta": tr("Alta (piccole fiamme)"), "media": tr("Media (consigliata)"),
             "bassa": tr("Bassa (molta brace o luci forti)")}
@@ -163,7 +167,9 @@ class FireGuard(QObject):
                              "Controlla subito la macchina. Se c'è fuoco, coprilo o spegnilo; non lasciare la "
                              "macchina da sola.") + (("\n\n" + tr("Foto salvata: {0}", path)) if path else ""),
                           QMessageBox.Ok, self.win)
-        box.setStyleSheet(fontscale.css(css("QMessageBox { background:#3A1418; } QLabel { color:#FFD7DA; font-size:14px; }")))
+        # 0.23.13 (rapporto 4B3A): testo #FFD9DA, che nel tema chiaro diventa rosso scuro. Prima #FFD7DA restava rosa
+        # chiaro sullo sfondo schiarito: il messaggio «controlla subito la macchina» non si leggeva
+        box.setStyleSheet(fontscale.css(css(ALARM_CSS)))
         box.setModal(False)
         box.setAttribute(Qt.WA_DeleteOnClose)
         box.show()

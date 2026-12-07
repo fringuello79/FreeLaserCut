@@ -305,6 +305,8 @@ body.ui-banco .main{grid-template-columns:1fr}
 #bCtx .numbar label{margin-left:4px}
 #bCtx .numbar input{width:76px}
 #bCtx .numbar select{min-width:120px}
+.numbar .lvl{display:inline-flex;align-items:center;gap:6px}
+#bCtx .numbar .lvl{order:-1;margin-right:6px}  /* 0.23.13: nel Banco il livello è il primo pulsante della barra */
 #bCtx .numbar .info{margin-left:8px;color:#C9D3E6}
 #bCtxRow{display:flex;align-items:center;gap:3px}
 #bCtxRow .bchip{padding:4px 9px}
@@ -443,7 +445,7 @@ img.blogo{width:28px;height:28px;border-radius:7px;display:block}
     <label>L</label><input id="nL" disabled>
     <button class="lock" id="nLock" title="Mantieni le proporzioni">🔓</button>
     <label style="margin-left:0">A</label><input id="nA" disabled>
-    <label>Livello</label><select id="nLayer" disabled></select>
+    <span class="lvl"><label>Livello</label><select id="nLayer" disabled></select></span>
     <span class="info" id="nInfo"></span>
   </div>
 
@@ -2418,13 +2420,13 @@ const MISSIONS = [
     },
     steps: [
       {t: "Contorno sul [[livello 02|palette-02]] (rosso)",
-       hb: ["Il colore di una forma è il suo livello. Dove si cambia?", "Seleziona la forma: nella barra sotto la selezione c'è il menù [[Livello|palette]].", "Clic sul contorno del portachiavi, poi nel menù Livello scegli «C02»."], ok: () => S.doc.shapes.find(s => s.type === "compound")?.layer === 2,
+       hb: ["Il colore di una forma è il suo livello. Dove si cambia?", "Seleziona la forma: il primo pulsante della barra sotto la selezione è il [[Livello|palette]].", "Clic sul contorno del portachiavi, poi nel menù Livello scegli «C02»."], ok: () => S.doc.shapes.find(s => s.type === "compound")?.layer === 2,
        h: ["Il colore di una forma è il suo livello. Dove si cambia?", "La [[barra dei colori|palette]] in basso: seleziona la forma e fai clic su un colore.", "Clic sul contorno del portachiavi, poi clic sul quadratino rosso 02 in basso."]},
       {t: "Livello 02 in [[modalità Linea|mode-02]] (taglio)",
        hb: ["Per tagliare il laser deve seguire il bordo o riempire la superficie?", "Gli strati sono a sinistra: un clic sulla scheda del [[livello 02|mode-02]] la apre, e il primo menù è la modalità.", "Clic sulla scheda C02, poi scegli «Linea»."], ok: () => S.doc.shapes.find(s => s.type === "compound")?.layer === 2 && L(2).mode === "line",
        h: ["Per tagliare il laser deve seguire il bordo o riempire la superficie?", "Tabella Livelli, colonna [[Modalità|mode-02]], alla riga del 02.", "Nella riga 02 scegli «Linea»."]},
       {t: "Testo sul [[livello 01|palette-01]] (blu) in [[Riempimento|mode-01]]",
-       hb: ["Un testo da incidere pieno: quale modalità?", "Sposta il testo sul livello 01 con il menù [[Livello|palette]] sotto la selezione, poi apri la sua [[scheda|mode-01]] a sinistra.", "Clic sul testo, Livello → C01; poi clic sulla scheda C01 e scegli «Riempimento»."], ok: () => S.doc.shapes.find(s => s.type === "text")?.layer === 1 && L(1).mode === "fill",
+       hb: ["Un testo da incidere pieno: quale modalità?", "Sposta il testo sul livello 01 con il [[Livello|palette]], il primo pulsante sotto la selezione, poi apri la sua [[scheda|mode-01]] a sinistra.", "Clic sul testo, Livello → C01; poi clic sulla scheda C01 e scegli «Riempimento»."], ok: () => S.doc.shapes.find(s => s.type === "text")?.layer === 1 && L(1).mode === "fill",
        h: ["Un testo da incidere pieno: quale modalità?", "Sposta il testo sul livello 01 con la [[barra dei colori|palette]], poi guarda la sua [[modalità|mode-01]] nella tabella.", "Clic sul testo, clic su 01 in basso, poi nella riga 01 scegli «Riempimento»."]},
       {t: "[[Materiali|materials]]: Tiglio taglio 3 mm sul 02, incisione sul 01",
        hb: ["Velocità e potenza si inventano?", "«[[Libreria materiali…|materials]]» sotto le schede degli strati, oppure «Materiali…» nel percorso a destra, oppure Ctrl+M. In alto scegli il livello.", "Livello 02: cerca «tiglio 3», scegli Taglio 3 mm, Applica. Livello 01: cerca «tiglio inc», scegli Incisione, Applica."], ok: () => L(2).material === "Tiglio (basswood) · Taglio 3 mm" && L(1).material === "Tiglio (basswood) · Incisione",
