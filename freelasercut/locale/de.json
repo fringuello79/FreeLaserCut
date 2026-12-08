@@ -5667,5 +5667,12 @@
  "Lettere allontanate di {0} mm in tutto lungo la curva, perché non si tocchino": "Buchstaben entlang der Kurve insgesamt um {0} mm auseinandergerückt, damit sie sich nicht berühren",
  "Non risponde": "Antwortet nicht",
  "Porta aperta: aspetto che la scheda risponda…": "Port offen: warte auf eine Antwort der Steuerung…",
- "In attesa": "Wartet"
+ "In attesa": "Wartet",
+ "La telecamera non manda più immagini: sotto il piano resta l'ultima foto. Premi ⟳ per riaprirla; se non basta, stacca e riattacca il suo cavo USB.": "Die Kamera sendet keine Bilder mehr: Unter der Arbeitsfläche bleibt das letzte Foto. ⟳ drücken, um sie neu zu öffnen; wenn das nicht reicht, ihr USB-Kabel abziehen und wieder einstecken.",
+ "{0}: «Ripassa il contorno» è una funzione in prova: qui il contorno non viene ripassato": "{0}: «Kontur nachfahren» ist eine Testfunktion: Hier wird die Kontur nicht nachgefahren",
+ "{0}: contorno con potenza 0%, non inciderà nulla": "{0}: Kontur mit 0 % Leistung, es wird nichts graviert",
+ "Ripassa il contorno dopo il riempimento": "Kontur nach der Füllung nachfahren",
+ "Finito il riempimento il laser ripassa il contorno delle stesse forme, con la velocità, la potenza e le passate che scegli qui sotto: i bordi vengono più netti. Aria e tipo di potenza sono quelli del livello.": "Nach der Füllung fährt der Laser die Kontur derselben Formen nach, mit der Geschwindigkeit, der Leistung und den Durchgängen, die du hier unten wählst: Die Kanten werden schärfer. Luft und Leistungsart sind die der Ebene.",
+ "Contorno delle forme": "Kontur der Formen",
+ "{0} + contorno": "{0} + Kontur"
 }

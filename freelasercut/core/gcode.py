@@ -121,6 +121,9 @@ class JobOptions:
     # 0.17.2: foto con punti molto fitti e velocità alta: unisce i punti vicini in tratti più lunghi (meno comandi),
     # solo nei livelli dove la porta non ce la farebbe (vedi stream_vmax)
     compact_raster: bool = False
+    # 0.23.14 (funzione in prova): «Ripassa il contorno» dei livelli di riempimento. Falso = il lavoro è quello di
+    # sempre anche se il progetto ha la spunta (chi non ha le funzioni in prova non incide niente che non vede)
+    outline: bool = False
 
 
 @dataclass
@@ -1452,6 +1455,30 @@ def _generate(doc: Document, profile, opts: JobOptions = None) -> GcodeJob:
                         grouping = _best_grouping(w, polys, cs, bed, opts, profile)
                     for _ in range(max(1, cs.passes)):
                         _emit_fill(w, polys, cs, bed, opts, grouping)
+            if cs.outline_on():
+                # 0.23.14 (MicheleM, in prova): finito il riempimento si ripassa il contorno delle forme riempite (le
+                # sole chiuse, come il riempimento), con velocità, potenza e passate del contorno. Sta dentro il
+                # livello: una sola voce nelle statistiche, righe contigue (job_layers conta un livello una volta)
+                if not opts.outline:
+                    job.warnings.append(tr("{0}: «Ripassa il contorno» è una funzione in prova: qui il contorno non "
+                                           "viene ripassato", cs.label()))
+                else:
+                    cs_o = cs.outline_settings()
+                    edges = [p for p in polys if p.closed]
+                    if cs_o.speed > min(profile.max_rate_x, profile.max_rate_y):
+                        job.warnings.append(tr("{0}: velocità {1:g} oltre il massimo della macchina, verrà limitata",
+                                               cs.label(), cs_o.speed))
+                    if cs_o.power_max <= 0:
+                        job.warnings.append(tr("{0}: contorno con potenza 0%, non inciderà nulla", cs.label()))
+                    if edges:
+                        w.raw(f"; contorno {cs.label()} · {cs_o.speed:g} mm/min · {cs_o.power_max:g}% · {cs_o.passes}×")
+                        at = w.pb if w.pb is not None else cur
+                        for _ in range(max(1, cs_o.passes)):
+                            ordered = order_polys(edges, at, opts.inner_first, opts.optimize)
+                            _emit_polys(w, ordered, cs_o)
+                            if ordered:
+                                at = ordered[-1].pts[0]
+                        cur = at
         st.cut_mm = w.cut - cut_before
         st.lines = len(w.lines) - n_before
         st.start = n_before

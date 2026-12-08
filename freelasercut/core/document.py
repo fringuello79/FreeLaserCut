@@ -184,6 +184,13 @@ class CutSettings:
     # 0.20.7: riempimento con la potenza che segue il grigio di ogni forma (SVG con riempimenti grigi):
     # nero = Potenza massima, bianco = Potenza minima; le forme senza grigio usano la Potenza massima
     gray_power: bool = False
+    # 0.23.14 (richiesta di MicheleM, funzione in prova): finito il riempimento, il laser ripassa il contorno delle
+    # stesse forme con la sua velocità, la sua potenza e le sue passate (bordi più netti). Vale solo nei modi
+    # Riempimento e Riempimento offset; spento = lavoro identico a prima. Il resto (aria, M3/M4) è quello del livello.
+    outline: bool = False
+    outline_speed: float = 1500.0  # mm/min
+    outline_power: float = 30.0  # %
+    outline_passes: int = 1
 
     @property
     def color(self):
@@ -206,6 +213,7 @@ class CutSettings:
         cs.pause_before = cs.pause_before is True
         cs.pause_park = cs.pause_park is True
         cs.gray_power = cs.gray_power is True
+        cs.outline = cs.outline is True
         cs.perforate = cs.perforate is True
         cs.passes_each = cs.passes_each is True
         cs.ramp = cs.ramp is True
@@ -239,6 +247,17 @@ class CutSettings:
             setattr(self, key, int(v) if whole else float(v))
         return self
 
+    def outline_on(self):
+        """0.23.14: questo livello ripassa il contorno dopo il riempimento? (solo nei modi di riempimento)"""
+        return self.outline is True and self.mode in ("fill", "offset_fill")
+
+    def outline_settings(self):
+        """Il livello «Linea» con cui si ripassa il contorno: velocità, potenza e passate del contorno, aria e
+        M3/M4 del livello, nessuna delle opzioni della linea (kerf, ponticelli, tratteggio, Z che scende)."""
+        return replace(self, mode="line", speed=self.outline_speed, power_max=self.outline_power, power_min=0.0,
+                       passes=self.outline_passes, kerf=0.0, tabs=False, perforate=False, passes_each=False,
+                       z_step=0.0, gray_power=False, ramp=False, outline=False, pause_before=False)
+
     def cleaned(self):
         """Una copia con i numeri dentro i limiti: chi prepara il lavoro usa questa e non tocca il progetto."""
         return replace(self).clean()
@@ -253,6 +272,9 @@ LAYER_LIMITS = {
     "power_max": (0.0, 100.0, False),
     "power_min": (0.0, 100.0, False),
     "passes": (1, 1000, True),
+    "outline_speed": (1.0, 1_000_000.0, False),
+    "outline_power": (0.0, 100.0, False),
+    "outline_passes": (1, 1000, True),
     "kerf": (-50.0, 50.0, False),
     "tab_size": (0.0, 1000.0, False),
     "tab_count": (0, 1000, True),
@@ -267,8 +289,8 @@ LAYER_LIMITS = {
 # Fuori dai limiti il valore si ferma sul limite, tranne dove il limite sarebbe la scelta più pericolosa: una velocità
 # o un intervallo sotto il minimo (più lento o più fitto = più energia sul pezzo) e un numero di passate o di punti per
 # pollice sopra il massimo tornano al valore di partenza del livello.
-LAYER_RESET_BELOW = ("speed", "interval", "halftone_cell")
-LAYER_RESET_ABOVE = ("passes", "dpi")
+LAYER_RESET_BELOW = ("speed", "interval", "halftone_cell", "outline_speed")
+LAYER_RESET_ABOVE = ("passes", "dpi", "outline_passes")
 
 
 def clean_perf(v, default):
@@ -755,6 +777,17 @@ class TextPathShape(TextShape):
         return PathShape.path_from_elements(self.curve)
 
     def local_path(self):
+        # 0.23.14: il tracciato dipende solo dal testo, dal carattere e dalla curva, non da dove sta la forma. Si
+        # tiene l'ultimo calcolato con i dati da cui è nato: spostando, ruotando o ridimensionando la forma non si
+        # rimettono le lettere sulla curva a ogni movimento del mouse (dalla 0.23.13 quel conto comprende anche
+        # l'allontanamento delle lettere che si toccano ed è più lungo). Qualunque dato cambi, si ricalcola
+        key = (self.shown_text(), self.family, self.size, self.bold, self.italic, self.letter_spacing,
+               self.line_spacing, self.upper, self.spacing_legacy, self.start, self.align, self.offset, self.reverse,
+               bool(self.weld), self.single_line, repr(self.curve))
+        memo = getattr(self, "_fit_memo", None)
+        if memo is not None and memo[0] == key:
+            self.fit_info = dict(memo[2])
+            return QPainterPath(memo[1])
         p = textmod.text_path(self.shown_text(), self.family, self.size, self.bold, self.italic, "left",
                               self.letter_spacing, self.line_spacing, self.upper, self.spacing_legacy)
         # 0.23.11: prima si mettono le lettere sulla curva (rigide, una per una), poi si saldano: saldate prima
@@ -765,6 +798,7 @@ class TextPathShape(TextShape):
                                 info=self.fit_info)
         if self.weld and not self.single_line:
             p = geom.polys_to_path(geom.union_all(geom.flatten(p, 0.02)))
+        self._fit_memo = (key, QPainterPath(p), dict(self.fit_info))
         return p
 
     def params(self):

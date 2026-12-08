@@ -5667,5 +5667,12 @@
  "Lettere allontanate di {0} mm in tutto lungo la curva, perché non si tocchino": "Letters spread by {0} mm in total along the curve, so they don't touch",
  "Non risponde": "Not responding",
  "Porta aperta: aspetto che la scheda risponda…": "Port open: waiting for the board to answer…",
- "In attesa": "Waiting"
+ "In attesa": "Waiting",
+ "La telecamera non manda più immagini: sotto il piano resta l'ultima foto. Premi ⟳ per riaprirla; se non basta, stacca e riattacca il suo cavo USB.": "The camera has stopped sending images: the last photo stays under the bed. Press ⟳ to reopen it; if that's not enough, unplug its USB cable and plug it back in.",
+ "{0}: «Ripassa il contorno» è una funzione in prova: qui il contorno non viene ripassato": "{0}: «Go over the outline» is a trial feature: here the outline is not traced",
+ "{0}: contorno con potenza 0%, non inciderà nulla": "{0}: outline with 0% power, it will engrave nothing",
+ "Ripassa il contorno dopo il riempimento": "Go over the outline after the fill",
+ "Finito il riempimento il laser ripassa il contorno delle stesse forme, con la velocità, la potenza e le passate che scegli qui sotto: i bordi vengono più netti. Aria e tipo di potenza sono quelli del livello.": "After the fill the laser traces the outline of the same shapes, with the speed, power and passes you choose below: edges come out sharper. Air and power type are those of the layer.",
+ "Contorno delle forme": "Outline of the shapes",
+ "{0} + contorno": "{0} + outline"
 }

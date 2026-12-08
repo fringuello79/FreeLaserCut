@@ -87,7 +87,10 @@ class TextPathDialog(QDialog):
             self.fit.setText(tr("La curva è più corta del testo: le lettere non ci stanno senza toccarsi. "
                                 "Rimpicciolisci il testo o allunga la curva"))
             self.fit.setStyleSheet(f"color: {C['warn']};")
-        elif info.get("spinta", 0.0) >= 0.01:
+        elif info.get("spinta", 0.0) >= max(info.get("filo", 0.0), 0.05):
+            # 0.23.14: si dice solo quando lo spostamento è almeno un filo (la distanza minima fra due lettere). Con i
+            # caratteri veri le coppie strette («VA») bastano a spostare di qualche centesimo anche su una curva
+            # larga: un avviso per uno spostamento che non si vede confonde, e «0,0 mm» non deve comparire mai
             num = f"{info['spinta']:.1f}"
             if language() in ("it", "es", "fr", "pt", "de"):
                 num = num.replace(".", ",")

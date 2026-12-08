@@ -878,6 +878,12 @@ if __name__ == "__main__":
     run_suite("test_v2313_testo_tracciato_urti.py", "Testo su tracciato senza urti, nell'interfaccia Banco", "banco")
     run_suite("test_v2313_scheda_muta.py", "Scheda che non risponde (rapporto 9955, iKier): «In attesa» e «Non risponde» invece di «Pronta», riga del pannello Laser, Ctrl+X e riavvio dalle linee nel registro della comunicazione; scheda che si sveglia; scheda normale; traduzioni; guasti voluti")
     run_suite("test_v2313_scheda_muta.py", "Scheda che non risponde, nell'interfaccia Banco (pastiglia in alto)", "banco")
+    run_suite("test_v2314_forbici_veloci.py", "Forbici svelte sui disegni vettorizzati (rapporto 73A8): coppie di riquadri con la griglia uguali al confronto di tutti con tutti, curve spianate in blocco identiche, tagli e punto più vicino uguali a prima su disegni a caso, geometria in memoria, tempi, strumento vero con clic e Annulla; guasti voluti")
+    run_suite("test_v2314_forbici_veloci.py", "Forbici svelte, nell'interfaccia Banco", "banco")
+    run_suite("test_v2314_rapporti_0712.py", "Domande e rapporti del 7/12: telecamera del piano che smette di mandare immagini (avviso, «Scatta ora» che non resta in silenzio, ⟳ che la riapre, riposo e risveglio lento senza falsi avvisi), data e versione dell'ultimo errore nel rapporto, due schede di Lucio in tre lingue; guasti voluti")
+    run_suite("test_v2314_rapporti_0712.py", "Domande e rapporti del 7/12, Banco", "banco")
+    run_suite("test_v2314_contorno_e_punti.py", "«Ripassa il contorno dopo il riempimento» (MicheleM, funzione in prova): lavoro identico senza spunta o senza funzioni in prova, perimetro per passate in più, potenza e velocità del contorno, fori, linee aperte, riempimento offset, M3, selezione, livello in incisione, limiti dei numeri, progetti vecchi, finestra del livello e tabella; i nove punti della scheda Laser più grandi e visibili (discussione 37): misura, contrasto calcolato e nel disegno vero, clic sempre sul punto più vicino; guasti voluti")
+    run_suite("test_v2314_contorno_e_punti.py", "Ripassa il contorno e nove punti, nell'interfaccia Banco", "banco")
     if "--camera" in sys.argv:
         print("Camera AutoCam (circa 6 minuti)");  test_camera()
     flush()

@@ -1358,3 +1358,36 @@ SCHEDE += [
               'ich kann nicht aktualisieren', 'das update funktioniert nicht', 'fehler bei der verbindung zu github',
               'keine verbindung zu github', 'das automatische update startet nicht']},
 ]
+
+# 0.23.14: domande arrivate a Lucio il 7/12/2026 (stesso ordine in schede_it e schede_en)
+SCHEDE += [
+ {'id': 'aggiungere_a_lavoro_partito',
+  'titolo': 'Objekte zu einem schon gestarteten Auftrag hinzufügen',
+  'risposta': "Zu einem schon gestarteten Auftrag lassen sich keine Objekte hinzufügen: Die Maschine hat seine Zeilen "
+              "schon erhalten. Lass ihn fertig laufen, ohne das Material zu bewegen. Wähle dann die vergessenen "
+              "Objekte aus, setze im Reiter Laser den Haken bei «Nur ausgewählte Objekte» und drücke noch einmal "
+              "«Starten»: Mit «Startpunkt» auf «Absolute Koordinaten» werden sie genau an ihrem Platz graviert. "
+              "Nimm den Haken danach wieder heraus.",
+  'refs': ['T:Solo gli oggetti selezionati', 'T:Avvia', 'T:Partenza', 'T:Coordinate assolute'],
+  'domande': ['ich habe objekte vergessen und der schnitt läuft schon',
+              'objekte zum auftrag hinzufügen während der laser schneidet',
+              'ich habe nur acht von zehn ausgewählt wie füge ich die anderen zwei hinzu',
+              'der laser soll bei den vergessenen objekten ohne mich weitermachen',
+              'teile zu einem laufenden auftrag hinzufügen', 'einen weiteren auftrag einreihen',
+              'die vergessenen objekte danach schneiden']},
+ {'id': 'foto_piano_ferma',
+  'titolo': 'Das Foto der Arbeitsfläche aktualisiert sich nicht',
+  'risposta': "Im Kamera-Panel aktualisiert sich das Foto von selbst, wenn «Foto unter dem Arbeitsbereich anzeigen "
+              "(live aktualisiert)» angehakt ist; ohne Haken aktualisierst du es mit «Jetzt aufnehmen». Bleibt es "
+              "trotzdem stehen, sendet die Kamera keine Bilder mehr (das passiert, wenn die USB-Verbindung kurz "
+              "abbricht), und das Panel schreibt es: Drücke ⟳ neben der Kameraliste, dann öffnet FreeLaserCut sie neu, "
+              "ohne das Programm neu zu starten. Reicht das nicht, zieh ihr USB-Kabel ab, steck es wieder ein und "
+              "drücke noch einmal ⟳.",
+  'refs': ['T:Mostra la foto sotto il piano di lavoro (aggiornata dal vivo)', 'T:Scatta ora'],
+  'domande': ['wie aktualisiere ich das foto der arbeitsfläche von der kamera',
+              'das kamerafoto aktualisiert sich nicht', 'jetzt aufnehmen macht nichts',
+              'das foto aktualisiert sich nur wenn ich das programm neu starte', 'das kamerabild ist eingefroren',
+              'die kamera hängt am alten foto', 'foto unter der arbeitsfläche aktualisieren',
+              'ich kann das kamerafoto nur durch neustart des programms aktualisieren',
+              'ich habe mehrmals auf jetzt aufnehmen geklickt aber nichts passiert']},
+]

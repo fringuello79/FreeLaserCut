@@ -696,6 +696,7 @@ IDLE_AFTER = 3.0
 STALE_S = 0.3  # a riposo, un fotogramma più vecchio di così non è «l'ultimo»: chi chiede after=0 ne aspetta uno nuovo
 FLUSH_FAST = 0.012  # una lettura più veloce di così viene dalla coda del driver, non dalla camera
 FLUSH_MAX = 10
+STALL_S = 4.0  # 0.23.14: nessun fotogramma nuovo da così tanto, mentre qualcuno li chiede: la telecamera si è fermata
 
 
 class _FrameSource:
@@ -709,6 +710,7 @@ class _FrameSource:
         self._t = 0.0
         self._running = True
         self._wanted = time.time()  # ultima richiesta di un fotogramma
+        self._woke = time.time()  # ultimo risveglio dal riposo (o apertura): da lì si conta se si è fermata
         self.idle = False
         self.n_read = 0  # fotogrammi letti (per il rapporto: quanti al secondo)
         self.t_open = time.time()
@@ -760,6 +762,7 @@ class _FrameSource:
             woke = self.idle or (self.IDLE and now - self._wanted > IDLE_AFTER)
             self._wanted = now
             if woke:
+                self._woke = now
                 self._lock.notify_all()  # sveglia la lettura
             old = None
             if after <= 0 and self.IDLE and self._frame is not None and now - self._t > STALE_S:
@@ -772,6 +775,26 @@ class _FrameSource:
                     return None if old is None else old.copy()
                 self._lock.wait(left)
             return None if self._frame is None else self._frame.copy()
+
+    def stalled(self, s=None):
+        """0.23.14 (domanda a Lucio del 7/12/2026: «la foto del piano si aggiorna solo riavviando il programma, "Scatta
+        ora" non fa niente»): la lettura si è fermata? Vero se qualcuno sta chiedendo fotogrammi (non è a riposo) e
+        da più di s secondi non ne arriva uno nuovo. -> secondi dall'ultimo fotogramma, oppure 0.0 se va tutto bene.
+        Succede quando la telecamera USB perde il collegamento per un attimo: la lettura fallisce per sempre e sotto
+        il piano resta l'ultima foto."""
+        s = STALL_S if s is None else s
+        with self._lock:
+            now = time.time()
+            # a riposo = nessuno chiede fotogrammi da IDLE_AFTER (self.idle resta vero anche mentre si sta svegliando,
+            # e una lettura che non torna più non lo spegnerebbe mai: qui non si guarda)
+            if (not self._running or self._frame is None or now - self._wanted > IDLE_AFTER
+                    or now - self._woke <= s or now - self._t <= s):
+                return 0.0
+            return now - self._t
+
+    def frame_time(self):
+        """Orario dell'ultimo fotogramma letto (0 = ancora nessuno)."""
+        return self._t
 
     def fps(self):
         """Fotogrammi letti al secondo dall'apertura (per il rapporto)."""

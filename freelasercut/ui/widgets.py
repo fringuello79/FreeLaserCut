@@ -288,17 +288,25 @@ class NumField(QLineEdit):
 
 
 class AnchorPicker(QWidget):
-    """Griglia 3×3 per scegliere il punto di riferimento (0 = basso-sinistra ... 8 = alto-destra)."""
+    """Griglia 3×3 per scegliere il punto di riferimento (0 = basso-sinistra ... 8 = alto-destra).
+
+    0.23.14 (discussione 37 su GitHub, MicheleVilla ed Evoluzione2: «i quadratini sono scuri e si confondono con lo
+    sfondo, non li avevo visti»): nella scheda Laser è più grande (46 px invece di 35) e i punti hanno il bordo del
+    colore dei testi secondari invece di quello dei bordi (contrasto con il pannello da 1,3 a oltre 5, in tutti e due
+    i temi); il punto sotto il mouse si illumina e un clic prende sempre il punto più vicino."""
 
     changed = Signal(int)
+    EDGE, FILL, EDGE_ON, FILL_ON, EDGE_HOVER = "muted", "panel2", "text", "accent", "text"  # chiavi di theme.C
 
-    def __init__(self, value=0, cell=9, gap=3):  # nella barra numerica: cell=5, gap=2 (alta quanto i campi)
+    def __init__(self, value=0, cell=12, gap=4):  # nella barra numerica: cell=5, gap=2 (alta quanto i campi)
         super().__init__()
         self.value = value
         self.cell, self.gap = cell, gap
+        self._hover = -1
         s = 3 * cell + 2 * gap + 2
         self.setFixedSize(s, s)
         self.setCursor(Qt.PointingHandCursor)
+        self.setMouseTracking(True)
         self.setToolTip(tr("Punto di riferimento"))
 
     def setValue(self, v):
@@ -311,23 +319,42 @@ class AnchorPicker(QWidget):
         y = 1 + (2 - row) * (self.cell + self.gap)
         return QRectF(x, y, self.cell, self.cell)
 
+    def _at(self, pos):
+        """Il punto più vicino a una posizione dentro il riquadro (anche negli spazi fra un punto e l'altro)."""
+        step = self.cell + self.gap
+        col = min(2, max(0, int((pos.x() - 1 + self.gap / 2.0) // step)))
+        row = min(2, max(0, int((pos.y() - 1 + self.gap / 2.0) // step)))
+        return (2 - row) * 3 + col
+
     def paintEvent(self, e):
         p = QPainter(self)
         p.setRenderHint(QPainter.Antialiasing)
+        r_c = 2 if self.cell < 8 else 3
         for i in range(9):
-            r = self._rect(i)
+            # mezzo pixel dentro: il bordo cade su una riga intera di pixel e resta del suo colore pieno (a cavallo
+            # di due righe veniva sfumato con lo sfondo, cioè più scuro)
+            r = self._rect(i).adjusted(0.5, 0.5, -0.5, -0.5)
             on = i == self.value
-            p.setPen(QPen(QColor(C["accent_hi"] if on else C["border"]), 1))
-            p.setBrush(QColor(C["accent"] if on else C["bg"]))
-            p.drawRoundedRect(r, 2, 2)
+            edge = self.EDGE_ON if on else self.EDGE_HOVER if i == self._hover else self.EDGE
+            p.setPen(QPen(QColor(C[edge]), 1.5 if on and self.cell >= 8 else 1))
+            p.setBrush(QColor(C[self.FILL_ON if on else self.FILL]))
+            p.drawRoundedRect(r, r_c, r_c)
+
+    def mouseMoveEvent(self, e):
+        h = self._at(e.position())
+        if h != self._hover:
+            self._hover = h
+            self.update()
+
+    def leaveEvent(self, e):
+        self._hover = -1
+        self.update()
 
     def mousePressEvent(self, e):
-        for i in range(9):
-            if self._rect(i).adjusted(-2, -2, 2, 2).contains(e.position()):
-                self.value = i
-                self.update()
-                self.changed.emit(i)
-                return
+        i = self._at(e.position())
+        self.value = i
+        self.update()
+        self.changed.emit(i)
 
 
 class Swatch(QToolButton):

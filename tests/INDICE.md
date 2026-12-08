@@ -1,7 +1,7 @@
 # Prove automatiche di FreeLaserCut, per area
 
 Generato da `tests/run_tests.py` (non modificare a mano): ogni suite sta nell'area della sua descrizione.
-Suite: 486. Lancio completo: `python tests/run_tests.py`; una sola: `python tests/<file> [banco]`.
+Suite: 492. Lancio completo: `python tests/run_tests.py`; una sola: `python tests/<file> [banco]`.
 
 ## Wi-Fi, rete e telefono (28)
 
@@ -34,7 +34,7 @@ Suite: 486. Lancio completo: `python tests/run_tests.py`; una sola: `python test
 - `test_v237_richiesta_laser.py`: «Il tuo laser non c'è? Chiedi di aggiungerlo…» (Michele V.): richiesta di un modello nuovo dall'elenco dei modelli e dal menu Aiuto, testo che parte mostrato prima, dati della scheda senza rete né porte, invio con il ricevitore dei rapporti, mail già scritta, traduzioni, difetti rimessi apposta
 - `test_v2311_nano_duo.py`: Galvo in prova: Longer Nano Duo (rapporto FDBB): voce solo con le funzioni in prova, riconoscimento dalla scheda, M98/M99, avviso infrarosso, dati della rete nascosti nel rapporto, guasti voluti
 
-## Telecamera e guardia fiamme (27)
+## Telecamera e guardia fiamme (28)
 
 - `test_v107.py`: Telecamera: la scelta si ricorda, «Nessuna» non accende la webcam
 - `test_v111.py`: Fiamma con il cuore bianco, nomi sotto i comandi
@@ -63,6 +63,7 @@ Suite: 486. Lancio completo: `python tests/run_tests.py`; una sola: `python test
 - `test_v2311_ortur_r2.py`: Ortur R2 (Jens): riconosciuta da «[MODEL:Ortur R2]»; calibrazione della camera con il disco di controllo (passi persi detti chiaramente: cinghie) e foto finale senza la testa; guasto voluto
 - `test_v2313_rapporti_camere.py`: Rapporti del 6/12: foto intatte nei rapporti solo con il consenso, registri che non perdono il posto, elenco con le impronte, foto scelte dalla persona; misure complete della calibrazione della camera della testa anche quando si ferma presto; calibrazioni del piano con errori enormi rifiutate; camera non montata sulla testa; apertura lunga della camera senza fermare la finestra; motivo degli aggiornamenti che non arrivano; interfaccia all'apertura nel registro dei crash; guasti voluti
 - `test_v2313_lotto_0712.py`: Rapporti del 7/12: test materiali con altezza delle scritte, note e cornice regolabile (potenza, velocità, passate), titolo che non esce dalla cornice; ATEZR P20 Plus 20W nel catalogo; Lucio: quale telecamera comprare e livelli; traduzioni; guasti voluti
+- `test_v2314_rapporti_0712.py`: Domande e rapporti del 7/12: telecamera del piano che smette di mandare immagini (avviso, «Scatta ora» che non resta in silenzio, ⟳ che la riapre, riposo e risveglio lento senza falsi avvisi), data e versione dell'ultimo errore nel rapporto, due schede di Lucio in tre lingue; guasti voluti
 
 ## Nesting e piani di lavoro (16)
 
@@ -154,7 +155,7 @@ Suite: 486. Lancio completo: `python tests/run_tests.py`; una sola: `python test
 - `test_v239_avvicinamento.py`: Avvicinamento lento al disegno (Evoluzione2): la strada fino al primo tratto acceso a G1 S0 alla velocità scelta, dentro il lavoro G0 come prima, stessi tratti accesi; forme e foto, assoluto e posizione attuale; Contorno sul cavo, col puntino e sulla K40; caselle «Avvicinamento lento» e «Verifica completa» nella finestra; guasti voluti
 - `test_v239_verifica_rapida.py`: Verifica rapida (Evoluzione2: verifica lenta): alla scheda solo le righe che decidono il risultato; confronto con un modello della modalità di prova di GRBL 1.1h su 3000 lavori a caso con e senza guasti (stesso esito della verifica completa, stesso primo codice), foto vere da 133 000 righe → 1 800, simulatore (limiti software, errore alla riga giusta, verifica completa a richiesta, file senza G90), guasti voluti
 
-## Lavoro e G-code (82)
+## Lavoro e G-code (85)
 
 - `test_gcode.py`: Generatore G-code (eseguito sul simulatore)
 - `test_controller.py`: Controller: verifica, errori, override, ripresa, fire
@@ -238,6 +239,9 @@ Suite: 486. Lancio completo: `python tests/run_tests.py`; una sola: `python test
 - `test_v239_avvicinamento.py` (Banco): Avvicinamento lento e verifica completa, nell'interfaccia Banco
 - `test_v2313_zone_assi.py`: Zone vietate (Ale, 6/12): dopo un giro intorno a una zona il disegno non si sposta più (righe con una sola coordinata, jog, pollici, Z, coordinate di lavoro; righe rilette come GRBL; due quadrati allineati; scheda simulata); anteprima giusta con assi invertiti e piano ruotato (16 combinazioni); guasti voluti
 - `test_v2313_zone_assi.py` (Banco): Zone vietate, giri e anteprima con assi invertiti, nell'interfaccia Banco
+- `test_v2314_forbici_veloci.py`: Forbici svelte sui disegni vettorizzati (rapporto 73A8): coppie di riquadri con la griglia uguali al confronto di tutti con tutti, curve spianate in blocco identiche, tagli e punto più vicino uguali a prima su disegni a caso, geometria in memoria, tempi, strumento vero con clic e Annulla; guasti voluti
+- `test_v2314_contorno_e_punti.py`: «Ripassa il contorno dopo il riempimento» (MicheleM, funzione in prova): lavoro identico senza spunta o senza funzioni in prova, perimetro per passate in più, potenza e velocità del contorno, fori, linee aperte, riempimento offset, M3, selezione, livello in incisione, limiti dei numeri, progetti vecchi, finestra del livello e tabella; i nove punti della scheda Laser più grandi e visibili (discussione 37): misura, contrasto calcolato e nel disegno vero, clic sempre sul punto più vicino; guasti voluti
+- `test_v2314_contorno_e_punti.py` (Banco): Ripassa il contorno e nove punti, nell'interfaccia Banco
 
 ## Macchina, connessione e profili (100)
 
@@ -342,7 +346,7 @@ Suite: 486. Lancio completo: `python tests/run_tests.py`; una sola: `python test
 - `test_v2313_scheda_muta.py`: Scheda che non risponde (rapporto 9955, iKier): «In attesa» e «Non risponde» invece di «Pronta», riga del pannello Laser, Ctrl+X e riavvio dalle linee nel registro della comunicazione; scheda che si sveglia; scheda normale; traduzioni; guasti voluti
 - `test_v2313_scheda_muta.py` (Banco): Scheda che non risponde, nell'interfaccia Banco (pastiglia in alto)
 
-## Disegno e modifica (43)
+## Disegno e modifica (44)
 
 - `test_editor_ui.py`: Editor: mouse e tastiera sulla tela
 - `test_v04.py`: Progetti .lbrn2, galleria forme, comandi da Claude (MCP)
@@ -387,8 +391,9 @@ Suite: 486. Lancio completo: `python tests/run_tests.py`; una sola: `python test
 - `test_v2311_testo_tracciato.py` (Banco): Testo su tracciato con le lettere rigide, nell'interfaccia Banco
 - `test_v2313_testo_tracciato_urti.py`: Testo su tracciato senza lettere che si toccano (Ale, 6/12): spinta minima lungo la curva (curva stretta, spigolo), identico a prima dove non ci sono urti, punto d'aggancio fermo, lettere attaccate apposta, linea singola, curva chiusa corta, finestra, traduzioni, file, tempi; controllo con un metodo diverso; guasti voluti
 - `test_v2313_testo_tracciato_urti.py` (Banco): Testo su tracciato senza urti, nell'interfaccia Banco
+- `test_v2314_forbici_veloci.py` (Banco): Forbici svelte, nell'interfaccia Banco
 
-## Interfaccia (103)
+## Interfaccia (104)
 
 - `test_v06.py`: Lingue: inglese, italiano, spagnolo, francese, portoghese, tedesco
 - `test_v07.py`: Interfaccia Banco: ricerca comandi, strati, percorso, menu radiale, cabina, Officina
@@ -493,6 +498,7 @@ Suite: 486. Lancio completo: `python tests/run_tests.py`; una sola: `python test
 - `test_v2313_rapporti_camere.py` (Banco): Rapporti del 6/12, Banco
 - `test_v2313_lotto_0712.py` (Banco): Rapporti del 7/12 nell'interfaccia Banco
 - `test_v2313_tutorial8.py` (Banco): Frasi del Tutorial 8 nell'interfaccia Banco
+- `test_v2314_rapporti_0712.py` (Banco): Domande e rapporti del 7/12, Banco
 
 ## Avvio, installazione, aggiornamenti e assistenza (17)
 

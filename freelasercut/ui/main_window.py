@@ -4696,6 +4696,8 @@ class MainWindow(QMainWindow):
 
     # ================================================================ lavoro
     def job_options(self):
+        from .. import machines
+
         lp = self.laser
         mode = lp.start_from.currentData()
         head = self.canvas.head_pos()
@@ -4706,7 +4708,8 @@ class MainWindow(QMainWindow):
                                 finish="origin" if lp.finish_origin.isChecked() else "stay",
                                 optimize=lp.optimize.isChecked(), inner_first=lp.optimize.isChecked(),
                                 only_ids={s.id for s in self.editor.selection} if lp.only_sel.isChecked() else None,
-                                name=self.editor.doc.name, rotary=self.rotary_settings())
+                                name=self.editor.doc.name, rotary=self.rotary_settings(),
+                                outline=machines.trial_on())  # 0.23.14: «Ripassa il contorno», funzione in prova
         return opts
 
     def _k40_attiva(self):

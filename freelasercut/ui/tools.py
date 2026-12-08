@@ -1794,6 +1794,7 @@ class TrimTool(Tool):
         super().__init__(cv)
         self.hover = None  # (forma, sottotracciato, u, maiusc, tracciato rosso)
         self._cache = {}  # id(forma) -> Trimmer, finché il documento non cambia
+        self._geo = {}
 
     def cursor(self):
         pm = style.pixmap("trim", "#FFFFFF", 26)
@@ -1811,6 +1812,7 @@ class TrimTool(Tool):
 
     def activate(self):
         self._cache = {}
+        self._geo = {}  # 0.23.14: geometria delle forme (trim.Geo), buona finché il disegno non cambia
         self.hover = None
         try:
             self.ed.changed.connect(self._invalidate)
@@ -1828,9 +1830,11 @@ class TrimTool(Tool):
                 pass
         self.hover = None
         self._cache = {}
+        self._geo = {}
 
     def _invalidate(self, *_):
         self._cache = {}
+        self._geo = {}
         self.hover = None
 
     @staticmethod
@@ -1843,7 +1847,7 @@ class TrimTool(Tool):
 
         t = self._cache.get(id(shape))
         if t is None or t.shape is not shape:
-            t = trim.Trimmer(self.ed.doc, shape)
+            t = trim.Trimmer(self.ed.doc, shape, self._geo)
             self._cache[id(shape)] = t
         return t
 
@@ -1852,7 +1856,7 @@ class TrimTool(Tool):
         from ..core import trim
 
         self.hover = None
-        hit = trim.nearest(self.ed.doc, (p.x(), p.y()), self.cv.px(6))
+        hit = trim.nearest(self.ed.doc, (p.x(), p.y()), self.cv.px(6), self._geo)
         if hit is None:
             self.cv.status.emit(self._hint())
             return None

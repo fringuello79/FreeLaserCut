@@ -12,7 +12,7 @@ from PySide6.QtWidgets import (
 
 from ..core import ops, text as textmod
 from ..core import shapes_lib
-from .. import heartbeat
+from .. import heartbeat, machines
 from ..core.document import (
     DITHER_LABELS, DITHERS, IMAGE_STARTS, LAYER_COLORS, MODE_LABELS, MODES, EllipseShape, GroupShape, ImageShape, PathShape,
     CodeShape, PolygonShape, RectShape, SpecialShape, TextPathShape, TextShape,
@@ -808,6 +808,37 @@ class CutSettingsDialog(QDialog):
         self.steady.setToolTip(steady_tip)
         self.steady.setChecked(bool(getattr(cs, "steady_travel", False)))
         ff.addRow("", self.steady)
+        # 0.23.14 (richiesta di MicheleM, funzione in prova): finito il riempimento, ripassa il contorno delle forme
+        # con la sua velocità, la sua potenza e le sue passate. I tre campi compaiono solo con la spunta.
+        self.outline_trial = machines.trial_on()
+        self.outline_on = QCheckBox(tr("Ripassa il contorno dopo il riempimento"))
+        self.outline_on.setToolTip(tr("Finito il riempimento il laser ripassa il contorno delle stesse forme, con la "
+                                      "velocità, la potenza e le passate che scegli qui sotto: i bordi vengono più "
+                                      "netti. Aria e tipo di potenza sono quelli del livello."))
+        self.outline_on.setChecked(bool(getattr(cs, "outline", False)))
+        self.outline_speed = units.SpeedSpin(1, max_rate, getattr(cs, "outline_speed", 1500.0), 100)
+        self.outline_power = _spin(0, 100, getattr(cs, "outline_power", 30.0), 1, 1, " %")
+        self.outline_passes = QSpinBox()
+        self.outline_passes.setRange(1, 100)
+        self.outline_passes.setValue(int(getattr(cs, "outline_passes", 1)))
+        self.outline_passes.setSuffix(" ×")
+        self.outline_speed.setMinimumWidth(120)  # «1500 mm/min» intero
+        for w_o, tip in ((self.outline_speed, tr("Velocità")), (self.outline_power, tr("Potenza massima")),
+                         (self.outline_passes, tr("Passate"))):
+            w_o.setToolTip(tip)
+        self.outline_box = row(self.outline_speed, self.outline_power, self.outline_passes)
+        if self.outline_trial:
+            ff.addRow("", self.outline_on)
+            ff.addRow(tr("Contorno delle forme"), self.outline_box)
+            lab_o = ff.labelForField(self.outline_box)
+            for w_o in (self.outline_box, lab_o):
+                w_o.setVisible(self.outline_on.isChecked())
+            self.outline_on.toggled.connect(lambda on, lab_o=lab_o: (self.outline_box.setVisible(on),
+                                                                    lab_o.setVisible(on)))
+        else:  # senza le funzioni in prova i campi non si vedono e i valori del progetto restano quelli che sono
+            for w_o in (self.outline_on, self.outline_box):
+                w_o.setParent(self)
+                w_o.hide()
         self.tabs.addTab(ft, tr("Riempimento"))
         # immagine
         it = QWidget()
@@ -944,7 +975,19 @@ class CutSettingsDialog(QDialog):
                     halftone_size=self.hsize.value(),
                     image_start=self.istart.currentData() or "top", burn_curve=self.curve.currentData() or "",
                     pause_before=self.pause.isChecked(), pause_msg=self.pause_msg.text().strip(),
-                    pause_park=self.pause_park.isChecked(), gray_power=self.gray_power.isChecked())
+                    pause_park=self.pause_park.isChecked(), gray_power=self.gray_power.isChecked(),
+                    **self._outline_values())
+
+    def _outline_values(self):
+        """0.23.14: i valori del contorno. Senza le funzioni in prova restano quelli del livello (niente si perde e
+        niente si accende da solo)."""
+        if not self.outline_trial:
+            cs = self.cs
+            return dict(outline=bool(getattr(cs, "outline", False)), outline_speed=getattr(cs, "outline_speed", 1500.0),
+                        outline_power=getattr(cs, "outline_power", 30.0),
+                        outline_passes=int(getattr(cs, "outline_passes", 1)))
+        return dict(outline=self.outline_on.isChecked(), outline_speed=self.outline_speed.value(),
+                    outline_power=self.outline_power.value(), outline_passes=self.outline_passes.value())
 
 
 # colonne della tabella livelli
@@ -1245,7 +1288,9 @@ class LayersPanel(QWidget):
             it.setData(0, Qt.UserRole, cs.index)
             it.setText(L_NAME, cs.label())
             it.setIcon(L_NAME, self._swatch_icon(cs.color))
-            it.setText(L_MODE, MODE_LABELS[cs.mode])
+            # 0.23.14 (in prova): un livello che ripassa il contorno lo dice nella colonna della modalità
+            it.setText(L_MODE, tr("{0} + contorno", MODE_LABELS[cs.mode]) if cs.outline_on() and machines.trial_on()
+                       else MODE_LABELS[cs.mode])
             it.setText(L_SPEED, units.fmt(cs.speed, unit=False))
             it.setToolTip(L_SPEED, tr("{0:g} mm/min = {1:.1f} mm/s", cs.speed, cs.speed / 60))
             it.setText(L_POWER, f"{cs.power_max:g}")

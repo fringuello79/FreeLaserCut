@@ -24,6 +24,7 @@ from freelasercut.i18n import tr  # noqa: E402
 
 PPM = 2.0  # risoluzione della foto raddrizzata: 2 pixel per mm
 SEARCH_TIMEOUT = 45.0  # 0.20.0: oltre, la ricerca delle telecamere si considera bloccata
+SHOT_WAIT = 2.0  # quanto «Scatta ora» aspetta un fotogramma nuovo
 DEVICES_EVERY = 4.0  # 0.20.0: ogni quanti secondi si guarda se è stata collegata o tolta una telecamera
 
 
@@ -322,9 +323,13 @@ class CameraPanel(QWidget):
                                   "sicurezza → Fotocamera. Intanto cerco le camere di rete."))
         skip = set()
         if self.src is not None and isinstance(self.src.index, int) and self.src.index != SIM_CAMERA:
-            if manual and getattr(self.src, "black", False):
+            fermo = self._fermo()
+            if manual and (getattr(self.src, "black", False) or fermo):
+                if fermo:
+                    camera_mod.cam_log(f"camera {self.src.index}: nessun fotogramma da {fermo:.0f} s, con ⟳ la riapro")
                 camera_mod.LAST_PROBE.pop(self.src.index, None)
-                self._close_src()  # immagine nera: con ⟳ la riapro e provo di nuovo tutti i modi di lettura
+                # immagine nera, o (0.23.14) lettura ferma: con ⟳ la riapro e provo di nuovo tutti i modi di lettura
+                self._close_src()
             else:
                 skip.add(self.src.index)
         if self.head.index() is not None:
@@ -818,6 +823,29 @@ class CameraPanel(QWidget):
         return ""
 
     # ---------------------------------------------------------------- immagini
+    def _fermo(self, s=None):
+        """0.23.14: da quanti secondi la telecamera USB del piano non manda fotogrammi pur essendo in uso (0 = va).
+        Una volta vista ferma resta «ferma» finché non arriva un fotogramma nuovo o non la si riapre: l'avviso non va
+        e viene mentre la lettura torna a riposo."""
+        src = self.src
+        if src is None or not isinstance(src, camera_mod.CameraSource):
+            self._fermo_visto = None
+            return 0.0
+        fermo = src.stalled(s)
+        visto = getattr(self, "_fermo_visto", None)
+        if fermo:
+            if visto is None or visto[0] is not src or visto[1] != src.frame_time():
+                # una riga sola per ogni fermata, nel registro della camera che va nei rapporti: è il dato che serve
+                # per decidere se riaprirla da soli (per ora la riapre la persona con ⟳)
+                camera_mod.cam_log(f"camera {src.index} ({getattr(src, 'mode', '?')}): nessun fotogramma da "
+                                   f"{fermo:.1f} s, letti {src.n_read} dall'apertura")
+            self._fermo_visto = (src, src.frame_time())
+        elif visto is not None and visto[0] is src and visto[1] == src.frame_time():
+            fermo = max(time.time() - visto[1], 0.001)
+        else:
+            self._fermo_visto = None
+        return fermo
+
     def _hint(self):
         """0.18.1: spiegazione quando la telecamera non dà un'immagine utile (nera, o la rete non risponde)."""
         src = self.src
@@ -826,6 +854,10 @@ class CameraPanel(QWidget):
         if isinstance(src, NetCamera) and src.error and src.get(after=0, timeout=0) is None:
             text = tr("La telecamera di rete non manda la foto: {0}. Durante un lavoro alcuni laser non mandano "
                       "foto; controlla anche che la macchina sia accesa e collegata.", src.error)
+        elif self._fermo():
+            # 0.23.14: prima la foto restava ferma senza dire niente e ⟳ non riapriva la telecamera
+            text = tr("La telecamera non manda più immagini: sotto il piano resta l'ultima foto. Premi ⟳ per "
+                      "riaprirla; se non basta, stacca e riattacca il suo cavo USB.")
         elif getattr(src, "black", False):
             text = tr("L'immagine arriva nera. Se la telecamera è quella del laser: chiudi bene il coperchio (sui "
                       "Creality Falcon A1 la telecamera è nel coperchio), accendi la luce e premi ⟳, così "
@@ -925,9 +957,15 @@ class CameraPanel(QWidget):
         if self.is_phone():
             self._show_on_bed(None)
             return
-        frame = self.src.get(after=time.time(), timeout=2)
+        frame = self.src.get(after=time.time(), timeout=SHOT_WAIT)
         if frame is not None:
             self._show_on_bed(frame)
+        else:
+            # 0.23.14: «Scatta ora» senza una foto nuova non resta più in silenzio. Ha aspettato 2 secondi: se in
+            # questo tempo la telecamera non ha mandato niente lo si dice subito (l'avviso sparisce da solo appena
+            # arriva un fotogramma)
+            self._fermo(SHOT_WAIT - 0.5)
+            self._hint()
 
     def show_mosaic(self, img, ppm=PPM):
         """0.20.0: la foto del piano fatta a mosaico con la camera della testa va sotto il piano (resta finché non si

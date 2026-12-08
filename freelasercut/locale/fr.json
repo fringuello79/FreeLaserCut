@@ -5667,5 +5667,12 @@
  "Lettere allontanate di {0} mm in tutto lungo la curva, perché non si tocchino": "Lettres écartées de {0} mm au total le long de la courbe, pour qu'elles ne se touchent pas",
  "Non risponde": "Ne répond pas",
  "Porta aperta: aspetto che la scheda risponda…": "Port ouvert : en attente de la réponse de la carte…",
- "In attesa": "En attente"
+ "In attesa": "En attente",
+ "La telecamera non manda più immagini: sotto il piano resta l'ultima foto. Premi ⟳ per riaprirla; se non basta, stacca e riattacca il suo cavo USB.": "La caméra n'envoie plus d'images : la dernière photo reste sous le plateau. Appuyez sur ⟳ pour la rouvrir ; si cela ne suffit pas, débranchez puis rebranchez son câble USB.",
+ "{0}: «Ripassa il contorno» è una funzione in prova: qui il contorno non viene ripassato": "{0} : « Repasser le contour » est une fonction à l'essai : ici le contour n'est pas repassé",
+ "{0}: contorno con potenza 0%, non inciderà nulla": "{0} : contour avec une puissance de 0 %, il ne gravera rien",
+ "Ripassa il contorno dopo il riempimento": "Repasser le contour après le remplissage",
+ "Finito il riempimento il laser ripassa il contorno delle stesse forme, con la velocità, la potenza e le passate che scegli qui sotto: i bordi vengono più netti. Aria e tipo di potenza sono quelli del livello.": "Une fois le remplissage terminé, le laser repasse le contour des mêmes formes, avec la vitesse, la puissance et les passes choisies ci-dessous : les bords sont plus nets. L'air et le type de puissance sont ceux du calque.",
+ "Contorno delle forme": "Contour des formes",
+ "{0} + contorno": "{0} + contour"
 }

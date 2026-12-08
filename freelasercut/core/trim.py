@@ -12,7 +12,7 @@ import math
 
 import numpy as np
 
-from . import nodes
+from . import nodes, pairs
 from .document import GroupShape, ImageShape
 
 FLAT_TOL = 0.004  # mm: appiattimento per trovare gli incroci (poi Newton porta all'incrocio vero)
@@ -25,9 +25,9 @@ EPS_MM = 1e-7
 class Seg:
     __slots__ = ("si", "k", "pts", "curve", "ts", "poly", "box")
 
-    def __init__(self, si, k, pts, curve):
+    def __init__(self, si, k, pts, curve, flat=None):
         self.si, self.k, self.pts, self.curve = si, k, pts, curve
-        ts, poly = _flatten(pts, curve)
+        ts, poly = flat if flat is not None else _flatten(pts, curve)  # flat: già appiattita (flatten_many)
         self.ts, self.poly = ts, poly
         lo, hi = poly.min(0), poly.max(0)
         self.box = (lo[0], lo[1], hi[0], hi[1])
@@ -73,6 +73,63 @@ def _flatten(pts, curve):
     return np.array(out_t), np.array(out_p, dtype=float)
 
 
+def flatten_many(curves):
+    """0.23.14: _flatten per tante curve insieme. curves = [(p0, p1, p2, p3)] -> [(ts, punti)] nello stesso ordine.
+    È la stessa suddivisione (stessa regola di piattezza, stesso taglio a metà, stessa profondità massima), fatta un
+    livello alla volta per tutte le curve invece che una curva alla volta: i punti che escono sono gli stessi."""
+    n = len(curves)
+    if n == 0:
+        return []
+    C = np.array(curves, dtype=float).reshape(n, 4, 2)
+    start = C[:, 0].copy()
+    own = np.arange(n)
+    t0, t1 = np.zeros(n), np.ones(n)
+    o_own, o_t, o_p = [], [], []
+    depth = 0
+    while len(own):
+        p0, p1, p2, p3 = C[:, 0], C[:, 1], C[:, 2], C[:, 3]
+        dx, dy = p3[:, 0] - p0[:, 0], p3[:, 1] - p0[:, 1]
+        L = np.hypot(dx, dy)
+        with np.errstate(divide="ignore", invalid="ignore"):
+            d1 = np.abs((p1[:, 0] - p0[:, 0]) * dy - (p1[:, 1] - p0[:, 1]) * dx) / L
+            d2 = np.abs((p2[:, 0] - p0[:, 0]) * dy - (p2[:, 1] - p0[:, 1]) * dx) / L
+        deg = ~(L > 1e-12)
+        if deg.any():
+            d1[deg] = np.hypot(p1[deg, 0] - p0[deg, 0], p1[deg, 1] - p0[deg, 1])
+            d2[deg] = np.hypot(p2[deg, 0] - p0[deg, 0], p2[deg, 1] - p0[deg, 1])
+        flat = (np.maximum(d1, d2) * 0.75 <= FLAT_TOL) | (depth >= 14)
+        o_own.append(own[flat])
+        o_t.append(t1[flat])
+        o_p.append(p3[flat])
+        go = ~flat
+        if not go.any():
+            break
+        p0, p1, p2, p3 = p0[go], p1[go], p2[go], p3[go]
+        p01, p12, p23 = p0 + (p1 - p0) * 0.5, p1 + (p2 - p1) * 0.5, p2 + (p3 - p2) * 0.5
+        p012, p123 = p01 + (p12 - p01) * 0.5, p12 + (p23 - p12) * 0.5
+        m = p012 + (p123 - p012) * 0.5
+        a0, a1 = t0[go], t1[go]
+        tm = (a0 + a1) / 2
+        C = np.concatenate([np.stack([p0, p01, p012, m], 1), np.stack([m, p123, p23, p3], 1)])
+        own = np.concatenate([own[go], own[go]])
+        t0, t1 = np.concatenate([a0, tm]), np.concatenate([tm, a1])
+        depth += 1
+    own, ts, pts = np.concatenate(o_own), np.concatenate(o_t), np.concatenate(o_p)
+    order = np.lexsort((ts, own))
+    own, ts, pts = own[order], ts[order], pts[order]
+    cnt = np.bincount(own, minlength=n)
+    # in testa a ogni curva il suo punto di partenza (t = 0): due tabelle uniche, e per ogni curva la sua fetta
+    first = np.cumsum(cnt + 1) - (cnt + 1)
+    T = np.empty(len(ts) + n)
+    Q = np.empty((len(ts) + n, 2))
+    body = np.ones(len(T), bool)
+    body[first] = False
+    T[first], Q[first] = 0.0, start
+    T[body], Q[body] = ts, pts
+    first, cnt = first.tolist(), cnt.tolist()
+    return [(T[f:f + c + 1], Q[f:f + c + 1]) for f, c in zip(first, cnt)]
+
+
 def _lerp(a, b, t):
     return (a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t)
 
@@ -97,13 +154,16 @@ def _part(seg, t1, t2):
 
 
 def segments(subs, si=None):
-    out = []
+    todo = []
     for i, sp in enumerate(subs):
         if si is not None and i != si:
             continue
         for k, (a, b) in enumerate(sp.segments()):
-            out.append(Seg(i, k, sp.bezier(a, b), sp.is_curve(a, b)))
-    return out
+            todo.append((i, k, sp.bezier(a, b), sp.is_curve(a, b)))
+    # 0.23.14: le curve si appiattiscono tutte insieme (prima una alla volta: era il grosso del tempo rimasto)
+    curve = [t[2] for t in todo if t[3]]
+    flat = iter(flatten_many(curve)) if len(curve) > 8 else None
+    return [Seg(i, k, pts, c, next(flat) if (c and flat is not None) else None) for i, k, pts, c in todo]
 
 
 def nseg(sp):
@@ -160,6 +220,121 @@ def _hits(A, B):
             # un punto solo: con B fuori dalla retta per l'altro estremo
             sb = 0.0 if math.hypot(*(q0)) <= math.hypot(*(q1)) else 1.0
             pts.append((a0, tB0[j] + sb * (tB1[j] - tB0[j])))
+    return pts, ovl
+
+
+class Pieces:
+    """0.23.14: tutti i tratti dritti (le curve appiattite) di un elenco di segmenti, messi in fila in tabelle: servono
+    a cercare incroci e vicinanze per tutti i segmenti insieme invece che una coppia alla volta."""
+
+    def __init__(self, segs):
+        self.n = len(segs)
+        if not segs:
+            z = np.zeros((0, 2))
+            self.seg, self.P, self.R = np.zeros(0, np.int64), z, z
+            self.t0 = self.t1 = np.zeros(0)
+            self.box, self.sbox = np.zeros((0, 4)), np.zeros((0, 4))
+            self.si = self.k = self.nsub = np.zeros(0, np.int64)
+            return
+        cnt = np.array([len(g.poly) - 1 for g in segs])
+        self.seg = np.repeat(np.arange(len(segs)), cnt)  # a quale segmento appartiene ogni tratto
+        self.P = np.vstack([g.poly[:-1] for g in segs])
+        Q = np.vstack([g.poly[1:] for g in segs])
+        self.R = Q - self.P
+        self.t0 = np.concatenate([g.ts[:-1] for g in segs])
+        self.t1 = np.concatenate([g.ts[1:] for g in segs])
+        self.box = np.hstack([np.minimum(self.P, Q), np.maximum(self.P, Q)])  # riquadro di ogni tratto
+        self.sbox = np.array([g.box for g in segs], dtype=float)  # riquadro di ogni segmento
+        self.si = np.array([g.si for g in segs], dtype=np.int64)
+        self.k = np.array([g.k for g in segs], dtype=np.int64)
+        tot = {}
+        for g in segs:
+            tot[g.si] = max(tot.get(g.si, 0), g.k + 1)
+        self.nsub = np.array([tot[g.si] for g in segs], dtype=np.int64)  # segmenti del suo sottotracciato
+
+    def near(self, p, tol):
+        """Indici (crescenti) dei segmenti con almeno un tratto dritto a non più di tol da p."""
+        if not len(self.P):
+            return []
+        dx, dy = self.P[:, 0] - p[0], self.P[:, 1] - p[1]
+        rx, ry = self.R[:, 0], self.R[:, 1]
+        L2 = rx * rx + ry * ry
+        with np.errstate(divide="ignore", invalid="ignore"):
+            t = np.where(L2 > 0, -(dx * rx + dy * ry) / L2, 0.0)
+        t = np.clip(t, 0.0, 1.0)
+        d2 = (dx + t * rx) ** 2 + (dy + t * ry) ** 2
+        return np.unique(self.seg[d2 <= tol * tol]).tolist()
+
+
+PAIR_M = 1e-5  # mm: margine dei riquadri dei tratti. Un incrocio (anche solo sfiorato, 1e-6 mm) sta nei due riquadri
+
+
+def hits_all(MA, MB, same):
+    """Come _hits, ma per tutti i segmenti insieme. MA, MB: Pieces dei segmenti da tagliare e di quelli che tagliano
+    (same = sono gli stessi segmenti: un segmento non si confronta con sé stesso).
+    -> (punti [(ia, ib, tA, tB)], sovrapposizioni [(ia, tA0, tA1)]), con ia, ib indici dei segmenti.
+
+    Sono le stesse formule di _hits, applicate solo alle coppie di tratti i cui riquadri si toccano: un incrocio o un
+    tratto in comune cadono per forza dentro i due riquadri (allargati di PAIR_M), quindi non se ne perde nessuno."""
+    ip, jp = pairs.box_pairs(MA.box, MB.box, PAIR_M)
+    if len(ip) == 0:
+        return [], []
+    ia, ib = MA.seg[ip], MB.seg[jp]
+    a, b = MA.sbox[ia], MB.sbox[ib]
+    m = 1e-6  # il controllo di prima sui riquadri dei due segmenti (_overlap)
+    keep = (a[:, 0] <= b[:, 2] + m) & (b[:, 0] <= a[:, 2] + m) & (a[:, 1] <= b[:, 3] + m) & (b[:, 1] <= a[:, 3] + m)
+    if same:
+        keep &= ia != ib
+    ip, jp, ia, ib = ip[keep], jp[keep], ia[keep], ib[keep]
+    if len(ip) == 0:
+        return [], []
+    P, R, Q, S = MA.P[ip], MA.R[ip], MB.P[jp], MB.R[jp]
+    Rx, Ry, Sx, Sy = R[:, 0], R[:, 1], S[:, 0], S[:, 1]
+    qx, qy = Q[:, 0] - P[:, 0], Q[:, 1] - P[:, 1]
+    den = Rx * Sy - Ry * Sx
+    lr, ls = np.hypot(Rx, Ry), np.hypot(Sx, Sy)
+    with np.errstate(divide="ignore", invalid="ignore"):
+        ua = (qx * Sy - qy * Sx) / den
+        ub = (qx * Ry - qy * Rx) / den
+    par = np.abs(den) <= 1e-12 * np.maximum(lr * ls, 1e-30)
+    ea, eb = 1e-6 / np.maximum(lr, 1e-12), 1e-6 / np.maximum(ls, 1e-12)
+    ok = (~par) & (ua >= -ea) & (ua <= 1 + ea) & (ub >= -eb) & (ub <= 1 + eb) & (lr > 1e-12) & (ls > 1e-12)
+    tA0, tA1, tB0, tB1 = MA.t0[ip], MA.t1[ip], MB.t0[jp], MB.t1[jp]
+    pts, ovl = [], []
+    w = np.nonzero(ok)[0]
+    if len(w):
+        ta = tA0[w] + np.clip(ua[w], 0.0, 1.0) * (tA1[w] - tA0[w])
+        tb = tB0[w] + np.clip(ub[w], 0.0, 1.0) * (tB1[w] - tB0[w])
+        if same:
+            # il nodo che unisce due segmenti consecutivi dello stesso sottotracciato non è un incrocio
+            xa, xb = ia[w], ib[w]
+            nb = MA.si[xa] == MB.si[xb]
+            n = MA.nsub[xa]
+            ka, kb = MA.k[xa], MB.k[xb]
+            skip = nb & (((kb == (ka + 1) % n) & (ta > 1 - 1e-6) & (tb < 1e-6))
+                         | ((ka == (kb + 1) % n) & (ta < 1e-6) & (tb > 1 - 1e-6)))
+            w, ta, tb = w[~skip], ta[~skip], tb[~skip]
+        pts = list(zip(ia[w].tolist(), ib[w].tolist(), ta.tolist(), tb.tolist()))
+    # parallele e sulla stessa retta: parte comune
+    col = par & (np.abs(qx * Ry - qy * Rx) <= EPS_MM * np.maximum(lr, 1e-30)) & (lr > 1e-12)
+    for c in np.nonzero(col)[0].tolist():
+        r = R[c]
+        L2 = r[0] * r[0] + r[1] * r[1]
+        q0 = Q[c] - P[c]
+        s0 = (q0[0] * r[0] + q0[1] * r[1]) / L2
+        q1 = q0 + S[c]
+        s1 = (q1[0] * r[0] + q1[1] * r[1]) / L2
+        lo, hi = max(0.0, min(s0, s1)), min(1.0, max(s0, s1))
+        if hi < lo - 1e-12:
+            continue
+        a0 = tA0[c] + lo * (tA1[c] - tA0[c])
+        a1 = tA0[c] + hi * (tA1[c] - tA0[c])
+        if (hi - lo) * math.sqrt(L2) > EPS_MM:
+            ovl.append((int(ia[c]), float(a0), float(a1)))
+        else:
+            # un punto solo: con B fuori dalla retta per l'altro estremo
+            sb = 0.0 if math.hypot(*(q0)) <= math.hypot(*(q1)) else 1.0
+            pts.append((int(ia[c]), int(ib[c]), float(a0), float(tB0[c] + sb * (tB1[c] - tB0[c]))))
     return pts, ovl
 
 
@@ -237,12 +412,13 @@ def _visible(doc, s):
     return cs is None or cs.show or isinstance(s, GroupShape)
 
 
-def cutter_subs(doc, region):
-    """Sottotracciati di tutte le linee visibili che toccano la zona (rettangolo sul piano)."""
+def cutter_subs(doc, region, skip=None):
+    """Sottotracciati di tutte le linee visibili che toccano la zona (rettangolo sul piano). skip: una forma da
+    lasciare fuori (0.23.14: la forma bersaglio, che ha già la sua geometria: prima si ricalcolava e si buttava)."""
     out = []
     reg = region.adjusted(-1e-6, -1e-6, 1e-6, 1e-6)
     for s in doc.shapes:
-        if not _visible(doc, s) or isinstance(s, ImageShape):
+        if s is skip or not _visible(doc, s) or isinstance(s, ImageShape):
             continue
         if not s.bounds().adjusted(-1e-6, -1e-6, 1e-6, 1e-6).intersects(reg):  # anche linee dritte (ingombro senza area)
             continue
@@ -273,13 +449,43 @@ def target_ok(doc, s):
     return ""
 
 
-class Trimmer:
-    """Punti di taglio di una forma (bersaglio) rispetto a tutte le linee visibili del piano."""
+class Geo:
+    """0.23.14: la geometria di una forma pronta per le Forbici (sottotracciati, segmenti, tratti dritti in tabella).
+    Si calcola una volta e resta buona finché il disegno non cambia: prima si rifaceva a ogni movimento del mouse."""
 
-    def __init__(self, doc, shape):
+    def __init__(self, shape):
         self.shape = shape
         self.subs = nodes.from_path(shape.path())
         self.segs = segments(self.subs)
+        self.pieces = Pieces(self.segs)
+        self.ends = [sp.segments() for sp in self.subs]  # per sottotracciato: i nodi agli estremi di ogni segmento
+
+
+def geo_of(shape, cache=None):
+    """La geometria della forma, presa dalla cache (dict) se c'è ed è della stessa forma."""
+    if cache is None:
+        return Geo(shape)
+    g = cache.get(id(shape))
+    if g is None or g.shape is not shape:
+        g = cache[id(shape)] = Geo(shape)
+    return g
+
+
+class Trimmer:
+    """Punti di taglio di una forma (bersaglio) rispetto a tutte le linee visibili del piano."""
+
+    def __init__(self, doc, shape, cache=None):
+        g = geo_of(shape, cache)
+        self.shape = shape
+        self.subs = g.subs
+        self.segs = g.segs
+        self._pieces = g.pieces
+        self._by = {}  # (sottotracciato, indice) -> segmento; e per sottotracciato {indice: segmento}
+        self._sub = [dict() for _ in self.subs]
+        for s in self.segs:
+            self._by[(s.si, s.k)] = s
+            self._sub[s.si][s.k] = s
+        self._index = {id(sp): i for i, sp in enumerate(self.subs)}
         self.cuts = [[] for _ in self.subs]  # per sottotracciato: u ordinati
         self._compute(doc)
 
@@ -288,39 +494,38 @@ class Trimmer:
         che cade dentro la parte in comune con la *stessa* forma non conta (sono i vertici delle due spezzate), uno di
         un'altra forma sì."""
         mine = self.segs
-        sources = [("self", mine)]
-        for s, subs in cutter_subs(doc, self.shape.bounds()):
-            if s is not self.shape:
-                sources.append((s, segments(subs)))
+        MA = self._pieces
+        sources = [("self", mine, MA)]
+        for s, subs in cutter_subs(doc, self.shape.bounds(), skip=self.shape):
+            segs = segments(subs)
+            sources.append((s, segs, Pieces(segs)))
         found = [[] for _ in self.subs]  # per sottotracciato: [(punti, intervalli)] per ogni forma che taglia
-        for src, segs in sources:
+        for src, segs, MB in sources:
             pts = [[] for _ in self.subs]
             ovl = [[] for _ in self.subs]
             # 0.17.17: estremi liberi che toccano la linea (contatto a T), misurati sulla curva vera: sulla curva
-            # appiattita un estremo esattamente sul cerchio può restare qualche millesimo fuori e non «toccare»
-            for P in _free_ends(segs):
-                for A in mine:
-                    bx = A.box
-                    if not (bx[0] - TOUCH <= P[0] <= bx[2] + TOUCH and bx[1] - TOUCH <= P[1] <= bx[3] + TOUCH):
-                        continue
-                    t, d = _project(A, P)
+            # appiattita un estremo esattamente sul cerchio può restare qualche millesimo fuori e non «toccare».
+            # 0.23.14: si provano solo i segmenti il cui riquadro contiene l'estremo (prima: tutti, uno alla volta)
+            ends = _free_ends(segs)
+            if ends and mine:
+                E = np.array(ends, dtype=float)
+                ia, ie = pairs.box_pairs(MA.sbox, np.hstack([E, E]), TOUCH)
+                for a, e in zip(ia.tolist(), ie.tolist()):
+                    A = mine[a]
+                    t, d = _project(A, ends[e])
                     if d <= TOUCH:
                         pts[A.si].append(A.k + t)
-            for A in mine:
-                n = nseg(self.subs[A.si])
-                for B in segs:
-                    if (src == "self" and B is A) or not _overlap(A.box, B.box):
-                        continue
-                    nb = src == "self" and B.si == A.si
-                    hp, ho = _hits(A, B)
-                    for ta, tb in hp:
-                        if nb and ((B.k == (A.k + 1) % n and ta > 1 - 1e-6 and tb < 1e-6)
-                                   or (A.k == (B.k + 1) % n and ta < 1e-6 and tb > 1 - 1e-6)):
-                            continue  # il nodo che unisce due segmenti consecutivi non è un incrocio
-                        ta, _ = _newton(A, B, ta, tb)
-                        pts[A.si].append(A.k + ta)
-                    for a0, a1 in ho:
-                        ovl[A.si].append((A.k + a0, A.k + a1))
+            # 0.23.14 (rapporto 73A8): incroci di tutti i segmenti insieme. Prima ogni segmento si confrontava con
+            # ogni altro in Python: con le migliaia di curve di un disegno vettorizzato la finestra restava ferma
+            # per secondi (minuti con decine di migliaia). Le formule e i risultati sono quelli di prima
+            hp, ho = hits_all(MA, MB, src == "self")
+            for a, b, ta, tb in hp:
+                A, B = mine[a], segs[b]
+                ta, _ = _newton(A, B, ta, tb)
+                pts[A.si].append(A.k + ta)
+            for a, a0, a1 in ho:
+                A = mine[a]
+                ovl[A.si].append((A.k + a0, A.k + a1))
             for si in range(len(self.subs)):
                 if pts[si] or ovl[si]:
                     found[si].append((pts[si], ovl[si]))
@@ -370,14 +575,12 @@ class Trimmer:
         return out
 
     def _point(self, sp_i, u):
-        sp = self.subs[sp_i]
-        n = nseg(sp)
+        n = len(self._sub[sp_i])
         k = min(int(math.floor(u)), n - 1)
-        seg = [s for s in self.segs if s.si == sp_i and s.k == k][0]
-        return seg.at(u - k)
+        return self._by[(sp_i, k)].at(u - k)
 
     def _close(self, sp, u1, u2):
-        si = self.subs.index(sp)
+        si = self._index[id(sp)]
         return abs(u1 - u2) < EPS_U or math.dist(self._point(si, u1), self._point(si, u2)) < 1e-6
 
     # -------------------------------------------------------------- tratto sotto il mouse
@@ -405,7 +608,7 @@ class Trimmer:
         """Sottotracciato aperto da ua a ub (ub > ua; per i chiusi si gira oltre la fine)."""
         sp = self.subs[si]
         n = nseg(sp)
-        segs = {s.k: s for s in self.segs if s.si == si}
+        segs = self._sub[si]
         parts = []
         u = ua
         while u < ub - EPS_T:
@@ -485,17 +688,25 @@ def connect(doc, shape):
     return taken, nodes.join_endpoints(subs, TOL_JOIN)
 
 
-def nearest(doc, p, tol):
-    """(forma, sottotracciato, u, distanza) della linea più vicina a p entro tol (mm), anche se non tagliabile."""
+def nearest(doc, p, tol, cache=None):
+    """(forma, sottotracciato, u, distanza) della linea più vicina a p entro tol (mm), anche se non tagliabile.
+
+    0.23.14: la misura fine (nodes.nearest_on_segment, la stessa di prima) si fa solo sui segmenti che passano a meno
+    di tol dal punto, scelti sui tratti dritti in tabella; il margine in più copre la distanza fra la curva e la sua
+    versione appiattita. Prima si misuravano tutti i segmenti di tutte le forme a ogni movimento del mouse.
+    cache (dict): la geometria delle forme, da buttare quando il disegno cambia."""
     best = None
     for s in reversed(doc.shapes):
         if not _visible(doc, s) or isinstance(s, ImageShape):
             continue
         if not s.bounds().adjusted(-tol, -tol, tol, tol).contains(p[0], p[1]):
             continue
-        for si, sp in enumerate(nodes.from_path(s.path())):
-            for k, (i, j) in enumerate(sp.segments()):
-                t, d, _q = nodes.nearest_on_segment(sp, i, j, p)
-                if d <= tol and (best is None or d < best[3] - 1e-9):
-                    best = (s, si, k + t, d)
+        g = geo_of(s, cache)
+        for idx in g.pieces.near(p, tol + 2 * FLAT_TOL + 1e-9):
+            seg = g.segs[idx]
+            sp = g.subs[seg.si]
+            i, j = g.ends[seg.si][seg.k]
+            t, d, _q = nodes.nearest_on_segment(sp, i, j, p)
+            if d <= tol and (best is None or d < best[3] - 1e-9):
+                best = (s, seg.si, seg.k + t, d)
     return best

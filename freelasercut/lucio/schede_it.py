@@ -1926,3 +1926,35 @@ SCHEDE += [
               'non riesco ad aggiornare', "l'aggiornamento non funziona", 'errore di collegamento a github',
               'non si collega a github', "l'aggiornamento automatico non parte"]},
 ]
+
+# 0.23.14: domande arrivate a Lucio il 7/12/2026 (stesso ordine in schede_en e schede_de)
+SCHEDE += [
+ {'id': 'aggiungere_a_lavoro_partito',
+  'titolo': 'Aggiungere oggetti a un lavoro già partito',
+  'risposta': "A un lavoro già partito non si possono aggiungere oggetti: la macchina ha già ricevuto le sue righe. "
+              "Lascialo finire senza spostare il materiale. Poi seleziona gli oggetti dimenticati, nella scheda Laser "
+              "metti la spunta «Solo gli oggetti selezionati» e premi di nuovo «Avvia»: con la «Partenza» su "
+              "«Coordinate assolute» vengono incisi esattamente al loro posto. Alla fine togli la spunta.",
+  'refs': ['T:Solo gli oggetti selezionati', 'T:Avvia', 'T:Partenza', 'T:Coordinate assolute'],
+  'domande': ['ho dimenticato degli oggetti e il taglio è già partito',
+              'aggiungere oggetti al lavoro mentre il laser taglia',
+              'ne ho selezionati solo otto su dieci come aggiungo gli altri due',
+              'far continuare il laser sugli oggetti dimenticati senza il mio intervento',
+              'aggiungere pezzi a un lavoro in corso', 'mettere in coda un altro lavoro',
+              'tagliare dopo gli oggetti che avevo dimenticato']},
+ {'id': 'foto_piano_ferma',
+  'titolo': 'La foto del piano non si aggiorna',
+  'risposta': "Nel pannello Camera, con la spunta «Mostra la foto sotto il piano di lavoro (aggiornata dal vivo)» la "
+              "foto si aggiorna da sola; senza la spunta la aggiorni con «Scatta ora». Se resta ferma anche così, la "
+              "telecamera ha smesso di mandare immagini (succede quando il collegamento USB salta per un attimo) e il "
+              "pannello lo scrive: premi ⟳ accanto all'elenco delle telecamere e FreeLaserCut la riapre, senza "
+              "riavviare il programma. Se non basta, stacca e riattacca il suo cavo USB e premi ancora ⟳.",
+  'refs': ['T:Mostra la foto sotto il piano di lavoro (aggiornata dal vivo)', 'T:Scatta ora'],
+  'domande': ['come si aggiorna la foto del piano di lavoro della telecamera',
+              'la foto della telecamera non si aggiorna', 'scatta ora non fa niente',
+              'la foto del piano si aggiorna solo riavviando il programma', "l'immagine della telecamera è ferma",
+              'la telecamera resta bloccata sulla vecchia foto', 'aggiornare la foto sotto il piano',
+              'riesco ad aggiornare la foto della telecamera solo riavviando il programma',
+              'ho cliccato varie volte scatta ora ma non succede nulla',
+              'telecamera del piano configurata e calibrata ma la foto non cambia']},
+]

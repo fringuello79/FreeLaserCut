@@ -5667,5 +5667,12 @@
  "Lettere allontanate di {0} mm in tutto lungo la curva, perché non si tocchino": "Letras separadas {0} mm en total a lo largo de la curva, para que no se toquen",
  "Non risponde": "No responde",
  "Porta aperta: aspetto che la scheda risponda…": "Puerto abierto: esperando a que la placa responda…",
- "In attesa": "En espera"
+ "In attesa": "En espera",
+ "La telecamera non manda più immagini: sotto il piano resta l'ultima foto. Premi ⟳ per riaprirla; se non basta, stacca e riattacca il suo cavo USB.": "La cámara ya no envía imágenes: bajo la mesa queda la última foto. Pulsa ⟳ para volver a abrirla; si no basta, desconecta y vuelve a conectar su cable USB.",
+ "{0}: «Ripassa il contorno» è una funzione in prova: qui il contorno non viene ripassato": "{0}: «Repasar el contorno» es una función en pruebas: aquí el contorno no se repasa",
+ "{0}: contorno con potenza 0%, non inciderà nulla": "{0}: contorno con potencia 0%, no grabará nada",
+ "Ripassa il contorno dopo il riempimento": "Repasar el contorno después del relleno",
+ "Finito il riempimento il laser ripassa il contorno delle stesse forme, con la velocità, la potenza e le passate che scegli qui sotto: i bordi vengono più netti. Aria e tipo di potenza sono quelli del livello.": "Terminado el relleno, el láser repasa el contorno de las mismas formas, con la velocidad, la potencia y las pasadas que elijas aquí abajo: los bordes quedan más nítidos. El aire y el tipo de potencia son los de la capa.",
+ "Contorno delle forme": "Contorno de las formas",
+ "{0} + contorno": "{0} + contorno"
 }

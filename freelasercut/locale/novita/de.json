@@ -121,5 +121,12 @@
  "Interno: corretto un errore alla chiusura del processo dopo «Copia», visto nelle prove au…": "Intern: ein Fehler beim Beenden des Prozesses nach «Kopieren» behoben, in den automatischen Te…",
  "K40, foto e riempimenti": "K40, Fotos und Füllungen",
  "K40, velocità: massimo 250 mm/s (prima 100); nel modo a linee al massimo 240 mm/s.": "K40, Geschwindigkeit: höchstens 250 mm/s (bisher 100); im Linienmodus höchstens 240 mm/s.",
- "Verifica prima dell'avvio": "Prüfung vor dem Start"
+ "Verifica prima dell'avvio": "Prüfung vor dem Start",
+ "Forbici: svelte anche sui disegni con migliaia di tratti": "Schere: schnell auch bei Zeichnungen mit Tausenden Segmenten",
+ "Testo su tracciato: spostarlo torna immediato": "Text auf Pfad: Verschieben geht wieder sofort",
+ "Telecamera del piano: se smette di mandare immagini lo dice, e ⟳ la riapre": "Kamera der Arbeitsfläche: Sendet sie keine Bilder mehr, steht es da, und ⟳ öffnet sie neu",
+ "Rapporti all'assistenza: l'ultimo errore ha data e versione": "Berichte an den Support: Der letzte Fehler hat Datum und Version",
+ "Lucio: foto del piano ferma e oggetti dimenticati": "Lucio: stehendes Foto der Arbeitsfläche und vergessene Objekte",
+ "Scheda Laser: i nove punti di «Porta la testa qui» si vedono meglio": "Reiter Laser: Die neun Punkte von «Laserkopf hierher bewegen» sind besser sichtbar",
+ "In prova: ripassa il contorno dopo il riempimento": "Im Test: Kontur nach der Füllung nachfahren"
 }

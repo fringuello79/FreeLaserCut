@@ -1309,3 +1309,32 @@ SCHEDE += [
               "the update doesn't work", 'error connecting to github', "it can't connect to github",
               "the automatic update doesn't start"]},
 ]
+
+# 0.23.14: domande arrivate a Lucio il 7/12/2026 (stesso ordine in schede_it e schede_de)
+SCHEDE += [
+ {'id': 'aggiungere_a_lavoro_partito',
+  'titolo': 'Adding objects to a job that has already started',
+  'risposta': "You can't add objects to a job that has already started: the machine has already received its lines. "
+              "Let it finish without moving the material. Then select the objects you forgot, tick «Selected objects "
+              "only» in the Laser tab and press «Start» again: with «Start from» set to «Absolute coords» they are "
+              "engraved exactly in their place. Untick it when you are done.",
+  'refs': ['T:Solo gli oggetti selezionati', 'T:Avvia', 'T:Partenza', 'T:Coordinate assolute'],
+  'domande': ['i forgot some objects and the cut has already started',
+              'add objects to the job while the laser is cutting',
+              'i selected only eight out of ten how do i add the other two',
+              'make the laser continue on the forgotten objects without me', 'add parts to a running job',
+              'queue another job', 'cut the objects i forgot afterwards']},
+ {'id': 'foto_piano_ferma',
+  'titolo': "The photo of the bed doesn't update",
+  'risposta': "In the Camera panel, with «Show the photo under the work area (live)» ticked the photo updates by "
+              "itself; without it you update it with «Capture now». If it still doesn't change, the camera has stopped "
+              "sending images (it happens when the USB link drops for a moment) and the panel says so: press ⟳ next to "
+              "the camera list and FreeLaserCut reopens it, without restarting the program. If that's not enough, "
+              "disconnect its USB cable, connect it again and press ⟳ again.",
+  'refs': ['T:Mostra la foto sotto il piano di lavoro (aggiornata dal vivo)', 'T:Scatta ora'],
+  'domande': ['how do i update the photo of the work area from the camera', "the camera photo doesn't update",
+              'capture now does nothing', 'the bed photo only updates when i restart the program',
+              'the camera image is frozen', 'the camera is stuck on the old photo', 'refresh the photo under the bed',
+              'i can only update the camera photo by restarting the program',
+              'i clicked capture now several times but nothing happens']},
+]

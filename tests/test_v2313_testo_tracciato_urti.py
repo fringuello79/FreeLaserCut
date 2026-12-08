@@ -29,6 +29,7 @@ os.environ["FLC_LANG"] = "it"
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, ROOT)
 sys.path.insert(0, os.path.join(ROOT, "tests"))
+import numpy as np  # noqa: E402
 from PySide6.QtGui import QPainterPath  # noqa: E402
 from PySide6.QtWidgets import QApplication, QWidget  # noqa: E402
 
@@ -191,8 +192,24 @@ for nome, curva, args in (("retta", retta(), (0.5, "center", 0.0, False)),
                           ("arco largo, lettere fuori", arco(80), (0.5, "center", 0.0, False))):
     info = {}
     nuovo = T.follow_path(src, curva, *args, info=info)
-    check(f"A {nome}: identico a prima punto per punto, nessuna spinta",
-          punti(nuovo) == punti(prima(src, curva, *args)) and info.get("spinta") == 0.0, info)
+    vecchio = prima(src, curva, *args)
+    # 0.23.14: la regola vera, misurata qui con il metodo della prova e valida con qualunque carattere. Con l'Arial
+    # di Windows (prove su GitHub della 0.23.13) la coppia «VA», stretta dalla crenatura, sull'arco largo finisce più
+    # vicina di un filo e viene spostata di 0,09 mm: è giusto, ma la prova diceva «mai nessuna spinta» e falliva
+    d_dritte, d_curva = distanze(src, src), distanze(src, vecchio)
+    soglie = {k: min(FILO, v) for k, v in d_dritte.items() if v > 1e-6}
+    margine = min(d_curva[k] - f for k, f in soglie.items())
+    if margine > 0.01:
+        check(f"A {nome}: nessuna coppia sotto la soglia → identico a prima punto per punto, nessuna spinta",
+              punti(nuovo) == punti(vecchio) and info.get("spinta") == 0.0, (round(margine, 4), info))
+    elif margine < -0.01:
+        dopo = distanze(src, nuovo)
+        check(f"A {nome}: con questo carattere una coppia era sotto la soglia ({margine:.3f} mm) → spostata del "
+              "minimo, e ora ogni coppia sta alla sua soglia", info.get("spinta", 0.0) > 0
+              and all(dopo[k] >= f - 0.005 for k, f in soglie.items()) and info["spinta"] < 14 * FILO,
+              (round(margine, 4), info))
+    else:
+        check(f"A {nome}: coppia proprio sulla soglia ({margine:.4f} mm), vanno bene tutti e due gli esiti", True)
 
 # ------------------------------------------------------------------ B, C: curva stretta, spigolo
 casi = (("B cerchio di raggio 25, lettere dentro", cerchio(25), (0.75, "center", 0.0, False)),
@@ -328,6 +345,80 @@ for lang in ("en", "es", "fr", "pt", "de"):
         if not v or v == f or ("{0}" in f) != ("{0}" in v):
             manca.append((lang, f[:30]))
 check("I5 le due frasi nuove sono tradotte nelle cinque lingue, con lo stesso segnaposto", not manca, manca)
+# 0.23.14: l'avviso solo per uno spostamento che si vede (almeno un filo), e mai «0,0 mm»
+vero_follow = T.follow_path
+
+
+def finta_spinta(mm):
+    def f(path, curve, *a, info=None, **k):
+        r = vero_follow(path, curve, *a, info=info, **k)
+        if info is not None:
+            info["spinta"] = mm
+        return r
+    return f
+
+
+testi = {}
+for mm in (0.004, 0.04, 0.09, FILO * 0.9, FILO * 1.1, 2.34):
+    T.follow_path = finta_spinta(mm)
+    d_ = DT.TextPathDialog(main, forma(arco(80), start=0.5))
+    testi[mm] = d_.fit.text()
+T.follow_path = vero_follow
+check("I6 spostamenti sotto un filo (0,004 · 0,04 · 0,09 mm…): nessun avviso; sopra: avviso con il numero; mai «0,0»",
+      all(testi[mm] == "" for mm in (0.004, 0.04, 0.09, FILO * 0.9)) and "2,3 mm" in testi[2.34]
+      and testi[FILO * 1.1] != "" and not any("0,0 mm" in t for t in testi.values()), testi)
+
+# ------------------------------------------------------------------ M: il tracciato si ricalcola solo quando serve
+conta = {"n": 0}
+
+
+def contato(*a, **k):
+    conta["n"] += 1
+    return vero_follow(*a, **k)
+
+
+T.follow_path = contato
+from PySide6.QtGui import QTransform  # noqa: E402
+
+sh = forma(cerchio(25))
+p_a = punti(sh.path())
+n1 = conta["n"]
+for k in range(20):  # trascinata, ruotata, ridimensionata: cambia solo la trasformazione
+    sh.tf = QTransform().translate(3.0 * k, 2.0 * k).rotate(5.0 * k).scale(1 + 0.01 * k, 1.0)
+    sh.invalidate()
+    sh.path()
+check("M1 spostando, ruotando e ridimensionando la forma (20 volte) le lettere non si rimettono sulla curva",
+      n1 == 1 and conta["n"] == 1, (n1, conta["n"]))
+sh.tf = QTransform()
+sh.invalidate()
+check("M2 …e rimessa al suo posto il tracciato è quello di prima, punto per punto", punti(sh.path()) == p_a
+      and sh.fit_info.get("spinta", 0) > 1)
+cambi = {"text": "ALTRO TESTO QUI", "family": "DejaVu Serif", "size": 12.0, "bold": True, "italic": True,
+         "letter_spacing": 0.8, "upper": True, "start": 0.5, "align": "left", "offset": 2.0, "reverse": True,
+         "weld": True, "curve": DT._elements(cerchio(40))}
+non_visti = []
+for campo, valore in cambi.items():
+    sh2 = forma(cerchio(25), s="Testo su Curva")
+    sh2.path()
+    prima_n, prima_p = conta["n"], punti(sh2.path())
+    setattr(sh2, campo, valore)
+    sh2.invalidate()
+    dopo_p = punti(sh2.path())
+    if conta["n"] != prima_n + 1 or (dopo_p == prima_p and campo not in ("weld",)):
+        non_visti.append(campo)
+check(f"M3 cambiando uno qualsiasi dei {len(cambi)} dati (testo, carattere, misura, grassetto, corsivo, spaziatura, "
+      "maiuscole, punto, allineamento, distanza, verso, salda, curva) il tracciato si ricalcola", not non_visti,
+      non_visti)
+sh3 = forma(cerchio(25), s="N{n}")
+if sh3.variable:
+    from freelasercut.core import variables as V
+
+    a_ = punti(sh3.path())
+    sh3.var_offset = (sh3.var_offset or 0) + 7
+    sh3.invalidate()
+    check("M4 testo variabile: quando cambia il valore mostrato il tracciato si ricalcola", punti(sh3.path()) != a_
+          or sh3.shown_text() == "N{n}")
+T.follow_path = vero_follow
 
 # ------------------------------------------------------------------ J: file
 sh = forma(cerchio(25))
@@ -346,6 +437,55 @@ inf_k = {}
 T.follow_path(lungo, arco(40), 0.5, "center", -12.0, False, info=inf_k)
 dt = time.time() - t0
 check("K 70 lettere su una curva stretta: meno di 4 s", dt < 4.0, round(dt, 2))
+
+# ------------------------------------------------------------------ V: i conti svelti della 0.23.14 danno lo stesso
+def lenta(A, B, oltre=None):
+    """La distanza fra due lettere fatta per esteso: tocco e contenimento con i percorsi di Qt, poi ogni estremo di
+    ogni lato contro ogni lato dell'altra, senza scartare niente."""
+    A, B = T._lettera(A), T._lettera(B)
+    SA, SB = A.segs(), B.segs()
+    if not len(SA) or not len(SB):
+        return math.inf
+    if qpath(A.polys()).intersects(qpath(B.polys())):
+        return 0.0
+    best = math.inf
+    for P, S in ((np.vstack([SA[:, 0:2], SA[:, 2:4]]), SB), (np.vstack([SB[:, 0:2], SB[:, 2:4]]), SA)):
+        a, b = S[None, :, 0:2], S[None, :, 2:4]
+        ab = b - a
+        L2 = (ab ** 2).sum(-1)
+        ap = P[:, None, :] - a
+        tt = np.clip(np.where(L2 > 0, (ap * ab).sum(-1) / np.where(L2 > 0, L2, 1.0), 0.0), 0.0, 1.0)
+        best = min(best, float(np.sqrt(((ap - tt[..., None] * ab) ** 2).sum(-1)).min()))
+    return best
+
+
+vera_d = T._distanza
+male, provate = [], 0
+for nome, (curva, args, nuovo, info) in spinti.items():
+    for L in (lettere(src, prima(src, curva, *args)), lettere(src, nuovo)):
+        for k in range(len(L)):
+            for j_ in range(max(0, k - 3), k):
+                esatta = lenta(L[j_], L[k])
+                for soglia in (0.05, FILO, 1.0, None):
+                    svelta = vera_d(L[j_], L[k], oltre=soglia)
+                    provate += 1
+                    if soglia is None or esatta <= soglia:
+                        if abs(svelta - esatta) > 1e-9:
+                            male.append((nome, j_, k, soglia, esatta, svelta))
+                    elif not svelta > soglia:
+                        male.append((nome, j_, k, soglia, esatta, svelta))
+check(f"V1 distanza fra due lettere, conto svelto contro conto per esteso ({provate} confronti, lettere che si "
+      "toccano, vicine e lontane, quattro soglie): uguale quando è sotto la soglia, sopra la soglia quando la supera",
+      not male and provate > 300, male[:3])
+conf = []
+for nome, (curva, args, nuovo, info) in spinti.items():
+    T._distanza = lenta
+    inf_l = {}
+    T.follow_path(src, curva, *args, info=inf_l)
+    T._distanza = vera_d
+    conf.append((nome[:2], round(info["spinta"], 4), round(inf_l["spinta"], 4)))
+check("V2 le spinte calcolate con il conto svelto sono quelle del conto per esteso (entro 0,02 mm in tutto)",
+      all(abs(a - b) < 0.02 for _n, a, b in conf), conf)
 
 # ------------------------------------------------------------------ X: guasti voluti
 curva, args, _n, _i = spinti["B cerchio di raggio 25, lettere dentro"]
@@ -377,7 +517,7 @@ salti3 = [k for k in range(1, len(sp3)) if sp3[k] - sp3[k - 1] > 1e-6]
 v3 = [min(d3[(j, k)] for j in range(max(0, k - 3), k)) for k in salti3]
 check("X3 guasto voluto «più del minimo»: D se ne accorge", any(v > FILO + 0.02 for v in v3), [round(v, 3) for v in v3])
 vdr = T._distanze_dritte
-T._distanze_dritte = lambda groups: [[math.inf] * min(k, 3) for k in range(len(groups))]
+T._distanze_dritte = lambda groups, oltre=None: [[math.inf] * min(k, 3) for k in range(len(groups))]
 inf_x4 = {}
 T.follow_path(stretto, morbida(), 0.5, "center", 0.0, False, info=inf_x4)
 T._distanze_dritte = vdr

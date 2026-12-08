@@ -546,6 +546,33 @@ def last_error_text(cfg=None):
     return ""
 
 
+def last_error_when(cfg=None):
+    """0.23.14: quando è stato scritto l'errore di last_error_text e con quale versione: «2026-11-21 13:49:32 ·
+    versione 0.21.1», oppure "" se non si sa. I registri si allungano per mesi: senza la data un errore vecchio, di una
+    versione di settimane prima, sembrava un difetto della versione appena uscita (rapporto EAB4 del 7/12/2026)."""
+    import re
+
+    cfg = cfg or config_dir()
+    for fn in ("flc_crash.log", "flc.log"):
+        fp = os.path.join(cfg, fn)
+        if not os.path.exists(fp):
+            continue
+        try:
+            with open(fp, encoding="utf-8", errors="replace") as fh:
+                tail = fh.read()[-60_000:].splitlines()
+        except OSError:
+            continue
+        for i in range(len(tail) - 1, -1, -1):
+            t = tail[i].strip()
+            if t and any(w in t for w in _ERR_WORDS) and not t.startswith("Traceback"):
+                for j in range(i, -1, -1):  # l'intestazione dell'avvio o della scrittura che lo precede
+                    m = re.match(r"=== (?:avvio )?(\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2})\s+FreeLaserCut (\S+)", tail[j])
+                    if m:
+                        return f"{m.group(1)} · versione {m.group(2)}"
+                return ""
+    return ""
+
+
 def summary_text(user=None, code="", win=None):
     """Riassunto in chiaro che va nel corpo dell'email (il rapporto completo è nello .zip)."""
     parts = []
@@ -555,7 +582,9 @@ def summary_text(user=None, code="", win=None):
     parts.append(env_text(win, code))
     err = last_error_text()
     if err:
-        parts.append(f"Ultimo errore del programma: {err}\n")
+        quando = last_error_when()
+        # la data va su una riga a parte: chi riceve riconosce i rapporti uguali dalla riga dell'errore, che resta com'era
+        parts.append(f"Ultimo errore del programma: {err}\n" + (f"   (scritto il {quando})\n" if quando else ""))
     return sanitize("\n".join(parts))
 
 

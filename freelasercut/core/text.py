@@ -323,13 +323,23 @@ def follow_path(path, curve, start=0.5, align="center", offset=0.0, reverse=Fals
         t = (s - cum[i - 1]) / seg
         return x1 + (x2 - x1) * t, y1 + (y2 - y1) * t
 
+    import numpy as np
+
     h = max(b.height(), 1.0)
     groups = glyph_groups(geom.flatten(path, 0.01))
+    # 0.23.14: i punti di ogni lettera in tabelle (u lungo il testo dal centro della lettera, d dalla linea di base),
+    # così metterla sulla curva è un conto solo per tutti i suoi punti. Prima era un giro in Python punto per punto,
+    # rifatto a ogni tentativo di spostamento: con la separazione della 0.23.13 un testo su una curva stretta costava
+    # qualche decimo di secondo a ogni ricalcolo, anche solo trascinando la forma
+    tabelle = {}
+    for g in groups:
+        xc = (g[0] + g[1]) / 2.0
+        base_l = _lettera(g[2])
+        tabelle[id(g)] = (base_l.xy[:, 0] - xc, base_l.xy[:, 1] + offset, base_l)
 
     def place(g, s):
-        """La lettera g (rigida) con il centro alla lunghezza s della curva -> [Poly]."""
-        x0, x1, pls = g
-        xc = (x0 + x1) / 2.0
+        """La lettera g (rigida) con il centro alla lunghezza s della curva -> _Lettera."""
+        x0, x1, _pls = g
         half = max((x1 - x0) / 2.0, 0.15 * h)  # anche per le lettere strette (i, l, 1) la corda non è un punto
         ax, ay = at(s - half)
         bx, by = at(s + half)
@@ -340,21 +350,15 @@ def follow_path(path, curve, start=0.5, align="center", offset=0.0, reverse=Fals
         else:
             tx, ty = tx / n, ty / n
         px, py = at(s)
-        out = []
-        for pl in pls:
-            warped = []
-            for x, y in pl.pts:
-                u, d = x - xc, y + offset
-                warped.append((px + tx * u - ty * d, py + ty * u + tx * d))
-            out.append(geom.Poly(warped, pl.closed))
-        return out
+        u, d, base_l = tabelle[id(g)]
+        return base_l.con(np.column_stack((px + tx * u - ty * d, py + ty * u + tx * d)))
 
     centri = [(g[0] + g[1]) / 2.0 for g in groups]
     spinte = [0.0] * len(groups)
     frac = {"left": 0.0, "center": 0.5, "right": 1.0}.get(align, 0.5)
     base = s0
     if len(groups) > 1:
-        dritte = _distanze_dritte(groups)
+        dritte = _distanze_dritte(groups, oltre=_filo(h))
         # il punto d'aggancio resta dov'era: la partenza si sposta indietro della metà (o di tutta) la spinta; la
         # spinta può cambiare un poco con la partenza (curva non uniforme), quindi qualche giro di assestamento. Vale
         # l'ultima partenza provata, con le spinte calcolate proprio per quella
@@ -369,10 +373,11 @@ def follow_path(path, curve, start=0.5, align="center", offset=0.0, reverse=Fals
                 break
     out = []
     for g, xc, sp in zip(groups, centri, spinte):
-        out.extend(place(g, s0 + xc + sp))
+        out.extend(_lettera(place(g, s0 + xc + sp)).polys())
     if info is not None:
         info["spinta"] = spinte[-1] if spinte else 0.0
         info["partenza"] = s0
+        info["filo"] = _filo(h)
         lung = (groups[-1][1] - groups[0][0] + spinte[-1]) if groups else 0.0
         info["manca"] = bool(cp.closed and lung > total + 1e-6)
     return geom.polys_to_path(out)
@@ -382,37 +387,122 @@ FILO_FRAZ = 0.03  # 0.23.13: distanza minima fra due lettere sulla curva, frazio
 FILO_MIN = 0.15  # …e mai meno di così (mm): due righe del laser più strette si fondono
 
 
-def _segmenti(polys):
+class _Lettera:
+    """Una lettera: tutti i punti dei suoi contorni in una tabella sola (xy, n × 2), con dove comincia e finisce ogni
+    contorno (parti = [(da, a, chiuso)]) e gli indici dei due estremi di ogni lato (i0, i1). Lati e riquadro si
+    calcolano una volta sola e solo se servono."""
+
+    __slots__ = ("xy", "parti", "i0", "i1", "_segs", "_box")
+
+    def __init__(self, xy, parti, i0, i1):
+        self.xy, self.parti, self.i0, self.i1 = xy, parti, i0, i1
+        self._segs = None
+        self._box = None
+
+    def con(self, xy):
+        """La stessa lettera con i punti spostati (stessi contorni, stessi lati)."""
+        return _Lettera(xy, self.parti, self.i0, self.i1)
+
+    def segs(self):
+        """Tutti i lati, una riga per lato: x1, y1, x2, y2."""
+        if self._segs is None:
+            import numpy as np
+
+            self._segs = np.hstack([self.xy[self.i0], self.xy[self.i1]])
+        return self._segs
+
+    def box(self):
+        if self._box is None:
+            if not len(self.xy):
+                self._box = (math.inf, math.inf, -math.inf, -math.inf)
+            else:
+                lo, hi = self.xy.min(0), self.xy.max(0)
+                self._box = (float(lo[0]), float(lo[1]), float(hi[0]), float(hi[1]))
+        return self._box
+
+    def polys(self):
+        from . import geom
+
+        pts = self.xy.tolist()
+        return [geom.Poly([(x, y) for x, y in pts[a:b]], closed) for a, b, closed in self.parti]
+
+
+def _lettera(x):
+    """Una _Lettera da una _Lettera o da un elenco di Poly (le lettere del testo dritto)."""
+    if isinstance(x, _Lettera):
+        return x
     import numpy as np
 
-    segs = []
-    for pl in polys:
-        pts = pl.pts
-        if len(pts) < 2:
+    arr, parti, i0, i1, k = [], [], [], [], 0
+    for pl in x:
+        n = len(pl.pts)
+        if not n:
             continue
-        a = np.asarray(pts, float)
-        b = np.roll(a, -1, axis=0) if pl.closed else a[1:]
-        segs.append(np.hstack([a[:len(b)], b]))
-    return np.vstack(segs) if segs else np.zeros((0, 4))
+        arr.append(np.asarray(pl.pts, float).reshape(-1, 2))
+        parti.append((k, k + n, pl.closed))
+        if n >= 2:
+            idx = np.arange(k, k + n)
+            if pl.closed:
+                i0.append(idx)
+                i1.append(np.concatenate((idx[1:], idx[:1])))
+            else:
+                i0.append(idx[:-1])
+                i1.append(idx[1:])
+        k += n
+    e = np.zeros(0, np.int64)
+    return _Lettera(np.vstack(arr) if arr else np.zeros((0, 2)), parti,
+                    np.concatenate(i0) if i0 else e, np.concatenate(i1) if i1 else e)
+
+
+def _dentro(pt, a):
+    """Il punto sta dentro il contorno chiuso a (punti n × 2)? Stessa regola di geom.point_in_poly."""
+    import numpy as np
+
+    x, y = pt
+    xi, yi = a[:, 0], a[:, 1]
+    xj, yj = np.concatenate((xi[-1:], xi[:-1])), np.concatenate((yi[-1:], yi[:-1]))
+    cross = ((yi > y) != (yj > y)) & (x < (xj - xi) * (y - yi) / (yj - yi + 1e-300) + xi)
+    return bool(np.count_nonzero(cross) & 1)
 
 
 def _distanza(A, B, oltre=None):
-    """Distanza minima fra due gruppi di contorni (0 se si toccano, si incrociano o uno sta dentro l'altro).
-    oltre: se i riquadri sono più lontani di così si risponde con la distanza dei riquadri, senza altri conti."""
+    """Distanza minima fra due lettere (0 se si toccano, si incrociano o una sta dentro l'altra).
+    oltre: basta sapere se la distanza supera questo valore. Se i riquadri sono più lontani di così si risponde con la
+    distanza dei riquadri; se no si guardano solo i lati che stanno entro quel margine dal riquadro dell'altra lettera
+    (due punti più vicini di «oltre» stanno per forza lì): il risultato è esatto quando non supera «oltre», altrimenti
+    è un valore qualsiasi più grande. 0.23.14: prima si confrontavano sempre tutti i lati con tutti."""
     import numpy as np
 
-    from . import geom
-
-    SA, SB = _segmenti(A), _segmenti(B)
+    A, B = _lettera(A), _lettera(B)
+    SA, SB = A.segs(), B.segs()
     if not len(SA) or not len(SB):
         return math.inf
-    ax0, ay0 = SA[:, [0, 2]].min(), SA[:, [1, 3]].min()
-    ax1, ay1 = SA[:, [0, 2]].max(), SA[:, [1, 3]].max()
-    bx0, by0 = SB[:, [0, 2]].min(), SB[:, [1, 3]].min()
-    bx1, by1 = SB[:, [0, 2]].max(), SB[:, [1, 3]].max()
+    ax0, ay0, ax1, ay1 = A.box()
+    bx0, by0, bx1, by1 = B.box()
     gap = math.hypot(max(0.0, bx0 - ax1, ax0 - bx1), max(0.0, by0 - ay1, ay0 - by1))
     if oltre is not None and gap > oltre:
         return gap
+    # una dentro l'altra (contorni chiusi): si guarda prima di scartare i lati lontani. Il primo punto di un contorno
+    # di X può stare dentro un contorno di Y solo se sta nel riquadro di Y
+    for X, Y, (x0, y0, x1, y1) in ((A, B, (bx0, by0, bx1, by1)), (B, A, (ax0, ay0, ax1, ay1))):
+        primi = [X.xy[a] for a, _b, _c in X.parti]
+        primi = [q for q in primi if x0 <= q[0] <= x1 and y0 <= q[1] <= y1]
+        if not primi:
+            continue
+        for a, b_, closed in Y.parti:
+            if closed and b_ - a >= 3 and any(_dentro(q, Y.xy[a:b_]) for q in primi):
+                return 0.0
+    if oltre is not None:
+        m = oltre + 1e-9
+
+        def vicini(S, x0, y0, x1, y1):
+            keep = ((np.minimum(S[:, 0], S[:, 2]) <= x1 + m) & (np.maximum(S[:, 0], S[:, 2]) >= x0 - m)
+                    & (np.minimum(S[:, 1], S[:, 3]) <= y1 + m) & (np.maximum(S[:, 1], S[:, 3]) >= y0 - m))
+            return S[keep]
+
+        SA, SB = vicini(SA, bx0, by0, bx1, by1), vicini(SB, ax0, ay0, ax1, ay1)
+        if not len(SA) or not len(SB):
+            return math.inf
     # incroci fra i lati
     p, r = SA[:, None, 0:2], SA[:, None, 2:4] - SA[:, None, 0:2]
     q, sv = SB[None, :, 0:2], SB[None, :, 2:4] - SB[None, :, 0:2]
@@ -423,11 +513,6 @@ def _distanza(A, B, oltre=None):
         u = (qp[..., 0] * r[..., 1] - qp[..., 1] * r[..., 0]) / rxs
     if np.any((np.abs(rxs) > 1e-15) & (t >= 0) & (t <= 1) & (u >= 0) & (u <= 1)):
         return 0.0
-    # una dentro l'altra (contorni chiusi)
-    for X, Y in ((A, B), (B, A)):
-        for pl in Y:
-            if pl.closed and len(pl.pts) >= 3 and any(geom.point_in_poly(o.pts[0], pl.pts) for o in X if o.pts):
-                return 0.0
 
     def punti_lati(P, S):
         a, b = S[None, :, 0:2], S[None, :, 2:4]
@@ -440,8 +525,9 @@ def _distanza(A, B, oltre=None):
         d = ap - tt[..., None] * ab
         return float(np.sqrt((d ** 2).sum(-1)).min())
 
-    PA = np.vstack([np.asarray(pl.pts, float) for pl in A if pl.pts])
-    PB = np.vstack([np.asarray(pl.pts, float) for pl in B if pl.pts])
+    # la distanza fra due spezzate che non si incrociano è sempre fra un estremo di un lato e un lato dell'altra
+    PA = np.vstack([SA[:, 0:2], SA[:, 2:4]])
+    PB = np.vstack([SB[:, 0:2], SB[:, 2:4]])
     return min(punti_lati(PA, SB), punti_lati(PB, SA))
 
 
@@ -449,11 +535,13 @@ def _filo(h):
     return max(FILO_FRAZ * h, FILO_MIN)
 
 
-def _distanze_dritte(groups):
-    """Per ogni lettera, la distanza dalle tre precedenti nel testo dritto (com'è scritto)."""
+def _distanze_dritte(groups, oltre=None):
+    """Per ogni lettera, la distanza dalle tre precedenti nel testo dritto (com'è scritto). oltre: come in
+    _distanza (a chi chiama basta sapere se la distanza supera il filo)."""
+    L = [_lettera(g[2]) for g in groups]
     out = []
-    for k, g in enumerate(groups):
-        out.append([_distanza(groups[j][2], g[2]) for j in range(max(0, k - 3), k)])
+    for k in range(len(L)):
+        out.append([_distanza(L[j], L[k], oltre) for j in range(max(0, k - 3), k)])
     return out
 
 
