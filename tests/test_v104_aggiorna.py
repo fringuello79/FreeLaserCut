@@ -131,7 +131,9 @@ check("lettura dell'ultima Release dall'API", updater.fetch_latest(5, BASE + "/a
 e5 = err(lambda: updater.fetch_latest(5, BASE + "/nessuna"))
 check("nessuna Release pubblicata: messaggio chiaro", e5 and "nessuna versione" in e5, str(e5))
 e6 = err(lambda: updater.fetch_latest(2, "http://127.0.0.1:1/api"))
-check("senza rete: messaggio chiaro", e6 and "connessione" in e6, str(e6))
+# su Windows una porta chiusa di questo stesso computer può metterci più dei 2 secondi concessi a rispondere «rifiutato»:
+# allora esce il messaggio del ritardo, che è chiaro lo stesso (prova fallita così su GitHub con la v0.23.14)
+check("senza rete: messaggio chiaro", e6 and ("connessione" in e6 or "non ha risposto in tempo" in e6), str(e6))
 
 # ------------------------------------------------------------------ interfaccia
 from freelasercut.ui.main_window import MainWindow

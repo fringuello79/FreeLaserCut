@@ -1,16 +1,16 @@
 # FreeLaserCut — © 2026 fringuello79 — GPL-3.0-or-later
-"""0.23.14: «Ripassa il contorno dopo il riempimento» (richiesta di MicheleM, funzione in prova) e i nove punti della
-scheda Laser più grandi e più visibili (discussione 37 su GitHub, MicheleVilla ed Evoluzione2).
+"""0.23.14: «Ripassa il contorno dopo il riempimento» (richiesta di MicheleM; in prova nella 0.23.14, per tutti dalla
+0.23.15 dopo la prova di Ale sul laser vero) e i nove punti della scheda Laser più grandi e più visibili (discussione 37
+su GitHub, MicheleVilla ed Evoluzione2).
 
 Modello del dato (contorno)
 - nel livello: `outline` (sì/no), `outline_speed` mm/min, `outline_power` %, `outline_passes`; valgono solo nei modi
   Riempimento e Riempimento offset; di partenza spento;
-- cancello: `JobOptions.outline` (vero solo con le funzioni in prova sbloccate); falso = lavoro identico a prima e un
-  avviso se il livello ha la spunta;
+- dalla 0.23.15 non c'è più il cancello delle funzioni in prova: decide solo la spunta del livello;
 - geometria: le forme chiuse del livello (le stesse che il riempimento riempie), nelle coordinate del lavoro;
 - ordine: tutte le passate del riempimento, poi le passate del contorno; il contorno sta dentro le righe del livello
   (una sola voce nelle statistiche: `job_layers` conta ogni livello una volta).
-Invarianti: senza spunta o senza cancello le righe sono identiche; la lunghezza incisa cresce di perimetro × passate;
+Invarianti: senza spunta le righe sono identiche a prima; la lunghezza incisa cresce di perimetro × passate;
 le righe del contorno hanno la sua velocità e la sua potenza; le righe del riempimento non cambiano.
 
 G  generatore · D  dati del livello (limiti, progetto vecchio) · U  finestra del livello e tabella · A  i nove punti
@@ -64,7 +64,7 @@ from freelasercut.ui.main_window import MainWindow  # noqa: E402
 from freelasercut.ui.panels_design import L_MODE, CutSettingsDialog  # noqa: E402
 
 prof = MachineProfile()
-SI = gcode.JobOptions(start_from="absolute", outline=True)
+SI = gcode.JobOptions(start_from="absolute")
 NO = gcode.JobOptions(start_from="absolute")
 
 
@@ -143,17 +143,17 @@ print("G. generatore")
 d_no = documento([rett(20, 10, 30, 40)])
 d_si = documento([rett(20, 10, 30, 40)], **CONT)
 j_no = gcode.generate(d_no, prof, NO)
-j_no2 = gcode.generate(d_no, prof, SI)
-check("G1 senza la spunta il lavoro è identico, con il cancello aperto o chiuso", j_no.lines == j_no2.lines
-      and not j_no.warnings and not j_no2.warnings)
-j_chiuso = gcode.generate(d_si, prof, NO)
-check("G2 spunta nel progetto ma funzioni in prova chiuse: righe identiche a senza spunta, e un avviso lo dice",
-      j_chiuso.lines == j_no.lines and len(j_chiuso.warnings) == 1 and "funzione in prova" in j_chiuso.warnings[0],
-      j_chiuso.warnings)
+d_spento = documento([rett(20, 10, 30, 40)], **dict(CONT, outline=False))
+j_no2 = gcode.generate(d_spento, prof, SI)
+check("G1 senza la spunta il lavoro è lo stesso anche se i numeri del contorno sono scritti, e non c'è nessun avviso",
+      j_no.lines == j_no2.lines and not j_no.warnings and not j_no2.warnings
+      and not any(ln.startswith("; contorno") for ln in j_no.lines))
+check("G2 non esiste più un cancello delle funzioni in prova nelle opzioni del lavoro (dalla 0.23.15 è per tutti)",
+      "outline" not in gcode.JobOptions.__dataclass_fields__)
 j_si = gcode.generate(d_si, prof, SI)
 prima, cont = parti(j_si)
 st = j_si.layers[0]
-check("G3 con spunta e cancello: le righe del riempimento non cambiano, il contorno viene dopo, dentro il livello",
+check("G3 con la spunta: le righe del riempimento non cambiano, il contorno viene dopo, dentro il livello",
       bool(cont) and prima == j_no.lines[:len(prima)] and len(j_si.layers) == 1
       and st.start + st.lines == len(prima) + len(cont), (len(prima), len(cont), st.start, st.lines))
 tc = tratti(prima[-1:] + cont) if False else tratti(j_si.lines)
@@ -233,11 +233,11 @@ check("G15 velocità del contorno oltre il massimo della macchina e potenza 0: l
       and abs(jp.layers[0].cut_mm - j_no.layers[0].cut_mm) < 1e-6 or
       all(t[5] == 0 for t in tratti(parti(jp)[1]) if t[0]), (jv.warnings, jp.warnings))
 dsel = documento([rett(20, 10, 30, 40), rett(10, 10, 100, 100)], **CONT)
-jsel = gcode.generate(dsel, prof, gcode.JobOptions(start_from="absolute", outline=True, only_ids={dsel.shapes[0].id}))
+jsel = gcode.generate(dsel, prof, gcode.JobOptions(start_from="absolute", only_ids={dsel.shapes[0].id}))
 jsel0 = gcode.generate(documento([rett(20, 10, 30, 40)]), prof, NO)
 check("G16 «Solo gli oggetti selezionati»: si ripassa solo il contorno della forma selezionata",
       abs(jsel.layers[0].cut_mm - jsel0.layers[0].cut_mm - 60.0) < 1e-6, jsel.layers[0].cut_mm)
-jcur = gcode.generate(d_si, prof, gcode.JobOptions(start_from="current", outline=True, current_pos=(100.0, 100.0)))
+jcur = gcode.generate(d_si, prof, gcode.JobOptions(start_from="current", current_pos=(100.0, 100.0)))
 jcur0 = gcode.generate(d_no, prof, gcode.JobOptions(start_from="current", current_pos=(100.0, 100.0)))
 check("G17 partenza «Posizione attuale della testa»: stesso perimetro in più, riempimento identico",
       abs(jcur.layers[0].cut_mm - jcur0.layers[0].cut_mm - 60.0) < 1e-6
@@ -292,27 +292,31 @@ ed.doc.add(rett(20, 10, 30, 40))
 dlg = CutSettingsDialog(c0, w.profile, w)
 dlg.show()
 spin(0.1)
-check("U1 funzioni in prova chiuse: nella finestra del livello la spunta e i tre campi non si vedono",
-      not dlg.outline_on.isVisible() and not dlg.outline_box.isVisible())
+dlg.tabs.setCurrentIndex(1)
+spin(0.1)
+check("U1 senza le funzioni in prova: nella scheda Riempimento la spunta si vede (dalla 0.23.15 è per tutti)",
+      dlg.outline_on.isVisible() and not dlg.outline_box.isVisible())
 c0.outline, c0.outline_speed = True, 777.0
 dlg.close()
 dlg = CutSettingsDialog(c0, w.profile, w)
 vals = dlg.values()
-check("U2 …e i valori che il progetto ha già non si perdono e non cambiano passando dalla finestra",
+check("U2 i valori che il progetto ha già non cambiano passando dalla finestra",
       vals["outline"] is True and vals["outline_speed"] == 777.0 and vals["outline_power"] == 30.0
       and vals["outline_passes"] == 1, {k: v for k, v in vals.items() if k.startswith("outline")})
 dlg.close()
-check("U3 funzioni in prova chiuse: il lavoro si prepara con il cancello chiuso", w.job_options().outline is False)
+job_c = gcode.generate(ed.doc, w.profile, w.job_options())
+check("U3 senza le funzioni in prova il lavoro preparato dalla finestra ripassa il contorno, senza avvisi sulla prova",
+      any(ln.startswith("; contorno") and "777 mm/min" in ln for ln in job_c.lines)
+      and not any("in prova" in x for x in job_c.warnings), job_c.warnings)
+c0.outline = False
 w.layers.refresh()
 spin(0.1)
 testo_chiuso = w.layers.tree.topLevelItem(0).text(L_MODE)
-machines.trial_on = lambda: True
-c0.outline = False
 dlg = CutSettingsDialog(c0, w.profile, w)
 dlg.show()
 dlg.tabs.setCurrentIndex(1)
 spin(0.1)
-check("U4 funzioni in prova aperte: la spunta c'è, spenta, e i tre campi restano nascosti finché non la metti",
+check("U4 livello senza contorno: la spunta c'è, spenta, e i tre campi restano nascosti finché non la metti",
       dlg.outline_on.isVisible() and not dlg.outline_on.isChecked() and not dlg.outline_box.isVisible()
       and dlg.outline_on.text() == "Ripassa il contorno dopo il riempimento" and dlg.outline_on.toolTip())
 dlg.outline_on.setChecked(True)
@@ -332,16 +336,15 @@ for k, v_ in vals.items():
 w.layers.refresh()
 spin(0.1)
 testo_aperto = w.layers.tree.topLevelItem(0).text(L_MODE)
-check("U6 nella tabella dei livelli la modalità dice «+ contorno» (solo con le funzioni in prova aperte)",
+check("U6 nella tabella dei livelli la modalità dice «+ contorno» solo per i livelli che lo ripassano",
       testo_aperto.endswith("+ contorno") and "contorno" not in testo_chiuso, (testo_chiuso, testo_aperto))
 job_w = gcode.generate(ed.doc, w.profile, w.job_options())
 check("U7 dalla finestra vera: il lavoro ripassa il contorno due volte con i numeri scelti",
-      w.job_options().outline is True and any(ln.startswith("; contorno") and "900 mm/min" in ln and "55%" in ln
+      any(ln.startswith("; contorno") and "900 mm/min" in ln and "55%" in ln
                                                  and "2×" in ln for ln in job_w.lines))
 cat = {lg: json.load(open(os.path.join(ROOT, "freelasercut", "locale", f"{lg}.json"), encoding="utf-8"))
        for lg in ("en", "es", "fr", "pt", "de")}
-frasi = ["{0}: «Ripassa il contorno» è una funzione in prova: qui il contorno non viene ripassato",
-         "{0}: contorno con potenza 0%, non inciderà nulla", "Ripassa il contorno dopo il riempimento",
+frasi = ["{0}: contorno con potenza 0%, non inciderà nulla", "Ripassa il contorno dopo il riempimento",
          "Contorno delle forme", "{0} + contorno"]
 check("U8 le frasi nuove sono tradotte nelle cinque lingue, con i segnaposto",
       all(cat[lg].get(f) and ("{0}" in cat[lg][f]) == ("{0}" in f) for lg in cat for f in frasi))
@@ -427,10 +430,11 @@ ax = [t for t in tratti(jx.lines)[n_prima:] if t[0]]
 check("X2 guasto «il contorno usa potenza e velocità del riempimento»: G5 se ne accorge",
       not all(abs(t[5] - 0.55 * prof.s_max) < 1e-6 and abs(t[6] - 900.0) < 1e-6 for t in ax))
 CutSettings.outline_settings = vera_set
-vera_gen = gcode.JobOptions.__dataclass_fields__["outline"].default
-jg = gcode.generate(d_si, prof, gcode.JobOptions(start_from="absolute", outline=True))
-check("X3 guasto «il cancello sempre aperto»: G2 se ne accorge (le righe non sono più quelle di prima)",
-      jg.lines != j_no.lines and vera_gen is False)
+CutSettings.outline_on = lambda self: self.mode in ("fill", "offset_fill")  # guasto: ripassa anche senza la spunta
+jg = gcode.generate(d_spento, prof, SI)
+check("X3 guasto «ripassa anche senza la spunta»: G1 se ne accorge (le righe non sono più quelle di prima)",
+      jg.lines != j_no.lines)
+CutSettings.outline_on = vera_on
 vecchi = (AP.EDGE, AP.FILL)
 AP.EDGE, AP.FILL = "border", "bg"
 pk.setValue(4)

@@ -271,6 +271,11 @@ class MachineProfile:
         if travel_ok(travel_y):
             ty = travel_y
         p.set_travel(tx, ty)
+        if any(str(l).startswith(("[VER:", "[OPT:")) for l in info_lines or []):
+            # 0.23.15 (rapporto 1FAA): la scheda ha risposto a $I, quindi nome del firmware e della scheda sono quelli
+            # che dice adesso. Prima restavano quelli della macchina letta in precedenza: un profilo provato con il
+            # simulatore («LGT V1.2.3», «LS_ESP32-SIM») li teneva anche dopo aver letto una scheda vera diversa
+            p.vendor_fw, p.board = "", ""
         for line in info_lines or []:
             m = re.match(r"\[VER:([^\]]*)\]", line)
             if m:

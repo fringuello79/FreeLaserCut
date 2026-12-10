@@ -13,9 +13,12 @@ Ora:
 - il rapporto fra tempo vero e tempo stimato si misura sul lavoro fatto, partendo dalla stima (che vale per i primi
   secondi) e passando via via a quello misurato;
 - il tempo in pausa non conta;
+- senza stima (0.23.15) il ritmo delle righe si misura sulla seconda metà di quelle fatte: l'avvio (la testa che va
+  sul punto di una ripresa) non entra nel conto;
 - il numero mostrato scende di un secondo al secondo e si corregge piano verso il calcolo (costante TAU_S; al massimo
   MAX_RATE secondi al secondo verso l'alto, MAX_RATE_GIU verso il basso): non salta a ogni risposta e non risale
-  mai, scende solo più piano o più in fretta;
+  mai, scende solo più piano o più in fretta; se però è molto sopra il calcolo (0.23.15: più della metà, e più di
+  un minuto) scende senza quel limite, perché è sbagliato e non un'oscillazione;
   in pausa resta fermo; arrotondato (5 s sotto il minuto, 10 s sotto i 10 minuti, poi al minuto).
 Nessuna dipendenza da Qt: lo usa il controllo della scheda (`grbl.py`), da due fili (lettura e interfaccia).
 """
@@ -28,6 +31,14 @@ TAU_S = 10.0  # tempo con cui il numero mostrato segue il calcolo
 MAX_RATE = 0.75  # correzione verso l'alto, in secondi al secondo: il numero scende più piano ma non risale
 MAX_RATE_GIU = 3.0  # correzione verso il basso: può scendere fino a 4 s al secondo (lavoro più veloce della stima)
 MIN_RIGHE_SENZA_STIMA = 20  # senza stima: righe da vedere prima di dire un tempo (come prima)
+# 0.23.15 (rapporto 111C, Thor): senza stima il ritmo si misura sulla seconda metà delle righe fatte, non dall'inizio
+# (vedi JobClock._ritmo); servono almeno queste righe e questi secondi di lavoro dopo il punto di misura
+MIN_RIGHE_DOPO = 10
+MIN_S_DOPO = 5.0
+# 0.23.15: se il numero mostrato supera il calcolo di più di SCARTO × calcolo + SCARTO_S secondi non è un'oscillazione,
+# è sbagliato: scende verso il calcolo senza il limite di MAX_RATE_GIU (resta la levigatura di TAU_S)
+SCARTO = 0.5
+SCARTO_S = 60.0
 # La scheda conferma una riga quando entra nel suo buffer, non quando è fatta: le ultime righe confermate (circa quante
 # ne tiene il buffer di GRBL) sono ancora da fare. Con i tagli lunghi sono parecchi secondi.
 RIGHE_NEL_BUFFER = 15
@@ -45,6 +56,8 @@ class JobClock:
         self._shown = None
         self._shown_t = None
         self._ratio = None  # 0.23.12: ultimo rapporto tempo vero / stimato misurato con la coda piena (executing)
+        self._punti = []  # 0.23.15: senza stima, (secondi di lavoro, righe fatte) a ogni raddoppio delle righe fatte
+        self._base = 0  # 0.23.15: punto da cui si misura il ritmo (0: ancora nessuno)
         self._exec = 0  # 0.23.12: riga in esecuzione più avanti detta finora (un lavoro non torna indietro)
 
     # ------------------------------------------------------------------ dati
@@ -99,7 +112,36 @@ class JobClock:
             if n < MIN_RIGHE_SENZA_STIMA or self.active <= 0:
                 return None
             fatte = max(1, n - RIGHE_NEL_BUFFER) if n < self.total else n
-            return max(0.0, self.active / fatte * (self.total - fatte))
+            if fatte >= self.total:
+                return 0.0
+            ritmo = self._ritmo(fatte)
+            return None if ritmo is None else max(0.0, ritmo * (self.total - fatte))
+
+    def _ritmo(self, fatte):
+        """Senza stima: secondi per riga, misurati sulla seconda metà delle righe fatte finora. None: troppo presto.
+
+        Fino alla 0.23.14 era «tempo di lavoro / righe fatte» dall'inizio. Le prime righe però non sono il lavoro:
+        una ripresa comincia portando la testa sul punto (secondi) e solo dopo la scheda conferma le righe che le
+        stanno nella coda. Rapporto 111C: 3 s per 5 righe, per le 727 000 che mancavano = 121 ore, mostrate a una
+        ripresa da un'ora e mezza; e il numero, che scende al più di MAX_RATE_GIU, ci avrebbe messo 30 ore a
+        tornare giusto. Ora a ogni raddoppio delle righe fatte si segna un punto (secondi di lavoro, righe) e il
+        ritmo si misura dal punto più recente che sta a metà strada o prima. Il primo punto non si usa mai (è
+        l'avvio); un punto vale quando dopo di lui ci sono MIN_RIGHE_DOPO righe e MIN_S_DOPO secondi, e finché il
+        punto nuovo non vale si tiene quello di prima (il numero, una volta comparso, non sparisce).
+        Si chiama con il lucchetto preso."""
+        p = self._punti
+        if not p or fatte >= 2 * p[-1][1]:
+            p.append((self.active, fatte))
+        for k in range(len(p) - 1, max(0, self._base), -1):  # dal più recente; mai il primo, mai più indietro
+            t0, f0 = p[k]
+            if 2 * f0 <= fatte:
+                if fatte - f0 >= MIN_RIGHE_DOPO and self.active - t0 >= MIN_S_DOPO:
+                    self._base = k
+                break
+        if self._base <= 0:
+            return None
+        t0, f0 = p[self._base]
+        return (self.active - t0) / (fatte - f0)
 
     def left(self, now=None):
         """Secondi che mancano da mostrare: scendono di un secondo al secondo e si correggono piano. None: non si sa."""
@@ -117,7 +159,10 @@ class JobClock:
                 return self._shown
             pred = self._shown - dt
             a = 1.0 - math.exp(-dt / TAU_S)
-            self._shown = max(0.0, pred + max(-MAX_RATE_GIU * dt, min(MAX_RATE * dt, a * (raw - pred))))
+            giu = MAX_RATE_GIU * dt
+            if pred - raw > SCARTO * raw + SCARTO_S:  # 0.23.15: molto sopra il calcolo: è sbagliato, non oscilla
+                giu = float("inf")
+            self._shown = max(0.0, pred + max(-giu, min(MAX_RATE * dt, a * (raw - pred))))
             if self.done >= self.total:
                 self._shown = min(self._shown, raw + 5.0)
             return self._shown

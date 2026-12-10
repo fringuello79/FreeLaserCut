@@ -95,7 +95,9 @@ else:
              "Ortur R2 Smart 10W / 1.3W IR", "Ortur R2 Smart 20W",  # 0.23.10
              "Carverall K15 Pro 7W / 12W", "Atomstack Maker A10 V2", "Atomstack Maker A5 V2",  # 0.23.11
              "Mecpow X5 22W", "iKier X5 Pro 5W",  # 0.23.12
-             "ATEZR P20 Plus 20W"}  # 0.23.13
+             "ATEZR P20 Plus 20W",  # 0.23.13
+             "Artilume T1-P 7W", "Enjoywood CEL-E10 Pro 10W", "Creality Falcon2 12W",  # 0.23.15
+             "AlgoLaser DIY KIT MK3 15W", "Artilume U1", "Acmer K1 (2,5W / 3,5W / 7W / 12W)"}  # 0.23.15
     # valori cambiati apposta dopo la 0.20.1: qui si confrontano con quelli di allora
     CHANGED = {"Sculpfun S30 / S30 Pro / S30 Pro Max": 25000}  # 0.23.7: velocità di fabbrica della scheda, 6000
     cat_now = [c[:5] + (CHANGED.get(c[0], c[5]),) for c in machines.CATALOG if c[0] not in LATER]

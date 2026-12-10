@@ -44,6 +44,19 @@ class RemoteError(Exception):
     pass
 
 
+# 0.23.15: comandi che lavorano sulle forme del piano attivo e accettano «plate» (numero da 1 o nome del piano).
+# Senza «plate» resta tutto come prima (piano attivo). Con «plate», quelli di sola lettura leggono quel piano senza
+# cambiare ciò che la persona sta guardando; gli altri lo rendono prima il piano attivo, così ciò che Claude disegna
+# finisce dove ha detto anche se nel frattempo la persona ha cambiato piano, e si vede.
+PIANO_LETTURA = frozenset({"list_shapes", "snapshot"})
+PIANO_SCRITTURA = frozenset({"add_shape", "add_text", "select", "delete", "transform", "set_text", "set_shape_layer",
+                             "arrange", "offset", "array", "undo", "redo", "import_file", "trace_image",
+                             "estimate_job", "save_gcode"})
+PIANO_CMDS = PIANO_LETTURA | PIANO_SCRITTURA
+PIANO_MACCHINA = ("frame", "start_job")  # flc_machine: «plate» conta solo per queste azioni
+NOME_PIANO_MAX = 80
+
+
 class RemoteServer:
     def __init__(self, win):
         self.win = win
@@ -105,7 +118,17 @@ class RemoteServer:
         if fn is None:
             return {"ok": False, "error": f"comando sconosciuto: {cmd}"}
         try:
-            res = fn(**(req.get("args") or {}))
+            args = dict(req.get("args") or {})
+            if cmd in PIANO_CMDS and args.get("plate") is not None:
+                res = self._on_plate(cmd, fn, args.pop("plate"), args)
+            else:
+                if cmd in PIANO_CMDS:
+                    args.pop("plate", None)
+                elif cmd == "machine" and "plate" in args:
+                    ref = args.pop("plate")
+                    if ref is not None and args.get("action") in PIANO_MACCHINA:
+                        self._activate(self._plate_index(ref))
+                res = fn(**args)
             self.win.statusBar().showMessage(f"Claude: {cmd.replace('_', ' ')}", 4000)
             return {"ok": True, "result": res}
         except RemoteError as ex:
@@ -154,6 +177,12 @@ class RemoteServer:
             d["children"] = len(s.children)
         return d
 
+    def _where(self, d):
+        """Con più piani, la risposta dice su quale piano è finita la forma."""
+        if len(self.doc.plates) > 1:
+            d["plate"] = self.doc.plate_name(self.doc.current)
+        return d
+
     def _place(self, s, x=None, y=None, anchor="center"):
         """Mette la forma con il punto di ancoraggio in (x, y). anchor: center | bottom_left | top_left …"""
         b = s.path().boundingRect()
@@ -174,6 +203,221 @@ class RemoteServer:
             raise RemoteError("il livello va da 0 a 29")
         return layer
 
+    # ------------------------------------------------------------ piani di lavoro (0.23.15)
+    def _plate_index(self, ref):
+        """Indice del piano indicato da fuori: numero (1 = primo, come «Piano 2» sullo schermo) o nome."""
+        n = len(self.doc.plates)
+        names = [self.doc.plate_name(i) for i in range(n)]
+        elenco = ", ".join(f"{i + 1} = «{nm}»" for i, nm in enumerate(names))
+        if isinstance(ref, bool) or ref is None:
+            raise RemoteError(f"plate deve essere il numero o il nome di un piano ({elenco})")
+        if isinstance(ref, float) and ref == int(ref):
+            ref = int(ref)
+        if isinstance(ref, int):
+            if not 1 <= ref <= n:
+                raise RemoteError(f"il piano {ref} non c'è: i piani sono {elenco}")
+            return ref - 1
+        if not isinstance(ref, str) or not ref.strip():
+            raise RemoteError(f"plate deve essere il numero o il nome di un piano ({elenco})")
+        ref = ref.strip()
+        hit = [i for i, nm in enumerate(names) if nm == ref] or [i for i, nm in enumerate(names)
+                                                                 if nm.casefold() == ref.casefold()]
+        if len(hit) > 1:
+            raise RemoteError(f"più piani si chiamano «{ref}»: indica il numero ({elenco})")
+        if hit:
+            return hit[0]
+        if ref.isdigit() and 1 <= int(ref) <= n:
+            return int(ref) - 1
+        raise RemoteError(f"il piano «{ref}» non c'è: i piani sono {elenco}")
+
+    def _dragging(self):
+        """La persona ha il mouse premuto a metà di un'azione sulla tela: il piano non si cambia sotto le sue mani."""
+        from PySide6.QtWidgets import QApplication
+
+        return QApplication.mouseButtons() != Qt.NoButton and getattr(self.ed, "_pending", None) is not None
+
+    def _no_drag(self):
+        if self._dragging():
+            raise RemoteError("adesso non posso cambiare piano: sulla tela c'è un trascinamento in corso. Riprova fra poco.")
+
+    def _activate(self, i):
+        if i == self.doc.current:
+            return
+        self._no_drag()
+        if not self.ed.set_plate(i) and self.doc.current != i:
+            raise RemoteError("non sono riuscito a cambiare piano: riprova fra poco")
+
+    def _on_plate(self, cmd, fn, ref, args):
+        i = self._plate_index(ref)
+        if i == self.doc.current:
+            return fn(**args)
+        if cmd in PIANO_LETTURA:
+            if args.get("ids") in ("selection",):
+                raise RemoteError("la selezione è del piano attivo: per un altro piano indica gli id o 'all'")
+            was = self.doc.current
+            self.doc.current = i  # sola lettura, nessun segnale: sullo schermo non cambia niente
+            try:
+                return fn(**args)
+            finally:
+                self.doc.current = was
+        self._activate(i)
+        return fn(**args)
+
+    def _job_plate_index(self):
+        """Il piano che il laser sta incidendo (None se non c'è un lavoro partito da un piano)."""
+        uid = getattr(self.win, "_job_plate", None)
+        if uid is None or not self.win.ctl.job_active:
+            return None
+        return self.doc.plate_index(uid)
+
+    def _plate_desc(self, i):
+        d = {"number": i + 1, "name": self.doc.plate_name(i), "shapes": len(self.doc.plates[i].shapes),
+             "active": i == self.doc.current}
+        if i == self._job_plate_index():
+            d["engraving"] = True
+        return d
+
+    def _unique_plate_name(self, name, skip=None):
+        """Da qui i nomi dei piani non si ripetono (servono a indicarli): se c'è già, si aggiunge un numero."""
+        used = {self.doc.plate_name(k).casefold() for k in range(len(self.doc.plates)) if k != skip}
+        out, k = name, 2
+        while out.casefold() in used:
+            out, k = f"{name} {k}", k + 1
+        return out
+
+    def _plate_name_arg(self, name, required=False):
+        name = (name or "").strip() if isinstance(name, str) or name is None else None
+        if name is None:
+            raise RemoteError("name deve essere un testo")
+        if not name:
+            if required:
+                raise RemoteError("serve name (il nome nuovo del piano)")
+            return ""
+        if len(name) > NOME_PIANO_MAX or "\n" in name or "\r" in name:
+            raise RemoteError(f"il nome del piano è una riga sola, al massimo di {NOME_PIANO_MAX} caratteri")
+        return name
+
+    def c_plate(self, action="list", plate=None, name=None, ids=None, confirm=False):
+        """action: list | new | select | rename | duplicate | delete | move (ids sul piano plate).
+        plate = numero (1 = primo) o nome. Creare, rinominare ed eliminare un piano non passano dall'annulla (come
+        dal programma): per questo eliminare un piano con delle forme chiede confirm=true."""
+        ed, doc = self.ed, self.doc
+        a = str(action or "list").lower()
+        if a == "list":
+            pass
+        elif a == "new":
+            nm = self._plate_name_arg(name)
+            self._no_drag()
+            i = ed.add_plate()
+            if nm:
+                ed.rename_plate(i, self._unique_plate_name(nm, skip=i))
+        elif a == "select":
+            if plate is None:
+                raise RemoteError("serve plate (numero o nome del piano)")
+            self._activate(self._plate_index(plate))
+        elif a == "rename":
+            i = doc.current if plate is None else self._plate_index(plate)
+            ed.rename_plate(i, self._unique_plate_name(self._plate_name_arg(name, required=True), skip=i))
+        elif a == "duplicate":
+            i = doc.current if plate is None else self._plate_index(plate)
+            nm = self._plate_name_arg(name)
+            self._no_drag()
+            k = ed.duplicate_plate(i)
+            if k is None:
+                raise RemoteError("non sono riuscito a duplicare il piano")
+            if nm:
+                ed.rename_plate(k, self._unique_plate_name(nm, skip=k))
+        elif a == "delete":
+            if plate is None:
+                raise RemoteError("serve plate: per eliminare un piano va indicato (numero o nome)")
+            i = self._plate_index(plate)
+            if len(doc.plates) < 2:
+                raise RemoteError("è l'unico piano del progetto: non si elimina")
+            if i == self._job_plate_index():
+                raise RemoteError(f"«{doc.plate_name(i)}» è in incisione: si può eliminare quando il lavoro è finito")
+            n = len(doc.plates[i].shapes)
+            if n and confirm is not True:
+                raise RemoteError(f"«{doc.plate_name(i)}» ha {n} oggetti ed eliminarlo non si può annullare: chiedi "
+                                  "conferma alla persona e ripeti con confirm=true")
+            was = doc.plate_name(i)
+            if i == doc.current:
+                self._no_drag()
+            if not ed.remove_plate(i):
+                raise RemoteError("non sono riuscito a eliminare il piano")
+            return {"deleted": was, "shapes_deleted": n, **self._plates_list()}
+        elif a == "move":
+            if plate is None:
+                raise RemoteError("serve plate (il piano di arrivo)")
+            i = self._plate_index(plate)
+            if i == doc.current:
+                raise RemoteError("le forme sono già su questo piano: «move» le porta dal piano attivo a un altro")
+            n = ed.move_to_plate(self._find(ids), i)
+            if not n:
+                raise RemoteError("nessuna forma spostata")
+            return {"moved": n, "to": doc.plate_name(i), **self._plates_list()}
+        else:
+            raise RemoteError("action deve essere list, new, select, rename, duplicate, delete o move")
+        return self._plates_list()
+
+    def _plates_list(self):
+        return {"active": self.doc.current + 1, "plates": [self._plate_desc(i) for i in range(len(self.doc.plates))]}
+
+    # ------------------------------------------------------------ note del progetto (0.23.15)
+    def c_notes(self, action="get", text=None, replace=False):
+        """Note del progetto (una sola per tutto il progetto, mai incise). action: get | set | append.
+        set sopra una nota già scritta chiede replace=true e restituisce il testo di prima."""
+        from .core.document import NOTES_MAX
+
+        doc = self.doc
+        old = getattr(doc, "notes", "") or ""
+        a = str(action or "get").lower()
+        if a == "get":
+            return {"text": old, "chars": len(old), "max_chars": NOTES_MAX}
+        if a not in ("set", "append"):
+            raise RemoteError("action deve essere get, set o append")
+        if not isinstance(text, str):
+            raise RemoteError("serve text")
+        text = text.replace("\r\n", "\n").replace("\r", "\n")
+        if a == "append":
+            if not text.strip():
+                raise RemoteError("text è vuoto")
+            new = old + ("" if not old or old.endswith("\n") else "\n") + text
+        else:
+            if old.strip() and replace is not True:
+                raise RemoteError(f"il progetto ha già delle note ({len(old)} caratteri): usa action=append per "
+                                  "aggiungere in fondo, oppure replace=true per sostituirle")
+            new = text
+        if len(new) > NOTES_MAX:
+            raise RemoteError(f"le note arrivano al massimo a {NOTES_MAX} caratteri (così sarebbero {len(new)})")
+        self._write_notes(new)
+        out = {"chars": len(new), "max_chars": NOTES_MAX}
+        if a == "set" and old:
+            out["previous"] = old
+        return out
+
+    def _write_notes(self, new):
+        doc = self.doc
+        if new == (getattr(doc, "notes", "") or ""):
+            return
+        nt = getattr(self.win, "notes_tab", None)
+        if nt is not None:
+            from PySide6.QtGui import QTextCursor
+
+            nt.sync()
+            cur = QTextCursor(nt.edit.document())  # come una modifica a mano: Ctrl+Z nel foglietto la annulla
+            cur.beginEditBlock()
+            cur.select(QTextCursor.SelectionType.Document)
+            cur.insertText(new)
+            cur.endEditBlock()
+        if (getattr(doc, "notes", "") or "") != new:  # senza il foglietto, o se il foglietto non l'ha scritta
+            doc.notes = new
+            self.ed.dirty = True
+            if hasattr(self.win, "_update_title"):
+                self.win._update_title()
+            if nt is not None:
+                nt._doc = None
+                nt.sync()
+
     # ------------------------------------------------------------ lettura
     def c_status(self):
         p = self.win.profile
@@ -183,6 +427,7 @@ class RemoteServer:
                 # piani di lavoro: forme, selezione e lavori sono quelli del piano attivo
                 "plate": self.doc.plate_name(self.doc.current),
                 "plates": [self.doc.plate_name(i) for i in range(len(self.doc.plates))],
+                "plate_number": self.doc.current + 1, "notes_chars": len(getattr(self.doc, "notes", "") or ""),
                 "bed_mm": [p.bed_x, p.bed_y], "units": "mm, origine in basso a sinistra (davanti a sinistra), Y verso l'alto",
                 "machine": {"connected": ctl.connected, "state": st.get("state"), "homed": ctl.homed,
                             "head_bed_mm": (lambda h: [round(h.x(), 2), round(h.y(), 2)] if h is not None else None)(
@@ -286,7 +531,7 @@ class RemoteServer:
             s.apply(QTransform().rotate(rotation))
         self._place(s, x, y, anchor)
         self.ed.add([s], "Claude: forma")
-        return self._desc(s)
+        return self._where(self._desc(s))
 
     def c_add_text(self, text, x=None, y=None, size=10.0, font="Arial", layer=None, bold=False, italic=False,
                    align="center", arc=0.0, anchor="center", letter_spacing=0.0, upper=False, weld=False):
@@ -303,7 +548,7 @@ class RemoteServer:
                       letter_spacing=letter_spacing, upper=upper, weld=weld)
         self._place(s, x, y, anchor)
         self.ed.add([s], "Claude: testo")
-        return self._desc(s)
+        return self._where(self._desc(s))
 
     def c_list_forms(self):
         return {k: {"name": v[0], "param": v[1], "min": v[2], "max": v[3], "default": v[4]} for k, v in shapes_lib.SHAPES.items()}
@@ -724,13 +969,16 @@ class RemoteServer:
             w.goto_bed(float(x), float(y))
         elif action == "frame":
             w.frame_job("box_laser" if laser else "box")
+            if len(self.doc.plates) > 1:
+                return {"done": action, "state": (ctl.last_status or {}).get("state"),
+                        "plate": self.doc.plate_name(self.doc.current)}
         elif action in ("air_on", "air_off"):
             w.laser.b_air.setChecked(action == "air_on")
         elif action == "start_job":
             # mai partire da soli: la conferma (occhiali, materiale, aria) la dà una persona sullo schermo
             QTimer.singleShot(100, w.start_job)
-            return {"status": "conferma richiesta sullo schermo di FreeLaserCut: il lavoro parte solo se l'utente "
-                              "preme Avvia nella finestra di conferma"}
+            return self._where({"status": "conferma richiesta sullo schermo di FreeLaserCut: il lavoro parte solo "
+                                          "se l'utente preme Avvia nella finestra di conferma"})
         else:
             raise RemoteError(f"azione sconosciuta: {action}")
         return {"done": action, "state": (ctl.last_status or {}).get("state")}

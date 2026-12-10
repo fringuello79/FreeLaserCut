@@ -92,6 +92,7 @@ SHORT = {
     "home": ("Homing", "Homing", "Homing", "Homing", "Homing", "Referenz"),
     "connect": ("Connetti", "Connect", "Conectar", "Connecter", "Conectar", "Verbinden"),
     "fire_guard": ("Fiamme", "Flames", "Llamas", "Flammes", "Chamas", "Flammen"),
+    "hours": ("Ore laser", "Laser hours", "Horas láser", "Heures laser", "Horas laser", "Laserstunden"),  # 0.23.15
     "phone": ("Telefono", "Phone", "Teléfono", "Téléphone", "Celular", "Telefon"),
     "makerhub_site": ("MakerHub", "MakerHub", "MakerHub", "MakerHub", "MakerHub", "MakerHub"),  # 0.19.2: nella barra di sinistra
 }

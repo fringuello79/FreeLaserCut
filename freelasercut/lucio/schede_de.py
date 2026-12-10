@@ -427,7 +427,8 @@ SCHEDE = [
         "die kamera auf dem handy sehen", "das handy verbinden", "wie verbinde ich mein handy"]),
     _s("claude", "Eine KI verbinden (Claude)",
        "Hilfe/Werkzeuge → «Mit Claude verbinden (MCP)»: Installiere die Erweiterung, dann kannst du in einem Chat "
-       "zeichnen und Aufträge vorbereiten lassen. Den Laser startet immer ein Mensch.",
+       "zeichnen und Aufträge vorbereiten lassen, auch auf mehreren Platten, und die Projektnotizen schreiben "
+       "lassen. Den Laser startet immer ein Mensch.",
        ["kuenstliche intelligenz", "claude verbinden", "die ki zeichnen lassen", "mcp"]),
     _s("converti", "In Pfad umwandeln",
        "Macht aus Texten, Rechtecken, Ellipsen und parametrischen Formen Pfade, die du Knoten für Knoten bearbeiten "
@@ -1390,4 +1391,60 @@ SCHEDE += [
               'die kamera hängt am alten foto', 'foto unter der arbeitsfläche aktualisieren',
               'ich kann das kamerafoto nur durch neustart des programms aktualisieren',
               'ich habe mehrmals auf jetzt aufnehmen geklickt aber nichts passiert']},
+]
+
+# 0.23.15: domanda a Lucio dell'8/12/2026 (spostare il test materiali) e «Ripassa il contorno», ora per tutti
+SCHEDE += [
+ {'id': 'sposta_test_materiale',
+  'titolo': 'Den Materialtest auf der Arbeitsfläche verschieben',
+  'risposta': "Im Fenster Laser → «Materialtest…» trägst du in der Zeile «Untere linke Ecke» X und Y des Punktes "
+              "ein, an dem die Ecke des Tests liegen soll. Die Schaltfläche daneben legt den Test dorthin, wo der "
+              "Kopf gerade steht: Fahr den Kopf mit den Pfeilen über das Material und drück sie.",
+  'refs': ['T:Test materiale…', 'T:Angolo in basso a sinistra', 'T:Metti il test dove si trova ora la testa'],
+  'domande': ['wie kann ich die quadrate verschieben die der materialtest erzeugt', 'materialtest verschieben',
+              'die quadrate des materialtests verschieben', 'den materialtest an eine andere stelle legen',
+              'position des materialtests ändern', 'der materialtest beginnt immer in derselben ecke',
+              'wo wird der materialtest graviert']},
+ {'id': 'contorno_dopo_riempimento',
+  'titolo': 'Füllung und Kontur auf derselben Ebene',
+  'risposta': "Rechtsklick auf die Ebene → «Alle Einstellungen…» → Reiter «Füllung» → Haken bei «Kontur nach der "
+              "Füllung nachfahren»: Es erscheinen Geschwindigkeit, Leistung und Durchgänge der Kontur. Nach der "
+              "Füllung fährt der Laser den Rand derselben Formen nach, du musst die Form also nicht auf eine andere "
+              "Ebene kopieren. Das gilt für Ebenen in «Füllung» und «Versatzfüllung».",
+  'refs': ['T:Tutte le impostazioni…', 'T:Ripassa il contorno dopo il riempimento', 'T:Riempimento',
+           'T:Riempimento offset'],
+  'domande': ['füllung und linie auf derselben ebene', 'kontur nach der füllung nachfahren',
+              'eine ebene mit ihrem inhalt duplizieren', 'dieselbe form füllen und dann schneiden',
+              'schärfere kanten nach der füllung', 'füllen und schneiden derselben form',
+              'kontur und füllung zusammen', 'konturen nach der füllung markieren']},
+ {'id': 'linea_dritta_bordo',
+  'titolo': 'Gerade Linie und Linie, die an der Kante einer Form beginnt',
+  'risposta': "Halte mit dem Werkzeug «Linien und Kurven» (Taste L) Umschalt gedrückt: Die Linie läuft nur waagerecht, "
+              "senkrecht oder unter 45°, und eine gestrichelte Hilfslinie zeigt die Richtung. Knoten rasten an Knoten, "
+              "Ecken und Mittelpunkten der anderen Formen ein und, wenn keiner in der Nähe ist, an ihrer Kante: Eine "
+              "gelbe Raute zeigt wo («auf der Kante» oder «senkrecht», wenn die Linie im rechten Winkel ankommt). Mit "
+              "Umschalt endet die Linie dort, wo die Hilfslinie die Kante trifft. «An Objekten einrasten» muss an sein "
+              "(F9); mit gedrückter Alt-Taste rastet nichts ein.",
+  'refs': ['T:Linee e curve', 'T:Aggancia agli oggetti', 'T:sul bordo', 'T:a squadra'],
+  'domande': ['wie zeichne ich eine gerade linie', 'genau waagerechte linie', 'genau senkrechte linie',
+              'linie unter 45 grad', 'hilfslinien wenn ich umschalt gedrückt halte', 'die linie wird nicht gerade',
+              'die linie an der kante einer form beginnen', 'die linie an die kante des rechtecks hängen',
+              'die linie rastet nicht an der kante ein', 'linie im rechten winkel zu einer seite',
+              'eine linie senkrecht zu einer seite zeichnen', 'die linie an der kante eines kreises beenden']},
+ {'id': 'ore_laser_manutenzione',
+  'titolo': 'Arbeitsstunden des Lasers und Wartungserinnerungen',
+  'risposta': "Menü Laser → «Arbeitsstunden und Wartung…». Die große Zahl ist die Laser-an-Zeit, aufgeteilt in Gravur "
+              "(Ebenen in Füllung und Bild) und Schnitt (Ebenen in Linie); darunter steht die Auftragszeit, ohne "
+              "Pausen. FreeLaserCut zählt von selbst, jede Maschine für sich, ab Version 0.23.15. Mit «Hinzufügen…» "
+              "legst du eine Erinnerung an, zum Beispiel «Linse reinigen» alle soundso viele Gravurstunden: Sie meldet "
+              "sich am Ende eines Auftrags und vor dem nächsten, nie währenddessen, und blockiert den Start nicht. "
+              "Unter «Erweitert» kannst du die schon geleisteten Stunden eintragen, den Teilzähler zurücksetzen und "
+              "angeben, dass du den Laser gewechselt hast.",
+  'refs': ['T:Ore di lavoro e manutenzione…', 'T:Aggiungi…', 'T:Pulizia della lente', 'T:Avanzate'],
+  'domande': ['wie viele stunden hat der laser gearbeitet', 'stundenzähler des lasers', 'gravurstunden und schnittstunden',
+              'erinnerung zum reinigen der linse', 'wann muss ich die linse reinigen',
+              'wartung des lasers nach soundso vielen stunden', 'betriebsstundenzähler laser',
+              'gesamte arbeitsstunden des lasers', 'laserstunden zurücksetzen',
+              'ich habe das lasermodul gewechselt wie setze ich die stunden zurück',
+              'statistik der stunden der ausgeführten aufträge', 'erinnere mich an die wartung der linse']},
 ]

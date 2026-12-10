@@ -35,8 +35,25 @@ def _write_atomic(path, text):
     os.replace(tmp, path)
 
 
-def start(folder, lines, plate=None, name=""):
-    """Salva il lavoro che parte. -> la scheda (dizionario) o None se non si riesce a scrivere."""
+def tratti_validi(tratti, n_righe):
+    """0.23.15: i tratti scritti nella scheda, ripuliti: [[da, a, categoria]] con 0 <= da < a <= n_righe, in ordine,
+    al più 500. Qualsiasi altra cosa (scheda vecchia, scritta a mano, rovinata) -> []."""
+    out = []
+    try:
+        for t in list(tratti or [])[:500]:
+            a, b, cat = int(t[0]), int(t[1]), str(t[2])[:20]
+            if not 0 <= a < b <= int(n_righe) or (out and a < out[-1][1]):
+                return []
+            out.append([a, b, cat])
+    except (TypeError, ValueError, IndexError):
+        return []
+    return out
+
+
+def start(folder, lines, plate=None, name="", tratti=None):
+    """Salva il lavoro che parte. -> la scheda (dizionario) o None se non si riesce a scrivere.
+    tratti (0.23.15): [[da, a, categoria]] nelle righe salvate: dove il lavoro incide e dove taglia. Serve solo al
+    contaore, per una ripresa fatta dopo aver chiuso e riaperto il programma; la ripresa non ne dipende."""
     try:
         os.makedirs(folder, exist_ok=True)
         text = "\n".join(lines) + "\n"
@@ -44,6 +61,9 @@ def start(folder, lines, plate=None, name=""):
         _write_atomic(g, text)
         card = {"version": 1, "lines": len(lines), "sha1": _digest(text), "acked": 0, "started": time.time(),
                 "updated": time.time(), "plate": plate, "name": str(name or "")[:120]}
+        buoni = tratti_validi(tratti, len(lines))
+        if buoni:
+            card["tratti"] = buoni
         _write_atomic(c, json.dumps(card))
         return card
     except (OSError, ValueError):

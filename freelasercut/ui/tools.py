@@ -92,6 +92,63 @@ class Tool:
     def _hover_snap(self, e, p):
         self._snap(e, p)
 
+    # ---------------------------------------------------------------- 0.23.11: aggancio sul bordo e a squadra
+    # (0.23.15: dalla Misura alla base degli strumenti, perché lo usa anche lo strumento Linea)
+    PUNTI = ("nodo", "angolo", "centro", "metà")  # gli agganci di sempre, che vincono sul bordo
+
+    def aggancia(self, p, da=None, tieni_griglia=False):
+        """Il punto dove va la misura. Prima nodi, angoli, centri e metà (come in tutto il programma); se nessuno è
+        vicino e l'aggancio agli oggetti è acceso: il piede a squadra da «da» (mentre si trascina), poi il punto più
+        vicino del contorno. Altrimenti guide e griglia, come prima. Richiesta di un utente via Ale, 1/12/2026.
+        tieni_griglia (0.23.15, strumento Linea): se il punto di griglia o di guida cade già sul contorno resta quello,
+        così chi disegna con la griglia accesa lungo un bordo non perde il passo."""
+        q = self.cv.snap(p)
+        h = self.cv.snap_hint
+        if (h is not None and h[1] in self.PUNTI) or not self.cv.snap_objects:
+            return q
+        from ..core import lati
+
+        tol = self.cv.px(9)
+        paths = self.contorni(p, tol)
+        if not paths:
+            return q
+        if tieni_griglia and h is not None and lati.punto_sul_bordo(paths, q.x(), q.y(), 1e-6) is not None:
+            return q
+        if da is not None:
+            f = lati.piede_a_squadra(paths, da.x(), da.y(), p.x(), p.y(), tol)
+            if f is not None:
+                r = QPointF(*f)
+                self.cv.snap_hint = (r, "a squadra")
+                return r
+        f = lati.punto_sul_bordo(paths, p.x(), p.y(), tol)
+        if f is not None:
+            r = QPointF(*f)
+            self.cv.snap_hint = (r, "sul bordo")
+            return r
+        return q
+
+    def contorni(self, p, tol):
+        """I contorni delle forme vicine al punto, in coordinate del piano. Le foto non hanno contorni; come per
+        l'aggancio ai nodi, si saltano le forme nascoste e quelle con più di 4000 elementi (foto vettorizzate)."""
+        out = []
+        for s in self.cv.editor.doc.shapes:
+            if s.hidden or isinstance(s, ImageShape):
+                continue
+            if not s.bounds().adjusted(-tol, -tol, tol, tol).contains(p):
+                continue
+            if isinstance(s, GroupShape):
+                for leaf, tf in s.leaves():
+                    if isinstance(leaf, ImageShape):
+                        continue
+                    lp = tf.map(leaf.local_path())
+                    if lp.elementCount() <= 4000:
+                        out.append(lp)
+                continue
+            path = s.path()
+            if path.elementCount() <= 4000:
+                out.append(path)
+        return out
+
 
 # ======================================================================= selezione
 class SelectTool(Tool):
@@ -1112,9 +1169,51 @@ class PenTool(Tool):
         self.nodes = []
         self.dragging = False
         self.cursor_pt = None
+        self.guida = None  # 0.23.15: (ax, ay, angolo in radianti) finché Maiusc tiene la direzione; None altrimenti
+        self._mouse = None  # l'ultimo punto del mouse sul piano e se Alt era premuto (per quando si tocca Maiusc)
 
     def deactivate(self):
+        self.guida = None
         self._finish(switch=False)
+
+    def _punto(self, p, shift, alt):
+        """0.23.15 (richieste di un utente): il punto dove va il prossimo nodo, lo stesso che si vede in anteprima.
+        Senza Maiusc: gli agganci di sempre e, se nessuno è vicino, il bordo delle forme (a squadra dall'ultimo nodo,
+        poi il punto più vicino del contorno; mai le foto). Con Maiusc: la direzione resta a passi di 45° come prima
+        (stesso conto di _constrain) e se la guida incontra un bordo vicino al mouse la linea si ferma lì.
+        Alt, come prima, toglie ogni aggancio."""
+        self.guida = None
+        if alt:
+            self.cv.snap_hint = None
+            return self._constrain(p, shift)
+        if not (shift and self.nodes):
+            a = self.nodes[-1] if self.nodes else None
+            return self.aggancia(p, QPointF(a.x, a.y) if a is not None else None, tieni_griglia=True)
+        a = self.nodes[-1]
+        q0 = self.cv.snap(p)
+        q = self._constrain(q0, True)
+        if math.hypot(q.x() - a.x, q.y() - a.y) <= 1e-9:
+            return q
+        ang = math.atan2(q.y() - a.y, q.x() - a.x)
+        self.guida = (a.x, a.y, ang)
+        if math.hypot(q.x() - q0.x(), q.y() - q0.y()) > 1e-6:
+            self.cv.snap_hint = None  # il rombo dell'aggancio non resta dove il nodo non va
+        if self.cv.snap_objects:
+            from ..core import lati
+
+            tol = self.cv.px(9)
+            f = lati.incrocio_con_retta(self.contorni(q, tol), a.x, a.y, math.cos(ang), math.sin(ang), q.x(), q.y(), tol)
+            if f is not None:
+                q = QPointF(*f)
+                self.cv.snap_hint = (q, "sul bordo")
+        return q
+
+    def maiusc(self, premuto):
+        """Maiusc premuto o lasciato a mouse fermo: guida e anteprima si aggiornano subito."""
+        if self._mouse is None or self.dragging:
+            return
+        p, alt = self._mouse
+        self.cursor_pt = self._punto(p, premuto, alt)
 
     def _constrain(self, p, shift):
         if not shift or not self.nodes:
@@ -1131,7 +1230,7 @@ class PenTool(Tool):
         if e.button() == Qt.RightButton:
             self._finish()
             return
-        q = self._constrain(p if alt else self.cv.snap(p), shift)
+        q = self._punto(p, shift, alt)
         if len(self.nodes) >= 2:
             first = self.cv.to_view(QPointF(self.nodes[0].x, self.nodes[0].y))
             if math.hypot(first.x() - e.position().x(), first.y() - e.position().y()) <= 8:
@@ -1139,17 +1238,22 @@ class PenTool(Tool):
                 return
         self.nodes.append(nodes.Node(q.x(), q.y()))
         self.dragging = True
+        self.guida = None
 
     def move(self, e, p):
         shift, ctrl, alt = _mods(e)
-        q = p if alt else self.cv.snap(p)
-        if self.dragging and self.nodes:
+        self._mouse = (QPointF(p), alt)
+        if self.dragging and self.nodes:  # si sta tirando la maniglia della curva: tutto come prima
+            self.guida = None
+            q = p if alt else self.cv.snap(p)
             nd = self.nodes[-1]
             if math.hypot(q.x() - nd.x, q.y() - nd.y) > self.cv.px(3):
                 nd.cout = (q.x(), q.y())
                 nd.cin = (2 * nd.x - q.x(), 2 * nd.y - q.y())
                 nd.smooth = True
-        self.cursor_pt = self._constrain(q, shift)
+            self.cursor_pt = self._constrain(q, shift)
+        else:
+            self.cursor_pt = self._punto(p, shift, alt)
         if self.nodes:
             a = self.nodes[-1]
             dx, dy = self.cursor_pt.x() - a.x, self.cursor_pt.y() - a.y
@@ -1168,6 +1272,7 @@ class PenTool(Tool):
         nds = self.nodes
         self.nodes = []
         self.dragging = False
+        self.guida = None
         if len(nds) < 2:
             return
         sp = nodes.SubPath(nds, closed=close)
@@ -1192,12 +1297,46 @@ class PenTool(Tool):
             return True
         if k == Qt.Key_Backspace and self.nodes:
             self.nodes.pop()
+            self.guida = None  # la guida partiva dal nodo tolto: torna al primo movimento
             return True
         return False
+
+    def guida_vista(self, tf):
+        """I due estremi della guida in pixel della vista (dal nodo fino al bordo della vista, nei due versi) e la
+        scritta con l'angolo; None se non c'è guida. L'angolo è quello della barra di stato."""
+        if self.guida is None or not self.nodes:
+            return None
+        ax, ay, ang = self.guida
+        o = tf.map(QPointF(ax, ay))
+        v = tf.map(QPointF(ax + math.cos(ang), ay + math.sin(ang)))
+        dx, dy = v.x() - o.x(), v.y() - o.y()
+        n = math.hypot(dx, dy)
+        if n <= 1e-9:
+            return None
+        dx, dy = dx / n, dy / n
+        vp = self.cv.viewport().rect()
+        lungo = 2.0 * (vp.width() + vp.height()) + math.hypot(o.x(), o.y())
+        gradi = math.degrees(ang)
+        return (QPointF(o.x() - dx * lungo, o.y() - dy * lungo), QPointF(o.x() + dx * lungo, o.y() + dy * lungo),
+                f"{0.0 if abs(gradi) < 0.05 else gradi:.0f}°")
 
     def draw(self, p, tf):
         if not self.nodes:
             return
+        g = self.guida_vista(tf)
+        if g is not None:  # sotto la linea che si sta disegnando
+            pen = _pen(C["accent_hi"], 1)
+            pen.setStyle(Qt.DashLine)
+            col = QColor(C["accent_hi"])
+            col.setAlpha(150)
+            pen.setColor(col)
+            p.setPen(pen)
+            p.drawLine(g[0], g[1])
+            if self.cursor_pt is not None:
+                v = tf.map(self.cursor_pt)
+                p.setFont(style.ui_font(8))
+                p.setPen(QColor(C["accent_hi"]))
+                p.drawText(QPointF(v.x() + 12, v.y() + 16), g[2])
         path = nodes.to_path([nodes.SubPath(self.nodes, False)])
         if self.cursor_pt is not None:
             last = self.nodes[-1]
@@ -1595,58 +1734,6 @@ class MeasureTool(Tool):
     def deactivate(self):
         self.hover = None  # cambiando strumento il lato evidenziato non resta sul piano
         super().deactivate()
-
-    # ---------------------------------------------------------------- 0.23.11: aggancio sul bordo e a squadra
-    PUNTI = ("nodo", "angolo", "centro", "metà")  # gli agganci di sempre, che vincono sul bordo
-
-    def aggancia(self, p, da=None):
-        """Il punto dove va la misura. Prima nodi, angoli, centri e metà (come in tutto il programma); se nessuno è
-        vicino e l'aggancio agli oggetti è acceso: il piede a squadra da «da» (mentre si trascina), poi il punto più
-        vicino del contorno. Altrimenti guide e griglia, come prima. Richiesta di un utente via Ale, 1/12/2026."""
-        q = self.cv.snap(p)
-        h = self.cv.snap_hint
-        if (h is not None and h[1] in self.PUNTI) or not self.cv.snap_objects:
-            return q
-        from ..core import lati
-
-        tol = self.cv.px(9)
-        paths = self.contorni(p, tol)
-        if not paths:
-            return q
-        if da is not None:
-            f = lati.piede_a_squadra(paths, da.x(), da.y(), p.x(), p.y(), tol)
-            if f is not None:
-                r = QPointF(*f)
-                self.cv.snap_hint = (r, "a squadra")
-                return r
-        f = lati.punto_sul_bordo(paths, p.x(), p.y(), tol)
-        if f is not None:
-            r = QPointF(*f)
-            self.cv.snap_hint = (r, "sul bordo")
-            return r
-        return q
-
-    def contorni(self, p, tol):
-        """I contorni delle forme vicine al punto, in coordinate del piano. Le foto non hanno contorni; come per
-        l'aggancio ai nodi, si saltano le forme nascoste e quelle con più di 4000 elementi (foto vettorizzate)."""
-        out = []
-        for s in self.cv.editor.doc.shapes:
-            if s.hidden or isinstance(s, ImageShape):
-                continue
-            if not s.bounds().adjusted(-tol, -tol, tol, tol).contains(p):
-                continue
-            if isinstance(s, GroupShape):
-                for leaf, tf in s.leaves():
-                    if isinstance(leaf, ImageShape):
-                        continue
-                    lp = tf.map(leaf.local_path())
-                    if lp.elementCount() <= 4000:
-                        out.append(lp)
-                continue
-            path = s.path()
-            if path.elementCount() <= 4000:
-                out.append(path)
-        return out
 
     # ---------------------------------------------------------------- 0.23.10: lunghezza del lato sotto il mouse
     def lato_sotto(self, s, p):

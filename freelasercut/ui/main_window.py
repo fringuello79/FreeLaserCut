@@ -617,6 +617,9 @@ class MainWindow(QMainWindow):
             "materials": A(tr("Libreria materiali…"), self.material_library, "Ctrl+M", "library"),
             "material_test": A(tr("Test materiale…"), self.material_test, None, "grid",
                                tr("Griglia potenza × velocità per trovare i valori giusti di un materiale")),
+            # 0.23.15 (richiesta di Costanzo): ore di laser acceso, divise fra incisione e taglio, e promemoria
+            "hours": A(tr("Ore di lavoro e manutenzione…"), self.hours_dialog, None, "clock",
+                       tr("Quante ore ha lavorato il laser (incisione e taglio) e i promemoria per pulire la lente")),
             # 0.23.11 (funzione in prova): i quattro modi di tarare in una finestra, con «In un colpo» (camera)
             "taratura": A(tr("Tara il materiale…"), self.taratura_dialog, None, "grid",
                           tr("Trova la potenza giusta del livello sul tuo pezzo: in un colpo con la camera, con il "
@@ -922,7 +925,7 @@ class MainWindow(QMainWindow):
         self.m_laser = menu(tr("&Laser"), [
             "connect", "-", "home", "unlock_m", "-", "frame", "verify", "preview", "-", "start", "pause", "stop", "-",
             "materials", "taratura", "material_test", "learned", "layers_as_default", "layers_factory", "-",
-            "fire_guard", "head_cam", "camera_calib", "zones", "phone", "rotary",
+            "fire_guard", "head_cam", "camera_calib", "zones", "phone", "rotary", "-", "hours",
             ("§", tr("Configurazione della macchina")), "identify", "serial_speed", "k40_connect", "scan_offset",
             "autofocus", "board_backup", "profile_export", "profile_import"])
         self.m_view = menu(tr("&Visualizza"), ["zoom_in", "zoom_out", "fit", "fit_sel", "-", "filled", "grid", "light_bed",
@@ -1679,6 +1682,9 @@ class MainWindow(QMainWindow):
         ctl.job_error.connect(self._job_error)
         ctl.g55_refused.connect(self._g55_refused)
         ctl.job_finished.connect(self._job_finished)
+        from .contaore_ui import OreLavoro
+
+        self.ore = OreLavoro(self, config_dir())  # 0.23.15: ore di lavoro del laser e promemoria di manutenzione
         ctl.user_pause.connect(self._user_pause)  # 0.20.2: pausa prima di un livello
         ctl.user_resumed.connect(self._user_resumed)
         # offset G54 della scheda: serve ai test (materiale, scansione) sulle schede senza G55
@@ -3855,10 +3861,28 @@ class MainWindow(QMainWindow):
         return m
 
     # ================================================================ funzioni in prova (0.17.16)
+    def _buffer_probe_setup(self, on):
+        """0.23.15 (rapporto 1FAA, in prova): le schede che dichiarano un buffer grande ma non sono fra quelle note
+        lo usano solo dopo aver superato la prova del buffer. L'esito si ricorda per scheda (firma = [VER] e [OPT])."""
+        import json
+
+        ctl = self.ctl
+        ctl.buffer_probe_on = bool(on)
+        try:
+            mem = json.loads(self.qs.value("buffer_probe", "") or "{}")
+        except (TypeError, ValueError):
+            mem = {}
+        ctl.buffer_memory = {str(k): v for k, v in mem.items() if v in ("ok", "no")} if isinstance(mem, dict) else {}
+        if not getattr(self, "_buffer_probe_wired", False):
+            self._buffer_probe_wired = True
+            ctl.buffer_probed.connect(lambda _firma, _ok: self.qs.setValue(
+                "buffer_probe", json.dumps(self.ctl.buffer_memory, ensure_ascii=False)))
+
     def _apply_admin(self):
         from .. import admin
 
         self.acts["relief"].setVisible(admin.unlocked(self.qs))
+        self._buffer_probe_setup(admin.unlocked(self.qs))  # 0.23.15: prova del buffer della scheda, in prova
         self.acts["cook"].setVisible(admin.unlocked(self.qs))  # 0.20.7: Free Laser Cook, in prova
         self.acts["study_machine"].setVisible(admin.unlocked(self.qs))  # 0.22.3: Studia la macchina, in prova
         self.acts["usb_recorder"].setVisible(admin.unlocked(self.qs))  # 0.23.6: registratore USB, in prova
@@ -4696,8 +4720,6 @@ class MainWindow(QMainWindow):
 
     # ================================================================ lavoro
     def job_options(self):
-        from .. import machines
-
         lp = self.laser
         mode = lp.start_from.currentData()
         head = self.canvas.head_pos()
@@ -4708,8 +4730,7 @@ class MainWindow(QMainWindow):
                                 finish="origin" if lp.finish_origin.isChecked() else "stay",
                                 optimize=lp.optimize.isChecked(), inner_first=lp.optimize.isChecked(),
                                 only_ids={s.id for s in self.editor.selection} if lp.only_sel.isChecked() else None,
-                                name=self.editor.doc.name, rotary=self.rotary_settings(),
-                                outline=machines.trial_on())  # 0.23.14: «Ripassa il contorno», funzione in prova
+                                name=self.editor.doc.name, rotary=self.rotary_settings())
         return opts
 
     def _k40_attiva(self):
@@ -5026,6 +5047,7 @@ class MainWindow(QMainWindow):
     def start_job(self, job=None):
         if self.ctl.job_active or self.ctl.checking:
             return
+        self.ore.avvisa_prima()  # 0.23.15: un promemoria di manutenzione scaduto si dice qui; il lavoro parte comunque
         if not isinstance(job, gcode.GcodeJob):
             self._job_is_external = False
         # il piano che verrà inciso (un G-code esterno o una prova non vengono da un piano)
@@ -5160,10 +5182,11 @@ class MainWindow(QMainWindow):
                 preview = getattr(job, "preview", None)
         if preview is not None:
             self.ctl.set_job_estimate(preview)
+        self.ore.inizio(lines, preview)  # 0.23.15: ore di lavoro (solo lettura: non tocca l'invio)
         self._marks_begin(lines, plate)
         self.laser.update_running()
         self.plate_bar.job_started()
-        self._job_save_start(plate)
+        self._job_save_start(plate, self.ore.tratti_puliti())
 
     # ------------------------------------------------------------- 0.23.12: segno del livello in incisione
     # Idea di Schivo (5/12/2026). Solo lettura: guarda il lavoro preparato e la riga che il controllo stima in
@@ -5465,6 +5488,10 @@ class MainWindow(QMainWindow):
             self._pause_box = None
             box.hide()
             box.deleteLater()
+        # 0.23.15: le ore di questo lavoro (finito o fermato) nei contatori; se un promemoria è scaduto lo dice dopo
+        scaduti = self.ore.testo_scaduti(self.ore.fine(ok))
+        if scaduti:
+            QTimer.singleShot(9000 if ok else 200, lambda: self.statusBar().showMessage(scaduti, 15000))
         self.laser.update_running()
         self._marks_end(ok)  # 0.23.12
         plate, self._job_plate = self._job_plate, None
@@ -5492,14 +5519,16 @@ class MainWindow(QMainWindow):
     # ------------------------------------------------------------- 0.21.0: il lavoro in corso sul disco
     JOB_SAVE_MS = 2000
 
-    def _job_save_start(self, plate=None):
-        """Il lavoro appena partito va sul disco (G-code e scheda); poi la scheda si aggiorna ogni 2 secondi."""
+    def _job_save_start(self, plate=None, tratti=None):
+        """Il lavoro appena partito va sul disco (G-code e scheda); poi la scheda si aggiorna ogni 2 secondi.
+        tratti (0.23.15): dove incide e dove taglia, per il contaore di una ripresa dopo un riavvio."""
         from ..core import job_save
 
         lines = list(self.ctl.job_lines or [])
         if not self.ctl.job_active or not lines:
             return
-        self._job_card = job_save.start(config_dir(), lines, plate=plate, name=self.editor.doc.name or "")
+        self._job_card = job_save.start(config_dir(), lines, plate=plate, name=self.editor.doc.name or "",
+                                        tratti=tratti)
         t = getattr(self, "_job_save_timer", None)
         if t is None:
             t = self._job_save_timer = QTimer(self)
@@ -5614,7 +5643,47 @@ class MainWindow(QMainWindow):
         prog = resume.resume_program(lines, at, back)
         self.banner.hide()
         self._interrupted = None
+        stima = self._stima_per_ripresa(prog, lines)
         self._run(prog, self._interrupted_plate)
+        if stima is not None and self.ctl.job_clock is not None and not self.ctl.job_clock.has_estimate:
+            self.ctl.set_job_estimate(*stima)  # tempo che manca pesato riga per riga, come per un lavoro intero
+
+    RIPRESA_MAX_RIGHE = 4000000  # oltre, la stima non si ricalcola (si contano le righe, come prima)
+
+    def _stima_per_ripresa(self, prog, lines):
+        """0.23.15 (rapporto 111C): la ripresa di un lavoro di cui questa finestra non ha più la stima — programma
+        chiuso e riaperto (riavvio del PC), oppure G-code aperto da fuori. Si ricalcola l'anteprima del lavoro
+        salvato (circa 2 s per un milione di righe) e la si dà al contaore, che così conta anche il laser acceso
+        diviso in incisione e taglio (i tratti stanno nella scheda del lavoro salvato).
+        -> (anteprima, spostamento delle righe) da dare a set_job_estimate dopo l'avvio, o None se la stima c'è già
+        o non si può fare. Solo lettura: non cambia il programma della ripresa né l'invio."""
+        try:
+            from .. import gcode_preview, job_layers
+            from ..core import job_save
+
+            src = getattr(self, "_marks_source", None)
+            if src and src[2] is not None and job_layers.program_shift(prog, src[0]) is not None:
+                return None  # stessa finestra del lavoro intero: la stima c'è già (0.23.12)
+            sh = job_layers.program_shift(prog, lines)
+            if sh is None or len(lines) > self.RIPRESA_MAX_RIGHE:
+                return None
+            QApplication.setOverrideCursor(Qt.WaitCursor)
+            try:
+                pv = gcode_preview.parse(lines, profile=self.profile)
+            finally:
+                QApplication.restoreOverrideCursor()
+            if not len(getattr(pv, "seg_times", ())):
+                return None
+            card = getattr(self, "_job_card", None)
+            tratti = job_save.tratti_validi(card.get("tratti"), len(lines)) if isinstance(card, dict) \
+                and card.get("lines") == len(lines) else []
+            vecchia = self.ore._sorgente
+            if not (vecchia and job_layers.program_shift(prog, vecchia[0]) is not None):
+                self.ore.sorgente_salvata(lines, tratti, pv)
+            return pv, sh[0]
+        except Exception:  # noqa: BLE001 — è una stima: non deve mai fermare una ripresa
+            _diag.ignored("stima per la ripresa")
+            return None
 
     def _drop_interrupted(self):
         from ..core import job_save
@@ -6278,6 +6347,21 @@ class MainWindow(QMainWindow):
         self.raise_()
         self.activateWindow()
         return self.camera.plate_photo(data)
+
+    def hours_dialog(self, *_):
+        """Laser → Ore di lavoro e manutenzione (0.23.15)."""
+        if getattr(self, "_ore_dlg", None) is not None:
+            self._ore_dlg.raise_()
+            return self._ore_dlg
+        from .contaore_ui import ContaoreDialog
+
+        dlg = ContaoreDialog(self, self.ore)
+        dlg.setModal(False)
+        dlg.setAttribute(Qt.WA_DeleteOnClose)
+        dlg.destroyed.connect(lambda *_: setattr(self, "_ore_dlg", None))
+        self._ore_dlg = dlg
+        dlg.show()
+        return dlg
 
     def fire_guard_dialog(self, *_):
         """Laser → Guardia fiamme (attivazione, sensibilità e prova dal vivo con la camera)."""

@@ -13,6 +13,10 @@ import sys
 import tempfile
 
 os.environ["APPDATA"] = tempfile.mkdtemp()
+# 0.23.15: anche su Linux le impostazioni sono quelle di prova (con le funzioni in prova sbloccate nelle impostazioni
+# vere di chi lancia la prova, l'elenco dei modelli ha una voce in più e il conto qui sotto non tornava)
+os.environ["XDG_CONFIG_HOME"] = os.environ["APPDATA"]
+os.environ["FLC_SETTINGS_INI"] = os.path.join(os.environ["APPDATA"], "prova.ini")
 os.environ["FLC_NO_FIRST_RUN"] = "1"
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, ROOT)

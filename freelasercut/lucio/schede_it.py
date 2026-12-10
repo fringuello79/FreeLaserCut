@@ -797,7 +797,8 @@ SCHEDE = [{'id': 'livello_spento',
  {'id': 'claude',
   'titolo': "Collegare un'IA (Claude)",
   'risposta': "Aiuto/Strumenti → «Collega a Claude (MCP)…»: installa l'estensione e potrai chiedere in chat di "
-              'disegnare e preparare lavori. Il laser lo avvia sempre una persona.',
+              'disegnare e preparare lavori, anche su più piani di lavoro, e di scrivere le note del progetto. Il '
+              'laser lo avvia sempre una persona.',
   'refs': ['H:claude'],
   'domande': ['intelligenza artificiale', 'collegare claude', "chiedere all'ia di disegnare", 'mcp']},
  {'id': 'converti',
@@ -1957,4 +1958,58 @@ SCHEDE += [
               'riesco ad aggiornare la foto della telecamera solo riavviando il programma',
               'ho cliccato varie volte scatta ora ma non succede nulla',
               'telecamera del piano configurata e calibrata ma la foto non cambia']},
+]
+
+# 0.23.15: domanda a Lucio dell'8/12/2026 (spostare il test materiali) e «Ripassa il contorno», ora per tutti
+SCHEDE += [
+ {'id': 'sposta_test_materiale',
+  'titolo': 'Spostare il test materiali sul piano',
+  'risposta': "Nella finestra Laser → «Test materiale…», alla riga «Angolo in basso a sinistra», scrivi la X e la Y "
+              "del punto dove vuoi l'angolo del test. Il pulsante accanto mette il test dove si trova ora la testa: "
+              "porta la testa sul materiale con le frecce e premilo.",
+  'refs': ['T:Test materiale…', 'T:Angolo in basso a sinistra', 'T:Metti il test dove si trova ora la testa'],
+  'domande': ['come posso spostare il disegno dei quadratini che mi genera il material test',
+              'spostare il test materiale', 'spostare i quadratini del test materiali',
+              'mettere il test materiale in un altro punto del piano', 'cambiare la posizione del test materiali',
+              'il test materiale parte sempre dallo stesso angolo', 'dove viene inciso il test materiale']},
+ {'id': 'contorno_dopo_riempimento',
+  'titolo': 'Riempimento e contorno sullo stesso livello',
+  'risposta': "Tasto destro sul livello → «Tutte le impostazioni…» → scheda «Riempimento» → metti la spunta su "
+              "«Ripassa il contorno dopo il riempimento»: compaiono la velocità, la potenza e le passate del "
+              "contorno. Finito il riempimento il laser ripassa il bordo delle stesse forme, quindi non serve "
+              "copiare la forma su un altro livello. Vale per i livelli in «Riempimento» e «Riempimento offset».",
+  'refs': ['T:Tutte le impostazioni…', 'T:Ripassa il contorno dopo il riempimento', 'T:Riempimento',
+           'T:Riempimento offset'],
+  'domande': ['riempimento e linea sullo stesso livello', 'ripassare il contorno dopo il riempimento',
+              'duplicare un livello con il suo contenuto', 'riempire e poi tagliare la stessa forma',
+              'duplicare il livello per usare il riempimento sul primo e il taglio sul secondo',
+              'bordi più netti dopo il riempimento', 'riempimento e taglio della stessa forma',
+              'contorno e riempimento insieme', 'marcare i contorni dopo il riempimento']},
+ {'id': 'linea_dritta_bordo',
+  'titolo': 'Linea dritta e linea che parte dal bordo di una forma',
+  'risposta': "Con lo strumento «Linee e curve» (tasto L) tieni premuto Maiusc: la linea va solo in orizzontale, in "
+              "verticale o a 45° e una guida tratteggiata mostra la direzione. I nodi si attaccano a nodi, angoli e "
+              "centri delle altre forme e, se non ce ne sono vicini, al loro bordo: un rombo giallo dice dove («sul "
+              "bordo», oppure «a squadra» quando la linea arriva ad angolo retto). Con Maiusc la linea si ferma dove "
+              "la guida incontra il bordo. Serve «Aggancia agli oggetti» acceso (F9); con Alt premuto non si attacca.",
+  'refs': ['T:Linee e curve', 'T:Aggancia agli oggetti', 'T:sul bordo', 'T:a squadra'],
+  'domande': ['come faccio una linea dritta', 'linea perfettamente orizzontale', 'linea verticale precisa',
+              'linea a 45 gradi', 'linee guida quando tengo premuto maiusc', 'la linea non viene dritta',
+              'far partire la linea dal bordo di una forma', 'attaccare la linea al bordo del rettangolo',
+              'la linea non si aggancia al bordo', 'linea ad angolo retto con un lato',
+              'disegnare una linea perpendicolare a un lato', 'fermare la linea sul bordo di un cerchio']},
+ {'id': 'ore_laser_manutenzione',
+  'titolo': 'Ore di lavoro del laser e promemoria di manutenzione',
+  'risposta': "Menu Laser → «Ore di lavoro e manutenzione…». Il numero grande è il tempo a laser acceso, diviso fra "
+              "incisione (livelli in Riempimento e Immagine) e taglio (livelli in Linea); sotto c'è il tempo dei "
+              "lavori, senza le pause. FreeLaserCut conta da solo, una macchina alla volta, dalla versione 0.23.15. Con "
+              "«Aggiungi…» crei un promemoria, per esempio «Pulizia della lente» ogni tot ore di incisione: te lo dice "
+              "a fine lavoro e prima del lavoro dopo, mai durante, e non blocca l'avvio. In «Avanzate» puoi scrivere "
+              "le ore già fatte, azzerare il parziale e segnare che hai cambiato il laser.",
+  'refs': ['T:Ore di lavoro e manutenzione…', 'T:Aggiungi…', 'T:Pulizia della lente', 'T:Avanzate'],
+  'domande': ['quante ore ha lavorato il laser', 'contatore delle ore del laser', 'ore di incisione e ore di taglio',
+              'promemoria per pulire la lente', 'quando devo pulire la lente', 'manutenzione del laser dopo tot ore',
+              'contaore del laser', 'ore totali di lavoro del laser', 'azzerare le ore del laser',
+              'ho cambiato il modulo laser come azzero le ore', 'statistiche delle ore dei lavori eseguiti',
+              'ricordami la manutenzione della lente']},
 ]

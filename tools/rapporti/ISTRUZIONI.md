@@ -26,9 +26,10 @@ Se cambi lo script: **Esegui il deployment** → **Gestisci i deployment** → m
 Lo script scrive una riga per ogni rapporto nel foglio **Registro rapporti** (nella stessa cartella) e lo valuta da
 solo, senza intelligenza artificiale:
 - **scartato**: niente descrizione e nessun errore o allarme nei dati tecnici;
-- **doppione**: stessa persona (stessa email) e stesso problema entro 14 giorni; l'email non va nel registro,
-  lo script ne tiene solo un'impronta;
-- **nuovo**, con la nota *versione vecchia* se non è l'ultima pubblicata su GitHub.
+- **nuovo**, con la nota *versione vecchia* se non è l'ultima pubblicata su GitHub e la nota *possibile doppione
+  di CODICE* se la stessa persona (stessa email) ha mandato un rapporto con la stessa firma negli ultimi 14 giorni.
+  Un possibile doppione non si scarta: entra nel lotto e decide chi fa l'analisi (può essere il seguito del primo
+  rapporto). L'email non va nel registro, lo script ne tiene solo un'impronta.
 
 Il problema si riconosce dalla **firma**: l'ultimo errore del programma (dalla 0.17.8 nel riassunto), altrimenti
 l'ultimo allarme della scheda, altrimenti l'oggetto. Ogni mattina alle 6, con almeno 5 rapporti nuovi (o il lunedì
@@ -38,6 +39,15 @@ le correzioni partono solo dopo l'ok. Per un lotto subito: esegui a mano la funz
 
 `RISPOSTA_AUTOMATICA = true` fa rispondere lo script da solo («rapporto ricevuto, codice FLC-…»; con una versione
 vecchia invita ad aggiornare) a chi ha lasciato l'email.
+
+## Dati della rete Wi-Fi
+Il programma toglie dal rapporto i dati della rete (nome, indirizzi, impostazioni di rete della scheda) prima di
+mandarlo; lo script rifà lo stesso controllo all'arrivo, sul testo, sui file di testo dentro lo .zip e sull'email di
+avviso. Restano i numeri delle impostazioni (`$53=********`), non i valori. Prima di salvare uno .zip rifatto lo script
+lo riapre e controlla che i file siano gli stessi e che quelli non toccati siano identici; se Google non riesce a
+riaprirlo, il rapporto si tiene com'è e la colonna *Nota* del registro dice «dati di rete: zip non ricontrollato».
+
+La scadenza dei 12 mesi si conta dalla data scritta nel nome del rapporto.
 
 La cartella è condivisa (come *Editor*) con l'account Google collegato a Claude, che così legge i lotti e i testi
 dei rapporti e scrive l'analisi.

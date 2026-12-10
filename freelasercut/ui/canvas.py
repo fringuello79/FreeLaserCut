@@ -1414,6 +1414,9 @@ class Canvas(QGraphicsView):
             self.unlock_tool()  # Esc toglie sempre il blocco; poi lo strumento fa quello che faceva (torna a Selezione)
         if e.isAutoRepeat():
             self.touch_burst()  # freccia tenuta premuta: come un trascinamento
+        if e.key() == Qt.Key_Shift and not e.isAutoRepeat() and hasattr(self.tool, "maiusc"):
+            self.tool.maiusc(True)  # 0.23.15: la guida dello strumento Linea compare senza muovere il mouse
+            self.viewport().update()
         if self.tool.key(e):
             self.viewport().update()
             return
@@ -1424,6 +1427,9 @@ class Canvas(QGraphicsView):
             self._space = False
             self.viewport().setCursor(self.tool.cursor())
             return
+        if e.key() == Qt.Key_Shift and not e.isAutoRepeat() and hasattr(self.tool, "maiusc"):
+            self.tool.maiusc(False)
+            self.viewport().update()
         super().keyReleaseEvent(e)
 
     def leaveEvent(self, e):

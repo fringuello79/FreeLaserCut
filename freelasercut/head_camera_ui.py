@@ -542,7 +542,8 @@ class HeadCameraCard(QWidget):
             qs.setValue("head_camera_moves", {True: "yes", False: "no", None: "unknown"}[moves])
             qs.setValue("head_camera_card_mm", float(cal_thickness))
         p = self.win.profile
-        start, why = hc.calibration_start(self.head(), guess, (p.bed_x, p.bed_y), margin=hc.START_MARGIN + 60)
+        start, why = hc.calibration_start(self.head(), guess, (p.bed_x, p.bed_y), margin=hc.START_MARGIN + 60,
+                                          safe=hc.safe_margin(p))
         if start is None:
             return self._refuse(tr("Calibrazione impossibile: {0}", why), ask)
         head = self.head()
@@ -1024,7 +1025,7 @@ class HeadCalDialog(QDialog):
     def start(self):
         p = self.card.win.profile
         return hc.calibration_start(self.card.head(), self.pad.guess(), (p.bed_x, p.bed_y),
-                                    margin=hc.START_MARGIN + 60)
+                                    margin=hc.START_MARGIN + 60, safe=hc.safe_margin(p))
 
     def _update(self):
         start, why = self.start()

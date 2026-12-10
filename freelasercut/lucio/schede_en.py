@@ -403,7 +403,7 @@ SCHEDE = [
         "how do I connect my phone"]),
     _s("claude", "Connecting an AI (Claude)",
        "Help/Tools → «Connect to Claude (MCP)…»: install the extension and you can ask in a chat to draw and prepare "
-       "jobs. The laser is always started by a person.",
+       "jobs, also on several plates, and to write the project notes. The laser is always started by a person.",
        ["artificial intelligence", "connect claude", "ask the ai to draw", "mcp"]),
     _s("converti", "Convert to path",
        "It turns texts, rectangles, ellipses and parametric shapes into paths you can edit node by node. The "
@@ -1337,4 +1337,57 @@ SCHEDE += [
               'the camera image is frozen', 'the camera is stuck on the old photo', 'refresh the photo under the bed',
               'i can only update the camera photo by restarting the program',
               'i clicked capture now several times but nothing happens']},
+]
+
+# 0.23.15: domanda a Lucio dell'8/12/2026 (spostare il test materiali) e «Ripassa il contorno», ora per tutti
+SCHEDE += [
+ {'id': 'sposta_test_materiale',
+  'titolo': 'Moving the material test on the bed',
+  'risposta': "In the Laser → «Material test…» window, on the «Bottom-left corner» row, type the X and Y of the "
+              "point where you want the corner of the test. The button next to it places the test where the head "
+              "is now: move the head over the material with the arrows and press it.",
+  'refs': ['T:Test materiale…', 'T:Angolo in basso a sinistra', 'T:Metti il test dove si trova ora la testa'],
+  'domande': ['how can i move the squares that the material test generates', 'move the material test',
+              'move the material test squares', 'put the material test somewhere else on the bed',
+              'change the position of the material test', 'the material test always starts from the same corner',
+              'where is the material test engraved']},
+ {'id': 'contorno_dopo_riempimento',
+  'titolo': 'Fill and outline on the same layer',
+  'risposta': "Right-click the layer → «All settings…» → «Fill» tab → tick «Go over the outline after the fill»: "
+              "the speed, power and passes of the outline appear. After the fill the laser traces the edge of the "
+              "same shapes, so you don't need to copy the shape onto another layer. It works for layers in «Fill» "
+              "and «Offset fill».",
+  'refs': ['T:Tutte le impostazioni…', 'T:Ripassa il contorno dopo il riempimento', 'T:Riempimento',
+           'T:Riempimento offset'],
+  'domande': ['fill and line on the same layer', 'go over the outline after the fill',
+              'duplicate a layer with its content', 'fill and then cut the same shape',
+              'sharper edges after the fill', 'fill and cut the same shape', 'outline and fill together',
+              'mark the outlines after the fill']},
+ {'id': 'linea_dritta_bordo',
+  'titolo': 'Straight line, and line starting from the edge of a shape',
+  'risposta': "With the «Lines and curves» tool (L key) hold Shift: the line only goes horizontal, vertical or at 45° "
+              "and a dashed guide shows the direction. Nodes snap to nodes, corners and centres of the other shapes "
+              "and, when none is near, to their edge: a yellow diamond shows where («on edge», or «perpendicular» "
+              "when the line arrives at a right angle). With Shift the line stops where the guide meets the edge. "
+              "«Snap to objects» must be on (F9); hold Alt to turn snapping off.",
+  'refs': ['T:Linee e curve', 'T:Aggancia agli oggetti', 'T:sul bordo', 'T:a squadra'],
+  'domande': ['how do I draw a straight line', 'perfectly horizontal line', 'exact vertical line',
+              'line at 45 degrees', 'guide lines when holding shift', 'the line is not straight',
+              'start the line from the edge of a shape', 'attach the line to the edge of the rectangle',
+              'the line does not snap to the edge', 'line at a right angle to a side',
+              'draw a line perpendicular to a side', 'stop the line on the edge of a circle']},
+ {'id': 'ore_laser_manutenzione',
+  'titolo': 'Laser work hours and maintenance reminders',
+  'risposta': "Laser menu → «Work hours and maintenance…». The big number is the laser-on time, split into engraving "
+              "(layers in Fill and Image) and cutting (layers in Line); below it is the job time, without pauses. "
+              "FreeLaserCut counts by itself, one machine at a time, from version 0.23.15. With «Add…» you create a "
+              "reminder, for example «Lens cleaning» every so many hours of engraving: it tells you at the end of a "
+              "job and before the next one, never during a job, and it does not block the start. Under «Advanced» you "
+              "can enter the hours already done, reset the trip counter and mark that you changed the laser.",
+  'refs': ['T:Ore di lavoro e manutenzione…', 'T:Aggiungi…', 'T:Pulizia della lente', 'T:Avanzate'],
+  'domande': ['how many hours has the laser worked', 'laser hour counter', 'engraving hours and cutting hours',
+              'reminder to clean the lens', 'when should I clean the lens', 'laser maintenance after so many hours',
+              'laser hour meter', 'total laser work hours', 'reset the laser hours',
+              'I changed the laser module how do I reset the hours', 'statistics of the hours of the jobs done',
+              'remind me of the lens maintenance']},
 ]

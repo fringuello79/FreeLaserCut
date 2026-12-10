@@ -58,6 +58,8 @@ VENDORS = (
     ("Acmer", ("ACMER",)),
     ("AlgoLaser", ("ALGO_LASER", "ALGOLASER", "ALGO LASER")),
     ("SainSmart", ("GENMITSU", "SAINSMART", "JINSOKU")),
+    # 0.23.15: prima di Makerbase. La T1-P vera della richiesta LASER-40DC scrive «[MSG:Using machine:SC T1 P]»
+    ("Artilume", ("ARTILUME", "MACHINE:SC T1")),
     ("Makerbase", ("MKS DLC", "MKS_DLC", "MKSDLC", "DLC32")),
     ("OMTech", ("OMTECH",)),  # 0.23.9
     ("SWIITOL", ("SWIITOL",)),  # 0.23.9  # scheda montata su tanti laser e telai fai-da-te
@@ -284,18 +286,61 @@ CATALOG = (
     # $131=300 (qui X è il lato corto: si usa la scheda, che è quella che conta per i limiti), $110/$111=7000 (la
     # scheda non va oltre: si usa questo, non i 15 000 della pagina), $120=800, $121=240, $30=1000, 80 passi/mm.
     ("Carverall K15 Pro 7W / 12W", "Carverall", 200, 300, "7 W · 12 W", 7000),
+    # 0.23.15: tre richieste arrivate con i rapporti del 9/12/2026.
+    # Artilume T1-P (LASER-40DC, 8/12/2026: «7 W, 150 × 200 mm, finecorsa e aria, USB o Wi-Fi»). La scheda vera della
+    # richiesta risponde [VER:1.1h.20260408:], [OPT:VPH,63,512], [MSG:Using machine:SC T1 P], $130=150, $131=200,
+    # $110/$111=10000, $120/$121=200, $30=1000, 80 passi/mm, homing e limiti accesi ($22=1, $20=1, $27=2). Il sito del
+    # produttore (SOURCES, letto il 9/12/2026) dà area 6 × 8 pollici e 10 000 mm/min e non scrive la potenza: i 7 W
+    # sono quelli della richiesta (i negozi la vendono anche da 3 W), e la nota lo dice.
+    ("Artilume T1-P 7W", "Artilume", 150, 200, "7 W", 10000),
+    # Enjoywood CEL-E10 Pro. Pagina ufficiale (SOURCES, letta il 9/12/2026): «Real 10W Output Power», area
+    # 410 × 400 mm, 11 000 mm/min, punto 0,06 mm, USB; programmi indicati: quelli per schede GRBL. Il produttore non
+    # dice quale lato è X: come per gli altri si usa il più piccolo per tutti e due (AREA_NOTE).
+    ("Enjoywood CEL-E10 Pro 10W", "Enjoywood", 400, 400, "10 W", 11000),
+    # Creality Falcon2 12W. Negozio ufficiale Creality (SOURCES, letto il 9/12/2026): modulo da 12 W, punto
+    # 0,06 × 0,08 mm, 25 000 mm/min, aria integrata; l'area 400 × 415 mm è quella della serie Falcon2 (domande
+    # frequenti ufficiali, wiki.creality.com/en/laser-engraver/falcon2/FAQ).
+    ("Creality Falcon2 12W", "Creality", 400, 415, "12 W", 25000),
+    # 0.23.15, richieste del 9/12/2026 pomeriggio (LASER-63A6 e LASER-1A18).
+    # AlgoLaser DIY KIT MK3: pagina ufficiale (SOURCES, letta il 9/12/2026): area 400 × 400 mm, 15 000 mm/min, moduli
+    # da 8, 15 e 20 W; la richiesta è per quello da 15 W («limit switches yes»). Il punto del laser la pagina non lo
+    # scrive: resta quello comune. Messa dopo le altre AlgoLaser: una scheda AlgoLaser 400 × 400 resta, come prima,
+    # proposta per prima come Alpha 22W.
+    ("AlgoLaser DIY KIT MK3 15W", "AlgoLaser", 400, 400, "15 W", 15000),
+    # Artilume U1: pagina ufficiale (SOURCES, letta il 9/12/2026): area «200 × 150 mm», «up to 7,000 mm/min», moduli
+    # da 3, 7 e 12 W, USB e Wi-Fi. La richiesta non dava dati usabili (area «10 × 10 mm»): i valori sono solo quelli
+    # del produttore, che non dice quale lato è X; collegata, la scheda dà i suoi ($130/$131).
+    ("Artilume U1", "Artilume", 200, 150, "3–12 W", 7000),
+    # 0.23.15, richiesta del 9/12/2026 sera (LASER-9C24). Acmer K1: pagina ufficiale (SOURCES, letta il 10/12/2026):
+    # macchina chiusa, area 150 × 150 mm, 10 000 mm/min, moduli da 2,5, 3,5, 7 e 12 W. La pagina non dice scheda,
+    # firmware né come si comanda l'aspiratore dei fumi (chiesto nella richiesta): nessun comando inventato.
+    ("Acmer K1 (2,5W / 3,5W / 7W / 12W)", "Acmer", 150, 150, "2,5–12 W", 10000),
 )
 # area dichiarata dal produttore, quando è stata ridotta per prudenza (vedi sopra)
+# 0.23.15: modelli messi nel catalogo dalla sola pagina del produttore, senza aver mai visto che cosa scrive la loro
+# scheda. Si scelgono dall'elenco; nel riconoscimento automatico per area non tolgono il posto a un modello della
+# stessa marca e con la stessa area che c'era già (una AlgoLaser 400 × 400 resta «Alpha 22W», la scheda «SC T1 P»
+# resta «Artilume T1-P 7W»: la U1 ha la stessa area con i lati scambiati). Quando arriva un rapporto con i dati di
+# una scheda vera, la voce esce da qui.
+SOLO_ELENCO = frozenset({"AlgoLaser DIY KIT MK3 15W", "Artilume U1", "Acmer K1 (2,5W / 3,5W / 7W / 12W)"})
+
 AREA_NOTE = {
     "Mecpow X3 5W": (410, 400), "Mecpow X3 Pro 10W": (410, 400), "Mecpow X4 22W / X4 Pro 22W": (410, 400),
     "Mecpow X4 Pro 40W": (400, 398), "Longer Ray5 Mini": (130, 140), "Creality CR-Laser Falcon 5W": (400, 415),
-    "Atomstack A70 Max": (850, 800), "Longer Ray5 20W": (400, 365),
+    "Atomstack A70 Max": (850, 800), "Longer Ray5 20W": (400, 365), "Enjoywood CEL-E10 Pro 10W": (410, 400),
     "Sculpfun C1 3W": (150, 130), "Sculpfun C1 6W": (150, 130),
     "Sculpfun iCube Ultra Dual 12W": (150, 135), "Sculpfun iCube Ultra Dual 1.2W IR": (150, 135),
     "Sculpfun S30 Ultra 11W": (600, 600), "Sculpfun S30 Ultra 22W": (600, 600), "Sculpfun S30 Ultra 33W": (600, 600),
 }
 # pagine ufficiali da cui vengono i valori dei modelli aggiunti nella 0.12.0
 SOURCES = {
+    # 0.23.15
+    "Artilume T1-P 7W": "https://artilumelab.com/products/t1-foldable-laser-engraver-with-app-control-riser-protective-casing-portable-engraving-machine-for-beginners",
+    "Enjoywood CEL-E10 Pro 10W": "https://enjoywoodtool.com/products/10w-laser-engraving-machine",
+    "Creality Falcon2 12W": "https://store.creality.com/au/products/creality-falcon2-12w",
+    "AlgoLaser DIY KIT MK3 15W": "https://algolaser.com/products/algolaser-diy-kit-mk3-diode-laser-engraver",
+    "Artilume U1": "https://artilumelab.com/products/artilume-u1-laser-engraver-cutter",
+    "Acmer K1 (2,5W / 3,5W / 7W / 12W)": "https://acmerlaser.com/products/acmer-k1-enclosed-portable-laser-engraver",
     "Acmer P2 10W": "https://acmerlaser.com/products/acmer-p2-laser-engraver-cutter-machine",
     "Acmer P2 20W": "https://acmerlaser.com/products/acmer-p2-laser-engraver-cutter-machine",
     "Acmer P2 33W": "https://acmerlaser.com/products/acmer-p2-laser-engraver-cutter-machine",
@@ -495,6 +540,10 @@ NOTES["Carverall JL9 (X1 Pro) 20W"] = tr(
     "su un JL9 vero: alla prima connessione fai la configurazione guidata, che controlla l'angolo dello 0 e il verso "
     "delle frecce.")
 # 0.23.11
+NOTES["Artilume T1-P 7W"] = tr(  # 0.23.15
+    "Artilume T1-P: area 150 × 200 mm e 10.000 mm/min, come li scrive la scheda. La potenza del modulo laser non si "
+    "legge dalla scheda e il produttore non la scrive nella sua pagina: questa voce è per il modulo da 7 W. Se il tuo "
+    "è diverso, correggi la potenza nella scheda Macchina.")
 NOTES["Carverall K15 Pro 7W / 12W"] = tr(
     "Carverall K15 Pro (diodo da 7 W o 12 W): area 200 × 300 mm come la scrive la scheda (Carverall la indica come 300 × 200, formato A4). La scheda accetta 7.000 mm/min, anche se la pagina del prodotto dichiara 15.000: collegando la macchina e premendo «Leggi dalla macchina» si leggono i valori della tua scheda. Prima di collegare chiudi CutLabX o gli altri programmi del laser, che tengono occupata la porta. Il Wi-Fi è pensato per l'app CutLabX e non è provato con FreeLaserCut: usa il cavo USB.")
 # spot del laser (mm) dichiarato dal produttore, dove è diverso dal valore comune (0,08 × 0,10)
@@ -526,6 +575,7 @@ SPOTS = {"Mecpow X3 5W": (0.05, 0.07), "Mecpow X3 Pro 10W": (0.06, 0.08), "Mecpo
          "VEVOR A7 5W": (0.08, 0.08),
          "Atomstack A5 Pro": (0.08, 0.08), "Creality Falcon A1 10W": (0.06, 0.08), "Creality Falcon A1 Pro 20W": (0.08, 0.10),
          "Creality Falcon2 Pro 22W / 40W": (0.08, 0.12), "Creality Falcon2 Pro 60W": (0.08, 0.15),
+         "Creality Falcon2 12W": (0.06, 0.08), "Enjoywood CEL-E10 Pro 10W": (0.06, 0.06),  # 0.23.15
          "Two Trees TTS-10 Pro": (0.08, 0.08), "Two Trees TTS-20 Pro": (0.13, 0.145),
          "AlgoLaser Alpha 22W": (0.16, 0.14), "AlgoLaser Alpha MK2 20W": (0.16, 0.14),
          "AlgoLaser Alpha MK2 40W": (0.175, 0.15), "AlgoLaser Delta 22W": (0.16, 0.14),
@@ -944,6 +994,8 @@ def identify(banner=(), info=(), settings=None, port=None, baud=115200):
         if len(same) > 1:  # più modelli simili: tengo quelli con l'area più vicina
             best = min(gap(n, cx, cy) for n, v, cx, cy, *_ in CATALOG if n in same)
             same = [n for n, v, cx, cy, *_ in CATALOG if n in same and gap(n, cx, cy) <= best + 0.5]
+        if len(same) > 1 and any(n not in SOLO_ELENCO for n in same):
+            same = [n for n in same if n not in SOLO_ELENCO]  # 0.23.15: vedi SOLO_ELENCO
         if len(same) == 1:
             ident.model = same[0]
         elif same and not _family(ident, same):

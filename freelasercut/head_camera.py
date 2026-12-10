@@ -462,9 +462,11 @@ def guess_from_direction(direction, cm):
 
 START_MARGIN = 30.0  # mm dal bordo per la camera e per il laser, con la distanza indicativa (stima a occhio + passi)
 START_UNKNOWN = 60.0  # mm dal bordo quando non si sa dov'è la camera: la ricerca gira tutto intorno
+SAFE_MIN = 1.5  # mm: 0.23.15, margine dai bordi nei movimenti automatici delle calibrazioni (vedi safe_box)
+SAFE_MAX = 6.0  # mm: un $27 enorme non deve togliere mezzo piano
 
 
-def calibration_start(head, guess, bed, margin=START_MARGIN, unknown=START_UNKNOWN):
+def calibration_start(head, guess, bed, margin=START_MARGIN, unknown=START_UNKNOWN, safe=SAFE_MIN):
     """Dove incidere il puntino della calibrazione perché la camera possa poi andarci sopra.
 
     Il puntino si incide con il laser in L0; per vederlo sotto il mirino la testa deve andare in L0 − O. Tutte e due
@@ -475,7 +477,7 @@ def calibration_start(head, guess, bed, margin=START_MARGIN, unknown=START_UNKNO
     bx, by = float(bed[0]), float(bed[1])
     g = np.zeros(2) if guess is None else np.asarray(guess, float).reshape(2)
     m = float(margin if guess is not None else unknown)
-    for mm in (m, min(m, 10.0), 0.0):
+    for mm in (m, min(m, 10.0), float(safe)):  # 0.23.15: l'ultimo tentativo era a filo del bordo (0 mm)
         lo = np.maximum([mm, mm], g + mm)  # L0 ≥ mm e L0 − g ≥ mm
         hi = np.minimum([bx - mm, by - mm], np.array([bx, by]) + g - mm)  # L0 ≤ piano − mm e L0 − g ≤ piano − mm
         if np.all(lo <= hi):
@@ -1135,7 +1137,8 @@ class SimHeadCamera(_FrameSource):
 
     def __init__(self, sim, offset=(0.0, 35.0), mm_per_px=0.08, angle=0.0, mirror=False, size=(640, 480), seed=3,
                  board=None, profile=None, lag=0.0, k=0.0, model=None, light=1.0, gradient=0.0, occlude=None,
-                 spots=None, grain=0.0, moves=True, drift=None, corrupt_every=0, dot_r=0.3, warp=0.0):
+                 spots=None, grain=0.0, moves=True, drift=None, corrupt_every=0, dot_r=0.3, warp=0.0,
+                 occlude_change=0.0, beyond=None):
         self.index = "sim-testa"
         self.lag = float(lag)  # come le camere vere: fotogrammi che arrivano in ritardo (secondi)
         self._queue = []
@@ -1152,6 +1155,12 @@ class SimHeadCamera(_FrameSource):
         self.light = float(light)  # 1 = normale; 0,15 = buio
         self.gradient = float(gradient)  # luce non uniforme: da un lato all'altro dell'immagine ±gradient
         self.occlude = occlude or []  # [(x0, y0, x1, y1, grigio)] pezzi della macchina fissi nell'immagine
+        # 0.23.15 (rapporto EAB4): nelle foto vere il pezzo davanti alla camera cambia luce spostando la testa
+        # (riflessi): di quanto, come frazione del suo grigio. 0 = sempre uguale, come prima
+        self.occlude_change = float(occlude_change)
+        # 0.23.15: che cosa si vede fuori dal piano. None = scuro, come prima; un grigio = un cartone che sporge dai
+        # bordi del piano (sui piani piccoli il cartone della calibrazione è più largo del piano)
+        self.beyond = None if beyond is None else float(beyond)
         self.moves = bool(moves)  # la camera sale e scende con il laser
         self.material_z = 0.0  # cartone sollevato (mm): conta solo se la camera non sale con il laser
         self.material_shift = np.zeros(2)  # cartone spostato sul piano (mm)
@@ -1253,6 +1262,7 @@ class SimHeadCamera(_FrameSource):
         A = np.array([[k * m.M[0, 0], k * m.M[0, 1], k * base[0]],
                       [-k * m.M[1, 0], -k * m.M[1, 1], k * (self.bed[1] - base[1])]])
         general = m.method == "grid" or self.material_z or self.material_shift.any()
+        out_of_bed = (20, 20, 20) if self.beyond is None else (self.beyond,) * 3
         if general:
             R = self._rel_map()
             X = L + R - self.material_shift
@@ -1261,15 +1271,15 @@ class SimHeadCamera(_FrameSource):
             sx[~np.isfinite(sx)] = -10
             sy[~np.isfinite(sy)] = -10
             img = cv2.remap(self.material, sx, sy, cv2.INTER_LINEAR, borderMode=cv2.BORDER_CONSTANT,
-                            borderValue=(20, 20, 20))
+                            borderValue=out_of_bed)
         elif self._und is None:
             img = cv2.warpAffine(self.material, A, (self.w, self.h), flags=cv2.WARP_INVERSE_MAP | cv2.INTER_LINEAR,
-                                 borderMode=cv2.BORDER_CONSTANT, borderValue=(20, 20, 20))
+                                 borderMode=cv2.BORDER_CONSTANT, borderValue=out_of_bed)
         else:
             src = self._und @ A[:, :2].T + A[:, 2]
             img = cv2.remap(self.material, src[:, 0].reshape(self.h, self.w).astype(np.float32),
                             src[:, 1].reshape(self.h, self.w).astype(np.float32), cv2.INTER_LINEAR,
-                            borderMode=cv2.BORDER_CONSTANT, borderValue=(20, 20, 20))
+                            borderMode=cv2.BORDER_CONSTANT, borderValue=out_of_bed)
         if sim.state == "Run" and sim.power > 0:  # il punto del laser acceso, se è nell'inquadratura
             u, v = m.bed_to_img(L, [L])[0]
             if 0 <= u < self.w and 0 <= v < self.h:
@@ -1281,6 +1291,8 @@ class SimHeadCamera(_FrameSource):
             gx = np.linspace(-1, 1, self.w, dtype=np.float32)[None, :, None]
             img = img * self.light * (1 + self.gradient * gx)
         for x0, y0, x1, y1, val in self.occlude:
+            if self.occlude_change:  # la stessa posizione della testa dà sempre la stessa luce
+                val = val * (1.0 + self.occlude_change * math.sin(0.13 * L[0] + 0.29 * L[1]))
             img[int(y0):int(y1), int(x0):int(x1)] = val
             img[int(y0):int(y1):6, int(x0):int(x1)] = val * 0.5  # con un disegno: non è uniforme
         if self.drift is not None and time.time() - self._t0 > self.drift[0]:
@@ -1317,6 +1329,49 @@ STILL_PX = 2.0  # pixel: sotto, dopo STILL_STEP mm, l'immagine «non si è mossa
 
 def clamp_to_bed(profile, x, y):
     return (min(max(float(x), 0.0), float(profile.bed_x)), min(max(float(y), 0.0), float(profile.bed_y)))
+
+
+# ---- 0.23.15: zona sicura per i movimenti che le calibrazioni fanno da sole (issue #35, piano 130 × 140)
+# Il dato: il punto del laser sul piano «come si vede» (mm). Prima le posizioni scelte dalla calibrazione erano
+# accettate fra 0 e il bordo del piano, senza margine (nei registri: testa mandata a X 129,914 su un piano di 130).
+# Ora ogni spostamento deciso dal programma resta a SAFE_MIN mm dai bordi, o all'uscita dall'homing ($27) + 1 mm se è
+# di più: a filo del bordo c'è il finecorsa. Vale per la calibrazione col puntino, quella completa e «Controlla»; non
+# per i comandi dati dalla persona («laser qui», foto a mosaico), che restano come prima.
+def safe_margin(profile):
+    """Quanto restare lontani dai bordi (mm) nei movimenti automatici delle calibrazioni."""
+    try:
+        pull = float((getattr(profile, "raw_settings", None) or {}).get("27", 0.0) or 0.0)
+    except (TypeError, ValueError):
+        pull = 0.0
+    if not math.isfinite(pull) or pull < 0:
+        pull = 0.0
+    m = min(max(SAFE_MIN, pull + 1.0), SAFE_MAX)
+    return float(min(m, float(profile.bed_x) / 4.0, float(profile.bed_y) / 4.0))  # piani minuscoli: mai più di 1/4
+
+
+def safe_box(profile, ctl=None):
+    """(x0, y0, x1, y1): dove può andare la testa nei movimenti automatici. È il piano del profilo, ristretto alla
+    corsa che la scheda accetta se ha i limiti software accesi (come le frecce dalla 0.21.2), meno il margine."""
+    box = (0.0, 0.0, float(profile.bed_x), float(profile.bed_y))
+    if ctl is not None:
+        try:
+            get = getattr(ctl, "soft_limits", None)
+            lim = get() if callable(get) and getattr(ctl, "connected", False) else None
+            box = tuple(float(v) for v in profile.reach_box(lim, getattr(ctl, "negative_space", None)))
+        except (AttributeError, TypeError, ValueError):
+            pass
+    m = safe_margin(profile)
+    return (box[0] + m, box[1] + m, box[2] - m, box[3] - m)
+
+
+def in_safe(profile, x, y, ctl=None, shrink=0.0):
+    x0, y0, x1, y1 = safe_box(profile, ctl)
+    return x0 + shrink - 1e-9 <= x <= x1 - shrink + 1e-9 and y0 + shrink - 1e-9 <= y <= y1 - shrink + 1e-9
+
+
+def clamp_safe(profile, x, y, ctl=None):
+    x0, y0, x1, y1 = safe_box(profile, ctl)
+    return (min(max(float(x), x0), x1), min(max(float(y), y0), y1))
 
 
 class HeadCalibration(AutoCam):
@@ -1370,7 +1425,7 @@ class HeadCalibration(AutoCam):
         return L
 
     def _go_to(self, x, y):
-        x, y = clamp_to_bed(self.profile, x, y)
+        x, y = clamp_safe(self.profile, x, y, self.ctl)  # 0.23.15: mai a filo del bordo (prima: fra 0 e il bordo)
         mx, my = self.profile.to_machine(x, y)
         self.ctl.goto_machine(mx, my, 3000)
         return self._head()
@@ -1515,11 +1570,10 @@ class HeadCalibration(AutoCam):
         """Scostamenti g da provare (la testa va in L0 − g). Senza indicazioni il primo è 0 e poi in ordine di
         distanza; con la distanza indicativa (guess) si parte da lì."""
         start = self.guess if self.guess is not None else np.zeros(2)
-        bx, by = self.profile.bed_x, self.profile.bed_y
 
-        def inside(g):
+        def inside(g):  # 0.23.15: dentro la zona sicura (prima bastava stare fra 0 e il bordo: testa a X 129,9 su 130)
             x, y = L0 - g
-            return 0 <= x <= bx and 0 <= y <= by
+            return in_safe(self.profile, x, y, self.ctl)
 
         if M is None:
             out = [start] + ([np.zeros(2)] if self.guess is not None else [])
@@ -1545,6 +1599,10 @@ class HeadCalibration(AutoCam):
         self._check()
         size = tuple(self.cam.size) if self.cam.size and self.cam.size[0] else None
         L0 = self._head()
+        if not in_safe(self.profile, L0[0], L0[1], self.ctl):
+            # 0.23.15: partenza a filo del bordo: prima di tutto la testa entra nella zona sicura, e il puntino si
+            # incide lì (il punto vero raggiunto, non quello chiesto)
+            L0 = self._go_to(*L0)
         self.mark_bed = tuple(L0)
         self._p(0, 7, tr("Guardo il materiale (laser spento)…"))
         first = self._shot(3)
@@ -1624,8 +1682,7 @@ class HeadCalibration(AutoCam):
         self._p(4, 7, tr("Porto il puntino al centro dell'immagine…"))
         for _ in range(2):
             target = Lk + M @ (pk - c)
-            tx, ty = clamp_to_bed(self.profile, *target)
-            Li = self._go_to(tx, ty)
+            Li = self._go_to(*target)
             pred = pk + np.linalg.inv(M) @ (Lk - Li)
             p, f = self._measure(tpl, pred, 40)
             if p is None:
@@ -1680,8 +1737,7 @@ class HeadCalibration(AutoCam):
                 tu = c + np.array([fx * ring * size[0] / 2, fy * ring * size[1] / 2])  # dove lo voglio, senza lente
                 pk_u = undistort_px([pk], c, f_, k)[0]
                 d = -(M @ (tu - pk_u))  # spostamento della testa che lo porta lì
-                if not (1.0 <= Lk[0] + d[0] <= self.profile.bed_x - 1
-                        and 1.0 <= Lk[1] + d[1] <= self.profile.bed_y - 1):
+                if not in_safe(self.profile, Lk[0] + d[0], Lk[1] + d[1], self.ctl):
                     continue
                 t = distort_px([tu], c, f_, k)[0]  # dove lo vedrò nell'immagine
                 if not (half <= t[0] <= size[0] - half and half <= t[1] <= size[1] - half):
@@ -1717,7 +1773,7 @@ class HeadCalibration(AutoCam):
         for _ in range(4):
             self._check()
             target = model.head_for_camera(self.mark_bed)
-            tx, ty = clamp_to_bed(self.profile, *target)
+            tx, ty = clamp_safe(self.profile, *target, self.ctl)
             if math.hypot(tx - target[0], ty - target[1]) > 0.05:
                 break  # la testa non ci arriva (puntino vicino al bordo del piano): resta la stima dei passi
             L = self._go_to(tx, ty)
@@ -1780,11 +1836,12 @@ class HeadCalibration(AutoCam):
         return self._confirmed
 
     def _inside(self, L, dx, dy):
-        """Lo spostamento (dx, dy) da L, girato dall'altra parte se uscirebbe dal piano."""
-        bx, by = self.profile.bed_x, self.profile.bed_y
-        if not 1.0 <= L[0] + dx <= bx - 1.0:
+        """Lo spostamento (dx, dy) da L, girato dall'altra parte se uscirebbe dalla zona sicura (0.23.15; prima: da 1 mm
+        dai bordi del piano)."""
+        x0, y0, x1, y1 = safe_box(self.profile, self.ctl)
+        if not x0 <= L[0] + dx <= x1:
             dx = -dx
-        if not 1.0 <= L[1] + dy <= by - 1.0:
+        if not y0 <= L[1] + dy <= y1:
             dy = -dy
         return dx, dy
 

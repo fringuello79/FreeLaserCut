@@ -67,6 +67,8 @@ class SimSerial:
         self.drop_check_after = None  # in verifica, dopo N righe le risposte smettono di arrivare
         self._check_lines = 0
         self.lose_ok_at = set()  # 0.18.4: numeri (da 1) degli «ok» che non partono; _oks li conta tutti
+        self.rx_cap = None  # 0.23.15: byte veri del buffer di ricezione (None = senza limite): oltre, i byte si perdono
+        self._rx_bytes = 0
         self._oks = 0
         self.info_text = None
         self._cpos = None  # verifica: posizione "letta" dal parser (la testa non si muove)
@@ -215,8 +217,11 @@ class SimSerial:
                     self._line.clear()
                     with self._rx_cv:
                         self._rx.append(line)
+                        self._rx_bytes += len(line) + 1
                         self._rx_cv.notify()
             else:
+                if self.rx_cap is not None and self._rx_bytes + len(self._line) >= self.rx_cap:
+                    continue  # 0.23.15: buffer di ricezione pieno, il byte va perso (come su una scheda vera)
                 self._line.append(b)
         return len(data)
 
@@ -459,6 +464,7 @@ class SimSerial:
                 if not self.is_open:
                     return
                 line = self._rx.popleft()
+                self._rx_bytes = max(0, self._rx_bytes - len(line) - 1)
             gen = self._generation
             try:
                 self._process(line, gen)
@@ -1016,6 +1022,14 @@ class SimSerial:
                 elif g == "90":
                     self.absolute = True
             return self._probe(up, gen)
+        m4 = re.fullmatch(r"G0?4P(\d+(?:\.\d+)?)", up)
+        if m4:  # 0.23.15: la pausa G4 dura davvero (in verifica no, come GRBL): serve alla prova del buffer
+            if not self.check_mode:
+                self._wait_idle(gen)
+                end = time.monotonic() + float(m4.group(1))
+                while time.monotonic() < end and gen == self._generation and self.is_open:
+                    time.sleep(0.005)
+            return self._ok()
         words = _WORD.findall(up)
         # validazione come GRBL: lettere e codici non supportati -> error:20
         for letter, val in words:

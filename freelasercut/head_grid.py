@@ -123,10 +123,12 @@ class GridPlan:
         return burn / feed * 60 + travel / rapid * 60 + len(self.pts) * 0.4
 
 
-def plan_grid(mm_per_px, view_mm, spread=1.0, hole_r=0.0):
+def plan_grid(mm_per_px, view_mm, spread=1.0, hole_r=0.0, max_size=None, hole_at=(0.0, 0.0)):
     """Schema della griglia per questa camera. -> (GridPlan, None) oppure (None, perché).
     mm_per_px: scala misurata col puntino di prova; view_mm: zona inquadrata; spread: quanto il materiale allarga il
-    puntino (diametro visto / diametro inciso)."""
+    puntino (diametro visto / diametro inciso). 0.23.15: max_size = ingombro massimo (mm) che il piano lascia alla
+    griglia (None = nessun limite, come prima); hole_at = dove sono i puntini di prova rispetto al centro della
+    griglia (prima sempre al centro)."""
     if not mm_per_px or mm_per_px <= 0 or not math.isfinite(mm_per_px):
         return None, tr("scala della camera sconosciuta")
     if 1.0 / mm_per_px < MIN_PX_PER_MM:
@@ -140,14 +142,69 @@ def plan_grid(mm_per_px, view_mm, spread=1.0, hole_r=0.0):
     pitch = math.ceil(pitch * 2) / 2
     ex = min(view_mm[0] * 0.9, GRID_MAX[0])
     ey = min(view_mm[1] * 0.9, GRID_MAX[1])
-    nx = int(ex // pitch) + 1
-    ny = int(ey // (pitch * math.sqrt(3) / 2)) + 1
+    tight = False
+    if max_size is not None:  # l'ingombro è la distanza fra i puntini estremi più un puntino grande
+        mx, my = float(max_size[0]) - dot * BIG, float(max_size[1]) - dot * BIG
+        tight = mx < ex or my < ey
+        ex, ey = min(ex, mx), min(ey, my)
+    nx = int(ex // pitch) + 1 if ex > 0 else 0
+    ny = int(ey // (pitch * math.sqrt(3) / 2)) + 1 if ey > 0 else 0
     if ny % 2 == 0:
         ny -= 1
     if nx < 4 or ny < 3:
+        if tight:
+            return None, tr("in questo punto la griglia non entra nel piano: porta la testa più verso il centro del "
+                            "piano e riprova")
         return None, tr("la camera inquadra una zona troppo piccola per la griglia")
-    hole = [(0.0, 0.0, max(0.8 * pitch, hole_r + 0.6 * pitch))]
+    hole = [(float(hole_at[0]), float(hole_at[1]), max(0.8 * pitch, hole_r + 0.6 * pitch))]
     return GridPlan(pitch, dot, nx, ny, hole), None
+
+
+GRID_EDGE = 1.0  # mm fra il puntino più esterno (compreso l'avvicinamento di 0,8 mm) e il bordo della zona sicura
+CARD_SLACK = 5.0  # mm che restano fra griglia e bordo del cartone quando il centro della griglia si sposta
+
+
+def place_grid(L0, box, mm_per_px, view_mm, spread=1.0, hole_r=0.0, card=CARD_MM):
+    """0.23.15 (issue #35, piano 130 × 140: griglia larga 123 mm, entrata «per un pelo» solo con la testa messa a mano
+    al centro): la griglia e il suo centro G scelti perché ogni puntino stia nella zona sicura `box` (x0, y0, x1, y1).
+
+    Il dato: L0 = dove è stato inciso il puntino di prova (lì la persona ha messo il cartone, centrato sotto il laser);
+    G = centro della griglia; ingombro = plan.size. Regole, un asse alla volta:
+    1. l'ingombro non supera lo spazio della zona sicura (meno GRID_EDGE per parte);
+    2. G è il punto più vicino a L0 in cui la griglia entra, ma non si sposta da L0 più di quanto il cartone
+       (card, 150 × 100) lascia libero attorno alla griglia meno CARD_SLACK: la griglia resta sul cartone;
+    3. se così non entra, la griglia si restringe finché entra (mai sotto 4 × 3 puntini: allora lo dice).
+    Sui piani grandi, con la testa lontana dai bordi, G = L0 e la griglia è quella di sempre.
+    -> (GridPlan, G, None) oppure (None, None, perché)."""
+    L0 = np.asarray(L0, float).reshape(2)
+    lo_b, hi_b = (float(box[0]), float(box[1])), (float(box[2]), float(box[3]))
+    limit = [hi_b[0] - lo_b[0] - 2 * GRID_EDGE, hi_b[1] - lo_b[1] - 2 * GRID_EDGE]
+    plan, G = None, L0.copy()
+    for _ in range(12):
+        plan, why = plan_grid(mm_per_px, view_mm, spread, hole_r, max_size=tuple(limit))
+        if plan is None:
+            return None, None, why
+        G, fits = L0.copy(), True
+        for a in (0, 1):
+            half = plan.size[a] / 2 + GRID_EDGE
+            lo, hi = lo_b[a] + half, hi_b[a] - half
+            want = min(max(L0[a], lo), hi) if lo <= hi else (lo_b[a] + hi_b[a]) / 2
+            free = max(0.0, (card[a] - plan.size[a]) / 2 - CARD_SLACK)
+            G[a] = L0[a] + min(max(want - L0[a], -free), free)
+            if not lo - 1e-9 <= G[a] <= hi + 1e-9:
+                fits = False
+                room = 2 * (min(G[a] - lo_b[a], hi_b[a] - G[a]) - GRID_EDGE)
+                limit[a] = min(room, plan.size[a] - 0.25 * plan.pitch)
+        if fits:
+            break
+    else:
+        return None, None, tr("in questo punto la griglia non entra nel piano: porta la testa più verso il centro del "
+                              "piano e riprova")
+    if float(np.hypot(*(L0 - G))) > 1e-9:  # i puntini di prova non sono più al centro della griglia
+        plan2, _why = plan_grid(mm_per_px, view_mm, spread, hole_r, max_size=tuple(limit), hole_at=tuple(L0 - G))
+        if plan2 is not None and plan2.nx == plan.nx and plan2.ny == plan.ny:
+            plan = plan2
+    return plan, G, None
 
 
 def photo_offsets(plan, view_mm):
@@ -345,6 +402,106 @@ def find_occluded(frames, block=32, keep_pts=()):
         neigh = sum(1 for s in good if s is not r and abs(s[0] - r[0]) <= block and abs(s[1] - r[1]) <= block)
         if neigh >= 1:
             out.append(tuple(float(v) for v in r))
+    return out
+
+
+MISS_FRAC = 0.7  # il «nucleo» di una zona coperta: attorno manca almeno il 70% dei puntini attesi…
+MISS_MIN = 3  # …che siano almeno 3, mancanti in almeno 2 foto diverse
+MISS_CORE = 0.75  # il nucleo deve essere grande almeno (0,75 × passo)²: un pezzo della macchina, non un caso
+MISS_MAX_AREA = 0.35  # oltre il 35% dell'immagine non è un pezzo della macchina: sono foto venute male
+
+
+def missing_zones(samples, size, pitch_px, block=32, margin_px=0.0):
+    """0.23.15 (issue #35, rapporto EAB4): zone dell'immagine dove i puntini attesi non si trovano in nessuna foto: lì
+    davanti alla camera c'è un pezzo della macchina (il modulo laser, un tubo).
+
+    Perché: find_occluded cerca le zone che fra una foto e l'altra non cambiano. Nelle foto vere di quel rapporto la
+    zona del modulo laser cambia (deviazione 3–27 livelli di grigio contro la soglia 2,5: luce e riflessi cambiano
+    spostando la testa) e non veniva presa; il cartone liscio cambia quasi altrettanto (1–5), quindi quella misura
+    non li distingue. I puntini sì: nelle quattro foto di cui il rapporto ha i dati mancano 27 puntini attesi su 298,
+    tutti nella zona del modulo; fuori, nessuno.
+
+    samples: per ogni foto fatta da una posizione diversa della testa, (pred, trovato): le posizioni previste (pixel)
+    dei puntini attesi dentro l'immagine e, per ognuno, se è stato trovato. Due passi:
+    1. il nucleo: i blocchi attorno a cui, entro un passo della griglia (pitch_px), ci sono almeno MISS_MIN puntini
+       attesi, ne manca almeno MISS_FRAC e i mancanti vengono da almeno due foto; i pezzi di nucleo più piccoli di
+       (MISS_CORE × passo)² si scartano. Un riflesso in una foto sola, o puntini persi qua e là per la poca luce, non
+       fanno nucleo;
+    2. il bordo: ai puntini mancanti entro un passo dal nucleo va la parte di immagine più vicina a loro che a un
+       puntino trovato (il bordo di un pezzo vero taglia a metà i dischi del passo 1, che da soli lo perderebbero).
+    Verso il bordo dell'immagine, dove non ci sono puntini attesi (margin_px), la zona continua fino al bordo.
+    -> [(x0, y0, x1, y1)] in pixel, righe di blocchi; [] se le foto sono meno di 3 o se la zona supererebbe
+    MISS_MAX_AREA dell'immagine."""
+    if len(samples) < 3 or not pitch_px or pitch_px <= 0:
+        return []
+    P, F, S = [], [], []
+    for k, (pred, found) in enumerate(samples):
+        p = np.asarray(pred, float).reshape(-1, 2)
+        f = np.asarray(found, bool).reshape(-1)
+        ok = np.isfinite(p).all(axis=1)
+        P.append(p[ok])
+        F.append(f[ok])
+        S.append(np.full(int(ok.sum()), k))
+    P, F, S = np.concatenate(P), np.concatenate(F), np.concatenate(S)
+    if int((~F).sum()) < MISS_MIN:
+        return []
+    w, h = int(size[0]), int(size[1])
+    xs = np.arange(0, w, block)
+    ys = np.arange(0, h, block)
+    cx = np.minimum(xs + block / 2.0, w - 0.5)
+    cy = np.minimum(ys + block / 2.0, h - 0.5)
+    R = float(pitch_px)
+    # distanza di ogni blocco da ogni puntino atteso (blocchi × puntini): qualche centinaio per qualche centinaio
+    D = np.hypot(cx[None, :, None] - P[None, None, :, 0], cy[:, None, None] - P[None, None, :, 1])
+    near = D <= R
+    n = near.sum(axis=2)
+    m = (near & ~F[None, None, :]).sum(axis=2)
+    core = (n >= MISS_MIN) & (m >= MISS_MIN) & (m >= MISS_FRAC * n)
+    for j, i in zip(*np.nonzero(core)):
+        if len(set(S[near[j, i] & ~F].tolist())) < 2:
+            core[j, i] = False
+    if core.any():  # i pezzi di nucleo piccoli si scartano
+        nlab, lab = cv2.connectedComponents(core.astype(np.uint8), connectivity=8)
+        need = max(2, int(round((MISS_CORE * R / block) ** 2)))
+        for k in range(1, nlab):
+            if int((lab == k).sum()) < need:
+                core[lab == k] = False
+    if not core.any():
+        return []
+    cj, ci = np.nonzero(core)
+    C = np.stack([cx[ci], cy[cj]], axis=1)
+    rim = np.zeros(len(P), bool)
+    for i in np.nonzero(~F)[0]:
+        rim[i] = float(np.hypot(C[:, 0] - P[i, 0], C[:, 1] - P[i, 1]).min()) <= R
+    k_near = D.argmin(axis=2)
+    d_near = D.min(axis=2)
+    labelled = d_near <= R  # blocchi che hanno un puntino atteso entro un passo
+    mask = core | (labelled & rim[k_near])
+    # verso i bordi dell'immagine: i blocchi senza puntini attesi vicini continuano la zona che hanno accanto
+    # (solo verso il bordo, mai di lato: la zona non si allarga lungo il bordo)
+    band = int(math.ceil((float(margin_px) + block) / block)) + 1
+    ny, nx = mask.shape
+    for j in range(max(1, ny - band), ny):
+        mask[j] |= mask[j - 1] & ~labelled[j]
+    for j in range(min(ny - 2, band - 1), -1, -1):
+        mask[j] |= mask[j + 1] & ~labelled[j]
+    for i in range(max(1, nx - band), nx):
+        mask[:, i] |= mask[:, i - 1] & ~labelled[:, i]
+    for i in range(min(nx - 2, band - 1), -1, -1):
+        mask[:, i] |= mask[:, i + 1] & ~labelled[:, i]
+    if mask.sum() * block * block > MISS_MAX_AREA * w * h:
+        return []
+    out = []
+    for j, y in enumerate(ys):  # una riga di blocchi vicini diventa un rettangolo solo
+        i = 0
+        while i < len(xs):
+            if not mask[j, i]:
+                i += 1
+                continue
+            i0 = i
+            while i < len(xs) and mask[j, i]:
+                i += 1
+            out.append((float(xs[i0]), float(y), float(min(w, xs[i - 1] + block)), float(min(h, y + block))))
     return out
 
 
@@ -573,10 +730,7 @@ class HeadGridCalibration(hc.HeadCalibration):
         il laser spento e fotogrammi controllati. -> (testa raggiunta, foto media)."""
         self._check()
         s = -1.0 if opposite else 1.0
-        bx, by = self.profile.bed_x, self.profile.bed_y
-        ax = min(max(L[0] - s * APPROACH, 0.0), bx)
-        ay = min(max(L[1] - s * APPROACH, 0.0), by)
-        self._go_to(ax, ay)
+        self._go_to(L[0] - s * APPROACH, L[1] - s * APPROACH)  # _go_to resta nella zona sicura (0.23.15)
         Lr = self._go_to(*L)
         self.ctl.send_line("M5 S0")
         for attempt in range(3):
@@ -689,6 +843,11 @@ class HeadGridCalibration(hc.HeadCalibration):
             power = min(cap, power * 1.6)
             self.progress.emit(2, 9, tr("Il puntino si vede poco: ne incido un altro al {0:.0f}%…", power))
             P2 = L0 + np.array([3.5 * (1 if k_extra == 1 else -1), 0.0])
+            if not hc.in_safe(self.profile, P2[0], P2[1], self.ctl, shrink=1.0):
+                # 0.23.15: il puntino in più non esce dalla zona sicura (si incide con un lavoro: nessuno lo fermerebbe)
+                P2 = L0 + np.array([0.0, 3.5 * (1 if k_extra == 1 else -1)])
+                if not hc.in_safe(self.profile, P2[0], P2[1], self.ctl, shrink=1.0):
+                    break
             self._go_to(*P2)
             old = self.power_pct
             self.power_pct = power
@@ -716,22 +875,26 @@ class HeadGridCalibration(hc.HeadCalibration):
         rep.update(spread=spread, grid_power=grid_power, phase="schema")
         # 4. schema della griglia per questa camera
         view = prov.view_mm()
-        plan, why = plan_grid(mmpx, view, spread, hole_r=3.5 if k_extra else 0.0)
+        # 0.23.15: griglia e centro scelti perché ogni puntino stia nella zona sicura del piano (prima: sempre
+        # centrata sul puntino e grande quanto l'inquadratura, anche se usciva dal piano)
+        box = hc.safe_box(self.profile, self.ctl)
+        plan, G, why = place_grid(L0, box, mmpx, view, spread, hole_r=3.5 if k_extra else 0.0)
         if plan is None:
+            rep.update(view_mm=tuple(view), safe_box=tuple(box))
             raise RuntimeError(why)
         self.plan = plan
-        rep.update(view_mm=tuple(view), plan_size=tuple(plan.size), grid_dots=len(plan), pitch=plan.pitch, dot=plan.dot)
-        G = L0
+        rep.update(view_mm=tuple(view), plan_size=tuple(plan.size), grid_dots=len(plan), pitch=plan.pitch, dot=plan.dot,
+                   safe_box=tuple(box), grid_center=tuple(float(v) for v in G),
+                   grid_shift=tuple(float(v) for v in (G - L0)), grid_n=(plan.nx, plan.ny))
         self.grid_center = tuple(G)
         offs = photo_offsets(plan, view)
         heads = []
         for qx, qy in offs:
             p = c + np.array([qx * size[0] / 2, qy * size[1] / 2])
             heads.append(G - prov._rel([p])[0])
-        bx, by = self.profile.bed_x, self.profile.bed_y
 
-        def inside(Lh):
-            return APPROACH <= Lh[0] <= bx - APPROACH and APPROACH <= Lh[1] <= by - APPROACH
+        def inside(Lh):  # 0.23.15: nella zona sicura, anche l'avvicinamento di APPROACH mm (prima: nel piano)
+            return hc.in_safe(self.profile, Lh[0], Lh[1], self.ctl, shrink=APPROACH)
 
         usable = [i for i, Lh in enumerate(heads) if inside(Lh)]
         rep.update(heads=[tuple(h) for h in heads], usable=list(usable), phase="posizioni")
@@ -749,8 +912,11 @@ class HeadGridCalibration(hc.HeadCalibration):
         for cx_, cy_ in ((-hx, -hy), (hx, -hy), (hx, hy), (-hx, hy)):
             Pc = G + [cx_, cy_]
             target = prov.head_for_camera(Pc)
-            if not (0 <= target[0] <= bx and 0 <= target[1] <= by):
-                cover.append([float(Pc[0]), float(Pc[1]), "fuori"])  # la camera non ci arriva: angolo non controllato
+            if not hc.in_safe(self.profile, target[0], target[1], self.ctl):  # 0.23.15: zona sicura (prima: il piano)
+                # la camera non arriva sopra l'angolo: non controllato. Guardarlo fuori centro, dal punto più vicino,
+                # è stato provato e scartato: vicino al bordo del piano il riquadro che si misura prende anche
+                # quello che c'è fuori dal cartone e la calibrazione si fermava per niente
+                cover.append([float(Pc[0]), float(Pc[1]), "fuori"])
                 continue
             Lq = self._go_to(*target)
             fq = cc._avg([f for f in self._shot(3) if frame_ok(f)[0]] or self._shot(2)).astype(np.uint8)
@@ -879,6 +1045,20 @@ class HeadGridCalibration(hc.HeadCalibration):
         pts_seen = np.array([dets[s][j, :2] for s in range(len(shots)) for j in matches[s].values()]).reshape(-1, 2)
         occl = find_occluded([frames[s] for s, (_L, _f, k) in enumerate(shots) if k in ("first", "zone")], 32,
                              pts_seen)
+        # 0.23.15: più le zone dove i puntini attesi mancano in tutte le foto (il modulo laser davanti alla camera)
+        samples = []
+        for s, (L, _f, k) in enumerate(shots):
+            if k not in ("first", "zone"):
+                continue  # le altre foto sono fatte dallo stesso punto della prima: conterebbero tre volte
+            pred = mdl.bed_to_img(L, X_all)
+            ok = np.isfinite(pred).all(axis=1) & (pred[:, 0] > margin) & (pred[:, 0] < size[0] - margin) \
+                & (pred[:, 1] > margin) & (pred[:, 1] < size[1] - margin)
+            idx = np.nonzero(ok)[0]
+            samples.append((pred[idx], np.array([int(i) in matches[s] for i in idx], bool)))
+        occl_miss = missing_zones(samples, size, pitch_px, margin_px=margin)
+        rep["occluded_static"] = list(occl)
+        rep["occluded_missing"] = list(occl_miss)
+        occl = list(occl) + [r for r in occl_miss if r not in occl]
         rep["occluded"] = occl
         rep["seen_before_occluded"] = list(seen)
         rep["detected"] = [int(len(d)) for d in dets]
@@ -1129,7 +1309,9 @@ def save_measures(report, msg="", kept=False, path=None):
                   # 0.23.13: anche di una calibrazione che si ferma prima del calcolo
                   "phase", "bed", "mark", "view_mm", "plan_size", "heads", "usable", "cover", "photos", "shot_heads",
                   "shot_kinds", "seen", "seen_before_occluded", "detected", "occluded", "spread", "grid_power",
-                  "test_dots", "positions"):
+                  "test_dots", "positions",
+                  # 0.23.15: zona sicura, griglia piazzata, zone coperte divise per come sono state trovate
+                  "safe_box", "grid_center", "grid_shift", "grid_n", "occluded_static", "occluded_missing"):
             v = report.get(k)
             if v is not None:
                 d[k] = v
@@ -1350,19 +1532,52 @@ class HeadCheckJob(hc.HeadCalibration):
         self.model = model
         self.dot = bool(dot)
 
+    MOVES_PX = 2.5  # oltre, gli spostamenti «non tornano» (come dalla 0.20.2)
+    DOT_PX = 3.0  # oltre, il puntino «non è dove la camera lo aspetta» (come dalla 0.20.2)
+    MIN_STEP = 5.0  # mm: sotto, uno spostamento di prova non dice niente
+
+    def _moves(self, L0, half):
+        """0.23.15: gli spostamenti di prova, come scostamenti da L0 (mm). Prima erano tre in fila, (s, 0), (0, s),
+        (−s, −s): il terzo riportava la testa al punto di partenza e non misurava niente, e un passo che usciva dal
+        piano veniva girato dall'altra parte senza guardare dove finiva il punto seguito nell'immagine. Ora i quattro
+        versi, uno alla volta da L0: ognuno si fa solo se la testa resta nella zona sicura e se il punto seguito resta
+        dentro l'immagine e fuori dalle zone coperte dalla testa; sui piani piccoli il passo si accorcia fino a
+        MIN_STEP mm. -> [(dx, dy)]"""
+        m = self.model
+        s = 0.33 * min(m.view_mm())
+        x0, y0, x1, y1 = hc.safe_box(self.profile, self.ctl)
+        P = m.img_to_bed(L0, [m.c])[0]
+        w, h = m.frame_size
+        out = []
+        for ux, uy in ((1, 0), (-1, 0), (0, 1), (0, -1)):
+            room = (x1 - L0[0]) if ux > 0 else (L0[0] - x0) if ux < 0 else (y1 - L0[1]) if uy > 0 else (L0[1] - y0)
+            step = min(s, room)
+            while step >= self.MIN_STEP - 1e-9:
+                pred = m.bed_to_img(L0 + np.array([ux * step, uy * step]), [P])[0]
+                if np.all(np.isfinite(pred)) and half <= pred[0] <= w - half and half <= pred[1] <= h - half:
+                    r = half + 16.0  # il riquadro che si confronta, più mezzo blocco: non deve toccare zone coperte
+                    if not any(x0_ < pred[0] + r and x1_ > pred[0] - r and y0_ < pred[1] + r and y1_ > pred[1] - r
+                               for x0_, y0_, x1_, y1_ in m.occluded):
+                        out.append((ux * step, uy * step))
+                        break
+                step -= 2.0  # più corto: il punto seguito resta più vicino al centro dell'immagine
+        return out
+
     def _run(self):
         try:
             self._check()
             self.ctl.send_line("M5 S0")
             m = self.model
             L0 = self._head()
-            res = {"errors_px": [], "ok": True}
+            if not hc.in_safe(self.profile, L0[0], L0[1], self.ctl):
+                L0 = self._go_to(*L0)  # 0.23.15: si parte dalla zona sicura (il puntino si incide dove la testa è davvero)
+            res = {"errors_px": [], "ok": True, "moves": [], "moves_ok": None, "dot_ok": None}
             msgs = []
             f0 = cc._avg(self._shot(2)).astype(np.uint8)
             c = m.c
             half = int(min(m.frame_size) // 8)
             tpl = hc.patch(f0, c, half)
-            n = 3 + (3 if self.dot else 0)
+            n = 4 + (3 if self.dot else 0)
             if tpl is None or float(tpl.std()) < 4.0:
                 if not self.dot:
                     self._fine(None, tr("Qui il materiale è troppo liscio per il controllo: porta la camera su "
@@ -1371,21 +1586,27 @@ class HeadCheckJob(hc.HeadCalibration):
                 msgs.append(tr("Materiale liscio: controllo solo con il puntino."))
             else:
                 P = m.img_to_bed(L0, [c])[0]  # il punto del piano che si sta seguendo
-                s = 0.33 * min(m.view_mm())
-                L = L0
-                for i, (dx, dy) in enumerate(((s, 0.0), (0.0, s), (-s, -s))):
+                moves = self._moves(L0, half)
+                if len(moves) < 2:
+                    self._go_to(*L0)
+                    self._fine(None, tr("Da qui non c'è spazio per gli spostamenti di prova (testa troppo vicina al "
+                                        "bordo del piano): porta la testa più verso il centro e riprova."))
+                    return
+                for i, (dx, dy) in enumerate(moves):
                     self._check()
                     self.progress.emit(i, n, tr("Controllo la calibrazione…"))
-                    dx, dy = self._inside(L, dx, dy)
-                    L = self._go_to(L[0] + dx, L[1] + dy)
+                    L = self._go_to(L0[0] + dx, L0[1] + dy)
                     pred = m.bed_to_img(L, [P])[0]
                     if not np.all(np.isfinite(pred)):
                         continue
                     f = cc._avg(self._shot(2)).astype(np.uint8)
                     p, score = hc.track(f, tpl, pred, 60)
+                    one = {"dx": float(L[0] - L0[0]), "dy": float(L[1] - L0[1]), "pred": [float(pred[0]), float(pred[1])]}
+                    res["moves"].append(one)
                     if p is None or score < 0.6:
                         continue
-                    res["errors_px"].append(float(np.hypot(*(np.asarray(p) - pred))))
+                    one["err_px"] = float(np.hypot(*(np.asarray(p) - pred)))
+                    res["errors_px"].append(one["err_px"])
                 L0 = self._go_to(*L0)
                 if len(res["errors_px"]) < 2:
                     self._fine(None, tr("Non riesco a seguire il materiale spostando la testa: controlla la "
@@ -1393,21 +1614,34 @@ class HeadCheckJob(hc.HeadCalibration):
                     return
                 worst = max(res["errors_px"])
                 res["max_px"], res["max_mm"] = worst, worst * m.mm_per_px()
-                res["ok"] = worst <= 2.5
+                res["moves_ok"] = worst <= self.MOVES_PX
+                res["ok"] = res["moves_ok"]
             if self.dot:  # il puntino: dove lo incide il laser e dove lo vede la camera
-                self.progress.emit(3, n, tr("Foto prima del puntino…"))
+                self.progress.emit(4, n, tr("Foto prima del puntino…"))
                 Lc = self._go_to(*m.head_for_camera(L0))
+                pred = m.bed_to_img(Lc, [L0])[0]
+                w_, h_ = m.frame_size
+                if not (np.all(np.isfinite(pred)) and half <= pred[0] <= w_ - half and half <= pred[1] <= h_ - half) \
+                        or bool(m.is_occluded([pred])[0]):
+                    # 0.23.15: da qui la camera non arriva a vedere il punto dove inciderebbe: non è la camera che si è
+                    # mossa. Prima il puntino veniva inciso lo stesso e poi «non si vedeva»
+                    self._go_to(*L0)
+                    self._fine(None, tr("Da qui la camera non arriva sopra il punto del laser (troppo vicino al bordo "
+                                        "del piano): porta la testa più verso il centro e riprova. Nessun puntino "
+                                        "inciso."))
+                    return
                 before = self._shot(3)
-                self._go_to(*L0)
-                self.progress.emit(4, n, tr("Incido il puntino al {0:.0f}%…", self.power_pct))
+                L0 = self._go_to(*L0)
+                self.progress.emit(5, n, tr("Incido il puntino al {0:.0f}%…", self.power_pct))
                 self._burn_mark(L0)
                 self.ctl.send_line("M5 S0")
                 Lc = self._go_to(*m.head_for_camera(L0))
                 after = self._shot(3)
-                self.progress.emit(5, n, tr("Cerco il puntino…"))
+                self.progress.emit(6, n, tr("Cerco il puntino…"))
                 pk = hc.find_new_mark(before, after)
                 if pk is None:
                     res["ok"] = False
+                    res["dot_ok"] = False
                     res["dot_px"] = None
                     msgs.append(tr("Il puntino non si vede vicino al mirino: la camera si è spostata parecchio, oppure "
                                    "il puntino è troppo debole (aumenta la potenza). Rifai la calibrazione completa se "
@@ -1418,25 +1652,48 @@ class HeadCheckJob(hc.HeadCalibration):
                     pred = m.bed_to_img(Lc, [L0])[0]
                     e = float(np.hypot(*(pk - pred)))
                     res["dot_px"], res["dot_mm"] = e, e * m.mm_per_px()
-                    res["ok"] = res["ok"] and e <= 3.0
+                    res["dot_ok"] = e <= self.DOT_PX
+                    res["ok"] = res["ok"] and res["dot_ok"]
             self.progress.emit(n, n, tr("Fatto"))
-            worst_mm = max(res.get("max_mm") or 0.0, res.get("dot_mm") or 0.0)
-            worst_px = max(res.get("max_px") or 0.0, res.get("dot_px") or 0.0)
-            if res["ok"]:
-                head = tr("Calibrazione ancora buona: l'immagine si sposta come previsto (scarto massimo {0:.2f} mm, "
-                          "{1:.1f} pixel).", worst_mm, worst_px)
-                if self.dot:
-                    head += " " + tr("Il puntino è dove la camera lo aspetta.")
-            else:
-                head = tr("La calibrazione non torna più (scarto {0:.2f} mm, {1:.1f} pixel): la camera o il supporto si "
-                          "sono mossi. Rifai la calibrazione completa.", worst_mm, worst_px)
-            self._fine(res, "\n".join([head] + msgs))
+            self._fine(res, "\n".join(self._verdict(res) + msgs))
         except CalibrationCancelled:
             self._safe_off()
             self._fine(None, tr("Controllo annullato"))
         except Exception as exc:  # noqa: BLE001
             self._safe_off()
             self._fine(None, tr("Controllo interrotto: {0}", exc))
+
+
+    def _verdict(self, res):
+        """0.23.15 (issue #35): una frase per ognuna delle due prove, con il suo numero. Prima il messaggio usava il
+        peggiore dei due numeri e diceva sempre «la camera o il supporto si sono mossi»: non si capiva quale prova non
+        tornasse, e le due cose si rimediano in modo diverso."""
+        out = []
+        mv, dt = res.get("moves_ok"), res.get("dot_ok")
+        n_mv = len(res.get("errors_px") or [])
+        if mv is True:
+            out.append(tr("Calibrazione ancora buona: spostando la testa l'immagine si sposta come previsto (scarto "
+                          "massimo {0:.2f} mm, {1:.1f} pixel su {2} spostamenti).", res["max_mm"], res["max_px"], n_mv))
+        elif mv is False:
+            txt = tr("Spostando la testa l'immagine non si sposta come prevede la calibrazione: scarto massimo "
+                     "{0:.2f} mm ({1:.1f} pixel su {2} spostamenti). Scala, rotazione o lente non sono più quelle "
+                     "misurate: camera girata o a un'altra altezza, messa a fuoco cambiata.", res["max_mm"],
+                     res["max_px"], n_mv)
+            if getattr(self.model, "method", "") != "grid":
+                txt += " " + tr("Questa calibrazione è del tipo «col puntino»: lontano dal centro dell'immagine può "
+                                "essere meno precisa.")
+            out.append(txt + " " + tr("Rifai la calibrazione completa."))
+        if dt is True:
+            out.append((tr("Il puntino inciso è dove la camera lo aspetta (a {0:.2f} mm, {1:.1f} pixel).")
+                        if mv is not False else
+                        tr("Il puntino inciso invece è dove la camera lo aspetta (a {0:.2f} mm, {1:.1f} pixel): la "
+                           "distanza fra laser e camera è rimasta quella.")).format(res["dot_mm"], res["dot_px"]))
+        elif dt is False and res.get("dot_px") is not None:
+            out.append(tr("Il puntino inciso è a {0:.2f} mm ({1:.1f} pixel) da dove la camera lo aspetta: la distanza "
+                          "fra laser e camera non è più quella misurata (camera spostata nel supporto, o modulo laser "
+                          "rimontato).", res["dot_mm"], res["dot_px"])
+                       + ("" if mv is False else " " + tr("Rifai la calibrazione completa.")))
+        return out
 
 
 # ======================================================================= camera del piano aiutata (parte 2)

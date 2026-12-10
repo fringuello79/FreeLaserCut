@@ -189,6 +189,32 @@ def punto_sul_bordo(paths, x, y, tol):
     return best
 
 
+def incrocio_con_retta(paths, ax, ay, ux, uy, x, y, tol):
+    """0.23.15: il punto dove la retta che passa da (ax, ay) con direzione (ux, uy) incontra un contorno, il più vicino
+    a (x, y) entro tol mm. None se vicino al punto la retta non incontra niente. Serve allo strumento Linea quando
+    Maiusc tiene la direzione: la linea si ferma esatta sul bordo senza perdere l'angolo. Sulle curve il punto è sulla
+    curva appiattita (al massimo TOL dalla curva vera). I segmenti paralleli alla retta non danno un punto solo."""
+    n = math.hypot(ux, uy)
+    if n <= 1e-12:
+        return None
+    ux, uy = ux / n, uy / n
+    best, bd = None, tol
+    for a, b in _segmenti(paths, x, y, tol):
+        dx, dy = b[0] - a[0], b[1] - a[1]
+        den = ux * dy - uy * dx
+        if abs(den) <= 1e-9 * max(1.0, math.hypot(dx, dy)):
+            continue  # parallelo alla guida
+        s = (ux * (a[1] - ay) - uy * (a[0] - ax)) / -den  # posizione lungo il segmento (0 = a, 1 = b)
+        if s < -1e-9 or s > 1.0 + 1e-9:
+            continue
+        s = min(1.0, max(0.0, s))
+        f = (a[0] + s * dx, a[1] + s * dy)
+        d = math.hypot(f[0] - x, f[1] - y)
+        if d <= bd and math.hypot(f[0] - ax, f[1] - ay) > 1e-6:
+            best, bd = f, d
+    return best
+
+
 def _bezier(p0, c1, c2, p3, t):
     u = 1.0 - t
     x = u * u * u * p0[0] + 3 * u * u * t * c1[0] + 3 * u * t * t * c2[0] + t * t * t * p3[0]

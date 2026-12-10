@@ -556,8 +556,10 @@ diag.make_report(zp, w, rec)
 with zipfile.ZipFile(zp) as z:
     rep = {n: z.read(n).decode("utf-8", "replace") for n in z.namelist() if not n.lower().endswith(".png")}
 rep_text = "\n".join(rep.values())
-check("il rapporto per l'assistenza: le impostazioni della scheda ci sono, la password no",
-      "$53=CasaMia" in rep.get("impostazioni-grbl.txt", "") and "$54=" + M in rep.get("impostazioni-grbl.txt", "")
+# 0.23.15: nel rapporto non entra il valore delle impostazioni di rete (anche $53); le altre impostazioni sì
+check("il rapporto per l'assistenza: le impostazioni della scheda ci sono, la password e il nome della rete no",
+      "$53=" + M in rep.get("impostazioni-grbl.txt", "") and "CasaMia" not in rep_text
+      and "$130=450.000" in rep.get("impostazioni-grbl.txt", "") and "$54=" + M in rep.get("impostazioni-grbl.txt", "")
       and SECRET not in rep_text, [n for n, t in rep.items() if SECRET in t] or sorted(rep))
 check("…nemmeno quella rimasta in chiaro in una copia delle impostazioni fatta con una versione precedente",
       "scheda-20261101-101010.txt" in rep_text and SECRET not in rep_text and rep_text.count("$54=" + M) >= 2)

@@ -134,9 +134,12 @@ check("5 nome della rete, indirizzi, MAC e password non escono",
 check("5 il resto di $I resta leggibile", "[Board:LGT Laser NanoDuo MAIN V1.2]" in txt and "SSID=***" in txt)
 check("5 righe normali intatte", diag.sanitize("G1 X10 Y10 S500 F3000") == "G1 X10 Y10 S500 F3000")
 old = diag._NET_FIELDS
+_altri = (diag._NET_NOMI, diag._NET_MAC)  # 0.23.15: il mascheramento è in tre regole, il guasto le toglie tutte
+diag._NET_NOMI = diag._NET_MAC = __import__("re").compile(r"((?!x)x)((?!x)x)?")
 diag._NET_FIELDS = __import__("re").compile(r"((?!x)x)")  # guasto voluto: mascheramento tolto
 check("5 guasto voluto visto: senza mascheramento la password esce", "12345678" in diag.sanitize("\n".join(INFO)))
 diag._NET_FIELDS = old
+diag._NET_NOMI, diag._NET_MAC = _altri
 
 # --- 6. salva e riapri
 path = os.path.join(tempfile.mkdtemp(), "nano.json")

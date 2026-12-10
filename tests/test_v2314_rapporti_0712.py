@@ -307,10 +307,19 @@ for lg, (q1, q2) in VERE.items():
           and s2[0]["id"] == "foto_piano_ferma", (e1, [x["id"] for x in s1], e2, [x["id"] for x in s2]))
 from freelasercut.lucio import schede_de, schede_en, schede_it  # noqa: E402
 
+NUOVE_0712 = ["aggiungere_a_lavoro_partito", "foto_piano_ferma"]
 ids = [[s["id"] for s in m_.SCHEDE] for m_ in (schede_it, schede_en, schede_de)]
 check("L2 le schede nuove ci sono nelle tre lingue, nello stesso ordine, senza doppioni",
-      ids[0][-2:] == ["aggiungere_a_lavoro_partito", "foto_piano_ferma"] and ids[0] == ids[1] == ids[2]
-      and len(set(ids[0])) == len(ids[0]))
+      all(n in ids[0] for n in NUOVE_0712) and ids[0].index(NUOVE_0712[0]) < ids[0].index(NUOVE_0712[1])
+      and ids[0] == ids[1] == ids[2] and len(set(ids[0])) == len(ids[0]))
+
+
+def nuove(m_):
+    """Le due schede del 7/12, cercate per nome (dalla 0.23.15 non sono più le ultime dell'elenco)."""
+    return [s for s in m_.SCHEDE if s["id"] in NUOVE_0712]
+
+
+
 sorgenti = ""
 for base, _dirs, files in os.walk(os.path.join(ROOT, "freelasercut")):
     if "lucio" in base:
@@ -320,7 +329,7 @@ for base, _dirs, files in os.walk(os.path.join(ROOT, "freelasercut")):
             sorgenti += open(os.path.join(base, f), encoding="utf-8").read()
 mancano = []
 for m_ in (schede_it, schede_en, schede_de):
-    for s in m_.SCHEDE[-2:]:
+    for s in nuove(m_):
         for r in s["refs"]:
             if r.startswith("T:") and ('"' + r[2:] + '"') not in sorgenti:
                 mancano.append((m_.__name__[-2:], r))
@@ -331,9 +340,9 @@ nomi = ["Solo gli oggetti selezionati", "Avvia", "Partenza", "Coordinate assolut
         "Mostra la foto sotto il piano di lavoro (aggiornata dal vivo)"]
 male = []
 for lg, m_ in (("en", schede_en), ("de", schede_de)):
-    testo = " ".join(s["risposta"] for s in m_.SCHEDE[-2:])
+    testo = " ".join(s["risposta"] for s in nuove(m_))
     male += [(lg, n) for n in nomi if "«" + cat[lg][n] + "»" not in testo]
-testo_it = " ".join(s["risposta"] for s in schede_it.SCHEDE[-2:])
+testo_it = " ".join(s["risposta"] for s in nuove(schede_it))
 male += [("it", n) for n in nomi if "«" + n + "»" not in testo_it]
 check("L4 nelle risposte i nomi dei comandi sono quelli che la persona vede nella sua lingua", not male, male)
 frase = "La telecamera non manda più immagini: sotto il piano resta l'ultima foto. Premi ⟳ per riaprirla; se non basta, " \

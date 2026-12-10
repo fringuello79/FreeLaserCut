@@ -206,6 +206,7 @@ class GrblController(QObject):
     alarm_raised = Signal(int, str)
     error_raised = Signal(int, str, str)  # codice, testo, riga che l'ha causato
     message = Signal(str)  # [MSG:...] e banner
+    buffer_probed = Signal(str, bool)  # 0.23.15: firma della scheda, prova del buffer superata o no
     settings_ready = Signal(object)  # {numero: "valore"}
     travel_suspect = Signal(object)  # [(numero, "valore")]: $130/$131 non credibili anche alla seconda lettura
     info_ready = Signal(object)  # ["[VER:...]", "[OPT:...]"]
@@ -315,6 +316,14 @@ class GrblController(QObject):
         self._air_sync = False  # il pulsante si sta allineando alla scheda: non mandare niente
         self.stale_check_exit = False  # sto facendo uscire la scheda da un check mode rimasto acceso
         self.trusted_buffer = False  # scheda nota: uso tutto il buffer dichiarato in [OPT]
+        # 0.23.15 (rapporto 1FAA, Evoluzione2, in prova): una scheda non «nota» che dichiara un buffer grande lo può
+        # usare se supera la prova del buffer (vedi _probe_start). buffer_memory: firma della scheda -> "ok"/"no",
+        # la riempie e la salva chi usa il collegamento; buffer_probe_on: la prova è permessa (funzioni in prova)
+        self.buffer_declared = 0
+        self.buffer_probe_on = False
+        self.buffer_memory = {}
+        self.buffer_probed_ok = False  # il buffer grande in uso viene dalla prova, non dall'elenco delle schede note
+        self._probe = None
         self.check_stalled = False  # l'ultima verifica non ha ricevuto tutte le risposte
         # 0.23.6: scatola nera dell'invio (tempi veri di ogni riga e risposta dell'ultimo lavoro, vedi blackbox.py)
         self.box = BlackBox()
@@ -392,6 +401,7 @@ class GrblController(QObject):
         self.baud = int(baud or 115200)
         self._travel_retry = False
         self.rx_buffer = RX_BUFFER  # prudente finché $I non dice quanto è grande
+        self.buffer_declared, self.buffer_probed_ok, self._probe = 0, False, None
         self.homed = False
         self._bf_max = None  # 0.23.9: un'altra scheda, altri posti
         self.homed_once = False
@@ -834,8 +844,103 @@ class GrblController(QObject):
                     self.box.sent(cmd.data, cmd.length, len(self._inflight), used)
                 # 0.19.5: i pezzetti del joystick non riempiono la console. 0.23.2 (Evoluzione2, rapporto 5831): nemmeno
                 # le righe della verifica: con una foto da 27 000 righe la finestra restava ferma due volte per 29 s
-                if cmd.tag not in ("job", "joy", "check"):
+                if cmd.tag not in ("job", "joy", "check", "probe"):
                     self.line_sent.emit(_mask(cmd.line))  # console, registro, comando a distanza: mai la password
+
+    # ------------------------------------------------ prova del buffer (0.23.15)
+    PROBE_DWELL_S = 0.6  # la scheda sta ferma su una pausa e intanto le righe si accumulano nel suo buffer
+    PROBE_WAIT_S = 4.0  # entro questo tempo devono essere tornate tutte le risposte
+    PROBE_TRIES = 12  # tentativi di partire (uno al secondo) aspettando la scheda ferma e libera
+
+    def board_signature(self):
+        """Firma della scheda per ricordare l'esito della prova: le righe [VER:…] e [OPT:…] di $I."""
+        return " ".join(l.strip() for l in self.board_info if l.startswith(("[VER:", "[OPT:")))
+
+    def _probe_full(self):
+        return max(RX_BUFFER, min(self.buffer_declared - 2, 1022))
+
+    def _probe_plan(self):
+        """Dopo $I: la scheda dichiara un buffer più grande di quello prudente ma non è fra quelle note. Se l'esito è
+        già ricordato lo si usa; altrimenti, se la prova è permessa, la si mette in programma."""
+        if self.trusted_buffer or self.buffer_declared - 2 <= RX_BUFFER:
+            return
+        if not self.buffer_probe_on or self.port in (SIM_PORT, K40_PORT) and not getattr(self, "probe_sim", False):
+            return
+        if netport.is_net(self.port or ""):
+            return  # in rete la finestra è già decisa da net_prudent: fuori dalla prova
+        esito = self.buffer_memory.get(self.board_signature())
+        if esito == "ok":
+            self.rx_buffer, self.buffer_probed_ok = self._probe_full(), True
+            self.note.emit(f"buffer {self.rx_buffer} byte: prova del buffer già superata da questa scheda")
+        elif esito is None:
+            _timer(1.0, lambda: self._probe_start(self.PROBE_TRIES)).start()
+
+    def _probe_start(self, tries):
+        """La prova: una pausa (G4) e, subito dietro, tante pause da zero secondi quante ne servono a riempire il
+        buffer dichiarato. Nessun movimento, niente laser, nessuno stato cambiato. Se il buffer è davvero quello
+        dichiarato tornano tutte le risposte; se è più piccolo, o la scheda perde risposte sotto raffica, ne tornano
+        meno: allora si resta alla finestra prudente."""
+        if (not self.connected or self._probe is not None or self.trusted_buffer or self.buffer_probed_ok
+                or self.buffer_memory.get(self.board_signature()) is not None):
+            return
+        fermo = (self.last_status.get("state") == "Idle" and not self._job_active and self._check is None
+                 and not self.busy)
+        if not fermo:
+            if tries > 1:
+                _timer(1.0, lambda: self._probe_start(tries - 1)).start()
+            return
+        full = self._probe_full()
+        testa = f"G4 P{self.PROBE_DWELL_S:g}"
+        n = max(1, (full - len(testa) - 1) // 6)  # «G4 P0» più l'a capo: 6 byte
+        self._probe = {"t0": time.time(), "n": n + 1, "ok": 0, "bad": 0, "full": full, "firma": self.board_signature()}
+        self.note.emit(f"prova del buffer: {n + 1} righe, {len(testa) + 1 + 6 * n} byte su {self.buffer_declared} "
+                       f"dichiarati")
+        self.rx_buffer = full
+        self.send_line(testa, tag="probe")
+        for _ in range(n):
+            self.send_line("G4 P0", tag="probe")
+
+    def _probe_reply(self, ok):
+        p = self._probe
+        if p is None:
+            return
+        p["ok" if ok else "bad"] += 1
+        if p["ok"] + p["bad"] >= p["n"]:
+            self._probe_end(p["bad"] == 0, f"{p['ok']} risposte su {p['n']}"
+                            + (f", {p['bad']} righe rifiutate" if p["bad"] else ""))
+
+    def _watch_probe(self):
+        p = self._probe
+        if p is not None and time.time() - p["t0"] > self.PROBE_WAIT_S:
+            self._probe_end(False, f"{p['ok']} risposte su {p['n']} in {self.PROBE_WAIT_S:g} s")
+
+    def _probe_end(self, ok, come):
+        p, self._probe = self._probe, None
+        if p is None:
+            return
+        if not ok:
+            self.rx_buffer = RX_BUFFER
+            with self._lock:  # le righe della prova rimaste senza risposta non devono tenere occupata la finestra
+                self._inflight = type(self._inflight)(c for c in self._inflight if c.tag != "probe")
+                self._pending = type(self._pending)(c for c in self._pending if c.tag != "probe")
+        self.buffer_probed_ok = bool(ok)
+        self.buffer_memory[p["firma"]] = "ok" if ok else "no"
+        self.note.emit(f"prova del buffer: {'superata' if ok else 'non superata'} ({come}); finestra di invio "
+                       f"{self.rx_buffer} byte")
+        self.buffer_probed.emit(p["firma"], bool(ok))
+        self._pump()
+
+    def buffer_revoke(self, perche):
+        """Il buffer grande preso dalla prova ha dato problemi durante un lavoro o una verifica: si torna alla
+        finestra prudente e l'esito ricordato diventa «no»."""
+        if not self.buffer_probed_ok:
+            return
+        self.buffer_probed_ok = False
+        self.rx_buffer = RX_BUFFER
+        firma = self.board_signature()
+        self.buffer_memory[firma] = "no"
+        self.note.emit(f"buffer grande tolto ({perche}): finestra di invio {RX_BUFFER} byte")
+        self.buffer_probed.emit(firma, False)
 
     def realtime(self, byte):
         if byte == 0x18 or byte == b"\x18":
@@ -1231,6 +1336,7 @@ class GrblController(QObject):
             self._stall_idle = 0
             if not self._stall_told:  # le righe non sono arrivate, o la testa è stata fermata da altro: non decido io
                 self._stall_told = True
+                self.buffer_revoke("lavoro fermo, righe non arrivate")  # 0.23.15: mai più il buffer della prova
                 self.note.emit(f"lavoro fermo: scheda Idle e muta da {quiet:.0f} s con {n} righe in viaggio, ma la "
                                f"testa non è dove porta l'ultima riga mandata: {self._job_sent_pos} contro "
                                f"{st.get('MPos')}")
@@ -1264,6 +1370,7 @@ class GrblController(QObject):
         self._job_acked_pos = lost[-1].pos
         self.lost_replies += len(lost)
         self.stall_recoveries += 1
+        self.buffer_revoke("risposte perse nel lavoro")  # 0.23.15
         self._job_done += len(lost)
         self.job_acked = self._acked_orig(lost[-1].data)
         self.last_reply = now
@@ -1827,6 +1934,7 @@ class GrblController(QObject):
             self._watch_check()
             self._watch_g55()
             self._watch_query()
+            self._watch_probe()
 
     def _watch_query(self):
         """0.20.6: una lettura ($$, $I) è partita, la scheda non manda più niente da QUERY_LOST_S e l'«ok» non è
@@ -1904,6 +2012,7 @@ class GrblController(QObject):
             # passo al buffer prudente e la faccio uscire dalla modalità di prova
             self.check_stalled = True
             was_big = self.rx_buffer > RX_BUFFER
+            self.buffer_revoke("la verifica si è fermata")  # 0.23.15: se veniva dalla prova del buffer, non vale più
             self.rx_buffer = RX_BUFFER
             errs = list(chk["errors"])
             if was_big:
@@ -2057,7 +2166,7 @@ class GrblController(QObject):
                 head = self._inflight.popleft() if self._inflight else None
             if head is not None and head.tag == "job":
                 self.box.acked(head.data, is_ok, len(self._inflight))
-            if head is not None and head.tag not in ("job", "check") and (head.tag != "joy" or not is_ok):
+            if head is not None and head.tag not in ("job", "check", "probe") and (head.tag != "joy" or not is_ok):
                 self.line_received.emit(line)  # 0.23.2: gli «ok» della verifica come quelli del lavoro: non uno per uno
             if is_err:
                 code = _code(line)
@@ -2103,6 +2212,8 @@ class GrblController(QObject):
                     # 0.23.12 (N1): l'M5 di sicurezza rifiutato (scheda in allarme dopo il riavvio: il laser è già
                     # spento e le righe rimaste non partono): niente finestra d'errore
                     self.note.emit(f"M5 dopo il riavvio rifiutato dalla scheda (error:{code})")
+                elif head is not None and head.tag == "probe":
+                    pass  # 0.23.15: una riga della prova del buffer rifiutata: la prova non vale, nessuna finestra
                 elif head is None or head.tag != "check_enter":  # il $C rifiutato lo spiega già la verifica
                     self.error_raised.emit(code, text, _mask(head.line) if head else "")
             if head is not None:
@@ -2242,6 +2353,8 @@ class GrblController(QObject):
             head.data.append(line)
 
     def _finish(self, cmd, ok=True):
+        if cmd.tag == "probe":
+            return self._probe_reply(ok)
         if cmd.tag and cmd.tag.startswith("ask:"):
             self.reply_ready.emit(cmd.tag, bool(ok), list(cmd.data))
             return
@@ -2284,7 +2397,9 @@ class GrblController(QObject):
                     # alcune risposte si perdono e la verifica o il lavoro restano fermi (visto su Acmer)
                     self.trusted_buffer = any(k in txt for k in ("LGT", "GRBLHAL", "FLUIDNC"))
                     self.rx_buffer = full if self.trusted_buffer else RX_BUFFER
+                    self.buffer_declared = int(m.group(3))
             self.board_info = list(cmd.data)
+            self._probe_plan()
             self.info_ready.emit(list(cmd.data))
         elif ok and cmd.line.upper().replace(" ", "") == "$H":
             if self._home_alarm:  # «ok» arrivato dopo un allarme: l'homing non è riuscito

@@ -404,7 +404,10 @@ for campo, valore in cambi.items():
     setattr(sh2, campo, valore)
     sh2.invalidate()
     dopo_p = punti(sh2.path())
-    if conta["n"] != prima_n + 1 or (dopo_p == prima_p and campo not in ("weld",)):
+    # «salda» può lasciare il tracciato uguale; il carattere pure, se sul sistema quel carattere non c'è e Qt ne usa
+    # un altro (Windows non ha «DejaVu Serif»: prova fallita su GitHub con la v0.23.14). Per questi due basta che
+    # il tracciato sia stato ricalcolato
+    if conta["n"] != prima_n + 1 or (dopo_p == prima_p and campo not in ("weld", "family")):
         non_visti.append(campo)
 check(f"M3 cambiando uno qualsiasi dei {len(cambi)} dati (testo, carattere, misura, grassetto, corsivo, spaziatura, "
       "maiuscole, punto, allineamento, distanza, verso, salda, curva) il tracciato si ricalcola", not non_visti,

@@ -7,11 +7,15 @@
  * Cosa fa:
  *  - salva il rapporto (.zip) e un testo leggibile (descrizione + riassunto tecnico) nella cartella
  *    di Google Drive «FreeLaserCut - rapporti» e manda un'email di avviso;
- *  - SCREMA da solo, senza intelligenza artificiale: rapporti vuoti, doppioni della stessa persona,
- *    versioni vecchie; scrive una riga per rapporto nel foglio «Registro rapporti»;
+ *  - SCREMA da solo, senza intelligenza artificiale: scarta i rapporti vuoti, segna le versioni vecchie
+ *    e i POSSIBILI doppioni della stessa persona (che restano nel lotto: decide chi analizza);
+ *    scrive una riga per rapporto nel foglio «Registro rapporti»;
  *  - ogni mattina prepara un LOTTO («FLC lotto AAAA-MM-GG») quando ci sono almeno LOTTO_MIN rapporti
  *    utili nuovi, oppure il lunedì se ce n'è almeno uno: il lotto è un testo breve, raggruppato per
  *    problema, che Claude legge per l'analisi settimanale (pochi token).
+ *
+ *  - non tiene i dati della rete Wi-Fi (nome, indirizzi, impostazioni di rete della scheda): li toglie dal testo,
+ *    dai file di testo dentro lo .zip e dall'email di avviso, con le stesse regole del programma.
  *
  * Nessuna password nel programma: FreeLaserCut conosce solo l'indirizzo pubblico di questa app web.
  * Rapporti, testi, lotti e righe del registro più vecchi di 12 mesi si cancellano da soli
@@ -31,8 +35,10 @@ const MAX_AL_GIORNO = 300;           // protezione contro gli abusi
 const GIORNI_DA_TENERE = 365;        // poi tutto si cancella da solo
 const LOTTO_MIN = 5;                 // rapporti utili nuovi che fanno partire un lotto
 const GIORNO_LOTTO = 1;              // lunedì: lotto anche con un solo rapporto utile
-const GIORNI_DOPPIONE = 14;          // stessa persona e stesso problema entro questi giorni = doppione
+const GIORNI_DOPPIONE = 14;          // stessa persona e stessa firma entro questi giorni = possibile doppione
 const RISPOSTA_AUTOMATICA = false;   // true: risponde da solo «ricevuto» a chi ha lasciato l'email
+const RETE_MASK = '********';        // lo stesso segno che usa il programma (freelasercut/diag.py)
+const RETE_TESTI = /\.(txt|log|json|jsonl|csv|ini|conf|md|gcode|nc|flcprofile)$/i;  // file di testo dentro lo .zip
 const INTESTAZIONE = ['Data', 'Codice', 'Versione', 'Oggetto', 'Descrizione (breve)', 'Contatto', 'Firma',
                       'Stato', 'Nota', 'Lotto', 'Testo', 'Zip'];
 
@@ -69,10 +75,19 @@ function doPost(e) {
     const oggetto = pulito_(d.oggetto, 120);
     const descrizione = pulito_(d.descrizione, 6000);
     const contatto = pulito_(d.contatto, 200);
-    const riassunto = pulito_(d.riassunto, 30000);
+    // i dati della rete Wi-Fi non si tengono (vedi senzaRete_)
+    const riassunto = senzaRete_(pulito_(d.riassunto, 30000));
 
     const dir = cartella_();
-    const blob = Utilities.newBlob(byte, 'application/zip', 'rapporto-' + codice + '.zip');
+    let blob = Utilities.newBlob(byte, 'application/zip', 'rapporto-' + codice + '.zip');
+    let notaRete = '';
+    try {
+      const z = zipSenzaRete_(blob);
+      if (z) blob = z.blob;
+    } catch (err) {
+      // il rapporto non si perde: si tiene com'è e la nota lo dice, così si guarda a mano
+      notaRete = 'dati di rete: zip non ricontrollato';
+    }
     const zip = dir.createFile(blob);
     zip.setDescription('FreeLaserCut ' + versione + ' · ' + oggetto);
     const testo = [
@@ -84,19 +99,20 @@ function doPost(e) {
 
     const v = valuta_(codice, versione, oggetto, descrizione, contatto, riassunto);
     // l'apostrofo tiene la versione come testo: senza, il foglio legge «0.23.12» come l'orario 00:23:12
+    if (notaRete) v.nota = v.nota ? v.nota + ' · ' + notaRete : notaRete;
     registro_().appendRow([new Date(), codice, "'" + versione, oggetto, compatto_(descrizione, 300),
       contatto ? 'sì' : 'no', v.firma, v.stato, v.nota, '', txt.getUrl(), zip.getUrl()]);
 
     MailApp.sendEmail({
       to: AVVISA,
-      subject: '[FLC rapporto' + (v.stato === 'nuovo' ? '' : ' · ' + v.stato) + '] ' + versione + ' · ' + codice
+      subject: '[FLC rapporto' + (v.stato === 'nuovo' ? (v.doppio ? ' · possibile doppione' : '') : ' · ' + v.stato) + '] ' + versione + ' · ' + codice
         + (oggetto ? ' · ' + oggetto : ''),
       body: 'Contatto per la risposta: ' + (contatto || '(nessuno)') + '\nScrematura: ' + v.stato
         + (v.nota ? ' (' + v.nota + ')' : '') + '\nFile in Drive: ' + zip.getUrl() + '\n\n' + testo,
       attachments: [blob],
       replyTo: emailValida_(contatto) ? contatto : AVVISA,
     });
-    if (RISPOSTA_AUTOMATICA && emailValida_(contatto) && v.stato !== 'doppione') {
+    if (RISPOSTA_AUTOMATICA && emailValida_(contatto) && !v.doppio) {
       rispondi_(contatto, codice, v.vecchia);
     }
     return risposta_({ ok: true, codice: codice });
@@ -168,7 +184,9 @@ function pulisci() {
   const files = cartella_().getFiles();
   while (files.hasNext()) {
     const f = files.next();
-    if (f.getId() !== reg.getParent().getId() && f.getDateCreated() < limite) f.setTrashed(true);
+    // l'età di un rapporto è quella scritta nel suo nome (un file rifatto o copiato ha una data di creazione nuova)
+    const quando = dataDelNome_(f.getName()) || f.getDateCreated();
+    if (f.getId() !== reg.getParent().getId() && quando < limite) f.setTrashed(true);
   }
   const righe = reg.getDataRange().getValues();
   for (let i = righe.length - 1; i >= 1; i--) {
@@ -177,6 +195,76 @@ function pulisci() {
   const oggi = 'n-' + Utilities.formatDate(new Date(), 'Europe/Rome', 'yyyyMMdd');
   const props = PropertiesService.getScriptProperties();
   Object.keys(props.getProperties()).forEach(k => { if (k.indexOf('n-') === 0 && k !== oggi) props.deleteProperty(k); });
+}
+
+// ------------------------------------------------------------------ dati della rete Wi-Fi
+
+/**
+ * Toglie da un testo i dati della rete: le stesse regole, nello stesso ordine, di `sanitize` in
+ * freelasercut/diag.py (alla scrittura i due risultati sono stati confrontati testo per testo).
+ * Restano i numeri delle impostazioni, così si vede che c'erano; spariscono i valori.
+ */
+function senzaRete_(t) {
+  t = String(t == null ? '' : t);
+  const N = '(?:5\\d|7\\d|3\\d\\d)';
+  t = t.replace(/(\bMAC\s*[=:]\s*)[0-9A-Fa-f]{2}(?:[:-][0-9A-Fa-f]{2}){5}/g, '$1***');
+  t = t.replace(/(\b(?:SSID|SSDI|hostname)\s*[=:]\s*)[^:\]\r\n]+|(\bpassword\s*[=:]\s*)[^\]\r\n]+/gi,
+    (m, a, b) => (a || b) + '***');
+  t = t.replace(/(\b(?:IP|MAC|password)=)[^:\]\s]+/gi, '$1***');
+  t = t.replace(/(\[MSG:(?:\s*INFO:)?\s*(?:Connecting(?: to)?|Connected(?: to| with)?|Cannot connect(?: to)?|Disconnected(?: from)?)\s+)(?!STA SSID)[^\]\r\n]+/gi, '$1***');
+  t = t.replace(new RegExp('(\\$' + N + '=)[^\\r\\n]*', 'g'), (m, a) => a + RETE_MASK);
+  t = t.replace(new RegExp('(([\'"])' + N + '\\2\\s*:\\s*)(?:([\'"]).*?\\3|[^,}\\s]+)', 'g'),
+    (m, a, q) => a + q + RETE_MASK + q);
+  return t;
+}
+
+/**
+ * Lo .zip di un rapporto senza i dati della rete nei suoi file di testo.
+ * -> null se non c'è niente da togliere, altrimenti { blob, cambiati: [nomi] }.
+ * Prima di restituirlo lo riapre e controlla: stessi file, file non toccati identici byte per byte,
+ * file toccati senza più niente da togliere. Se un controllo non torna lancia un errore e non si scrive niente.
+ */
+function zipSenzaRete_(blob) {
+  const parti = Utilities.unzip(blob);
+  const cambiati = [];
+  const nuove = parti.map(p => {
+    const nome = p.getName();
+    if (!RETE_TESTI.test(nome) || /scatola-nera/.test(nome)) return p;   // la scatola nera ha solo numeri
+    const prima = p.getDataAsString('UTF-8');
+    const dopo = senzaRete_(prima);
+    if (dopo === prima) return p;
+    cambiati.push(nome);
+    return Utilities.newBlob(dopo, 'text/plain', nome);
+  });
+  if (!cambiati.length) return null;
+  const nuovo = Utilities.zip(nuove, blob.getName());
+  const prima = {};
+  parti.forEach(p => { prima[p.getName()] = p; });
+  const dopo = Utilities.unzip(nuovo);
+  if (dopo.length !== parti.length) throw new Error('lo zip rifatto ha ' + dopo.length + ' file invece di ' + parti.length);
+  dopo.forEach(p => {
+    const nome = p.getName();
+    if (!prima[nome]) throw new Error('nello zip rifatto c\'è un file che prima non c\'era: ' + nome);
+    if (cambiati.indexOf(nome) >= 0) {
+      const t = p.getDataAsString('UTF-8');
+      if (senzaRete_(t) !== t) throw new Error('nel file rifatto restano dati di rete: ' + nome);
+    } else if (impronta_(p.getBytes()) !== impronta_(prima[nome].getBytes())) {
+      throw new Error('un file non toccato è cambiato: ' + nome);
+    }
+  });
+  return { blob: nuovo, cambiati: cambiati };
+}
+
+function impronta_(byte) {
+  return Utilities.base64Encode(Utilities.computeDigest(Utilities.DigestAlgorithm.MD5, byte)) + ':' + byte.length;
+}
+
+/** La data scritta nel nome di un rapporto o di un lotto, oppure null. */
+function dataDelNome_(nome) {
+  const m = String(nome).match(/^rapporto-[A-Za-z]+-(\d{4})(\d{2})(\d{2})-/) || String(nome).match(/^FLC lotto (\d{4})-(\d{2})-(\d{2})/);
+  if (!m) return null;
+  const d = new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]));
+  return isNaN(d.getTime()) ? null : d;
 }
 
 // ------------------------------------------------------------------ scrematura
@@ -197,12 +285,15 @@ function valuta_(codice, versione, oggetto, descrizione, contatto, riassunto) {
   if (scritto.length < 15 && !errore && !allarme) {
     return { stato: 'scartato', nota: 'senza descrizione né errori', firma: firma, vecchia: vecchia };
   }
-  if (contatto) {
-    const dop = doppione_(contatto, firma, codice);
-    if (dop) return { stato: 'doppione', nota: 'come ' + dop, firma: firma, vecchia: vecchia };
-  }
-  return { stato: 'nuovo', nota: nota + (scritto.length < 15 ? (nota ? ' · ' : '') + 'solo dati tecnici' : ''),
-           firma: firma, vecchia: vecchia };
+  // Stessa persona e stessa firma di un rapporto recente: NON si scarta. La firma è spesso l'ultimo errore
+  // del programma, che può essere vecchio e non c'entrare: il rapporto può essere il seguito del primo, con
+  // una descrizione nuova. Resta «nuovo» con la nota, entra nel lotto e decide chi fa l'analisi.
+  const doppio = contatto ? doppione_(contatto, firma, codice) : '';
+  const note = [];
+  if (doppio) note.push('possibile doppione di ' + doppio);
+  if (nota) note.push(nota);
+  if (scritto.length < 15) note.push('solo dati tecnici');
+  return { stato: 'nuovo', nota: note.join(' · '), firma: firma, vecchia: vecchia, doppio: doppio };
 }
 
 function doppione_(contatto, firma, codice) {

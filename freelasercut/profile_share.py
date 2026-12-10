@@ -24,6 +24,9 @@ AIR_OK = ("", "M7", "M8", "M9", "M106", "M107")
 # lavoro. In un profilo condiviso passano solo quelle che servono davvero ai laser del catalogo (Nano Duo: «M98»,
 # «G4 P1», «M99»): con qualunque altra riga (per esempio «M3 S1000» alla fine, o «$RST=*» all'inizio) il profilo
 # di uno sconosciuto potrebbe accendere il laser a testa ferma o cancellare le impostazioni della scheda
+# 0.23.15: impostazioni di rete della scheda ($50–$59, $70–$79, $300–$399): mai in un profilo condiviso
+RETE = frozenset(range(50, 60)) | frozenset(range(70, 80)) | frozenset(range(300, 400))
+
 JOB_LINE_OK = re.compile(r"^(M98|M99|G4 ?P\d{1,2}(\.\d{1,3})?)$", re.IGNORECASE)
 JOB_LINES_MAX = 4
 # intervalli accettati: fuori da qui il profilo è rifiutato (meglio un errore chiaro che una macchina contro il telaio)
@@ -56,6 +59,9 @@ def export_profile(profile, path):
     data = profile.file_dict() if hasattr(profile, "file_dict") else asdict(profile)
     for k in RESET:  # chi importa deve provarli sulla sua macchina
         data.pop(k, None)
+    grezze = data.get("raw_settings")
+    if isinstance(grezze, dict):  # 0.23.15: il file va ad altre persone: senza le impostazioni di rete
+        data["raw_settings"] = {k: v for k, v in grezze.items() if not (str(k).isdigit() and int(k) in RETE)}
     doc = {"freelasercut_profile": FORMAT, "exported_by": f"FreeLaserCut {__version__}", "profile": data}
     with open(path, "w", encoding="utf-8") as fh:
         json.dump(doc, fh, indent=2, ensure_ascii=False)
@@ -118,6 +124,8 @@ def read_profile(path):
                 raise ValueError(tr("valore non valido per «{0}»: {1}", k, "…"))
             clean = {}
             for sk, sv in v.items():  # solo per consultazione: $n = numero
+                if str(sk).isdigit() and int(sk) in RETE:
+                    continue  # 0.23.15: le impostazioni di rete non si importano
                 if str(sk).isdigit() and len(str(sv)) <= 20:
                     try:
                         float(sv)

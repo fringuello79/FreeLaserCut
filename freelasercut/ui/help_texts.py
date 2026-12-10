@@ -510,6 +510,14 @@ HELP = {
         "Incidendo avanti e indietro, le righe di andata e quelle di ritorno possono non finire nello stesso punto: bordi "
         "a pettine e scritte sfocate. Qui si incide una prova (righe = velocità, colonne = correzioni), si sceglie il "
         "rettangolo con i bordi più dritti e il valore si salva nel profilo della macchina."), None),
+    "hours": (tr("Ore di lavoro e manutenzione"), tr(
+        "Conta da solo le ore di lavoro del laser, macchina per macchina: il numero grande è il tempo a laser acceso "
+        "(quello che consuma il laser e sporca la lente), diviso fra incisione (livelli in Riempimento e Immagine) e "
+        "taglio (livelli in Linea); sotto c'è il tempo dei lavori, senza le pause. Con «Aggiungi…» crei un promemoria, "
+        "per esempio «Pulizia della lente» ogni tot ore di incisione: quando è ora lo dice a fine lavoro e prima del "
+        "lavoro successivo, mai durante, e non blocca mai l'avvio; «Fatto» fa ripartire il conto. In «Avanzate»: il "
+        "parziale che puoi azzerare, le ore già fatte prima di FreeLaserCut, «Ho cambiato il laser» e l'esportazione "
+        "in CSV. Il simulatore non conta."), None),
     "fire_guard": (tr("Guardia fiamme"), tr(
         "Spenta di partenza. Se la attivi, durante il lavoro FreeLaserCut guarda la camera scelta nel pannello Camera: "
         "se vede una fiamma per circa un secondo ferma il lavoro, spegne il laser, suona e salva una foto. "
@@ -676,7 +684,10 @@ HELP = {
                   "curve. Una linea senza incroci si toglie tutta. Ogni clic si annulla con Ctrl+Z."),
                   [(tr("Maiusc"), tr("si ferma anche agli angoli")), (tr("Gruppi"), tr("prima Disponi → Separa"))]),
     "tool:line": (tr("Linee e curve (L)"), tr("Ogni clic aggiunge un nodo; clic e trascina crea una curva. Clic sul primo "
-                  "nodo per chiudere, tasto destro o Esc per finire."), None),
+                  "nodo per chiudere, tasto destro o Esc per finire. Tieni premuto Maiusc per una linea orizzontale, "
+                  "verticale o a 45°: una guida tratteggiata mostra la direzione. I nodi si attaccano a nodi, angoli e "
+                  "centri e, se non ce ne sono vicini, al bordo delle forme (anche ad angolo retto, «a squadra»); con "
+                  "Maiusc la linea si ferma dove la guida incontra il bordo. Con Alt premuto non si attacca."), None),
     "tool:freehand": (tr("Mano libera (H)"), tr("Premi e trascina: il tratto segue il mouse (o la penna) e al rilascio "
                       "diventa un tracciato levigato sul livello corrente. Finisci sul punto di partenza per chiudere la "
                       "forma. Esc o tasto destro durante il tratto lo annullano. Doppio clic sull'icona: lo strumento "

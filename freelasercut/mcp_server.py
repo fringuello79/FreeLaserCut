@@ -26,12 +26,17 @@ from .profile import config_dir  # noqa: E402
 PROTOCOL = "2025-06-18"
 
 INSTRUCTIONS = (
-    "FreeLaserCut è il programma di incisione e taglio laser dell'utente (Longer B1 40W, diodo blu 450 nm, GRBL). "
+    "FreeLaserCut è il programma di incisione e taglio laser dell'utente; la macchina e le misure del piano sono "
+    "quelle del suo profilo (flc_status). "
     "Unità: millimetri. Coordinate del piano: origine in basso a sinistra (davanti a sinistra), Y verso l'alto. "
     "Prima guarda lo stato (flc_status), poi crea/modifica; dopo modifiche importanti mostra il risultato con "
     "flc_snapshot. Livelli = colori 0..29: ogni livello ha modalità (line = taglio/contorno, fill = "
     "riempimento, image = immagine), velocità in mm/min e potenza in %. Per i valori usa la libreria materiali "
-    "(flc_materials). Il laser non parte mai da solo: flc_machine con start_job apre una conferma che "
+    "(flc_materials). Un progetto può avere più piani di lavoro (flc_plate): ogni piano è un lavoro a sé con le "
+    "sue forme, i livelli sono in comune. Forme, selezione e lavoro sono quelli del piano attivo, e la persona può "
+    "cambiarlo mentre lavori: quando i piani sono più di uno passa sempre plate (numero o nome) agli strumenti "
+    "che lo accettano, così ogni cosa finisce sul piano giusto. Il laser non parte mai da solo: flc_machine con "
+    "start_job apre una conferma che "
     "l'utente deve accettare davanti alla macchina. Non chiedere mai di saltare quella conferma."
 )
 
@@ -46,6 +51,13 @@ B = {"type": "boolean"}
 I = {"type": "integer"}
 IDS = {"description": "id di una forma, lista di id, 'selection' o 'all' (default: selezione)",
        "anyOf": [{"type": "string"}, {"type": "array", "items": {"type": "string"}}]}
+# 0.23.15: piano di lavoro. Gli strumenti che scrivono lo rendono attivo (si vede dove finisce il disegno); quelli
+# che leggono no. L'elenco dei comandi che lo accettano è in remote.PIANO_CMDS (una prova li tiene allineati).
+_PLATE_T = [{"type": "integer"}, {"type": "string"}]
+PLATE = {"description": "piano di lavoro su cui agire: numero (1 = primo) o nome (vedi flc_plate). Se non è quello "
+                        "attivo lo diventa. Default: il piano attivo", "anyOf": _PLATE_T}
+PLATE_R = {"description": "piano di lavoro da leggere: numero (1 = primo) o nome; non cambia il piano che la persona "
+                          "sta guardando. Default: il piano attivo", "anyOf": _PLATE_T}
 ANCHOR = {"type": "string", "description": "punto della forma da mettere in x,y: center (default), bottom_left, "
                                             "bottom_right, top_left, top_right, left, right"}
 
@@ -56,6 +68,21 @@ TOOLS = [
      _obj({})),
     ("flc_snapshot", "snapshot", "Immagine PNG del disegno sul piano (o solo di alcune forme), per vedere il risultato.",
      _obj({"width": I, "ids": IDS})),
+    ("flc_plate", "plate",
+     "Piani di lavoro del progetto (ogni piano è un lavoro a sé; macchina e livelli sono in comune). action: list "
+     "(numero, nome, quante forme, quale è attivo), new (name facoltativo; diventa attivo), select, rename (name), "
+     "duplicate (copia le forme su un piano nuovo, che diventa attivo), delete, move (porta le forme ids dal piano "
+     "attivo al piano plate, nella stessa posizione). plate = numero (1 = primo) o nome. Creare, rinominare ed "
+     "eliminare un piano non si annullano: delete su un piano con delle forme chiede confirm=true, da dare solo "
+     "dopo che la persona ha detto di sì; l'ultimo piano e quello in incisione non si eliminano.",
+     _obj({"action": {"type": "string", "enum": ["list", "new", "select", "rename", "duplicate", "delete", "move"]},
+           "plate": {"description": "numero (1 = primo) o nome del piano", "anyOf": _PLATE_T}, "name": S, "ids": IDS,
+           "confirm": B}, ["action"])),
+    ("flc_notes", "notes",
+     "Note del progetto: un testo libero, uno solo per tutto il progetto (non per piano), salvato nel file e mai "
+     "inciso; la persona lo apre con la linguetta «Note». action: get (legge), append (aggiunge in fondo), set "
+     "(scrive tutto; se ci sono già delle note serve replace=true e la risposta riporta il testo di prima).",
+     _obj({"action": {"type": "string", "enum": ["get", "set", "append"]}, "text": S, "replace": B}, ["action"])),
     ("flc_add_shape", "add_shape",
      "Crea una forma. type: rect, ellipse, circle, polygon, star, special (galleria: vedi flc_list_forms), "
      "path (svg_path = attributo d di un path SVG in mm, Y in giù come in SVG). width/height in mm; x,y = posizione "
@@ -144,6 +171,18 @@ TOOLS = [
      "schermo, che l'utente deve accettare.",
      _obj({"action": S, "x": N, "y": N, "laser": B}, ["action"])),
 ]
+# 0.23.15: «plate» negli schemi di tutti gli strumenti che lavorano sulle forme di un piano
+_PLATE_READ = ("list_shapes", "snapshot")
+_PLATE_WRITE = ("add_shape", "add_text", "select", "delete", "transform", "set_text", "set_shape_layer", "arrange",
+                "offset", "array", "undo", "redo", "import_file", "trace_image", "estimate_job", "save_gcode")
+for _t in TOOLS:
+    if _t[1] in _PLATE_READ:
+        _t[3]["properties"]["plate"] = PLATE_R
+    elif _t[1] in _PLATE_WRITE:
+        _t[3]["properties"]["plate"] = PLATE
+    elif _t[1] == "machine":
+        _t[3]["properties"]["plate"] = {"description": "solo per frame e start_job: il piano di lavoro da incidere "
+                                                       "(numero o nome); diventa il piano attivo", "anyOf": _PLATE_T}
 BY_NAME = {t[0]: t for t in TOOLS}
 
 

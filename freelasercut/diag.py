@@ -83,15 +83,35 @@ def _home_variants():
 # 0.23.11 (rapporto FDBB): la risposta di $I dei Longer porta in chiaro la rete Wi-Fi di casa, l'indirizzo e il MAC
 # della scheda e la password della rete del laser («[MSG:Mode=STA:SSID=…:IP=…:MAC=…]», «…:password=…]»): nel
 # rapporto restano solo i nomi dei campi
-_NET_FIELDS = re.compile(r"(\b(?:SSID|SSDI|IP|MAC|password)=)[^:\]\s]+", re.IGNORECASE)
+_NET_FIELDS = re.compile(r"(\b(?:IP|MAC|password)=)[^:\]\s]+", re.IGNORECASE)
+# 0.23.15: il nome della rete può avere spazi, certe schede lo scrivono con i due punti («SSID:nome») o in un
+# messaggio («Connecting nome»), e un indirizzo MAC ha i due punti dentro. Il nome si toglie fino al prossimo «:» o
+# «]» o a fine riga; il MAC intero.
+_NET_NOMI = re.compile(r"(\b(?:SSID|SSDI|hostname)\s*[=:]\s*)[^:\]\r\n]+|(\bpassword\s*[=:]\s*)[^\]\r\n]+", re.IGNORECASE)
+_NET_MAC = re.compile(r"(\bMAC\s*[=:]\s*)[0-9A-Fa-f]{2}(?:[:-][0-9A-Fa-f]{2}){5}")
+_NET_MSG = re.compile(r"(\[MSG:(?:\s*INFO:)?\s*(?:Connecting(?: to)?|Connected(?: to| with)?|Cannot connect(?: to)?|"
+                      r"Disconnected(?: from)?)\s+)(?!STA SSID)[^\]\r\n]+", re.IGNORECASE)
+# 0.23.15: alcune schede tengono i dati della rete fra le impostazioni numerate ($50–$59; GrblHAL $70–$79 e
+# $300–$399). Nel rapporto il valore di queste impostazioni non entra, in nessuna delle forme in cui compaiono
+# («$53=…», «'53': '…'»): resta il numero. Sono gli stessi numeri che laser_request.board_text scarta dalla 0.23.7.
+_NET_N = r"(?:5\d|7\d|3\d\d)"
+_NET_MASK = "********"  # lo stesso segno di wifi_setup.MASK (0.18.17)
+_NET_RIGHE = re.compile(r"(\$" + _NET_N + r"=)[^\r\n]*")
+_NET_VOCI = re.compile(r"((['\"])" + _NET_N + r"\2\s*:\s*)(?:(['\"]).*?\3|[^,}\s]+)")
 
 
 def sanitize(text):
     """Toglie dai testi la cartella dell'utente (che contiene il suo nome): diventa «~». 0.23.11: e i dati della
-    rete (nome della rete, indirizzo, MAC, password) che alcune schede scrivono in $I."""
+    rete (nome della rete, indirizzo, MAC, password) che alcune schede scrivono in $I. 0.23.15: e i valori delle
+    impostazioni di rete della scheda ($50–$59, $70–$79, $300–$399), scritti come «$53=…» o come «'53': '…'»."""
     if not text:
         return text
+    text = _NET_MAC.sub(r"\1***", text)
+    text = _NET_NOMI.sub(lambda m: (m.group(1) or m.group(2)) + "***", text)
     text = _NET_FIELDS.sub(r"\1***", text)
+    text = _NET_MSG.sub(r"\1***", text)
+    text = _NET_RIGHE.sub(r"\1" + _NET_MASK, text)
+    text = _NET_VOCI.sub(lambda m: m.group(1) + m.group(2) + _NET_MASK + m.group(2), text)  # stesse virgolette: il JSON resta JSON
     for h in _home_variants():
         text = re.sub(re.escape(h), "~", text, flags=re.IGNORECASE)
     try:
@@ -339,7 +359,13 @@ def env_text(win=None, code=""):
 
         lines.append(f"Simulatore in uso: {'sì' if getattr(ctl, 'port', None) == SIM_PORT else 'no'}")
         lines.append(f"Velocità della porta: {getattr(ctl, 'baud', '?')} · buffer {getattr(ctl, 'rx_buffer', '?')}"
-                     f" · buffer grande provato: {getattr(ctl, 'trusted_buffer', False)}")
+                     f" · buffer grande provato: {getattr(ctl, 'trusted_buffer', False)}"
+                     f" · dichiarato {getattr(ctl, 'buffer_declared', 0)}"
+                     f" · prova del buffer: "
+                     + ("superata" if getattr(ctl, "buffer_probed_ok", False) else
+                        {"ok": "superata", "no": "non superata"}.get(
+                            getattr(ctl, "buffer_memory", {}).get(getattr(ctl, "board_signature", lambda: "")()),
+                            "non fatta")))
         win_fn = getattr(ctl, "window", None)
         if callable(win_fn):  # 0.20.6: invio a pacchi piccoli in rete e righe arrivate rovinate
             try:
@@ -348,6 +374,13 @@ def env_text(win=None, code=""):
                              f" · righe arrivate rovinate: {getattr(ctl, 'garbled_lines', 0)}")
             except (TypeError, ValueError):
                 pass
+        try:  # 0.23.15: le ore del laser di questa macchina (solo i totali: servono a capire l'età di un modulo)
+            ore = getattr(win, "ore", None)
+            riga = ore.store.riassunto(ore.chiave()) if ore is not None else ""
+            if riga:
+                lines.append("Ore del laser: " + riga)
+        except Exception:  # noqa: BLE001
+            ignored("rapporto: ore del laser")
         src = getattr(getattr(win, "camera", None), "src", None)
         if src is not None:
             fps = getattr(src, "fps", None)
