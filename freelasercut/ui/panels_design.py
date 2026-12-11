@@ -891,7 +891,7 @@ class CutSettingsDialog(QDialog):
             self.curve.addItem(tr("(non c'è su questo computer)"), cs.burn_curve)
         self.curve.setCurrentIndex(max(0, self.curve.findData(cs.burn_curve)))
         self.curve.setToolTip(tr("Con il metodo Scala di grigi: i grigi della foto diventano toni equidistanti sul tuo "
-                                 "materiale vero, imparato dalle foto dei test (Laser → Materiali imparati). Senza, la "
+                                 "materiale vero, imparato dalle foto dei test (Laser → Materiali → Materiali imparati). Senza, la "
                                  "potenza va in proporzione ai grigi e sul legno i toni scuri si impastano."))
         self.curve_name = QLabel(tr("Materiale imparato"))
         self.curve_name.setToolTip(self.curve.toolTip())

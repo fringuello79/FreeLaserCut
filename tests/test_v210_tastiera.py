@@ -69,7 +69,7 @@ jogs = lambda: [x for x in sent if x.startswith("$J=")]  # noqa: E731
 print("--- senza laser")
 check("i comandi ci sono, nel menu Laser → Muovi la testa con la tastiera",
       all(k in w.acts for k in ("kb_left", "kb_right", "kb_up", "kb_down", "kb_z_up", "kb_z_down", "kb_goto0",
-                                "kb_step_1", "kb_step_5")) and w.m_kb.menuAction() in w.m_laser.actions())
+                                "kb_step_1", "kb_step_5")) and w.m_kb.menuAction() in w.laser_menu_actions())
 check("tasti: Alt+Maiusc+frecce, Alt+Maiusc+PagSu/PagGiù, Alt+Home, Alt+1 … Alt+5",
       [w.acts[k].shortcut().toString() for k in ("kb_left", "kb_right", "kb_up", "kb_down", "kb_z_up", "kb_z_down",
                                                   "kb_goto0")]

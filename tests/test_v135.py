@@ -14,7 +14,7 @@ import cv2
 from PIL import Image, ImageDraw
 from PySide6.QtWidgets import QApplication, QLabel
 app = QApplication([])
-from freelasercut.core import photo, photo_fx
+from freelasercut.core import imaging, photo, photo_fx
 from freelasercut.core.document import CutSettings, ImageShape
 
 results = []
@@ -82,7 +82,7 @@ check("foto da 43 megapixel larga 10 cm: pochi secondi, alla risoluzione utile a
       dt < 6.0 and big.shape[1] <= 100 * photo_fx.WORK_PX_PER_MM + 2 and sc < 1.0, (round(dt, 2), big.shape))
 # ------------------------------------------------------------------ dentro «Prepara foto»
 st = photo.PhotoSettings(effect="drawing", width_mm=WMM, mask="oval")
-a = np.asarray(photo.process(im, st))
+a = imaging.gray_on_white(photo.process(im, st))  # 0.23.16: trasparente fuori dalla forma
 check("con la forma ovale: gli angoli restano bianchi", a[0:20, 0:20].min() >= 250 and a.shape == (H, W))
 rt = photo.PhotoSettings.from_dict(photo.PhotoSettings(effect="drawing", effect_strength=65, effect_detail=30,
                                                        width_mm=WMM).to_dict())

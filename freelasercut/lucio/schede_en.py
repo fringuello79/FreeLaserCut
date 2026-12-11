@@ -121,7 +121,7 @@ SCHEDE = [
         "grey shapes I can't select"]),
     _s("baud", "Port speed (baud)",
        "You don't usually need to touch it: GRBL boards use 115200 and «Detect machine» finds the right speed by "
-       "itself. If needed, Laser → «Serial port speed». A USB port can be used by one program at a time: close the "
+       "itself. If needed, Laser → Machine setup → «Serial port speed». A USB port can be used by one program at a time: close the "
        "others.",
        ["where do I set the baud rate", "I can't find the baud settings", "serial speed",
         "I can't connect the machine", "the port is busy", "115200", "the laser won't connect over usb",
@@ -212,7 +212,7 @@ SCHEDE = [
        ["make a printed circuit board", "engrave a pcb", "gerber", "pcb with the laser", "copper clad board",
         "pcb negative", "negative for a pcb", "gerber negative"]),
     _s("macchina_elenco", "My machine is not in the list",
-       "Connect the laser and use Laser → «Detect machine…»: it reads the board and prepares the profile; then the "
+       "Connect the laser and use Laser → Machine setup → «Detect machine…»: it reads the board and prepares the profile; then the "
        "guided setup asks for the corner of the 0 and runs the arrow test. If the model really is missing, tell us "
        "its name with Help → «Ask us to add your laser…»: we will add it.",
        ["my machine is not in the list", "I can't find my laser in the list", "my model is missing",
@@ -284,7 +284,7 @@ SCHEDE = [
        ["how do I use the rotary", "engrave a glass", "rotary", "engrave a water bottle", "cylinder", "chuck",
         "tumbler"]),
     _s("autofocus", "Z axis and autofocus",
-       "Laser → «Z axis and autofocus…», only with a motorised Z axis. With a probe wired to the board's Probe input, "
+       "Laser → Machine setup → «Z axis and autofocus…», only with a motorised Z axis. With a probe wired to the board's Probe input, "
        "autofocus lowers the head until it touches.",
        ["autofocus", "z axis", "automatic focus", "touch probe", "autofocus doesn't work", "raise the head"]),
     _s("stampa_taglia", "Print and cut (stickers, labels)",
@@ -365,7 +365,7 @@ SCHEDE = [
        "jobs «Show travel moves» is switched on by hand.",
        ["how long does it take", "job preview", "simulation", "estimated time", "see how it will come out"]),
     _s("test_materiale", "Finding the right power and speed",
-       "Laser → «Material test…» engraves a power × speed grid with labels; pick the best square. The «Material "
+       "Laser → Materials → «Material test…» engraves a power × speed grid with labels; pick the best square. The «Material "
        "library…» gives starting values, adapted to your laser's optical power.",
        ["what power do I use", "which speed for wood", "material test", "settings for leather", "material library",
         "values for mdf", "settings for acrylic", "explain the material test", "understand the material test",
@@ -392,7 +392,7 @@ SCHEDE = [
        ["where do I find a command", "what does this button do", "tutorial", "program guide", "look for a feature",
         "clicks don't work"]),
     _s("k40", "K40 with the M2 Nano board",
-       "Laser → «Connect a K40 (M2 Nano board)…», with the USB cable, without changing the board. On the K40 the "
+       "Laser → Machine setup → «Connect a K40 (M2 Nano board)…», with the USB cable, without changing the board. On the K40 the "
        "power is set with the knob on the machine. It is still in testing: if something is wrong, send us a report.",
        ["k40", "m2 nano", "connect the k40", "constant power on the k40", "the k40 is jerky"]),
     _s("telefono", "Following the job from your phone",
@@ -446,11 +446,11 @@ SCHEDE = [
        ["the subject selection doesn't work", "remove the background from a photo", "cut out the subject",
         "keep only part of the photo"]),
     _s("guardia", "Safety: flames",
-       "Laser → «Flame guard…» (off by default): with a camera looking at the bed, if it sees a flame it stops the "
+       "Laser → Safety → «Flame guard…» (off by default): with a camera looking at the bed, if it sees a flame it stops the "
        "job. It is an extra help: the laser must never be left alone.",
        ["if it catches fire", "flame while cutting", "fire safety", "fire alarm"]),
     _s("backup", "Board settings changed",
-       "Laser → «Controller settings backups…»: FreeLaserCut saves the parameters ($$) by itself and from here you "
+       "Laser → Machine setup → «Controller settings backups…»: FreeLaserCut saves the parameters ($$) by itself and from here you "
        "put them back as they were.",
        ["I messed up the board settings", "restore the grbl parameters", "backup of the $$",
         "I changed a $ and it doesn't work any more"]),
@@ -1004,7 +1004,7 @@ SCHEDE += [
  {'id': 'porta_non_vista',
   'titolo': "The PC can't find the laser (cable, USB driver)",
   'risposta': "1) Use a USB data cable: many cables only charge. 2) Close any other program that uses the laser: only "
-              "one program at a time can use the port. 3) Laser → «Detect machine…»: it lists the ports with their chip "
+              "one program at a time can use the port. 3) Laser → Machine setup → «Detect machine…»: it lists the ports with their chip "
               "and driver, and from there you can install a USB driver you have on the PC (many engravers use the CH340 "
               "chip). On Linux the user must be in the dialout group.",
   'refs': ['H:identify', 'H:connect'],
@@ -1031,7 +1031,7 @@ SCHEDE += [
               'is there an autosave', 'restore the project', 'I lost the project']},
  {'id': 'area_lavoro',
   'titolo': 'Wrong work area (bed size)',
-  'risposta': "Laser → «Detect machine…»: at the bottom there is «Work area», width × height in mm; with the laser "
+  'risposta': "Laser → Machine setup → «Detect machine…»: at the bottom there is «Work area», width × height in mm; with the laser "
               "connected FreeLaserCut also reads it from the board. If you pick your model in the guided setup "
               "(Settings → «Guided machine setup…») the area comes by itself.",
   'refs': ['H:identify', 'T:Area di lavoro', 'H:setup_wizard'],
@@ -1277,7 +1277,7 @@ for _sc in SCHEDE:
 SCHEDE += [
  {'id': 'test_materiale_scritte',
   'titolo': 'Material test: smaller text, notes and frame',
-  'risposta': "In Laser → «Material test…»: «Text height» makes numbers, title and spacing smaller (with small squares "
+  'risposta': "In Laser → Materials → «Material test…»: «Text height» makes numbers, title and spacing smaller (with small squares "
               "the test uses less material); «Notes» engraves a line under the title (material, date, settings). If "
               "you tick «Cut out the test with a frame», the «Frame» row sets power, speed and passes of the cut. "
               "Height and frame are kept for the next test.",
@@ -1343,7 +1343,7 @@ SCHEDE += [
 SCHEDE += [
  {'id': 'sposta_test_materiale',
   'titolo': 'Moving the material test on the bed',
-  'risposta': "In the Laser → «Material test…» window, on the «Bottom-left corner» row, type the X and Y of the "
+  'risposta': "In the Laser → Materials → «Material test…» window, on the «Bottom-left corner» row, type the X and Y of the "
               "point where you want the corner of the test. The button next to it places the test where the head "
               "is now: move the head over the material with the arrows and press it.",
   'refs': ['T:Test materiale…', 'T:Angolo in basso a sinistra', 'T:Metti il test dove si trova ora la testa'],
@@ -1378,7 +1378,7 @@ SCHEDE += [
               'draw a line perpendicular to a side', 'stop the line on the edge of a circle']},
  {'id': 'ore_laser_manutenzione',
   'titolo': 'Laser work hours and maintenance reminders',
-  'risposta': "Laser menu → «Work hours and maintenance…». The big number is the laser-on time, split into engraving "
+  'risposta': "Laser menu → Hours, costs and maintenance → «Work hours and maintenance…». The big number is the laser-on time, split into engraving "
               "(layers in Fill and Image) and cutting (layers in Line); below it is the job time, without pauses. "
               "FreeLaserCut counts by itself, one machine at a time, from version 0.23.15. With «Add…» you create a "
               "reminder, for example «Lens cleaning» every so many hours of engraving: it tells you at the end of a "
@@ -1390,4 +1390,45 @@ SCHEDE += [
               'laser hour meter', 'total laser work hours', 'reset the laser hours',
               'I changed the laser module how do I reset the hours', 'statistics of the hours of the jobs done',
               'remind me of the lens maintenance']},
+ {'id': 'costi_preventivo',
+  'titolo': 'What a job costs and what price to sell it at',
+  'risposta': "Laser menu → Hours, costs and maintenance → «Job costs and quote…». The time is the one of the "
+              "preview; enter quantity, pieces per job, material with its price per m² or per sheet, waste, minutes "
+              "of preparation and finishing and extras, and you see at once the price per piece, the total and the "
+              "profit. Under «More details» you set the machine hourly cost, the watts at the socket and the energy "
+              "price, the price and life hours of the laser, VAT and rounding, and you find the prices for 1, 5, 10, "
+              "25 and 50 pieces. «Save in the project notes», «Copy» and «Save CSV…» to send it to the customer.",
+  'refs': ['T:Costi e preventivo del lavoro…', 'T:Più dettagli', 'T:Salva nelle note del progetto', 'T:Salva CSV…'],
+  'domande': ['how much does this job cost', 'calculate the selling price', 'make a quote', 'laser cost calculator',
+              'machine hourly cost', 'how much to charge for a piece', 'price per piece and per quantity',
+              'material cost per square meter', 'laser power consumption cost', 'laser tube wear in the price',
+              'profit margin', 'quote for a customer']},
+ {'id': 'pause_raffreddamento',
+  'titolo': 'Cooling pauses in long jobs',
+  'risposta': "Laser menu → Safety → «Cooling pauses…» (also in Preferences → Machine). Choose after how many minutes "
+              "of work to stop and for how long: the machine stops only between one stroke and the next, turns the "
+              "laser off and resumes from the same point, by itself or when you press «Resume now». If less than 2 "
+              "minutes are left the pause is skipped. You can turn the air off and move the head aside. It applies to "
+              "jobs sent by FreeLaserCut, not to G-code saved to a file or an SD card.",
+  'refs': ['T:Pause di raffreddamento…', 'T:Riprendi adesso', "T:Spegni l'aria durante la pausa"],
+  'domande': ['pauses during long jobs', 'let the laser cool down', 'stop 10 minutes every 30 minutes',
+              'the laser gets hot in long jobs', 'automatic pause for the tube', 'laser module cooling',
+              'stop the job every now and then', 'resume by itself after the pause', 'cooling pause']},
+ {'id': 'barra_tuoi_comandi',
+  'titolo': 'The commands added to the toolbar do not show',
+  'risposta': "With «Customise the toolbar» (View, or right click on a toolbar) you add the commands you use most. If "
+              "the window is narrow and they do not fit at the top, they go on a row of their own right below the "
+              "toolbar, «Your commands»; widening the window brings them back up. Classic interface only.",
+  'refs': ['T:Personalizza la barra…', 'H:fav_bar'],
+  'domande': ['customize the toolbar does nothing', 'the commands I added do not appear',
+              'I cannot see my commands in the toolbar', 'the toolbar is too short', 'favorite commands in the toolbar',
+              'row of my commands below the toolbar']},
+ {'id': 'vettorizza_zona',
+  'titolo': 'Trace only part of an image',
+  'risposta': "In «Trace image…» the wheel zooms where the mouse is, dragging moves the view and «Show all» shows it "
+              "whole again. With «Only one area» you drag a rectangle: only that part is traced, with more detail and "
+              "the threshold computed there. «Whole image» goes back to the whole photo.",
+  'refs': ['T:Solo una zona', "T:Tutta l'immagine", 'T:Vedi tutto'],
+  'domande': ['trace only part of the image', 'zoom in the tracing', 'zoom in trace image', 'more detail in tracing',
+              'trace a piece of the photo', 'crop the area to trace']},
 ]

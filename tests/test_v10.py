@@ -25,7 +25,7 @@ QMessageBox.question = staticmethod(_question)
 QMessageBox.information = staticmethod(lambda *a, **k: QMessageBox.Ok)
 QMessageBox.warning = staticmethod(lambda *a, **k: QMessageBox.Ok)
 from freelasercut import gcode_preview
-from freelasercut.core import gcode, io_formats, photo
+from freelasercut.core import gcode, imaging, io_formats, photo
 from freelasercut.core.document import Document, ImageShape, RectShape, EllipseShape
 from freelasercut.profile import MachineProfile
 from freelasercut.ui import dialogs as dialogs_mod
@@ -162,8 +162,8 @@ d = seen["dlg"]
 check("anteprima dei punti veri nella finestra", seen.get("preview") and d.v_res.qimg is not None and d.v_res.note != "")
 check("foto preparata: immagine nuova, originale conservato", img.image_id != src and img.source_id == src and src in ed.doc.images)
 prep = ed.doc.images[img.image_id]
-check("immagine preparata in scala di grigi, ritagliata", prep.mode == "L" and prep.size == (1280, 1080), prep.size)
-pa = np.asarray(prep)
+check("immagine preparata in scala di grigi (0.23.16: con la trasparenza fuori dalla forma), ritagliata", prep.mode in ("L", "LA") and prep.size == (1280, 1080), prep.size)
+pa = imaging.gray_on_white(prep)  # 0.23.16: fuori dalla forma è trasparente, cioè bianco sul pezzo
 check("sfondo tolto e ovale: angoli bianchi", pa[0, 0] == 255 and pa[-1, -1] == 255 and pa[540, 640] < 200, (pa[0, 0], pa[540, 640]))
 check("larghezza scelta e proporzioni del ritaglio", abs(img.w - 80) < 0.01 and abs(img.h - 80 * 1080 / 1280) < 0.01, f"{img.w:.1f} × {img.h:.1f}")
 c1 = img.tf.map(QPointF(img.w / 2, img.h / 2))

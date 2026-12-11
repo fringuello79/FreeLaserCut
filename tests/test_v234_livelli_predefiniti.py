@@ -159,8 +159,8 @@ w2.layers_factory()
 print("--- F. dove si trovano")
 a1, a2 = w2.acts.get("layers_as_default"), w2.acts.get("layers_factory")
 laser = [a for a in w2.menuBar().actions() if a.menu() is not None and "Laser" in a.text()]
-check("nel menu Laser", a1 is not None and a2 is not None and laser and a1 in laser[0].menu().actions()
-      and a2 in laser[0].menu().actions())
+check("nel menu Laser", a1 is not None and a2 is not None and laser and a1 in w2.laser_menu_actions()
+      and a2 in w2.laser_menu_actions())
 w2.file_new()
 _rc = RectShape(10, 10)
 _rc.layer = RED

@@ -25,6 +25,7 @@ from freelasercut.i18n import tr  # noqa: E402
 PPM = 2.0  # risoluzione della foto raddrizzata: 2 pixel per mm
 SEARCH_TIMEOUT = 45.0  # 0.20.0: oltre, la ricerca delle telecamere si considera bloccata
 SHOT_WAIT = 2.0  # quanto «Scatta ora» aspetta un fotogramma nuovo
+MIN_CAL_SIZE = (320, 240)  # 0.23.16: sotto, la camera del piano non si calibra (rapporto 3C97: 160 × 120)
 DEVICES_EVERY = 4.0  # 0.20.0: ogni quanti secondi si guarda se è stata collegata o tolta una telecamera
 
 
@@ -764,7 +765,15 @@ class CameraPanel(QWidget):
                                       "Rifalla con «Calibra automaticamente».", m.created, camera_mod.shown_error_mm(m)))
                 self.state.setStyleSheet(f"color:{C['warn']};")
             else:
-                self.state.setText(tr("✓ Calibrata il {0} ({1})  ·  precisione ±{2:.2f} mm", m.created, how, m.rms_mm))
+                text = tr("✓ Calibrata il {0} ({1})  ·  precisione ±{2:.2f} mm", m.created, how, m.rms_mm)
+                if getattr(m, "valid", None):
+                    # 0.23.16 (rapporto 8E92): la striscia scura sotto il piano è la zona fuori dalla calibrazione
+                    vx, vy, vw, vh = m.valid
+                    text += "\n" + tr("La foto copre X {0:.0f}–{1:.0f} mm e Y {2:.0f}–{3:.0f} mm: fuori resta scura, "
+                                      "perché lì la camera non vede il piano o non ci sono punti di calibrazione. Per "
+                                      "coprire anche quella parte, calibra di nuovo con punti vicino a quel bordo.",
+                                      vx, vx + vw, vy, vy + vh)
+                self.state.setText(text)
                 self.state.setStyleSheet(f"color:{C['success']};")
         else:
             self.state.setText(tr("Camera pronta, non ancora calibrata: premi «Calibra automaticamente»"))
@@ -818,6 +827,16 @@ class CameraPanel(QWidget):
         """0.20.3: che cosa manca per calibrare la camera del piano (testo), o "" se si può partire."""
         if self.src is None:
             return tr("Scegli prima qui sopra la telecamera che guarda il piano dall'alto (⟳ per cercarle).")
+        # 0.23.16 (rapporto 3C97): la calibrazione partiva anche con una camera che dava un'immagine nera di 160 × 120
+        # e poi «non trovava i pallini»: con un'immagine così non si può calibrare, meglio dirlo subito
+        if getattr(self.src, "black", False):
+            return tr("La telecamera scelta dà un'immagine nera: così la calibrazione non può riuscire. Premi ⟳ e "
+                      "scegli la telecamera che vede il piano (se ce n'è più di una, prova l'altra), poi riprova.")
+        w, h = (tuple(getattr(self.src, "size", None) or (0, 0)) + (0, 0))[:2]
+        if 0 < min(w, h) and (w < MIN_CAL_SIZE[0] or h < MIN_CAL_SIZE[1]):
+            return tr("La telecamera scelta manda immagini troppo piccole ({0} × {1}): così la calibrazione non può "
+                      "riuscire. Premi ⟳ e scegli la telecamera che vede il piano (se ce n'è più di una, prova "
+                      "l'altra), poi riprova.", w, h)
         if not self.ctl.connected:
             return tr("Connetti la macchina per calibrare: la calibrazione incide dei dischi su un cartone.")
         return ""

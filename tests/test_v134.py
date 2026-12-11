@@ -93,7 +93,7 @@ check("scheda Mecpow con 600 × 600: riconosciuta come Mecpow X5 Pro 33W", ident
 # ------------------------------------------------------------------ dal programma
 from freelasercut.ui.main_window import MainWindow
 w = MainWindow()
-laser_menu = [m.menu() for m in w.menuBar().actions() if m.menu() and w.acts["identify"] in m.menu().actions()][0]
+laser_menu = w.m_laser_groups[[k for k in w.m_laser_groups if "Configurazione" in k][0]]  # 0.23.16: sottomenu
 help_menu = [m.menu() for m in w.menuBar().actions() if m.menu() and w.acts["help_mode"] in m.menu().actions()][0]
 check("menu Laser: Esporta e Importa il profilo; menu Aiuto: Video tutorial su YouTube",
       w.acts["profile_export"] in laser_menu.actions() and w.acts["profile_import"] in laser_menu.actions()

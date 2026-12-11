@@ -108,6 +108,8 @@ STALL_BLIND_S = 8.0
 # ogni risposta era sfasata di uno e FreeLaserCut credeva la scheda sempre occupata (la calibrazione della camera
 # aspettava 60 s e si fermava). Ora le letture viaggiano da sole e, senza risposta per un po', si chiudono.
 QUERY_TAGS = ("settings", "info")
+JOB_TAGS = ("job", "job_pause")
+PAUSE_TAGS = ("cool", "pause_back")  # 0.23.16: righe messe dal programma per una pausa e per la ripresa  # 0.23.16: righe del lavoro (anche la barriera della pausa)
 ZL_SETTLE_S = 0.5  # 0.23.9: dopo un lavoro interrotto, il primo stato «fermo» più vecchio di così dice dov'è la Z
 ZL_TOL_MM = 0.05
 QUERY_LOST_S = 2.0
@@ -232,6 +234,8 @@ class GrblController(QObject):
     air_changed = Signal(bool)  # 0.23.0: la scheda dice che l'aria (M7/M8) è accesa o spenta
     # 0.23.9: un movimento o un lavoro non è partito per una zona vietata alla testa: {"msg", "riga", "zona", "punto"}
     zone_refused = Signal(object)
+    cool_paused = Signal(object)  # 0.23.16: pausa di raffreddamento cominciata: {"for_s", "auto", "t_end"}
+    cool_note = Signal(str)  # 0.23.16: una cosa da dire sulla pausa di raffreddamento (ripresa diventata manuale…)
     lid_paused = Signal()  # 0.23.10 (Roberto C., Falcon A1): coperchio o cassetto aperti, la scheda ha messo il lavoro in pausa
     zone_path = Signal(object)  # 0.23.10: le strade intorno/sopra le zone del lavoro che parte (coordinate macchina)
     # 0.23.9: un lavoro che alzava la testa per passare sopra una zona si è fermato e la Z non è tornata dov'era:
@@ -283,6 +287,15 @@ class GrblController(QObject):
         self.pause_on_error = True
         self._g55_told = False  # 0.19.2: il rifiuto di G55 in questo lavoro è già stato segnalato
         self.user_paused = False  # 0.20.2: lavoro fermo a una pausa M0, in attesa di Riprendi
+        self._frame_kind = None  # 0.23.16: contorno in corso: "jog", "g1" o None
+        self.cool = None  # 0.23.16: regolazioni delle pause di raffreddamento per il prossimo lavoro (raffreddamento.py)
+        self.cool_park = None  # 0.23.16: (x, y) macchina dove portare la testa in pausa, o None
+        self._cool = None  # 0.23.16: stato delle pause del lavoro in corso
+        self._pause_pos = None  # 0.23.16: dov'era la testa (x, y macchina) quando è cominciata la pausa
+        self._pause_touched = False  # 0.23.16: durante la pausa è stato mandato un comando
+        self._pause_parked = False  # 0.23.16: la pausa ha mandato la testa da parte (il ritorno si fa sempre)
+        self._pause_wait = False  # 0.23.16: righe della pausa o della ripresa non ancora confermate
+        self._job_state = None  # 0.23.16: stato del laser dopo le righe del lavoro mandate (raffreddamento.LaserState)
         self.user_pause_msg = ""
         self._check = None  # verifica in corso: {"total", "done", "errors"}
         self.board_settings = {}  # ultimo $$ letto dalla scheda {numero: "valore"}
@@ -595,6 +608,8 @@ class GrblController(QObject):
             self._pending.clear()
             self._inflight.clear()
             self.user_paused = False
+            self._cool = None
+            self._pause_wait = False
 
     def send_line(self, line, tag=None):
         line = line.strip()
@@ -619,8 +634,19 @@ class GrblController(QObject):
             if not lines:
                 return
         with self._lock:
-            for one in lines:
-                self._pending.append(_Cmd(one, tag))
+            if self.user_paused and self._job_active:
+                # 0.23.16 (riesame): in pausa il comando passa davanti alle righe del lavoro e parte subito. Prima
+                # finiva in fondo alla coda e, per mandarlo, partivano tutte le righe del livello dopo senza Riprendi
+                at = 0
+                while at < len(self._pending) and self._pending[at].tag not in JOB_TAGS:
+                    at += 1
+                for k, one in enumerate(lines):
+                    self._pending.insert(at + k, _Cmd(one, tag))
+                if tag not in QUERY_TAGS:  # le domande alla scheda ($$, $I) non muovono niente
+                    self._pause_touched = True
+            else:
+                for one in lines:
+                    self._pending.append(_Cmd(one, tag))
         self._pump()
 
     # ------------------------------------------------------- 0.23.9: zone vietate alla testa
@@ -824,7 +850,22 @@ class GrblController(QObject):
                         break
                     if self._pending[0].tag == "job_pause":
                         break  # 0.20.2: pausa M0: non parte niente finché la macchina non è ferma e la persona riprende
+                    if self.user_paused and self._pending[0].tag in JOB_TAGS:
+                        break  # 0.23.16: in pausa nessuna riga del lavoro, qualunque cosa chiami _pump
+                    if self._pause_wait and self._pending[0].tag in JOB_TAGS:
+                        # 0.23.16 (riesame 2): le righe del lavoro partono solo quando quelle della pausa/ripresa sono
+                        # state confermate, così un errore su una di loro ferma il lavoro prima che riparta
+                        if any(c.tag in PAUSE_TAGS for c in self._inflight):
+                            break
+                        self._pause_wait = False
+                    cool = self._cool
+                    if cool is not None and cool["hold"] and self._pending[0].tag in JOB_TAGS:
+                        break  # 0.23.16: pausa di raffreddamento: il lavoro si ferma dopo il punto sicuro
                     cmd = self._pending.popleft()
+                    if cmd.tag == "job" and self._job_state is not None:
+                        self._job_state.feed(cmd.line)
+                        if cool is not None and cool["armed"] and self._job_state.safe(self._laser_mode()):
+                            cool["hold"] = True  # questa riga parte, le prossime aspettano la pausa
                     self._inflight.append(cmd)
                     used += cmd.length
                     to_send.append(cmd)
@@ -1201,6 +1242,12 @@ class GrblController(QObject):
         self._g55_told = False
         self.last_reply = time.time()  # 0.18.4: il silenzio si conta da qui (risposte perse alla fine del lavoro)
         self.user_paused = False
+        from . import raffreddamento
+
+        self._job_state = raffreddamento.LaserState()  # 0.23.16: sempre, serve a ogni ripresa dopo una pausa
+        self._pause_parked = False
+        self._pause_wait = False
+        self._cool_reset()
         self.box.start(len(clean), self.window()[0], porta=self._box_port(), buffer=self.rx_buffer,
                        buffer_grande=self.trusted_buffer, baud=self.baud if not self.virtual_port() else 0)
         msgs = _pause_messages(lines)
@@ -1392,7 +1439,7 @@ class GrblController(QObject):
             dz = self.zone_z_pending
             how = tr("di {0:.1f} mm", abs(dz)) if dz else tr("non so di quanto")
             return None, None, {"msg": tr("La Z è rimasta spostata dal lavoro interrotto ({0}): rimettila a posto "
-                                          "prima di far partire un lavoro (Laser → Zone vietate alla testa…)", how),
+                                          "prima di far partire un lavoro (Laser → Sicurezza → Zone vietate alla testa…)", how),
                                 "riga": None, "zona": None, "punto": None, "lavoro": True, "z": dz}
         if guard is None:
             return orig, None, None
@@ -1601,6 +1648,9 @@ class GrblController(QObject):
             if go:
                 self._pending.popleft()
                 self.user_paused = True
+                self._pause_touched = False
+                self._pause_parked = False
+                self._pause_pos = self.head_mpos()  # 0.23.16: alla ripresa la testa torna qui (X e Y)
                 i, msg = head.data
                 self.user_pause_msg = msg
         if not go:
@@ -1616,6 +1666,21 @@ class GrblController(QObject):
         """Riprendi dopo una pausa M0: il lavoro continua dalla riga dopo."""
         if not self.user_paused or not self._job_active:
             return False
+        lines = self._resume_lines()
+        if lines is None:
+            self.cool_note.emit(tr("Non riprendo da solo: per rimettere il laser com'era dovrei accenderlo a testa "
+                                   "ferma. Ferma il lavoro e fallo ripartire da questo punto."))
+            self.box.mark("ripresa_rifiutata")
+            return False
+        if lines:
+            with self._lock:
+                at = 0
+                while at < len(self._pending) and self._pending[at].tag not in JOB_TAGS:
+                    at += 1
+                for k, one in enumerate(lines):
+                    self._pending.insert(at + k, _Cmd(one, "pause_back"))
+                self._pause_wait = True
+            self.box.mark("ritorno_dopo_pausa")
         self.user_paused = False
         self.user_pause_msg = ""
         self.box.mark("ripresa_persona")
@@ -1623,6 +1688,151 @@ class GrblController(QObject):
         self._pump()
         self._maybe_user_pause()  # due pause di fila
         return True
+
+    # ------------------------------------------------------- 0.23.16: pause di raffreddamento
+    def _cool_reset(self):
+        cfg = self.cool
+        self._cool = None if not cfg else {"cfg": dict(cfg), "next": float(cfg["every_s"]), "armed": False,
+                                          "hold": False, "skip": False, "paused": None}
+
+    def cool_left(self, rest=None):
+        """0.23.16: pause di raffreddamento che il lavoro in corso farà ancora, secondo il tempo che manca (stessa
+        regola di _cool_tick: si salta quella con meno di SKIP_LAST_S alla fine). -> (quante, secondi in tutto)."""
+        from . import raffreddamento
+
+        c, clk = self._cool, self.job_clock
+        if rest is None:
+            rest = self.job_time_left()
+        if c is None or clk is None or rest is None or c["skip"]:
+            return 0, 0.0
+        every, durata = float(c["cfg"]["every_s"]), float(c["cfg"]["for_s"])
+        if every <= 0:
+            return 0, 0.0
+        act = float(clk.active)
+        fine = act + max(0.0, float(rest)) - raffreddamento.SKIP_LAST_S
+        n = 0
+        if c["paused"] is not None:  # quella in corso non conta; la prossima scade dalla ripresa
+            nxt = act + every
+        elif c["armed"]:  # già decisa: aspetta solo il punto sicuro
+            n, nxt = 1, act + every
+        else:
+            nxt = max(float(c["next"]), act)
+        if fine >= nxt:
+            n += int((fine - nxt) // every) + 1
+        return n, n * durata
+
+    def cool_pausing(self):
+        """La pausa di raffreddamento in corso ({"for_s", "auto", "t_end", "t0"}) o None."""
+        c = self._cool
+        return dict(c["paused"]) if c is not None and c["paused"] else None
+
+    def _cool_tick(self, st):
+        """Dal filo che legge la scheda, a ogni stato: arma la pausa allo scadere del tempo di lavoro; a pausa finita
+        riprende da sola (se scelto, e solo con la macchina ferma e niente toccato)."""
+        from . import raffreddamento
+
+        c = self._cool
+        clk = self.job_clock
+        if c is None or clk is None:
+            return
+        if c["paused"] is not None:
+            p = c["paused"]
+            if p["auto"] and time.monotonic() >= p["t_end"]:
+                if self._pause_touched:
+                    p["auto"] = False
+                    self.cool_note.emit(tr("Durante la pausa è stato mandato un comando alla macchina: la ripresa non "
+                                           "è più automatica. Premi Riprendi quando sei pronto."))
+                elif str(st.get("state", "")) == "Idle" and self.user_paused:
+                    self.resume_user_pause()
+            return
+        if c["armed"] or c["skip"] or self.user_paused:
+            return
+        if clk.active >= c["next"]:
+            left = self.job_time_left()
+            if left is not None and left < raffreddamento.SKIP_LAST_S:
+                c["skip"] = True  # Ale: se mancano meno di 2 minuti la pausa non si fa
+                self.box.mark("raffreddamento_saltato")
+            else:
+                c["armed"] = True
+
+    def _maybe_cool_pause(self):
+        """Il lavoro si è fermato al punto sicuro (righe confermate, scheda ferma): comincia la pausa."""
+        c = self._cool
+        if c is None or not c["hold"] or c["paused"] is not None or self.user_paused:
+            return False
+        with self._lock:
+            if self._inflight:
+                return False
+        pos = self.head_mpos()
+        if pos is None:  # senza la posizione la ripresa non sa rimettere il G1: niente pausa, si riprova più avanti
+            c["hold"] = c["armed"] = False
+            c["next"] = (self.job_clock.active if self.job_clock else 0.0) + 60.0
+            self._pump()
+            return False
+        cfg = c["cfg"]
+        st = self._job_state
+        lines = ["M5 S0"]
+        if st is not None and st.air and cfg["air_off"]:
+            lines.append("M9")
+        park = self.cool_park if cfg["park"] and self.homed and not (self.rotary_y or self.rotary_z) else None
+        if park is not None:
+            lines += self._zone_line(f"G53 G0 X{park[0]:.3f} Y{park[1]:.3f}")
+        now = time.monotonic()
+        with self._lock:
+            self.user_paused = True
+            self._pause_touched = False
+            self._pause_pos = pos
+            self._pause_parked = park is not None
+            c["air_was_off"] = bool(st is not None and st.air and cfg["air_off"])
+            c["paused"] = {"for_s": cfg["for_s"], "auto": cfg["auto"], "t0": now, "t_end": now + cfg["for_s"]}
+            for k, one in enumerate(lines):
+                self._pending.insert(k, _Cmd(one, "cool"))
+            self._pause_wait = True
+        self.box.mark("raffreddamento")
+        self.cool_paused.emit(dict(c["paused"]))
+        self._pump()
+        return True
+
+    PAUSE_MOVED_MM = 0.02  # 0.23.16: oltre questo la testa è stata spostata durante la pausa
+
+    def _resume_lines(self):
+        """0.23.16 (riesami dell'11/12): le righe da mandare prima delle righe del lavoro quando una pausa finisce
+        (pausa prima del livello o di raffreddamento). [] se non serve niente, None se non si può riprendere senza
+        accendere il laser a testa ferma.
+        - La testa è andata da parte (sempre) o è stata spostata in X/Y durante la pausa (frecce, origine, homing):
+          M5 S0 e ritorno al punto della pausa, in coordinate macchina e a laser spento. Il G-code di FreeLaserCut non
+          riscrive le coordinate che non cambiano: senza ritorno il resto del lavoro partirebbe spostato. La Z resta
+          dove l'ha messa la persona (rimettere a fuoco è lo scopo della pausa).
+        - Pausa di raffreddamento (che ha mandato M5 S0) o testa spostata (che ha mandato G0): lo stato del laser di
+          prima, con una sola strada già provata (raffreddamento.LaserState.restore_lines). L'aria si rimette solo se
+          l'ha spenta la pausa."""
+        c = self._cool
+        cooled = c is not None and c["paused"] is not None
+        was, now = self._pause_pos, self.head_mpos()
+        parked = bool(self._pause_parked)
+        moved = was is not None and (parked or (now is not None and (abs(now[0] - was[0]) > self.PAUSE_MOVED_MM
+                                                                       or abs(now[1] - was[1]) > self.PAUSE_MOVED_MM)))
+        if not moved and not cooled:
+            return []
+        out = []
+        if moved:
+            out += ["M5 S0"] + self._zone_line(f"G53 G0 X{was[0]:.3f} Y{was[1]:.3f}")
+        st = self._job_state
+        restore = st.restore_lines(self._laser_mode()) if st is not None else None
+        if restore is None:
+            return None
+        if not (cooled and c.get("air_was_off")):
+            restore = [x for x in restore if x not in ("M7", "M8")]  # l'aria non l'ha toccata la pausa
+        out += restore
+        self._pause_parked = False
+        if cooled:
+            with self._lock:
+                clk = self.job_clock
+                c["paused"] = None
+                c["hold"] = c["armed"] = False
+                c["next"] = (clk.active if clk is not None else 0.0) + c["cfg"]["every_s"]
+            self.box.mark("raffreddamento_ripresa")
+        return out
 
     # ------------------------------------------------------- verifica ($C)
     def check_job(self, lines):
@@ -1813,43 +2023,53 @@ class GrblController(QObject):
         approach_feed = travel_feed or approach_feed
         # 0.22.6: axes="XZ" con il rotativo sul motore della Z: il secondo numero di ogni punto va alla Z
         a, b = axes[0], axes[1]
+        # 0.23.16 (Stefano Modena): le righe del contorno hanno un'etichetta loro, così lo Stop sa che cosa fermare.
+        # «jog»: solo spostamenti $J= (si fermano con l'arresto del jog, senza allarme); «g1»: righe G0/G1 (puntino,
+        # avvicinamento lento, K40): pausa immediata, fine della frenata, poi il reset
+        used_g1 = laser_pct > 0 or self.port == K40_PORT or bool(approach_feed)
+        self._frame_kind = "g1" if used_g1 else "jog"
+
+        def send_line(line):
+            self.send_line(line, tag="frame")
+
         if travel_feed:
             feed = min(feed, travel_feed)
         zone_ok = getattr(self, "zone_check_points", None)  # 0.23.9: zone vietate alla testa
         if zone_ok is not None and not zone_ok(list(points), laser_pct > 0):
+            self._frame_kind = None
             return
         if laser_pct <= 0 and self.port == K40_PORT:
             # 0.22.9 (Evo): sulla K40 ogni freccia è uno spostamento veloce con la sua attesa, e il contorno si fermava a
             # ogni angolo. Qui: uno spostamento veloce fino al primo punto, poi il giro come un lavoro solo a laser
             # spento (M5 e S0: la K40 accende solo con M3/M4 e S > 0), senza soste. Velocità provata sulla macchina vera
             pts = list(points) + ([back] if back is not None else [])
-            self.send_line("M5 S0")
+            send_line("M5 S0")
             if approach_feed:
-                self.send_line(f"G53 G1 X{pts[0][0]:.3f} Y{pts[0][1]:.3f} S0 F{approach_feed:.0f}")
+                send_line(f"G53 G1 X{pts[0][0]:.3f} Y{pts[0][1]:.3f} S0 F{approach_feed:.0f}")
             else:
-                self.send_line(f"G53 G0 X{pts[0][0]:.3f} Y{pts[0][1]:.3f}")
+                send_line(f"G53 G0 X{pts[0][0]:.3f} Y{pts[0][1]:.3f}")
             for x, y in pts[1:]:
-                self.send_line(f"G53 G1 X{x:.3f} Y{y:.3f} S0 F{min(feed, K40_FRAME_FEED):.0f}")
+                send_line(f"G53 G1 X{x:.3f} Y{y:.3f} S0 F{min(feed, K40_FRAME_FEED):.0f}")
             return
         if laser_pct <= 0:
             for k, (x, y) in enumerate(list(points) + ([back] if back is not None else [])):
                 f = min(feed, approach_feed) if k == 0 and approach_feed else feed
-                self.send_line(f"$J=G53 G21 {a}{x:.3f} {b}{y:.3f} F{f:.0f}")
+                send_line(f"$J=G53 G21 {a}{x:.3f} {b}{y:.3f} F{f:.0f}")
             return
         x0, y0 = points[0]
         if approach_feed:
-            self.send_line(f"G53 G1 {a}{x0:.3f} {b}{y0:.3f} S0 F{min(feed, approach_feed):.0f}")
+            send_line(f"G53 G1 {a}{x0:.3f} {b}{y0:.3f} S0 F{min(feed, approach_feed):.0f}")
         else:
-            self.send_line(f"G53 G0 {a}{x0:.3f} {b}{y0:.3f}")
-        self.send_line(f"M3 S{min(laser_pct, POINTER_MAX) / 100.0 * s_max:.1f}")
+            send_line(f"G53 G0 {a}{x0:.3f} {b}{y0:.3f}")
+        send_line(f"M3 S{min(laser_pct, POINTER_MAX) / 100.0 * s_max:.1f}")
         for x, y in points[1:]:
-            self.send_line(f"G53 G1 {a}{x:.3f} {b}{y:.3f} F{feed:.0f}")
-        self.send_line("M5 S0")
+            send_line(f"G53 G1 {a}{x:.3f} {b}{y:.3f} F{feed:.0f}")
+        send_line("M5 S0")
         if back is not None:  # il ritorno sempre dopo aver spento il laser
             if travel_feed:
-                self.send_line(f"G53 G1 {a}{back[0]:.3f} {b}{back[1]:.3f} S0 F{feed:.0f}")
+                send_line(f"G53 G1 {a}{back[0]:.3f} {b}{back[1]:.3f} S0 F{feed:.0f}")
             else:
-                self.send_line(f"G53 G0 {a}{back[0]:.3f} {b}{back[1]:.3f}")
+                send_line(f"G53 G0 {a}{back[0]:.3f} {b}{back[1]:.3f}")
 
     # ------------------------------------------------------------- autofocus
     @property
@@ -1901,9 +2121,71 @@ class GrblController(QObject):
 
     def stop_job(self):
         """Arresto sicuro: pausa immediata, poi reset (svuota il buffer), laser spento."""
+        if self._stop_frame():
+            return
         self.feed_hold()
         time.sleep(0.15)
         self.soft_reset()
+
+    FRAME_HOLD_WAIT_S = 2.0  # 0.23.16: quanto si aspetta la fine della frenata prima del reset (contorno con G1)
+
+    def _stop_frame(self):
+        """0.23.16 (Stefano Modena, riesame): Stop durante un Contorno, fuori da un lavoro. Un reset mandato mentre la
+        testa si muove o frena fa spegnere i motori di colpo a GRBL (allarme 3, passi persi: motion_control.c,
+        mc_reset). Contorno fatto solo di spostamenti $J=: si tolgono le sue righe non ancora mandate e si manda
+        l'arresto del jog (0x85): la scheda frena e torna pronta, senza allarme. Contorno con righe G1 (puntino,
+        avvicinamento lento, K40): pausa immediata, si aspetta che la frenata sia finita («Hold:0», al più 2 s) e poi
+        il reset: l'allarme resta (lo chiede GRBL dopo una pausa), ma la testa è ferma e la posizione è giusta.
+        -> True se se n'è occupato lui."""
+        kind = getattr(self, "_frame_kind", None)
+        if not kind or self._job_active or self._check is not None or self._af is not None or self.fire_active:
+            return False
+        with self._lock:
+            only_frame = all(c.tag == "frame" for c in self._pending) and all(c.tag == "frame"
+                                                                              for c in self._inflight)
+        state = str(self.last_status.get("state", "")).split(":")[0]
+        if kind == "jog" and not (only_frame and state in ("Jog", "Idle")):
+            # riesame 2: in coda o nella scheda c'è altro (console, macro) o la scheda fa un movimento che non è un
+            # jog: l'arresto del jog non lo fermerebbe. Lo Stop di sempre
+            self._frame_kind = None
+            return False
+        self._frame_kind = None
+        self.box.mark("stop_contorno")
+        with self._lock:
+            self._pending = collections.deque(c for c in self._pending if c.tag != "frame")
+        if kind == "jog":
+            self.realtime(0x85)
+
+            def again():  # una riga $J= già nel buffer della scheda può partire dopo l'arresto: si ferma anche lei
+                end = time.time() + 1.5
+                while time.time() < end and self.connected:
+                    time.sleep(0.05)
+                    with self._lock:
+                        left = any(c.tag == "frame" for c in self._inflight)
+                    if str(self.last_status.get("state", "")).startswith("Jog"):
+                        self.realtime(0x85)
+                    elif not left:
+                        return
+
+            threading.Thread(target=again, daemon=True).start()
+            return True
+        self.feed_hold()
+        mine = self._ser
+
+        def wait_then_reset():
+            t0 = time.time()
+            while time.time() - t0 < self.FRAME_HOLD_WAIT_S and self._ser is mine:
+                st = str(self.last_status.get("state", ""))
+                if st in ("Hold:0", "Idle", "Alarm") or st.startswith("Door"):
+                    break
+                if st == "Hold" and time.time() - t0 > 0.5:  # schede che non dicono se la frenata è finita
+                    break
+                time.sleep(0.02)
+            if self._ser is mine:
+                self.soft_reset()
+
+        threading.Thread(target=wait_then_reset, daemon=True).start()
+        return True
 
     @property
     def job_active(self):
@@ -2148,13 +2430,20 @@ class GrblController(QObject):
                     self._job_active = False
                     self.job_finished.emit(True, f"Lavoro completato: {self._job_total} righe")
             elif self._job_active and st["state"] == "Idle":
-                if not self._maybe_user_pause():
+                if not self._maybe_user_pause() and not self._maybe_cool_pause():
                     self._watch_job_end(st)
                     self._watch_job_stall(st)  # 0.23.9: risposte perse a metà lavoro
             elif self._job_active:
                 self._job_idle = 0
+            if self._cool is not None and self._job_active:
+                self._cool_tick(st)
             if st["state"] == "Run":
                 self._lid_told = False  # ripartito: un'altra apertura del coperchio si dice di nuovo
+            if st["state"] in ("Idle", "Alarm") and getattr(self, "_frame_kind", None):
+                with self._lock:
+                    left = any(c.tag == "frame" for c in self._pending) or any(c.tag == "frame" for c in self._inflight)
+                if not left:
+                    self._frame_kind = None  # 0.23.16: contorno finito
             self.status_changed.emit(st)
             return
 
@@ -2187,6 +2476,17 @@ class GrblController(QObject):
                     self._g55_told = True
                     self.g55_refused.emit("error")  # prima dell'arresto, vedi _watch_g55
                     self.stop_job()
+                elif head is not None and head.tag in PAUSE_TAGS and self._job_active:
+                    # 0.23.16 (riesame 2): una riga messa dal programma per la pausa o la ripresa (laser spento,
+                    # parcheggio, ritorno, stato di prima) rifiutata: il lavoro continuerebbe con lo stato sbagliato.
+                    # Si ferma subito in pausa, come per una riga del lavoro rifiutata
+                    # (le righe del lavoro aspettano che queste siano confermate: nessuna è partita, niente da fermare)
+                    with self._lock:
+                        self.user_paused = True
+                        self._pause_touched = True  # la ripresa non riparte da sola
+                    self.job_error.emit(self._job_done, head.line + "  " + tr("(riga della pausa, non del lavoro)"),
+                                        code, text)
+                    self.error_raised.emit(code, text, head.line)
                 elif head is not None and head.tag == "job" and self._job_active and self.pause_on_error:
                     if code in NET_GARBLED and netport.is_net(self.port or ""):
                         # 0.20.6: la riga era giusta (l'ha scritta FreeLaserCut) ed è arrivata rovinata: da qui in poi

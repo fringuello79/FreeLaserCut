@@ -299,7 +299,7 @@ HELP = {
         "spento e fuori dalla zona; se un lavoro si interrompe con la testa alzata, il programma lo dice e non fa "
         "partire altro finché la Z non è tornata dov'era."), None),
     "head_cam_setup": (tr("Camera della testa"), tr("Scelta e calibrazione della telecamera fissata alla testa del "
-                       "laser. Dopo la calibrazione la vista della testa è in Laser → Vista della testa…"), None),
+                       "laser. Dopo la calibrazione la vista della testa è in Laser → Telecamere → Vista della testa…"), None),
     "head_cam": (tr("Vista della testa"), tr("Una telecamera fissata alla testa del laser che guarda il piano da "
                  "vicino. Dopo la calibrazione completa (una griglia di puntini incisa su un cartone di circa 15 × 10 "
                  "cm, una volta per tutte) un clic sul video porta lì il mirino; si porta il laser sul centro della "
@@ -437,7 +437,8 @@ HELP = {
     "fav_bar": (tr("Personalizza la barra"), tr(
         "Aggiunge alla barra in alto, dopo i comandi di sempre, quelli che usi di più: a sinistra li cerchi, con "
         "«Aggiungi» o un doppio clic li metti nella barra, con «Su» e «Giù» scegli l'ordine. La scelta resta anche ai "
-        "prossimi avvii. Si apre da Visualizza o con il tasto destro su una barra. Solo nell'interfaccia classica."),
+        "prossimi avvii. Se la finestra è stretta e non ci stanno, vanno in una riga loro sotto la barra («I tuoi "
+        "comandi»). Si apre da Visualizza o con il tasto destro su una barra. Solo nell'interfaccia classica."),
                 None),
     "cook": (tr("Free Laser Cook (in prova)"), tr(
         "Cuoce una fettina o una verdura con il laser, per gioco e con le dovute accortezze: il laser non è un "
@@ -518,6 +519,23 @@ HELP = {
         "lavoro successivo, mai durante, e non blocca mai l'avvio; «Fatto» fa ripartire il conto. In «Avanzate»: il "
         "parziale che puoi azzerare, le ore già fatte prima di FreeLaserCut, «Ho cambiato il laser» e l'esportazione "
         "in CSV. Il simulatore non conta."), None),
+    "costs": (tr("Costi e preventivo del lavoro"), tr(
+        "Dice quanto costa un lavoro e a che prezzo venderlo. Il tempo è quello dell'anteprima, con il laser acceso a "
+        "parte; scrivi quantità, pezzi in un lavoro, materiale e prezzo, sfrido, preparazione, rifinitura ed extra: a "
+        "destra compaiono il prezzo per pezzo, il totale dell'ordine, il guadagno e quanto pesa ogni voce. In «Più "
+        "dettagli»: costo orario della macchina, watt alla presa e prezzo dell'energia (stima per eccesso), prezzo e "
+        "ore di vita della sorgente laser, IVA, arrotondamento, valuta e i prezzi per 1, 5, 10, 25 e 50 pezzi. Le pause "
+        "di raffreddamento contano nel tempo della macchina. Il preventivo si salva nel progetto (chi riceve il file lo "
+        "vede); costi della macchina e prezzi dei materiali restano solo su questo computer, mai nei rapporti né nei "
+        "profili esportati. IVA e prezzi li decide chi vende: è solo una stima."), None),
+    "cool": (tr("Pause di raffreddamento"), tr(
+        "Nei lavori lunghi la macchina si ferma ogni tanto (di serie ogni 30 minuti di lavoro per 10 minuti) per far "
+        "raffreddare il laser, poi riprende dallo stesso punto, da sola o quando premi «Riprendi adesso». Si ferma solo "
+        "fra un tratto e l'altro, mai a metà di una riga incisa; se al lavoro mancano meno di 2 minuti la pausa si "
+        "salta. A scelta: spegnere l'aria durante la pausa (alla ripresa torna come la vuole il G-code) e portare la "
+        "testa da parte. Se durante la pausa mandi un comando alla macchina, la ripresa diventa manuale. Le regolazioni "
+        "sono della macchina; quando sono accese lo dice una riga sopra i comandi del lavoro. Valgono per i lavori "
+        "mandati da FreeLaserCut, non per il G-code salvato su file o su scheda SD."), None),
     "fire_guard": (tr("Guardia fiamme"), tr(
         "Spenta di partenza. Se la attivi, durante il lavoro FreeLaserCut guarda la camera scelta nel pannello Camera: "
         "se vede una fiamma per circa un secondo ferma il lavoro, spegne il laser, suona e salva una foto. "

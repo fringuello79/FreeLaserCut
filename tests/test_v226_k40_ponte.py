@@ -534,7 +534,7 @@ QMessageBox.information = staticmethod(lambda *a, **k: QMessageBox.Ok)
 QMessageBox.warning = staticmethod(lambda *a, **k: QMessageBox.Ok)
 ak = win.acts.get("k40_connect")
 check("B 0.22.9: «Collega una K40 (scheda M2 Nano)…» nel menu Laser, con la scheda dell'aiuto",
-      ak is not None and ak in win.m_laser.actions() and bool(__import__("freelasercut.ui.help_texts", fromlist=["x"])
+      ak is not None and ak in win.laser_menu_actions() and bool(__import__("freelasercut.ui.help_texts", fromlist=["x"])
                                                                .lookup("k40_connect")))
 check("B …trova la scheda e la sceglie nell'elenco delle porte",
       win.k40_enable() is True and win.port_combo.currentData() == K40_PORT, win.port_combo.currentData())

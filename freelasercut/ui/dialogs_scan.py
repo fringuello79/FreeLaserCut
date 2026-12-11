@@ -1,5 +1,5 @@
 # FreeLaserCut — © 2026 fringuello79 — GPL-3.0-or-later
-"""Laser → Correzione della scansione avanti e indietro: la tabella velocità → sfasamento del profilo
+"""Laser → Configurazione della macchina → Correzione della scansione avanti e indietro: la tabella velocità → sfasamento del profilo
 e la prova da incidere per trovarla. Il dialogo resta aperto: Anteprima / Contorno / Avvia passano dalla
 finestra principale, come il test materiale."""
 from PySide6.QtCore import Signal

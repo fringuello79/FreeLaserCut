@@ -1,5 +1,5 @@
 # FreeLaserCut — © 2026 fringuello79 — GPL-3.0-or-later
-"""Laser → Guardia fiamme: durante il lavoro controlla la camera e, se vede una fiammata, ferma il lavoro
+"""Laser → Sicurezza → Guardia fiamme: durante il lavoro controlla la camera e, se vede una fiammata, ferma il lavoro
 (laser e aria spenti), suona e mostra un avviso rosso. Spenta di partenza: la persona la attiva qui."""
 import os
 import time

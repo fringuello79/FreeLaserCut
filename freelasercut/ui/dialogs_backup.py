@@ -1,5 +1,5 @@
 # FreeLaserCut — © 2026 fringuello79 — GPL-3.0-or-later
-"""Laser → Copie delle impostazioni della scheda: elenco, nuova copia, confronto e ripristino."""
+"""Laser → Configurazione della macchina → Copie delle impostazioni della scheda: elenco, nuova copia, confronto e ripristino."""
 import os
 import shutil
 import time

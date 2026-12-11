@@ -279,7 +279,7 @@ class ChoiceDialog(QDialog):
             self.machine = QComboBox()
             self.machine.addItems(machines.catalog_names())
             self.machine.setToolTip(tr("Area di lavoro e velocità di targa. Quando colleghi la macchina, FreeLaserCut "
-                                       "rilegge i valori veri dalla scheda (Laser → Riconosci la macchina)."))
+                                       "rilegge i valori veri dalla scheda (Laser → Configurazione della macchina → Riconosci la macchina)."))
             mr.addWidget(self.machine, 1)
             v.addLayout(mr)
             from .dialogs_laser_request import link_button
@@ -1405,6 +1405,14 @@ class LayerRail(QWidget):
 
 # ============================================================ percorso «dal disegno al pezzo»
 class JobFlow(QFrame):
+    def cool_refresh(self, profile=None):
+        """0.23.16: la riga delle pause di raffreddamento (nascosta se sono spente)."""
+        from .. import raffreddamento
+
+        txt = raffreddamento.riassunto(profile if profile is not None else self.win.profile)
+        self.cool_line.setText(f"{txt} · <a href='cool'>{tr('Cambia…')}</a>" if txt else "")
+        self.cool_line.setVisible(bool(txt))
+
     def __init__(self, win):
         super().__init__()
         self.win = win
@@ -1458,7 +1466,7 @@ class JobFlow(QFrame):
                 v.addLayout(r3)
             if n == 3:
                 r4 = QHBoxLayout()
-                self.b_frame = _chip(tr("Contorno"), lambda: win.frame_job("box"), tr("La testa percorre il bordo del lavoro"))
+                self.b_frame = _chip(tr("Contorno"), self._frame_or_stop, tr("La testa percorre il bordo del lavoro"))
                 r4.addWidget(self.b_frame)
                 r4.addWidget(_chip(tr("Camera"), lambda: win.banco.officina_show("camera")))
                 r4.addWidget(_chip(tr("Origine"), lambda: win.banco.officina_show("laser"),
@@ -1466,6 +1474,11 @@ class JobFlow(QFrame):
                 v.addLayout(r4)
         v.addWidget(_chip(tr("Guardia fiamme…"), win.fire_guard_dialog,
                           tr("La camera sorveglia il lavoro e lo ferma se vede una fiamma (spenta di partenza)")))
+        # 0.23.16: le pause di raffreddamento accese per questa macchina, in una riga (come nella Classica)
+        self.cool_line = _label("", "bcMuted", True)
+        self.cool_line.setVisible(False)
+        self.cool_line.linkActivated.connect(lambda *_: win.cool_dialog())
+        v.addWidget(self.cool_line)
         v.addWidget(_chip(tr("Controllo dal telefono…"), win.phone_dialog,
                           tr("Pausa, stop, avanzamento e camera dal telefono sulla rete di casa")))
         v.addStretch(1)
@@ -1493,6 +1506,8 @@ class JobFlow(QFrame):
         win.editor.changed.connect(self.refresh)
         win.ctl.connection_changed.connect(self._refresh_any)  # 0.21.2: metodi, non lambda (si staccano da soli)
         win.ctl.job_finished.connect(self._refresh_any)
+        win.ctl.status_changed.connect(self._frame_state)  # 0.23.16: «Contorno» / «Ferma»
+        win.ctl.connection_changed.connect(self._frame_state)
         self._timer = QTimer(self)  # tempo stimato dopo un'anteprima, stato della macchina
         self._timer.timeout.connect(self.refresh)
         self._timer.start(1500)
@@ -1544,6 +1559,32 @@ class JobFlow(QFrame):
         dot.setStyleSheet(f"background: {col}; color: #0B0B0B; border-radius: 12px; font-weight: 800;")  # testo scuro sul pallino colorato, in entrambi i temi
         t.setText(title)
         d.setText(text)
+
+    # 0.23.16 (Stefano Modena, Falcon): nel Banco lo Stop sta nella cabina, che si apre solo con un lavoro: durante il
+    # Contorno non c'era niente da cliccare per fermare la testa. Ora, finché la testa si muove (o è ferma a metà)
+    # fuori da un lavoro, «Contorno» diventa «Ferma» e fa lo stesso Stop di sempre.
+    def _frame_moving(self):
+        from .panels_machine import MOVING, board_state
+
+        ctl = self.win.ctl
+        # niente «Door»: con il coperchio aperto a macchina ferma (Falcon) il pulsante resta «Contorno» (riesame)
+        return not ctl.job_active and not ctl.checking and board_state(ctl) in MOVING + ("Hold",)
+
+    def _frame_or_stop(self):
+        if self._frame_moving():
+            self.win.ctl.stop_job()
+        else:
+            self.win.frame_job("box")
+
+    def _frame_state(self, *_):
+        stop = self._frame_moving()
+        if stop == getattr(self, "_frame_stop", None):
+            return
+        self._frame_stop = stop
+        b = self.b_frame
+        b.setText(tr("■  Ferma") if stop else tr("Contorno"))
+        b.setToolTip(tr("Ferma la testa: laser spento, buffer svuotato") if stop
+                     else tr("La testa percorre il bordo del lavoro"))
 
     def refresh(self, *_):
         win = self.win
@@ -1993,7 +2034,12 @@ class Cockpit:
         rest = self.win.ctl.job_time_left() if self.win.ctl.job_active else None
         if rest is not None:
             self.left.setText(_hms(round_left(rest)))
-            self.eta.setText(tr("finisce verso le {0}", time.strftime("%H:%M", time.localtime(time.time() + rest))))
+            ctl = self.win.ctl
+            n, sec = ctl.cool_left(rest) if hasattr(ctl, "cool_left") else (0, 0.0)
+            fine = time.strftime("%H:%M", time.localtime(time.time() + rest + sec))
+            # 0.23.16: con le pause di raffreddamento l'ora della fine le conta, e si dice quante ne restano
+            self.eta.setText(tr("finisce verso le {0} (+ {1} pause)", fine, n) if n
+                             else tr("finisce verso le {0}", fine))
         self.lines.setText(tr("trascorso {0}", _hms(time.time() - self._t0)))
 
     def _place_top(self, cv):

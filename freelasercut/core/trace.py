@@ -385,13 +385,37 @@ def _bezier_path(path, pts, closed, corner_deg):
         path.closeSubpath()
 
 
+def crop_area(dark, w_mm, h_mm, area):
+    """0.23.16: la parte dell'immagine dentro `area` = (x0, y0, x1, y1) in mm locali (Y su), allineata ai pixel.
+    -> (ritaglio, x0, y0, larghezza, altezza) in mm, oppure None se la zona è vuota o fuori dall'immagine."""
+    H0, W0 = dark.shape
+    pxx, pxy = W0 / max(w_mm, 1e-6), H0 / max(h_mm, 1e-6)
+    x0, x1 = sorted((float(area[0]), float(area[2])))
+    y0, y1 = sorted((float(area[1]), float(area[3])))
+    c0, c1 = max(0, int(np.floor(x0 * pxx))), min(W0, int(np.ceil(x1 * pxx)))
+    r0, r1 = max(0, int(np.floor((h_mm - y1) * pxy))), min(H0, int(np.ceil((h_mm - y0) * pxy)))
+    if c1 - c0 < 2 or r1 - r0 < 2:
+        return None
+    return dark[r0:r1, c0:c1], c0 / pxx, h_mm - r1 / pxy, (c1 - c0) / pxx, (r1 - r0) / pxy
+
+
 def trace(dark, w_mm, h_mm, mode="outline", threshold=None, invert=False, detail=0.5, smooth=0.5,
-          min_size_mm=0.3, corner_deg=55.0):
+          min_size_mm=0.3, corner_deg=55.0, area=None):
     """Immagine (scuro 0..1) -> QPainterPath in coordinate locali dell'immagine (mm, Y su).
 
     detail 0..1: quanto seguire i dettagli (tolleranza da 0,4 a 0,02 mm);
     smooth 0..1: quanto ammorbidire il bordo a pixel; min_size_mm: macchie e tratti più piccoli vengono ignorati.
+    area (0.23.16): (x0, y0, x1, y1) in mm locali: si vettorizza solo quella zona (soglia automatica calcolata lì,
+    e senza rimpicciolire tutta la foto: più dettaglio), con i tracciati al loro posto nell'immagine.
     Ritorna (path, info) con info = dict(threshold, curves, nodes)."""
+    if area is not None:
+        cut = crop_area(dark, w_mm, h_mm, area)
+        if cut is None:
+            return QPainterPath(), {"threshold": 0.5 if threshold is None else threshold, "curves": 0, "nodes": 0,
+                                    "scale": 1.0}
+        sub, ox, oy, cw, ch = cut
+        path, info = trace(sub, cw, ch, mode, threshold, invert, detail, smooth, min_size_mm, corner_deg)
+        return path.translated(ox, oy), info
     H0, W0 = dark.shape
     px_mm = W0 / max(w_mm, 1e-6)
     img, k = prepare(dark, px_mm)

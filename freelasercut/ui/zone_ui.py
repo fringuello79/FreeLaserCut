@@ -735,7 +735,7 @@ class ZoneDialog(QDialog):
             return tr("Questa macchina non ha l'asse Z motorizzato: la testa gira sempre intorno alle zone.")
         if getattr(p, "z_motor", False) is not True:
             return tr("Nel profilo questa macchina non ha l'asse Z motorizzato: la testa gira sempre intorno alle "
-                      "zone. Se ce l'ha, dillo in Laser → «Asse Z e autofocus…».")
+                      "zone. Se ce l'ha, dillo in Laser → Configurazione della macchina → «Asse Z e autofocus…».")
         return None
 
     def aggiorna_alzata(self):
@@ -920,7 +920,7 @@ class ZoneDialog(QDialog):
                         (tr("È salita"), tr("È scesa"), tr("Non si è mossa, o non sono sicuro")))
         if r == 1:
             self._prova_fine(False, tr("La testa è scesa: su questa macchina il verso della Z è al contrario. "
-                                       "Cambialo in Laser → «Asse Z e autofocus…» e rifai la prova. L'alzata resta "
+                                       "Cambialo in Laser → Configurazione della macchina → «Asse Z e autofocus…» e rifai la prova. L'alzata resta "
                                        "spenta."))
             return
         if r != 0:

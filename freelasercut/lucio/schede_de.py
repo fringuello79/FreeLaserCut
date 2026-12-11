@@ -127,7 +127,7 @@ SCHEDE = [
         "graue formen die ich nicht auswaehlen kann", "die inaktive platte ist noch sichtbar"]),
     _s("baud", "Geschwindigkeit der Schnittstelle (Baud)",
        "Normalerweise musst du sie nicht anfassen: GRBL-Steuerungen nutzen 115200 und «Maschine erkennen» findet "
-       "die richtige Geschwindigkeit selbst. Falls nötig: Laser → «Baudrate der seriellen Schnittstelle». Ein "
+       "die richtige Geschwindigkeit selbst. Falls nötig: Laser → Maschinenkonfiguration → «Baudrate der seriellen Schnittstelle». Ein "
        "USB-Anschluss kann nur von einem Programm zugleich benutzt werden: Schließe die anderen.",
        ["wo stelle ich die baudrate ein", "ich finde die baud einstellung nicht", "serielle geschwindigkeit",
         "ich kann die maschine nicht verbinden", "der anschluss ist belegt", "115200",
@@ -223,7 +223,7 @@ SCHEDE = [
        ["leiterplatte herstellen", "platine gravieren", "gerber", "pcb mit dem laser", "kupferkaschierte platte",
         "platine negativ", "gerber negativ", "leiterplatte als negativ"]),
     _s("macchina_elenco", "Meine Maschine ist nicht in der Liste",
-       "Verbinde den Laser und nimm Laser → «Maschine erkennen»: Es liest die Steuerung und bereitet das Profil vor; "
+       "Verbinde den Laser und nimm Laser → Maschinenkonfiguration → «Maschine erkennen»: Es liest die Steuerung und bereitet das Profil vor; "
        "dann fragt die geführte Einrichtung nach der Ecke der 0 und macht den Pfeiltest. Fehlt das Modell wirklich, "
        "nenn uns den Namen mit Hilfe → «Deinen Laser aufnehmen lassen»: Wir fügen es hinzu.",
        ["meine maschine ist nicht in der liste", "ich finde meinen laser nicht in der liste", "mein modell fehlt",
@@ -298,7 +298,7 @@ SCHEDE = [
        ["wie nutze ich die rotationsachse", "ein glas gravieren", "rotationsachse", "eine trinkflasche gravieren",
         "zylinder", "futter", "becher gravieren"]),
     _s("autofocus", "Z-Achse und Autofokus",
-       "Laser → «Z-Achse und Autofokus», nur mit motorisierter Z-Achse. Mit einem Taster am Probe-Eingang der "
+       "Laser → Maschinenkonfiguration → «Z-Achse und Autofokus», nur mit motorisierter Z-Achse. Mit einem Taster am Probe-Eingang der "
        "Steuerung senkt der Autofokus den Kopf ab, bis er berührt.",
        ["autofokus", "z achse", "automatischer fokus", "taster", "autofokus geht nicht", "kopf anheben"]),
     _s("stampa_taglia", "Drucken und Schneiden (Aufkleber, Etiketten)",
@@ -389,7 +389,7 @@ SCHEDE = [
        ["wie lange dauert es", "vorschau des auftrags", "simulation", "geschaetzte zeit",
         "sehen wie es aussehen wird"]),
     _s("test_materiale", "Die richtige Leistung und Geschwindigkeit finden",
-       "Laser → «Materialtest» graviert ein Raster aus Leistung × Geschwindigkeit mit Beschriftung; wähle das beste "
+       "Laser → Materialien → «Materialtest» graviert ein Raster aus Leistung × Geschwindigkeit mit Beschriftung; wähle das beste "
        "Feld. Die «Materialbibliothek» gibt Startwerte, angepasst an die optische Leistung deines Lasers.",
        ["welche leistung nehme ich", "welche geschwindigkeit fuer holz", "materialtest", "einstellungen fuer leder",
         "materialbibliothek", "werte fuer mdf", "einstellungen fuer acryl", "materialtest erklaeren",
@@ -416,7 +416,7 @@ SCHEDE = [
        ["wo finde ich einen befehl", "was macht dieser knopf", "tutorial", "anleitung zum programm",
         "eine funktion suchen", "klicks funktionieren nicht"]),
     _s("k40", "K40 mit M2-Nano-Steuerung",
-       "Laser → «K40 verbinden (M2 Nano Board)», mit dem USB-Kabel, ohne die Steuerung zu tauschen. Bei der K40 "
+       "Laser → Maschinenkonfiguration → «K40 verbinden (M2 Nano Board)», mit dem USB-Kabel, ohne die Steuerung zu tauschen. Bei der K40 "
        "stellst du die Leistung mit dem Drehknopf an der Maschine ein. Sie ist noch im Test: Stimmt etwas nicht, "
        "schick uns einen Bericht.",
        ["k40", "m2 nano", "die k40 verbinden", "konstante leistung bei der k40", "die k40 ruckelt"]),
@@ -475,11 +475,11 @@ SCHEDE = [
        ["die motivauswahl funktioniert nicht", "hintergrund aus einem foto entfernen", "das motiv freistellen",
         "nur einen teil des fotos behalten"]),
     _s("guardia", "Sicherheit: Flammen",
-       "Laser → «Flammenwächter» (standardmäßig aus): Mit einer Kamera, die auf das Bett schaut, hält es den Auftrag "
+       "Laser → Sicherheit → «Flammenwächter» (standardmäßig aus): Mit einer Kamera, die auf das Bett schaut, hält es den Auftrag "
        "an, wenn es eine Flamme sieht. Das ist eine zusätzliche Hilfe: Lass den Laser nie allein.",
        ["wenn es brennt", "flamme beim schneiden", "brandschutz", "feueralarm"]),
     _s("backup", "Einstellungen der Steuerung verändert",
-       "Laser → «Sicherungen der Steuerungseinstellungen»: FreeLaserCut speichert die Parameter ($$) selbst, und "
+       "Laser → Maschinenkonfiguration → «Sicherungen der Steuerungseinstellungen»: FreeLaserCut speichert die Parameter ($$) selbst, und "
        "hier stellst du sie wieder her, wie sie waren.",
        ["ich habe die einstellungen der steuerung verstellt", "grbl parameter wiederherstellen",
         "sicherung der $$", "ich habe ein $ geaendert und es geht nicht mehr"]),
@@ -1037,7 +1037,7 @@ SCHEDE += [
  {'id': 'porta_non_vista',
   'titolo': 'Der PC findet den Laser nicht (Kabel, USB-Treiber)',
   'risposta': "1) Nimm ein USB-Datenkabel: viele Kabel laden nur. 2) Schließ andere Programme, die den Laser benutzen: "
-              "den Anschluss kann immer nur ein Programm belegen. 3) Laser → «Maschine erkennen…»: zeigt die Anschlüsse "
+              "den Anschluss kann immer nur ein Programm belegen. 3) Laser → Maschinenkonfiguration → «Maschine erkennen…»: zeigt die Anschlüsse "
               "mit Chip und Treiber, und von dort installierst du einen USB-Treiber, den du auf dem PC hast (viele "
               "Gravierer haben den Chip CH340). Unter Linux muss der Benutzer in der Gruppe dialout sein.",
   'refs': ['H:identify', 'H:connect'],
@@ -1066,7 +1066,7 @@ SCHEDE += [
               'projekt wiederherstellen', 'ich habe das projekt verloren']},
  {'id': 'area_lavoro',
   'titolo': 'Falscher Arbeitsbereich (Größe der Arbeitsfläche)',
-  'risposta': "Laser → «Maschine erkennen…»: unten steht «Arbeitsbereich», Breite × Höhe in mm; mit verbundenem Laser "
+  'risposta': "Laser → Maschinenkonfiguration → «Maschine erkennen…»: unten steht «Arbeitsbereich», Breite × Höhe in mm; mit verbundenem Laser "
               "liest FreeLaserCut ihn auch aus der Steuerung. Wählst du dein Modell in der geführten Einrichtung "
               "(Einstellungen → «Geführte Maschineneinrichtung…»), kommt der Bereich von selbst.",
   'refs': ['H:identify', 'T:Area di lavoro', 'H:setup_wizard'],
@@ -1325,7 +1325,7 @@ for _sc in SCHEDE:
 SCHEDE += [
  {'id': 'test_materiale_scritte',
   'titolo': 'Materialtest: kleinere Schrift, Notizen und Rahmen',
-  'risposta': "Unter Laser → «Materialtest…»: «Schrifthöhe» verkleinert Zahlen, Titel und Abstände (mit kleinen "
+  'risposta': "Unter Laser → Materialien → «Materialtest…»: «Schrifthöhe» verkleinert Zahlen, Titel und Abstände (mit kleinen "
               "Quadraten braucht der Test weniger Material); «Notizen» graviert eine Zeile unter dem Titel (Material, "
               "Datum, Einstellungen). Wenn du «Test mit einem Rahmen ausschneiden» ankreuzt, stellst du in der Zeile "
               "«Rahmen» Leistung, Geschwindigkeit und Durchgänge des Schnitts ein. Höhe und Rahmen bleiben für den "
@@ -1397,7 +1397,7 @@ SCHEDE += [
 SCHEDE += [
  {'id': 'sposta_test_materiale',
   'titolo': 'Den Materialtest auf der Arbeitsfläche verschieben',
-  'risposta': "Im Fenster Laser → «Materialtest…» trägst du in der Zeile «Untere linke Ecke» X und Y des Punktes "
+  'risposta': "Im Fenster Laser → Materialien → «Materialtest…» trägst du in der Zeile «Untere linke Ecke» X und Y des Punktes "
               "ein, an dem die Ecke des Tests liegen soll. Die Schaltfläche daneben legt den Test dorthin, wo der "
               "Kopf gerade steht: Fahr den Kopf mit den Pfeilen über das Material und drück sie.",
   'refs': ['T:Test materiale…', 'T:Angolo in basso a sinistra', 'T:Metti il test dove si trova ora la testa'],
@@ -1433,7 +1433,7 @@ SCHEDE += [
               'eine linie senkrecht zu einer seite zeichnen', 'die linie an der kante eines kreises beenden']},
  {'id': 'ore_laser_manutenzione',
   'titolo': 'Arbeitsstunden des Lasers und Wartungserinnerungen',
-  'risposta': "Menü Laser → «Arbeitsstunden und Wartung…». Die große Zahl ist die Laser-an-Zeit, aufgeteilt in Gravur "
+  'risposta': "Menü Laser → Stunden, Kosten und Wartung → «Arbeitsstunden und Wartung…». Die große Zahl ist die Laser-an-Zeit, aufgeteilt in Gravur "
               "(Ebenen in Füllung und Bild) und Schnitt (Ebenen in Linie); darunter steht die Auftragszeit, ohne "
               "Pausen. FreeLaserCut zählt von selbst, jede Maschine für sich, ab Version 0.23.15. Mit «Hinzufügen…» "
               "legst du eine Erinnerung an, zum Beispiel «Linse reinigen» alle soundso viele Gravurstunden: Sie meldet "
@@ -1447,4 +1447,49 @@ SCHEDE += [
               'gesamte arbeitsstunden des lasers', 'laserstunden zurücksetzen',
               'ich habe das lasermodul gewechselt wie setze ich die stunden zurück',
               'statistik der stunden der ausgeführten aufträge', 'erinnere mich an die wartung der linse']},
+ {'id': 'costi_preventivo',
+  'titolo': 'Was ein Auftrag kostet und zu welchem Preis man ihn verkauft',
+  'risposta': "Menü Laser → Stunden, Kosten und Wartung → «Auftragskosten und Angebot…». Die Zeit ist die der "
+              "Vorschau; gib Menge, Teile pro Auftrag, Material mit Preis pro m² oder pro Platte, Verschnitt, Minuten "
+              "für Vorbereitung und Nacharbeit und Extras ein, und du siehst sofort den Stückpreis, die Summe und den "
+              "Gewinn. Unter «Mehr Details» trägst du Stundenkosten der Maschine, Watt an der Steckdose und "
+              "Strompreis, Preis und Lebensdauer des Lasers, MwSt. und Rundung ein und findest die Preise für 1, 5, "
+              "10, 25 und 50 Stück. «In den Projektnotizen speichern», «Kopieren» und «CSV speichern…», um es dem "
+              "Kunden zu schicken.",
+  'refs': ['T:Costi e preventivo del lavoro…', 'T:Più dettagli', 'T:Salva nelle note del progetto', 'T:Salva CSV…'],
+  'domande': ['was kostet dieser auftrag', 'verkaufspreis berechnen', 'ein angebot machen', 'laser kostenrechner',
+              'stundenkosten der maschine', 'wie viel für ein teil verlangen', 'preis pro stück und pro menge',
+              'materialkosten pro quadratmeter', 'stromverbrauch des lasers', 'verschleiß der laserröhre im preis',
+              'gewinnspanne', 'angebot für einen kunden']},
+ {'id': 'pause_raffreddamento',
+  'titolo': 'Abkühlpausen bei langen Aufträgen',
+  'risposta': "Menü Laser → Sicherheit → «Abkühlpausen…» (auch unter Einstellungen → Maschine). Wähle, nach wie vielen "
+              "Minuten Arbeit angehalten wird und wie lange: Die Maschine hält nur zwischen zwei Strichen an, schaltet "
+              "den Laser aus und macht an derselben Stelle weiter, von selbst oder wenn du «Jetzt weitermachen» "
+              "drückst. Fehlen weniger als 2 Minuten bis zum Ende, entfällt die Pause. Du kannst die Luft ausschalten "
+              "und den Kopf zur Seite fahren. Das gilt für Aufträge, die FreeLaserCut sendet, nicht für G-Code, der in "
+              "einer Datei oder auf einer SD-Karte gespeichert ist.",
+  'refs': ['T:Pause di raffreddamento…', 'T:Riprendi adesso', "T:Spegni l'aria durante la pausa"],
+  'domande': ['pausen bei langen aufträgen', 'den laser abkühlen lassen', 'alle 30 minuten 10 minuten anhalten',
+              'der laser wird bei langen aufträgen heiß', 'automatische pause für die röhre', 'lasermodul abkühlen',
+              'den auftrag ab und zu anhalten', 'nach der pause von selbst weitermachen', 'abkühlpause']},
+ {'id': 'barra_tuoi_comandi',
+  'titolo': 'Die zur Leiste hinzugefügten Befehle sind nicht zu sehen',
+  'risposta': "Mit «Leiste anpassen» (Ansicht oder Rechtsklick auf eine Leiste) fügst du die Befehle hinzu, die du am "
+              "meisten brauchst. Ist das Fenster schmal und sie passen oben nicht hin, kommen sie in eine eigene Zeile "
+              "direkt unter der Leiste, «Deine Befehle»; machst du das Fenster breiter, wandern sie zurück nach oben. "
+              "Nur in der klassischen Oberfläche.",
+  'refs': ['T:Personalizza la barra…', 'H:fav_bar'],
+  'domande': ['leiste anpassen macht nichts', 'die hinzugefügten befehle erscheinen nicht',
+              'ich sehe meine befehle nicht in der leiste', 'die leiste ist zu kurz', 'lieblingsbefehle in der leiste',
+              'zeile mit meinen befehlen unter der leiste']},
+ {'id': 'vettorizza_zona',
+  'titolo': 'Nur einen Teil eines Bildes vektorisieren',
+  'risposta': "In «Bild vektorisieren…» zoomt das Mausrad dort, wo die Maus steht, Ziehen verschiebt die Ansicht und "
+              "«Alles zeigen» zeigt es wieder ganz. Mit «Nur ein Bereich» ziehst du ein Rechteck: nur dieser Teil wird "
+              "vektorisiert, mit mehr Details und der dort berechneten Schwelle. «Ganzes Bild» geht zum ganzen Foto "
+              "zurück.",
+  'refs': ['T:Solo una zona', "T:Tutta l'immagine", 'T:Vedi tutto'],
+  'domande': ['nur einen teil des bildes vektorisieren', 'zoomen beim vektorisieren', 'zoom in bild vektorisieren',
+              'mehr details beim vektorisieren', 'ein stück des fotos vektorisieren', 'den bereich zum vektorisieren zuschneiden']},
 ]

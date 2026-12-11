@@ -36,7 +36,7 @@ QMessageBox.question = staticmethod(lambda *a, **k: QMessageBox.Yes)
 QMessageBox.information = staticmethod(lambda *a, **k: QMessageBox.Ok)
 QMessageBox.warning = staticmethod(lambda *a, **k: QMessageBox.Ok)
 
-from freelasercut.core import gcode, geom, ops, photo, photo_clip, shapes_lib
+from freelasercut.core import gcode, geom, imaging, ops, photo, photo_clip, shapes_lib
 from freelasercut.core.document import (Document, GroupShape, ImageShape, PathShape, PolygonShape, RectShape,
                                         SpecialShape, TextShape, shape_from_dict)
 from freelasercut.profile import MachineProfile
@@ -150,7 +150,7 @@ src = Image.fromarray(np.full((240, 360), 40, np.uint8))
 ok_fade = True
 for m in photo.FORM_MASKS:
     for fade in (0.0, 100.0):
-        out = np.asarray(photo.process(src, photo.PhotoSettings(mask=m, edge_fade=fade)))
+        out = imaging.gray_on_white(photo.process(src, photo.PhotoSettings(mask=m, edge_fade=fade)))
         mk = photo.shape_mask(240, 360, m, 0)
         ok_fade = ok_fade and out[mk < 0.01].min() >= 250 and out[120, 180] < (120 if fade == 0 else 250)
         if fade == 100.0:
@@ -159,7 +159,7 @@ for m in photo.FORM_MASKS:
             ok_fade = ok_fade and out[mk > 0.99].max() < 60  # senza sfumatura dentro c'è la foto com'è
 check("bordi sfumati 0 e 100 con le forme nuove: fuori bianco, dentro la foto, sfumata verso il bordo", ok_fade)
 for rot, flip in ((90, False), (0, True), (270, True)):
-    out = np.asarray(photo.process(src, photo.PhotoSettings(mask="heart", rotate=rot, flip=flip)))
+    out = imaging.gray_on_white(photo.process(src, photo.PhotoSettings(mask="heart", rotate=rot, flip=flip)))
     mk = photo.shape_mask(out.shape[0], out.shape[1], "heart", 0)
     ok_rot = out.shape == ((360, 240) if rot % 180 else (240, 360)) and out[mk < 0.01].min() >= 250 and out[mk > 0.99].max() < 60
     check(f"cuore con la foto girata di {rot}° {'e specchiata ' if flip else ''}: il cuore resta dritto sul risultato", ok_rot)

@@ -618,8 +618,14 @@ class MainWindow(QMainWindow):
             "material_test": A(tr("Test materiale…"), self.material_test, None, "grid",
                                tr("Griglia potenza × velocità per trovare i valori giusti di un materiale")),
             # 0.23.15 (richiesta di Costanzo): ore di laser acceso, divise fra incisione e taglio, e promemoria
+            # 0.23.16 (richiesta su YouTube): pause di raffreddamento nei lavori lunghi (regolazioni della macchina)
+            "cool": A(tr("Pause di raffreddamento…"), self.cool_dialog, None, "clock",
+                      tr("Ogni tanto la macchina si ferma per far raffreddare il laser, poi riprende da sola")),
             "hours": A(tr("Ore di lavoro e manutenzione…"), self.hours_dialog, None, "clock",
                        tr("Quante ore ha lavorato il laser (incisione e taglio) e i promemoria per pulire la lente")),
+            # 0.23.16 (richiesta di universalecinema-boop): quanto costa un lavoro e a che prezzo venderlo
+            "costs": A(tr("Costi e preventivo del lavoro…"), self.costs_dialog, None, "measure",
+                       tr("Quanto costa il lavoro (macchina, energia, laser, materiale, tempo) e a che prezzo venderlo")),
             # 0.23.11 (funzione in prova): i quattro modi di tarare in una finestra, con «In un colpo» (camera)
             "taratura": A(tr("Tara il materiale…"), self.taratura_dialog, None, "grid",
                           tr("Trova la potenza giusta del livello sul tuo pezzo: in un colpo con la camera, con il "
@@ -922,12 +928,20 @@ class MainWindow(QMainWindow):
             m.addAction(a[k])
         # 0.19.2: prima i comandi di tutti i giorni, in fondo (sotto un titolo) le regolazioni della macchina che si
         # fanno una volta; «Salva G-code» ed «Esegui un file G-code» restano solo nel menu File (erano in due menu)
+        # 0.23.16 (Ale): il menu non aveva più posto in altezza. In vista restano i comandi di ogni lavoro, nello stesso
+        # ordine; quelli che si aprono ogni tanto stanno in sottomenu per argomento (stesse azioni, stesse scorciatoie)
         self.m_laser = menu(tr("&Laser"), [
             "connect", "-", "home", "unlock_m", "-", "frame", "verify", "preview", "-", "start", "pause", "stop", "-",
-            "materials", "taratura", "material_test", "learned", "layers_as_default", "layers_factory", "-",
-            "fire_guard", "head_cam", "camera_calib", "zones", "phone", "rotary", "-", "hours",
-            ("§", tr("Configurazione della macchina")), "identify", "serial_speed", "k40_connect", "scan_offset",
-            "autofocus", "board_backup", "profile_export", "profile_import"])
+            (tr("Materiali"), ["materials", "taratura", "material_test", "learned"]),
+            (tr("Livelli"), ["layers_as_default", "layers_factory"]),
+            (tr("Sicurezza"), ["fire_guard", "zones", "cool"]),
+            (tr("Telecamere"), ["head_cam", "camera_calib"]),
+            "rotary", "phone",
+            (tr("Ore, costi e manutenzione"), ["costs", "hours"]),
+            "-",
+            (tr("Configurazione della macchina"), ["identify", "serial_speed", "k40_connect", "scan_offset",
+                                                   "autofocus", "board_backup", "profile_export", "profile_import"])])
+        self.m_laser_groups = {a.text(): a.menu() for a in self.m_laser.actions() if a.menu() is not None}
         self.m_view = menu(tr("&Visualizza"), ["zoom_in", "zoom_out", "fit", "fit_sel", "-", "filled", "grid", "light_bed",
                                            "snap_grid", "snap_obj", "dither_prev", "show_trail", "-", "guides_show",
                                            "guides_snap", "guides_add", "guides_clear", "ties_show", "-",
@@ -965,6 +979,19 @@ class MainWindow(QMainWindow):
 
         self.acts["linux_info"].setVisible(linux.is_linux())  # 0.18.0: solo nella versione per Linux
         self.acts["linux_desktop"].setVisible(linux.appimage_path() is not None)
+
+    def laser_menu_actions(self):
+        """0.23.16: tutte le azioni del menu Laser, anche quelle nei sottomenu (per chi cerca un comando lì)."""
+        out = []
+
+        def walk(m):
+            for a in m.actions():
+                out.append(a)
+                if a.menu() is not None:
+                    walk(a.menu())
+
+        walk(self.m_laser)
+        return out
 
     def _build_classic_palette(self):
         """0.19.2: la ricerca dei comandi (Ctrl+F / F3), che c'era solo nel Banco, anche nell'interfaccia classica:
@@ -1269,8 +1296,18 @@ class MainWindow(QMainWindow):
         self.pill.setMinimumWidth(64)
         self.pill.setAlignment(Qt.AlignCenter)
         self.addToolBarBreak()
+        # 0.23.16: la riga dei comandi scelti, usata solo quando nella barra in alto non c'è posto
+        fr = QToolBar(tr("I tuoi comandi"))
+        fr.setObjectName("favrow")
+        fr.setIconSize(tb.iconSize())
+        fr.setMovable(False)
+        fr.toggleViewAction().setVisible(False)
+        self.addToolBar(Qt.TopToolBarArea, fr)
+        self.addToolBarBreak()
+        self.fav_row = fr
         self.numeric = NumericBar(self.editor, self.canvas)
         self.addToolBar(Qt.TopToolBarArea, self.numeric)
+        self.apply_fav_bar(self.fav_bar_keys())
         tools = QToolBar(tr("Strumenti"))
         tools.setObjectName("tools")
         tools.setOrientation(Qt.Vertical)
@@ -1685,8 +1722,11 @@ class MainWindow(QMainWindow):
         from .contaore_ui import OreLavoro
 
         self.ore = OreLavoro(self, config_dir())  # 0.23.15: ore di lavoro del laser e promemoria di manutenzione
+        self.cool_refresh()  # 0.23.16: riga delle pause di raffreddamento
         ctl.user_pause.connect(self._user_pause)  # 0.20.2: pausa prima di un livello
         ctl.user_resumed.connect(self._user_resumed)
+        ctl.cool_paused.connect(self._cool_paused)  # 0.23.16: pausa di raffreddamento
+        ctl.cool_note.connect(self._cool_note)
         # offset G54 della scheda: serve ai test (materiale, scansione) sulle schede senza G55
         ctl.status_changed.connect(lambda _st: setattr(self.profile, "wcs_offset", self.ctl.wco))
         self._update_undo()
@@ -3254,7 +3294,7 @@ class MainWindow(QMainWindow):
         return [(K40_PORT, tr("K40 (scheda M2 Nano, USB)"), True)] if seen else []
 
     def k40_enable(self, *_):
-        """0.22.9: Laser → «Collega una K40 (scheda M2 Nano)…». Cerca subito la scheda e dice com'è andata (la K40
+        """0.22.9: Laser → Configurazione della macchina → «Collega una K40 (scheda M2 Nano)…». Cerca subito la scheda e dice com'è andata (la K40
         collegata compare comunque da sola nell'elenco delle porte). -> True se la K40 è nell'elenco."""
         self.refresh_ports()
         i = self.port_combo.findData(K40_PORT)
@@ -3953,12 +3993,50 @@ class MainWindow(QMainWindow):
         if self._fav_sep is not None:
             tb.removeAction(self._fav_sep)
             self._fav_sep = None
+        row = getattr(self, "fav_row", None)
+        if row is not None:
+            row.clear()
         self._fav_acts = [self.acts[k] for k in self.clean_fav_keys(keys)]
-        if self._fav_acts:
+        self._fav_in_row = False
+        if self._fav_acts and row is not None and not self._fav_fit():
+            # 0.23.16 (rapporto LUCIO-…-051E): con la finestra stretta i comandi scelti finivano sotto la «»» della
+            # barra e sembrava che «Personalizza la barra» non facesse niente: ora vanno su una riga loro, sotto
+            for act in self._fav_acts:
+                row.addAction(act)
+            self._fav_in_row = True
+        elif self._fav_acts:
             self._fav_sep = tb.insertSeparator(self._fav_anchor)
             for act in self._fav_acts:
                 tb.insertAction(self._fav_anchor, act)
+        if row is not None:
+            row.setVisible(self._fav_in_row)
         return [k for k, v in self.acts.items() if v in self._fav_acts]
+
+    def _fav_fit(self):
+        """True se i comandi scelti stanno nella barra in alto, dopo quelli di sempre, senza finire sotto la «»»."""
+        tb = self.main_bar
+        probe = tb.widgetForAction(self.acts["new"])
+        button = probe.sizeHint().width() if probe is not None else 26
+        spacing = max(tb.layout().spacing(), 0) if tb.layout() is not None else 0
+        need_fav = len(self._fav_acts) * (button + spacing) + 12  # 12: il separatore
+        base = tb.sizeHint().width()  # adesso la barra ha solo i comandi di sempre (i scelti sono stati tolti)
+        room = self.width() if self.isVisible() else max(self.width(), self.screen().availableGeometry().width())
+        return base + need_fav <= room - 4
+
+    def _fav_place(self):
+        """Dopo un cambio di larghezza: i comandi scelti tornano nella barra o vanno nella riga sotto, se serve."""
+        self._fav_timer_on = False
+        if getattr(self, "banco", None) is not None or not self._fav_acts or getattr(self, "fav_row", None) is None:
+            return
+        keys = [k for k, v in self.acts.items() if v in self._fav_acts]
+        keys.sort(key=lambda k: self._fav_acts.index(self.acts[k]))
+        self.apply_fav_bar(keys)
+
+    def resizeEvent(self, event):
+        super().resizeEvent(event)
+        if getattr(self, "_fav_acts", None) and not getattr(self, "_fav_timer_on", False):
+            self._fav_timer_on = True
+            QTimer.singleShot(0, self._fav_place)
 
     def set_fav_bar(self, keys):
         """Salva e applica la scelta. -> l'elenco salvato."""
@@ -4406,6 +4484,7 @@ class MainWindow(QMainWindow):
         if getattr(self, "acts", None) and hasattr(self, "move"):
             self.update_rotary_state()  # 0.22.6: il rotativo sulla Z vale solo con la Z motorizzata del profilo
         self._sync_axes()
+        self.cool_refresh()  # 0.23.16
         if (self.canvas.bed_x, self.canvas.bed_y) != (p.bed_x, p.bed_y):
             self.canvas.set_bed(p.bed_x, p.bed_y)
         self.plane_changed()
@@ -4649,7 +4728,7 @@ class MainWindow(QMainWindow):
 
     # ================================================================ 0.20.0: camera della testa
     def head_camera_window(self):
-        """Laser → Vista della testa…: apre la vista della testa (o le impostazioni se non ne è scelta una)."""
+        """Laser → Telecamere → Vista della testa…: apre la vista della testa (o le impostazioni se non ne è scelta una)."""
         card_ = self.camera.head
         if card_.src is None:
             self.head_camera_setup()
@@ -5076,11 +5155,11 @@ class MainWindow(QMainWindow):
                 stream += tr("<br><b>Compatta</b> unisce i punti vicini con la stessa potenza in tratti più lunghi: meno "
                              "comandi, stessi toni, i dettagli più fini un po' meno netti lungo la riga.<br>Se preferisci "
                              "non compattare: annulla e abbassa la risoluzione (punti per pollice) o la velocità del "
-                             "livello, oppure alza la velocità della porta (menu Laser → Velocità della porta seriale), "
+                             "livello, oppure alza la velocità della porta (menu Laser → Configurazione della macchina → Velocità della porta seriale), "
                              "se la scheda la regge.<br>")
             else:
                 stream += tr("Per evitarlo: abbassa la risoluzione (punti per pollice) o la velocità del livello, oppure "
-                             "alza la velocità della porta (menu Laser → Velocità della porta seriale), se la scheda la "
+                             "alza la velocità della porta (menu Laser → Configurazione della macchina → Velocità della porta seriale), se la scheda la "
                              "regge.<br>")
             stream += "<br>"
         from . import zone_ui
@@ -5175,6 +5254,7 @@ class MainWindow(QMainWindow):
         self.canvas.clear_trail()
         self.canvas.set_job_overlay(True)  # 0.20.7: si parte dal piano che si sta guardando
         self.laser.start_progress("job")
+        self._cool_setup()  # 0.23.16: pause di raffreddamento di questa macchina, per questo lavoro
         self.ctl.stream_job(lines)
         if preview is None:
             job = getattr(self, "job", None)
@@ -6083,7 +6163,7 @@ class MainWindow(QMainWindow):
         names = ", ".join(_doc.default_layer(i, user=True).label() for i in sorted(new))
         self._info(title, tr("I progetti nuovi e i file importati partono con questi livelli: {0}.\n\n"
                              "I livelli di questo progetto non cambiano. Per tornare ai valori di fabbrica: "
-                             "Laser → «Livelli dei progetti nuovi come di fabbrica».", names))
+                             "Laser → Livelli → «Livelli dei progetti nuovi come di fabbrica».", names))
         return sorted(new)
 
     def layers_factory(self, *_):
@@ -6222,7 +6302,7 @@ class MainWindow(QMainWindow):
             self.start_job(job)
 
     def scan_offset_dialog(self, *_):
-        """Laser → Correzione della scansione avanti e indietro (tabella del profilo e prova da incidere)."""
+        """Laser → Configurazione della macchina → Correzione della scansione avanti e indietro (tabella del profilo e prova da incidere)."""
         if getattr(self, "_so_dlg", None) is not None:
             self._so_dlg.raise_()
             self._so_dlg.activateWindow()
@@ -6348,8 +6428,61 @@ class MainWindow(QMainWindow):
         self.activateWindow()
         return self.camera.plate_photo(data)
 
+    # ------------------------------------------------------------- 0.23.16: pause di raffreddamento
+    def _cool_setup(self):
+        from .. import raffreddamento
+
+        p = self.profile
+        self.ctl.cool = raffreddamento.settings(p)
+        park = None
+        try:
+            bed = p.park_point(10.0) or p.home_point(10.0)
+            if bed is not None:
+                park = p.to_machine(*bed)
+        except Exception:  # noqa: BLE001 — senza punto la testa resta dov'è
+            park = None
+        self.ctl.cool_park = park
+
+    def cool_dialog(self, *_):
+        """Laser → Sicurezza → Pause di raffreddamento… (anche in Impostazioni → Preferenze → Macchina)."""
+        from .raffreddamento_ui import CoolDialog
+
+        dlg = CoolDialog(self)
+        if dlg.exec() == QDialog.Accepted:
+            dlg.apply()
+            self.cool_refresh()
+        return dlg
+
+    def cool_refresh(self):
+        """0.23.16: la riga delle pause di raffreddamento nel pannello Laser e nel Banco."""
+        for owner in (getattr(self, "laser", None), getattr(getattr(self, "banco", None), "flow", None)):
+            if owner is not None and hasattr(owner, "cool_refresh"):
+                try:
+                    owner.cool_refresh(self.profile)
+                except Exception:  # noqa: BLE001
+                    from .. import diag
+
+                    diag.ignored("riga delle pause di raffreddamento")
+
+    def _cool_paused(self, info):
+        from .raffreddamento_ui import show_pause
+
+        return show_pause(self, info)
+
+    def _cool_note(self, text):
+        box = getattr(self, "_pause_box", None)
+        if box is not None and hasattr(box, "set_note"):
+            box.set_note(text)
+        self.statusBar().showMessage(text, 10000)
+
+    def costs_dialog(self, *_):
+        """Laser → Ore, costi e manutenzione → Costi e preventivo del lavoro (0.23.16)."""
+        from .costi_ui import apri
+
+        return apri(self)
+
     def hours_dialog(self, *_):
-        """Laser → Ore di lavoro e manutenzione (0.23.15)."""
+        """Laser → Ore, costi e manutenzione → Ore di lavoro e manutenzione (0.23.15)."""
         if getattr(self, "_ore_dlg", None) is not None:
             self._ore_dlg.raise_()
             return self._ore_dlg
@@ -6364,7 +6497,7 @@ class MainWindow(QMainWindow):
         return dlg
 
     def fire_guard_dialog(self, *_):
-        """Laser → Guardia fiamme (attivazione, sensibilità e prova dal vivo con la camera)."""
+        """Laser → Sicurezza → Guardia fiamme (attivazione, sensibilità e prova dal vivo con la camera)."""
         if getattr(self, "_fg_dlg", None) is not None:
             self._fg_dlg.raise_()
             return self._fg_dlg
@@ -6597,7 +6730,7 @@ class MainWindow(QMainWindow):
         QDesktopServices.openUrl(QUrl(self.YOUTUBE))
 
     def export_profile(self, *_, path=None):
-        """Laser → Esporta il profilo della macchina (file .flcprofile)."""
+        """Laser → Configurazione della macchina → Esporta il profilo della macchina (file .flcprofile)."""
         from .. import profile_share
 
         if not path:
@@ -6618,7 +6751,7 @@ class MainWindow(QMainWindow):
         return path
 
     def import_profile(self, *_, path=None):
-        """Laser → Importa un profilo macchina: controllato, segnato «dalla comunità», assi da provare."""
+        """Laser → Configurazione della macchina → Importa un profilo macchina: controllato, segnato «dalla comunità», assi da provare."""
         from .. import profile_share
 
         if not path:

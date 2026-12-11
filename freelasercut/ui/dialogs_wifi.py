@@ -593,7 +593,7 @@ class WifiWizard(QDialog):
                    tr("In 30 secondi non è comparsa nessuna porta nuova. Le cause più comuni:<br>"
                       "• il laser è spento;<br>"
                       "• il cavo USB è di quelli che servono solo a ricaricare (provane un altro);<br>"
-                      "• manca il driver del chip USB della scheda (CH340 o CP210x): <i>Laser → Riconosci la macchina</i> "
+                      "• manca il driver del chip USB della scheda (CH340 o CP210x): <i>Laser → Configurazione della macchina → Riconosci la macchina</i> "
                       "dice quale serve."),
                    [self._close_btn(), ("retry", tr("Riprova"), self._e1)])
 

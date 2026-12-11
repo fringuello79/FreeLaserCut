@@ -258,7 +258,7 @@ class LearnDialog(QDialog):
 
 
 def learned_message(c):
-    return tr("«{0}» imparato: {1} foto, nero massimo {2:.0f} su 100.\n\nLo trovi in Laser → Materiali imparati: scegli "
+    return tr("«{0}» imparato: {1} foto, nero massimo {2:.0f} su 100.\n\nLo trovi in Laser → Materiali → Materiali imparati: scegli "
               "un tono e applicalo a un livello, correggi i toni delle foto e guarda l'anteprima realistica sul tuo "
               "legno.", c.name, c.photos, c.d_max * 100)
 

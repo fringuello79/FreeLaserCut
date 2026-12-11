@@ -1,11 +1,12 @@
 # FreeLaserCut — © 2026 fringuello79 — GPL-3.0-or-later
-"""Laser → Ore di lavoro e manutenzione (0.23.15, richiesta di Costanzo). I conti stanno in `contaore.py`; qui c'è
+"""Laser → Ore, costi e manutenzione → Ore di lavoro e manutenzione (0.23.15, richiesta di Costanzo). I conti stanno in `contaore.py`; qui c'è
 chi li collega ai lavori (OreLavoro) e la finestra.
 
 OreLavoro guarda soltanto: legge l'orologio del lavoro e la riga in esecuzione che il controllo ha già, non manda
 niente alla macchina e non cambia l'invio. Ogni suo passo è protetto: un errore qui non deve mai toccare un lavoro.
 """
 import os
+import time
 
 from PySide6.QtCore import QTimer
 from PySide6.QtWidgets import (QComboBox, QDialog, QDialogButtonBox, QDoubleSpinBox, QFileDialog, QFormLayout, QFrame,
@@ -53,6 +54,7 @@ class OreLavoro:
         self._sorgente = None  # (righe, tratti, anteprima) dell'ultimo lavoro intero partito dai livelli
         self._corrente = None
         self._contato = None  # orologio dell'ultimo lavoro già contato (ogni lavoro una volta sola)
+        self.ultimo = None  # 0.23.16: {key, tempo, acceso, quando} dell'ultimo lavoro intero finito (costi_ui)
         self._timer = None
 
     # ------------------------------------------------------------------ dati della macchina
@@ -99,6 +101,8 @@ class OreLavoro:
             else:
                 fare = ("commenti", lines, preview, len(lines))
         self._corrente = {"clk": clk, "idx": ctl._job_raw_index, "fare": fare, "shift": int(shift), "first": int(first),
+                          "intero": fare[0] == "livelli" and not shift and not first,  # 0.23.16, costi_ui
+                          "stima": float(getattr(job, "seconds", 0.0) or 0.0) if mine else 0.0, "righe": len(lines),
                           "piano": None, "pronto": False, "key": self.chiave(), "nome": str(win.profile.name or "")}
         if self._timer is None:
             self._timer = QTimer(win)
@@ -224,7 +228,19 @@ class OreLavoro:
                 fatta = None if ok or not clk.total else int(len(righe) * min(1.0, clk.done / max(1, clk.total))) - 1
                 parte = piano.dividi(secondi, fatta)
             return self.store.fine_lavoro(self.chiave(), parte, ok, str(self.win.profile.name or ""))
-        return self.store.fine_lavoro(cor["key"], self._parte(cor, ok), ok, cor["nome"])
+        parte = self._parte(cor, ok)
+        scaduti = self.store.fine_lavoro(cor["key"], parte, ok, cor["nome"])
+        if ok and cor.get("intero"):
+            # 0.23.16: tempo vero dell'ultimo lavoro intero finito, per il consuntivo della finestra dei costi. Dopo il
+            # conto delle ore e protetto: niente dei costi può far saltare le ore (riesame 3, 2a). Con la stima e le
+            # righe del lavoro, così la finestra lo mostra solo per lo stesso lavoro (2b)
+            try:
+                self.ultimo = {"key": cor["key"], "tempo": float(parte.get("lavoro") or 0.0),
+                               "acceso": float(parte.get("acceso") or 0.0), "stima": float(cor.get("stima") or 0.0),
+                               "righe": int(cor.get("righe") or 0), "quando": time.time()}
+            except Exception:  # noqa: BLE001
+                _diag.ignored("ore di lavoro: ultimo lavoro per i costi")
+        return scaduti
 
     # ------------------------------------------------------------------ promemoria
     def testo_scaduti(self, scaduti):
@@ -309,7 +325,7 @@ class PromemoriaDialog(QDialog):
 
 
 class ContaoreDialog(QDialog):
-    """Laser → Ore di lavoro e manutenzione. In alto i numeri, sotto i promemoria; il resto solo con «Avanzate»."""
+    """Laser → Ore, costi e manutenzione → Ore di lavoro e manutenzione. In alto i numeri, sotto i promemoria; il resto solo con «Avanzate»."""
 
     def __init__(self, win, ore):
         super().__init__(win)
@@ -408,6 +424,10 @@ class ContaoreDialog(QDialog):
         v.addWidget(self.nota)
         box = QDialogButtonBox(QDialogButtonBox.Close)
         box.addButton(self.b_avanzate, QDialogButtonBox.ActionRole)
+        self.b_costi = QPushButton(tr("Costi…"))  # 0.23.16: costo orario della macchina e preventivi
+        self.b_costi.setToolTip(tr("Costi e preventivo del lavoro: costo orario della macchina, energia, usura del laser"))
+        self.b_costi.clicked.connect(lambda *_: win.costs_dialog() if hasattr(win, "costs_dialog") else None)
+        box.addButton(self.b_costi, QDialogButtonBox.ActionRole)
         box.rejected.connect(self.reject)
         box.accepted.connect(self.accept)
         v.addWidget(box)

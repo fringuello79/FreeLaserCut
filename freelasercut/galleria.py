@@ -606,6 +606,7 @@ def progetto_ripulito(doc, titolo):
     meta["name"] = str(titolo)
     meta.pop("current", None)
     meta.pop("notes", None)  # 0.23.5: le note del progetto sono di chi lo ha fatto, non si pubblicano
+    meta.pop("preventivo", None)  # 0.23.16: i prezzi di chi ha fatto il progetto non si pubblicano
     _ripulisci(meta.get("shapes"))
     _ripulisci(meta.get("plates"))
     for lay in (meta.get("layers") or {}).values():

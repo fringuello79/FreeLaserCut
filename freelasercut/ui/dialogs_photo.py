@@ -1543,7 +1543,9 @@ class PhotoDialog(QDialog):
             paths.append((r["outline"], QColor(LAYER_COLORS[1]), False))
         if r["edges"] is not None:
             paths.append((r["edges"], QColor(LAYER_COLORS[3]), False))
-        g = np.asarray(proc.convert("L"))
+        from ..core import imaging
+
+        g = imaging.gray_on_white(proc)  # 0.23.16: con la trasparenza, composta sul bianco
         self.v_res.qimg = _qimage_gray(g)
         self.v_res.faint = True
         self.v_res.paths = paths

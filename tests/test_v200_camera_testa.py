@@ -454,7 +454,7 @@ check("pannello Camera: riquadro «Camera della testa» con scelta, stato e puls
       card is not None and card.combo.count() >= 1 and not card.btn_view.isEnabled() and card.btn_cal.isEnabled())
 # (0.20.3: «Calibra» si può sempre premere e dice che cosa manca: vedi test_v203_telecamere)
 check("menu Laser → Vista della testa… e Impostazioni → Camera della testa…",
-      w.acts["head_cam"] in w.m_laser.actions() and w.acts["head_cam_setup"] in w.m_settings.actions())
+      w.acts["head_cam"] in w.laser_menu_actions() and w.acts["head_cam_setup"] in w.m_settings.actions())
 check("il riquadro della camera della testa non è più nel pannello Camera", w.camera.isAncestorOf(card) is False)
 w.head_camera_window()
 dlg_ = getattr(w, "_head_setup_dlg", None)

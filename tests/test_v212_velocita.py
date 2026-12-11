@@ -271,7 +271,7 @@ from freelasercut.grbl import GrblController  # noqa: E402
 
 ctl = GrblController()
 sent = []
-ctl.send_line = sent.append
+ctl.send_line = lambda line, tag=None: sent.append(line)  # 0.23.16: il Contorno etichetta le righe
 pts = [(10, 10), (60, 10), (60, 40), (10, 40), (10, 10)]
 ctl.frame_path(pts, 6000, 0.0, 1000.0)
 check("Contorno senza la casella: com'era (jog a 6000)", all("F6000" in s for s in sent) and len(sent) == 5)

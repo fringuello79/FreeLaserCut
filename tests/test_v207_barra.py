@@ -51,6 +51,8 @@ def bar_keys(w):
         if a is w._fav_anchor:
             break
         out.append("-" if a.isSeparator() else rev.get(a, "?"))
+    if getattr(w, "_fav_in_row", False):  # 0.23.16: finestra stretta, i comandi scelti stanno nella riga sotto
+        out += ["-"] + [rev.get(a, "?") for a in w.fav_row.actions()]
     return out
 
 
@@ -83,7 +85,7 @@ else:
                                                                                                        "makerhub_site"],
           bar_keys(w)[-4:])
     check("…e l'azione è la stessa del menu (fa la stessa cosa)",
-          w.main_bar.widgetForAction(w.acts["photo"]) is not None)
+          (w.main_bar.widgetForAction(w.acts["photo"]) or w.fav_row.widgetForAction(w.acts["photo"])) is not None)
     w.set_fav_bar(["makerhub_site", "photo"])
     check("cambiare l'ordine li rimette in quell'ordine, senza doppioni nella barra",
           bar_keys(w) == base + ["-", "makerhub_site", "photo"], bar_keys(w)[-4:])
@@ -94,7 +96,8 @@ else:
     w2.editor.dirty = False
     w2.close()
     many = w.set_fav_bar(cand)
-    check("al massimo {0} comandi".format(w.FAV_MAX), len(many) == w.FAV_MAX and bar_keys(w)[len(base) + 1:] == many)
+    check("al massimo {0} comandi".format(w.FAV_MAX), len(many) == w.FAV_MAX and bar_keys(w)[len(base) + 1:] == many,
+          bar_keys(w)[len(base):len(base) + 4])
     w.set_fav_bar([])
     check("lista vuota: la barra torna quella di sempre, senza separatore in più", bar_keys(w) == base)
     w.qs.setValue("fav_bar", "photo")

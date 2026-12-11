@@ -95,7 +95,7 @@ def sections():
         ]),
         (tr("Materiali e livelli"), [
             ("Ctrl+M", tr("Libreria materiali (applica al livello selezionato)"), "materials"),
-            (tr("Laser → Test materiale"), tr("Griglia di prova di velocità e potenza sul tuo materiale"), None),
+            (tr("Laser → Materiali → Test materiale"), tr("Griglia di prova di velocità e potenza sul tuo materiale"), None),
             (tr("Doppio clic nella tabella dei livelli"), tr("Modifica nome, modalità, velocità, potenza o passate"), None),
             (tr("Tasto destro su un livello"), tr("Altre opzioni"), None),
         ]),
@@ -103,7 +103,7 @@ def sections():
             (tr("Ctrl+Invio"), tr("Avvia il lavoro"), "start"), (tr("Ctrl+Spazio"), tr("Pausa / riprendi"), "pause"),
             (tr("Ctrl+Pausa o {0}+Esc", sh), tr("Stop"), "stop"), (tr("Ctrl+{0}+F", sh), tr("Contorno"), "frame"),
             (tr("Ctrl+{0}+K", sh), tr("Verifica il lavoro"), "verify"), ("Alt+P", tr("Anteprima"), "preview"),
-            (tr("Laser → Riconosci la macchina"), tr("Porte USB, driver e profilo adattato alla scheda collegata"), None),
+            (tr("Laser → Configurazione della macchina → Riconosci la macchina"), tr("Porte USB, driver e profilo adattato alla scheda collegata"), None),
         ]),
         (tr("Anteprima del lavoro"), [
             (tr("Rotella"), tr("Zoom verso il cursore"), None), (tr("Trascina"), tr("Sposta"), None),

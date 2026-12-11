@@ -41,7 +41,7 @@ def confirm(parent, name, risk):
                         "fine."))
     if "settings" in risk:
         parts.append(tr("<b>cambia le impostazioni della scheda</b>: prima della modifica FreeLaserCut ne salva "
-                        "una copia (Laser → Copie delle impostazioni della scheda)."))
+                        "una copia (Laser → Configurazione della macchina → Copie delle impostazioni della scheda)."))
     box = QMessageBox(parent)
     box.setIcon(QMessageBox.Warning)
     box.setWindowTitle(tr("Macro «{0}»", name))

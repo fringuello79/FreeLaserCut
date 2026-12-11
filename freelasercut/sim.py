@@ -34,6 +34,7 @@ class SimSerial:
         self.speedup = speedup
         # GRBL classico: dopo l'homing le coordinate macchina sono negative (0 = fondo corsa)
         self.negative = os.environ.get("FLC_SIM_NEGATIVE") == "1" if negative is None else negative
+        self.reset_alarm = os.environ.get("FLC_SIM_RESET_ALARM") == "1"  # 0.23.16: allarme 3 al reset in movimento
         # schede ESP32: report di stato infilati a metà riga
         self.glitch = os.environ.get("FLC_SIM_GLITCH") == "1" if glitch is None else glitch
         self._rng = random.Random(5)
@@ -389,6 +390,11 @@ class SimSerial:
             self._pl_cv.notify_all()
         # come GRBL: il reset esce dal check mode; un allarme resta finché non si sblocca o si fa l'homing
         alarm = self.state == "Alarm"
+        # 0.23.16 (riesame): GRBL 1.1 (motion_control.c, mc_reset) dà l'allarme 3 se il reset arriva con la macchina in
+        # movimento, in pausa o in homing. Qui solo se chiesto (reset_alarm o FLC_SIM_RESET_ALARM=1): le prove vecchie
+        # fanno Stop a metà lavoro e ripartono senza sbloccare
+        lost = bool(self.reset_alarm) and self.state in ("Run", "Jog", "Hold", "Home")
+        alarm = alarm or lost
         self._critical = False
         self.check_mode = False
         self._g55_mute = False
@@ -402,6 +408,8 @@ class SimSerial:
         self.laser_m = 5
 
         def saluto():
+            if lost:
+                self._emit("ALARM:3\r\n")
             self._emit("\r\nGrbl 1.1h ['$' for help]\r\n")
             if alarm:
                 self._emit("[MSG:'$H'|'$X' to unlock]\r\n")

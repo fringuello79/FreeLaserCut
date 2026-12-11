@@ -4,7 +4,7 @@
 Di solito non serve: le schede GRBL usano 115200 e «Riconosci la macchina» prova da solo le velocità più
 comuni. Questa finestra è per chi sa che la sua scheda usa un'altra velocità: si sceglie (o si scrive) il
 valore, si prova sulla porta senza cambiare niente e solo con OK si salva nel profilo della macchina.
-Si apre da Laser → Velocità della porta seriale…, con il tasto destro su Connetti, o dall'avviso che compare
+Si apre da Laser → Configurazione della macchina → Velocità della porta seriale…, con il tasto destro su Connetti, o dall'avviso che compare
 quando la scheda collegata non risponde.
 """
 import threading
@@ -46,7 +46,7 @@ class SerialSpeedDialog(QDialog):
         self.setWindowTitle(tr("Velocità della porta seriale"))
         self.setMinimumWidth(520)
         v = QVBoxLayout(self)
-        intro = QLabel(tr("Di solito non serve toccarla: le schede GRBL usano <b>115200</b> baud e <i>Laser → Riconosci "
+        intro = QLabel(tr("Di solito non serve toccarla: le schede GRBL usano <b>115200</b> baud e <i>Laser → Configurazione della macchina → Riconosci "
                           "la macchina…</i> prova da solo le velocità più comuni e salva quella giusta. Sceglila qui "
                           "solo se sai che la tua scheda ne usa un'altra (lo dice il manuale o il produttore)."))
         intro.setWordWrap(True)

@@ -109,7 +109,7 @@ K1 = "Acmer K1 (2,5W / 3,5W / 7W / 12W)"
 check("C15 punto del laser: per le tre voci prese dalla sola pagina il produttore non lo scrive, resta quello comune",
       "AlgoLaser DIY KIT MK3 15W" not in machines.SPOTS and "Artilume U1" not in machines.SPOTS and K1 not in machines.SPOTS)
 check("C16 le tre voci «solo dall'elenco» sono nel catalogo e sceglibili",
-      machines.SOLO_ELENCO == {"AlgoLaser DIY KIT MK3 15W", "Artilume U1", K1} and all(n in names for n in machines.SOLO_ELENCO))
+      {"AlgoLaser DIY KIT MK3 15W", "Artilume U1", K1} <= machines.SOLO_ELENCO and all(n in names for n in machines.SOLO_ELENCO))
 s1 = machines.identify(banner=("Grbl 1.1h ['$' for help]",), info=["[VER:1.1h.20240101:ACMER]", "[OPT:VPH,63,512]"],
                        settings={**IMP, 130: "130", 131: "130", 110: "10000", 111: "10000"})
 k1 = machines.identify(banner=("Grbl 1.1h ['$' for help]",), info=["[VER:1.1h.20240101:ACMER]", "[OPT:VPH,63,512]"],

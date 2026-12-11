@@ -176,9 +176,9 @@ check("griglia senza riferimenti: spiega come incidere il test giusto", "Riferim
 from freelasercut.ui.main_window import MainWindow
 from freelasercut.ui import dialogs_testphoto
 w = MainWindow()
-laser_menu = [m for m in w.menuBar().actions() if m.menu() and w.acts["material_test"] in m.menu().actions()][0].menu()
-check("Laser → Guardia fiamme e Controllo dal telefono", w.acts["fire_guard"] in laser_menu.actions() and
-      w.acts["phone"] in laser_menu.actions())
+laser_acts = w.laser_menu_actions()  # 0.23.16: il menu Laser ha i sottomenu
+check("Laser → Guardia fiamme e Controllo dal telefono", w.acts["fire_guard"] in laser_acts and
+      w.acts["phone"] in laser_acts)
 check("guardia fiamme spenta di partenza", w.fire.enabled() is False)
 check("controllo dal telefono spento di partenza", w.phone.running is False)
 

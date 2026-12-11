@@ -312,18 +312,20 @@ def menu_actions(menu):
     return out
 
 
-laser = w.m_laser.actions()
+laser = w.laser_menu_actions()
 names = {a: k for k, a in w.acts.items()}
 order = [names.get(a, "§" if a.property("menu_title") else "-") for a in laser]
 daily = ("connect", "home", "frame", "verify", "preview", "start", "pause", "stop", "materials")
 setup = ("identify", "serial_speed", "scan_offset", "autofocus", "board_backup", "profile_export", "profile_import")
-check("B4 menu Laser: prima i comandi di tutti i giorni, poi (sotto un titolo) le regolazioni della macchina",
-      "§" in order and all(order.index(k) < order.index("§") for k in daily)
-      and all(order.index(k) > order.index("§") for k in setup), str(order))
-head = next((a for a in laser if a.property("menu_title")), None)
-check("B4 il titolo del gruppo è una scritta (non un comando) e non compare nella ricerca dei comandi",
-      head is not None and not head.text() and head.defaultWidget().text() == "CONFIGURAZIONE DELLA MACCHINA"
-      and (pal is None or (pal.collect(), all(a is not head for a, _p in pal.entries))[1]))
+# 0.23.16: le regolazioni della macchina non stanno più sotto un titolo ma nel sottomenu «Configurazione della macchina»
+setup_menu = next((a.menu() for a in w.m_laser.actions() if a.menu() is not None
+                   and a.text().replace("&", "") == "Configurazione della macchina"), None)
+check("B4 menu Laser: prima i comandi di tutti i giorni, poi (in un sottomenu) le regolazioni della macchina",
+      setup_menu is not None and all(order.index(k) < min(order.index(x) for x in setup) for k in daily)
+      and all(w.acts[k] in setup_menu.actions() for k in setup), str(order))
+subs = [a for a in w.m_laser.actions() if a.menu() is not None]
+check("B4 i gruppi sono sottomenu (non comandi) e non compaiono nella ricerca dei comandi",
+      len(subs) >= 6 and (pal is None or (pal.collect(), all(a not in subs for a, _p in pal.entries))[1]))
 check("B4 «Salva G-code» ed «Esegui un file G-code» stanno in un menu solo (File)",
       all(w.acts[k] not in laser and w.acts[k] in w.m_file.actions() for k in ("save_gcode", "run_file")))
 everything = []

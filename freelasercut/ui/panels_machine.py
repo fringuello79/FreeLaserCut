@@ -37,6 +37,20 @@ def _btn(text, icon=None, obj=None, tip=None, checkable=False):
     return b
 
 
+
+# 0.23.16 (Stefano Modena): stati della scheda in cui la testa si muove o è ferma a metà, anche fuori da un lavoro
+# (Contorno, jog, homing). Servono a tenere lo Stop raggiungibile; li usano il pannello Laser e il Banco.
+MOVING = ("Jog", "Run", "Home")
+STOPPABLE = MOVING + ("Hold", "Door")
+
+
+def board_state(ctl):
+    """Lo stato della scheda senza il numero dopo i due punti («Hold:0» -> «Hold»); vuoto se non collegati."""
+    if not getattr(ctl, "connected", False):
+        return ""
+    return str((getattr(ctl, "last_status", None) or {}).get("state") or "").split(":")[0]
+
+
 class LaserPanel(QWidget):
     """Tutto ciò che serve per lanciare un lavoro in sicurezza."""
 
@@ -168,6 +182,14 @@ class LaserPanel(QWidget):
         self.verify_first.toggled.connect(self.verify_full.setEnabled)
         for w in (self.only_sel, self.finish_origin, self.optimize, self.verify_first, self.verify_full):
             v.addWidget(w)
+        # 0.23.16: le pause di raffreddamento accese per questa macchina, in una riga (si cambiano da Laser → Sicurezza)
+        self.cool_line = QLabel("")
+        self.cool_line.setObjectName("muted")
+        self.cool_line.setWordWrap(True)
+        self.cool_line.setVisible(False)
+        self.cool_line.linkActivated.connect(lambda *_: self.window().cool_dialog()
+                                             if hasattr(self.window(), "cool_dialog") else None)
+        v.addWidget(self.cool_line)
         # assi invertiti: valgono per la macchina (si salvano nel suo profilo), la finestra principale li collega
         self.inv_x = QCheckBox(tr("Inverti l'asse X (destra ↔ sinistra)"))
         self.inv_y = QCheckBox(tr("Inverti l'asse Y (avanti ↔ indietro)"))
@@ -541,12 +563,29 @@ class LaserPanel(QWidget):
             self.state.setText(tr("Porta aperta: aspetto che la scheda risponda…"))
             self.state.setStyleSheet(f"color:{C['muted']}; font-weight:600;")
 
+    # 0.23.16 (Stefano Modena, Falcon): il Contorno non è un lavoro, e mentre la testa girava lo Stop di questo pannello
+    # era grigio (funzionavano solo quello in alto e Maiusc+Esc). Ora segue lo stato della scheda: Stop attivo quando
+    # la testa si muove o è ferma in pausa anche fuori da un lavoro (contorno, jog, homing); Avvia, Contorno, Verifica
+    # ed Esegui grigi finché si muove. Puntino e Lucciola no: si devono poter spegnere mentre si sposta la testa.
+    MOVING = MOVING
+    STOPPABLE = STOPPABLE
+
+    def _board_state(self):
+        return board_state(self.ctl)
+
     def update_running(self):
         busy = self.ctl.job_active or self.ctl.checking
         ok = self.ctl.connected
+        st = self._board_state()
+        # uno stato vecchio di oltre 3 s (scheda che ha smesso di rispondere) non tiene grigi Avvia e Contorno
+        fresh = time.time() - float(getattr(self.ctl, "status_time", 0.0) or 0.0) < 3.0
+        moving = st in self.MOVING and fresh
+        self._moto = (moving, st in self.STOPPABLE)
         self.b_pause.setEnabled(ok and self.ctl.job_active)
-        self.b_stop.setEnabled(ok and busy)
-        for b in (self.b_start, self.b_frame, self.b_frame_more, self.b_verify, self.b_run, self.b_fire, self.b_glow):
+        self.b_stop.setEnabled(ok and (busy or st in self.STOPPABLE))
+        for b in (self.b_start, self.b_frame, self.b_frame_more, self.b_verify, self.b_run):
+            b.setEnabled(ok and not busy and not moving)
+        for b in (self.b_fire, self.b_glow):
             b.setEnabled(ok and not busy)
         if getattr(self, "_power_knob", False):  # 0.22.6 (K40): puntino e Lucciola restano spenti
             self.b_fire.setEnabled(False)
@@ -556,6 +595,9 @@ class LaserPanel(QWidget):
 
     def _status(self, st):
         s = st.get("state", "")
+        base = str(s or "").split(":")[0]
+        if (base in self.MOVING, base in self.STOPPABLE) != getattr(self, "_moto", None):
+            self.update_running()  # 0.23.16: la testa ha cominciato o smesso di muoversi fuori da un lavoro
         if self.ctl.job_active and self.eta.isVisible():
             self._show_eta()
         ov = st.get("ov")
@@ -614,6 +656,16 @@ class LaserPanel(QWidget):
         self._show_eta()
         self.update_running()
 
+    def cool_refresh(self, profile=None):
+        """0.23.16: la riga delle pause di raffreddamento (nascosta se sono spente)."""
+        from .. import raffreddamento
+
+        if profile is None:
+            profile = getattr(self.window(), "profile", None)
+        txt = raffreddamento.riassunto(profile) if profile is not None else ""
+        self.cool_line.setText(f"{txt} · <a href='cool'>{tr('Cambia…')}</a>" if txt else "")
+        self.cool_line.setVisible(bool(txt))
+
     def _show_eta(self):
         """0.23.5 (Deborah K.): il tempo che manca viene dal controllo (pesato riga per riga, senza le pause, che
         scende piano invece di saltare); si aggiorna anche con i report di stato, non solo con le righe."""
@@ -625,8 +677,11 @@ class LaserPanel(QWidget):
         if rest is None:
             self.eta.setText(tr("{0}/{1} righe · trascorso {2}", done, total, _hms(el)))
         else:
-            self.eta.setText(tr("{0}/{1} righe · trascorso {2} · restante ~{3}", done, total, _hms(el),
-                                _hms(round_left(rest))))
+            txt = tr("{0}/{1} righe · trascorso {2} · restante ~{3}", done, total, _hms(el), _hms(round_left(rest)))
+            n, sec = self.ctl.cool_left(rest) if hasattr(self.ctl, "cool_left") else (0, 0.0)
+            if n:  # 0.23.16: il tempo che manca è senza le pause: si dice quante ne restano
+                txt += " " + tr("+ {0} pause ({1})", n, _hms(sec))
+            self.eta.setText(txt)
 
     def _finished(self, ok, msg):
         self.eta.setText(msg)
@@ -777,7 +832,7 @@ class MovePanel(QWidget):
         self.b_zup.clicked.connect(lambda: self._jog_z(+1))
         self.b_zdown.clicked.connect(lambda: self._jog_z(-1))
         self.b_af = _btn(tr("Autofocus"), "verify", tip=tr("Autofocus con la sonda: la testa tocca il materiale e si "
-                                                           "porta alla distanza di fuoco (Laser → Asse Z e autofocus)"))
+                                                           "porta alla distanza di fuoco (Laser → Configurazione della macchina → Asse Z e autofocus)"))
         self.b_af.clicked.connect(self._autofocus)
         for w in (self.b_zup, self.b_zdown, self.b_af):
             zr.addWidget(w)

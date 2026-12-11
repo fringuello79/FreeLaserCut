@@ -78,7 +78,7 @@ check("A1 senza le funzioni in prova il comando non si vede", not w.acts["taratu
 admin.set_unlocked(w.qs, True)
 w._apply_admin()
 check("A2 con le funzioni in prova «Tara il materiale…» c'è nel menu Laser", w.acts["taratura"].isVisible()
-      and w.acts["taratura"] in w.m_laser.actions())
+      and w.acts["taratura"] in w.laser_menu_actions())
 dlg = w.taratura_dialog()
 check("A3 una finestra sola", w.taratura_dialog() is dlg)
 mt = dlg.a_occhio()

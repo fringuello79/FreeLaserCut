@@ -1,5 +1,5 @@
 # FreeLaserCut — © 2026 fringuello79 — GPL-3.0-or-later
-"""Laser → Asse Z e autofocus… (0.17.12): asse Z motorizzato, sonda e autofocus con G38.2.
+"""Laser → Configurazione della macchina → Asse Z e autofocus… (0.17.12): asse Z motorizzato, sonda e autofocus con G38.2.
 
 0.18.1: pulsante «Inverti il segnale della sonda» ($6) e avviso quando la sonda risulta sempre toccata. FreeLaserCut
 non cambia $6 da solo: scrive solo dopo il clic e la conferma, poi rilegge $$ per controllare.

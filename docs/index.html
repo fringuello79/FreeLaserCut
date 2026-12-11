@@ -3,12 +3,60 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>FreeLaserCut — free laser engraving software</title>
-<meta name="description" content="FreeLaserCut (FLC): free and open-source (GPL-3.0) software to design, nest and send engraving and cutting jobs to GRBL diode lasers. Free K40 laser software with native M2 Nano controller support, no hardware upgrade required. Windows installer, Linux AppImage and macOS preview, 5 languages.">
-<meta property="og:title" content="FreeLaserCut — free laser engraving software">
-<meta property="og:description" content="Design, nest and engrave with your GRBL diode laser. Free, open source, for Windows and Linux.">
-<meta property="og:image" content="https://fringuello79.github.io/FreeLaserCut/screenshot/banco.png">
+<!-- ricerca: inizio -->
+<title>FreeLaserCut (Free Laser Cut) — free laser engraving software</title>
+<meta name="description" content="FreeLaserCut (FLC, also written Free Laser Cut): free, open-source software to design, nest and engrave with GRBL diode lasers and K40. Windows, Linux, macOS.">
+<link rel="canonical" href="https://www.freelasercut.it/">
+<meta property="og:site_name" content="FreeLaserCut">
+<meta property="og:title" content="FreeLaserCut (Free Laser Cut) — free laser engraving software">
+<meta property="og:description" content="Design, nest and engrave with your GRBL diode laser or K40. Free, open source, for Windows, Linux and macOS.">
+<meta property="og:url" content="https://www.freelasercut.it/">
+<meta property="og:image" content="https://www.freelasercut.it/screenshot/banco.png">
+<meta property="og:image:alt" content="FreeLaserCut Workbench interface">
 <meta property="og:type" content="website">
+<meta property="og:locale" content="en_US">
+<meta property="og:locale:alternate" content="it_IT">
+<meta name="twitter:card" content="summary_large_image">
+<script type="application/ld+json">
+{
+ "@context": "https://schema.org",
+ "@graph": [
+  {
+   "@type": "WebSite",
+   "@id": "https://www.freelasercut.it/#website",
+   "url": "https://www.freelasercut.it/",
+   "name": "FreeLaserCut",
+   "alternateName": [
+    "Free Laser Cut",
+    "FLC"
+   ],
+   "inLanguage": [
+    "en",
+    "it"
+   ],
+   "publisher": {
+    "@id": "https://www.freelasercut.it/#project"
+   }
+  },
+  {
+   "@type": "Organization",
+   "@id": "https://www.freelasercut.it/#project",
+   "name": "FreeLaserCut",
+   "alternateName": [
+    "Free Laser Cut",
+    "FLC"
+   ],
+   "url": "https://www.freelasercut.it/",
+   "logo": "https://www.freelasercut.it/logo/logo_256.png",
+   "sameAs": [
+    "https://github.com/fringuello79/FreeLaserCut",
+    "https://www.youtube.com/@FreeLaserCut"
+   ]
+  }
+ ]
+}
+</script>
+<!-- ricerca: fine -->
 <link rel="icon" type="image/svg+xml" href="logo/logo.svg">
 <link rel="icon" type="image/png" href="logo/logo_256.png">
 <style>
@@ -302,9 +350,15 @@ footer p{margin:0 0 8px}
     <p class="lead en">A complete engraving and cutting workflow, designed around the job instead of around menus.</p>
     <p class="lead it">Un flusso completo di incisione e taglio, pensato attorno al lavoro invece che attorno ai menu.</p>
     <div class="grid">
+      <div class="card new"><h3><span class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="3" width="14" height="18" rx="2"/><path d="M8 7h8M8 11h2M12 11h2M16 11h0M8 15h2M12 15h2M8 18h8"/></svg></span><span class="en">Job costs and quote</span><span class="it">Costi e preventivo del lavoro</span><span class="tag">0.23.16</span></h3>
+        <p class="en"><i>Laser → Hours, costs and maintenance → Job costs and quote…</i>: the machine time comes from the preview, with the laser-on time apart. Add quantity, material, waste, preparation and finishing: you get the price per piece, the order total, the profit and what weighs most, plus energy, laser wear, VAT and a price table for 1 to 50 pieces. Your machine costs stay on your computer.</p>
+        <p class="it"><i>Laser → Ore, costi e manutenzione → Costi e preventivo del lavoro…</i>: il tempo della macchina è quello dell'anteprima, con il laser acceso a parte. Aggiungi quantità, materiale, sfrido, preparazione e rifinitura: hai il prezzo per pezzo, il totale dell'ordine, il guadagno e che cosa pesa di più, più energia, usura del laser, IVA e i prezzi da 1 a 50 pezzi. I costi della tua macchina restano sul tuo computer.</p></div>
+      <div class="card new"><h3><span class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v8"/><path d="M8 7l4 4 4-4"/><circle cx="12" cy="16" r="5"/><path d="M12 14v2l1.5 1"/></svg></span><span class="en">Cooling pauses in long jobs</span><span class="it">Pause di raffreddamento nei lavori lunghi</span><span class="tag">0.23.16</span></h3>
+        <p class="en"><i>Laser → Safety → Cooling pauses…</i>: every so many minutes of work the machine stops to let the laser cool down, only between one stroke and the next, then resumes from the same point by itself. Choose how often and for how long, whether to turn the air off and to move the head aside; with less than 2 minutes left the pause is skipped.</p>
+        <p class="it"><i>Laser → Sicurezza → Pause di raffreddamento…</i>: ogni tot minuti di lavoro la macchina si ferma per far raffreddare il laser, solo fra un tratto e l'altro, poi riprende da sola dallo stesso punto. Scegli ogni quanto e per quanto, se spegnere l'aria e portare la testa da parte; se mancano meno di 2 minuti la pausa si salta.</p></div>
       <div class="card new"><h3><span class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg></span><span class="en">Laser work hours and maintenance reminders</span><span class="it">Ore di lavoro del laser e promemoria di manutenzione</span><span class="tag">0.23.15</span></h3>
-        <p class="en"><i>Laser → Work hours and maintenance…</i> counts by itself, machine by machine, the hours with the laser on, split between engraving and cutting, and the time of the jobs. Add your own reminders, for example cleaning the lens every so many hours: FreeLaserCut tells you at the end of a job and before the next one, never during, and never blocks the start.</p>
-        <p class="it"><i>Laser → Ore di lavoro e manutenzione…</i> conta da solo, macchina per macchina, le ore a laser acceso, divise fra incisione e taglio, e il tempo dei lavori. Aggiungi i tuoi promemoria, per esempio la pulizia della lente ogni tot ore: FreeLaserCut lo dice a fine lavoro e prima del successivo, mai durante, e non blocca mai l'avvio.</p></div>
+        <p class="en"><i>Laser → Hours, costs and maintenance → Work hours and maintenance…</i> counts by itself, machine by machine, the hours with the laser on, split between engraving and cutting, and the time of the jobs. Add your own reminders, for example cleaning the lens every so many hours: FreeLaserCut tells you at the end of a job and before the next one, never during, and never blocks the start.</p>
+        <p class="it"><i>Laser → Ore, costi e manutenzione → Ore di lavoro e manutenzione…</i> conta da solo, macchina per macchina, le ore a laser acceso, divise fra incisione e taglio, e il tempo dei lavori. Aggiungi i tuoi promemoria, per esempio la pulizia della lente ogni tot ore: FreeLaserCut lo dice a fine lavoro e prima del successivo, mai durante, e non blocca mai l'avvio.</p></div>
       <div class="card new"><h3><span class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="4" width="16" height="16" rx="2"/><path d="M8 9h8M8 12h8M8 15h8"/></svg></span><span class="en">Fill and outline on the same layer</span><span class="it">Riempimento e contorno sullo stesso livello</span><span class="tag">0.23.15</span></h3>
         <p class="en">In the settings of a Fill layer, «Go over the outline after the fill»: once the fill is done the laser goes over the edge of the same shapes, with its own speed, power and passes. A clean edge, or engraving and cutting a shape without duplicating it on two layers.</p>
         <p class="it">Nelle impostazioni di un livello in Riempimento, «Ripassa il contorno dopo il riempimento»: finito il riempimento il laser ripassa il bordo delle stesse forme, con la sua velocità, la sua potenza e le sue passate. Un bordo netto, oppure incidere e tagliare una forma senza duplicarla su due livelli.</p></div>
@@ -363,14 +417,14 @@ footer p{margin:0 0 8px}
         <p class="en">FreeLaserCut speaks German: <i>Settings → Language</i> → Deutsch. Translation by PeterZ.</p>
         <p class="it">FreeLaserCut parla tedesco: <i>Impostazioni → Lingua</i> → Deutsch. Traduzione di PeterZ.</p></div>
       <div class="card new"><h3><span class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2 2 7l10 5 10-5-10-5z"/><path d="m2 17 10 5 10-5M2 12l10 5 10-5"/></svg></span><span class="en">Layers for new projects</span><span class="it">Livelli dei progetti nuovi</span><span class="tag">0.23.4</span></h3>
-        <p class="en">Set your layers once (for example blue = outline, red = cut) and choose <i>Laser → Use these layers for new projects</i>: every new project and every imported file starts with them, even after closing the program. Saved projects keep their own layers; <i>Laser → Factory layers for new projects</i> goes back to the usual values.</p>
-        <p class="it">Imposta i livelli una volta (per esempio blu = contorno, rosso = taglio) e scegli <i>Laser → Usa questi livelli per i progetti nuovi</i>: ogni progetto nuovo e ogni file importato parte da lì, anche dopo aver chiuso il programma. I progetti salvati tengono i loro livelli; <i>Laser → Livelli dei progetti nuovi come di fabbrica</i> torna ai valori di sempre.</p></div>
+        <p class="en">Set your layers once (for example blue = outline, red = cut) and choose <i>Laser → Layers → Use these layers for new projects</i>: every new project and every imported file starts with them, even after closing the program. Saved projects keep their own layers; <i>Laser → Layers → Factory layers for new projects</i> goes back to the usual values.</p>
+        <p class="it">Imposta i livelli una volta (per esempio blu = contorno, rosso = taglio) e scegli <i>Laser → Livelli → Usa questi livelli per i progetti nuovi</i>: ogni progetto nuovo e ogni file importato parte da lì, anche dopo aver chiuso il programma. I progetti salvati tengono i loro livelli; <i>Laser → Livelli → Livelli dei progetti nuovi come di fabbrica</i> torna ai valori di sempre.</p></div>
       <div class="card new"><h3><span class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="7" y="2" width="10" height="20" rx="2"/><path d="M12 7v4M10 9h4M11 18h2"/></svg></span><span class="en">Firefly from your phone</span><span class="it">Lucciola dal telefono</span><span class="tag">0.23.4</span></h3>
         <p class="en">From the phone page you can now turn the Firefly on and off while you line up the piece, and move the head to see where it points. It uses the power chosen on the PC, you allow it on the PC for that session only, and the first time it is turned on from the PC to read the warning. It turns off by itself after 5 minutes without moving, if the phone loses the network or the page is closed, and when a job starts.</p>
         <p class="it">Dalla pagina del telefono ora puoi accendere e spegnere la Lucciola mentre sistemi il pezzo, e muovere la testa per vedere dove punta. Usa la potenza scelta sul PC, la permetti sul PC solo per quella sessione e la prima volta si accende dal PC, per leggere l'avviso. Si spegne da sola dopo 5 minuti senza movimenti, se il telefono perde la rete o si chiude la pagina, e quando parte un lavoro.</p></div>
       <div class="card new"><h3><span class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="12" rx="2"/><path d="M7 21h10M12 17v4M8 11h8"/></svg></span><span class="en">K40 with the stock M2 Nano board</span><span class="it">K40 con la scheda originale M2 Nano</span><span class="tag">0.22.9</span></h3>
-        <p class="en"><b>Free K40 laser software with native M2 Nano controller support. No hardware upgrade required.</b> FreeLaserCut talks straight to the stock board over the USB cable: plug it in and the K40 shows up in the list of ports (or use <i>Laser → Connect a K40 (M2 Nano board)…</i>), then Connect and Homing, like any other laser. Design, frame and run your jobs with pause and stop. Power stays on the machine's knob: the program switches the laser on and off, so photos are engraved with a dither, not in greyscale (a greyscale photo switches to a dither by itself, from 0.23.3). Photos and fills use the board's own raster mode (from 0.23.2): at the end of each line the board slows down, turns and steps down by itself, so the head no longer knocks; from 0.23.4 also lines engraved in one direction only, without the small jerk at the end of each line. The joystick moves the head smoothly (from 0.23.3). On Windows the board needs its driver (the one from the machine's original program, or libusb-win32). Tested on a real K40 by co-developer Evoluzione2; the first few times stay near the machine, ready to press Stop.</p>
-        <p class="it"><b>Software libero per i laser K40, con supporto nativo della scheda M2 Nano. Nessuna modifica all'hardware.</b> FreeLaserCut parla direttamente con la scheda originale attraverso il cavo USB: collegata, la K40 compare nell'elenco delle porte (oppure <i>Laser → Collega una K40 (scheda M2 Nano)…</i>), poi Connetti e Homing, come con gli altri laser. Disegni, fai il contorno e avvii i lavori, con pausa e stop. La potenza resta sulla manopola della macchina: il programma accende e spegne il laser, quindi le foto si incidono con un retino, non in scala di grigi (dalla 0.23.3 una foto in scala di grigi passa da sola al retino). Foto e riempimenti usano il modo raster della scheda (dalla 0.23.2): a fine riga è la scheda a rallentare, girare e scendere di una riga, quindi la testa non sbatte più; dalla 0.23.4 anche le righe incise in un verso solo, senza lo scatto a fine riga. Il joystick muove la testa senza scatti (dalla 0.23.3). Su Windows serve il driver della scheda (quello del programma originale della macchina oppure libusb-win32). Provata su una K40 vera dal co-sviluppatore Evoluzione2; le prime volte resta vicino alla macchina, pronto a premere Stop.</p></div>
+        <p class="en"><b>Free K40 laser software with native M2 Nano controller support. No hardware upgrade required.</b> FreeLaserCut talks straight to the stock board over the USB cable: plug it in and the K40 shows up in the list of ports (or use <i>Laser → Machine setup → Connect a K40 (M2 Nano board)…</i>), then Connect and Homing, like any other laser. Design, frame and run your jobs with pause and stop. Power stays on the machine's knob: the program switches the laser on and off, so photos are engraved with a dither, not in greyscale (a greyscale photo switches to a dither by itself, from 0.23.3). Photos and fills use the board's own raster mode (from 0.23.2): at the end of each line the board slows down, turns and steps down by itself, so the head no longer knocks; from 0.23.4 also lines engraved in one direction only, without the small jerk at the end of each line. The joystick moves the head smoothly (from 0.23.3). On Windows the board needs its driver (the one from the machine's original program, or libusb-win32). Tested on a real K40 by co-developer Evoluzione2; the first few times stay near the machine, ready to press Stop.</p>
+        <p class="it"><b>Software libero per i laser K40, con supporto nativo della scheda M2 Nano. Nessuna modifica all'hardware.</b> FreeLaserCut parla direttamente con la scheda originale attraverso il cavo USB: collegata, la K40 compare nell'elenco delle porte (oppure <i>Laser → Configurazione della macchina → Collega una K40 (scheda M2 Nano)…</i>), poi Connetti e Homing, come con gli altri laser. Disegni, fai il contorno e avvii i lavori, con pausa e stop. La potenza resta sulla manopola della macchina: il programma accende e spegne il laser, quindi le foto si incidono con un retino, non in scala di grigi (dalla 0.23.3 una foto in scala di grigi passa da sola al retino). Foto e riempimenti usano il modo raster della scheda (dalla 0.23.2): a fine riga è la scheda a rallentare, girare e scendere di una riga, quindi la testa non sbatte più; dalla 0.23.4 anche le righe incise in un verso solo, senza lo scatto a fine riga. Il joystick muove la testa senza scatti (dalla 0.23.3). Su Windows serve il driver della scheda (quello del programma originale della macchina oppure libusb-win32). Provata su una K40 vera dal co-sviluppatore Evoluzione2; le prime volte resta vicino alla macchina, pronto a premere Stop.</p></div>
       <div class="card new"><h3><span class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><path d="M17.5 14v7M14 17.5h7"/></svg></span><span class="en">FreeLaserCut Gallery</span><span class="it">Galleria FreeLaserCut</span><span class="tag">0.22</span></h3>
         <p class="en">Share your jobs and download other people's straight from the program: <i>File → Share to the Gallery…</i> and <i>File → FreeLaserCut Gallery…</i>. Every job has its preview, material and thickness, the author's laser and settings, stars and «I made it too»; it opens as a new project with a reminder to check power and speed on your laser. No account and no e-mail: only the cleaned project, the preview, the photos you choose (without EXIF data) and the form leave your computer. Automatic checks, and jobs reported by several people hide themselves. <a href="privacy.html#gallery">What is sent</a></p>
         <p class="it">Condividi i tuoi lavori e scarica quelli degli altri direttamente dal programma: <i>File → Condividi nella Galleria…</i> e <i>File → Galleria FreeLaserCut…</i>. Ogni lavoro ha l'anteprima, materiale e spessore, laser e parametri dell'autore, le stelle e «L'ho fatto anch'io»; si apre come progetto nuovo, con il promemoria di controllare potenza e velocità sul tuo laser. Niente account e niente email: dal tuo computer escono solo il progetto ripulito, l'anteprima, le foto che scegli (senza i dati EXIF) e il modulo. Controlli automatici, e i lavori segnalati da più persone si nascondono da soli. <a href="privacy.html#galleria">Che cosa viene inviato</a></p></div>
@@ -531,7 +585,7 @@ footer p{margin:0 0 8px}
     <p class="lead en">Pick your model at first start, even before connecting it. When you connect, FreeLaserCut reads the real work area, power scale, speed and buffer from the controller.</p>
     <p class="lead it">Scegli il modello al primo avvio, anche prima di collegarlo. Quando lo colleghi, FreeLaserCut legge dalla scheda area di lavoro, scala di potenza, velocità e buffer reali.</p>
     <div class="machines">
-      <div class="m"><b>Longer</b><span>B1 40W · B1 20W / 30W · Ray5 5W · Ray5 10W · Ray5 20W · Ray5 Mini</span></div>
+      <div class="m"><b>Longer</b><span>B1 40W · B1 20W / 30W · Ray5 5W · Ray5 10W · Ray5 20W · Ray5 Mini · Ray5 MiniS 5,5W / 10W</span></div>
       <div class="m"><b>Ortur</b><span>Laser Master 3 (10W) · Laser Master 3 (20W / 40W) · Laser Master 2 Pro S2 · Aufero Laser 1 (AL1) · Aufero Laser 2 (AL2)</span></div>
       <div class="m"><b>xTool</b><span>D1 Pro</span></div>
       <div class="m"><b>Atomstack</b><span>A10 Pro V2 · X20 Pro / S20 Pro / A20 Pro · X40 Pro / S40 Pro / A40 Pro · A5 Pro · A70 Max</span></div>
@@ -546,6 +600,8 @@ footer p{margin:0 0 8px}
       <div class="m"><b>ATEZR</b><span>P20 Plus 20W</span></div>
       <div class="m"><b>Artilume</b><span>T1-P 7W · U1</span></div>
       <div class="m"><b>Enjoywood</b><span>CEL-E10 Pro 10W</span></div>
+      <div class="m"><b>TOOCAA</b><span>L2 10W / 20W</span></div>
+      <div class="m"><b>Laservii</b><span>M1s 12W / 24W</span></div>
       <div class="m"><b>Mecpow</b><span>X3 5W · X3 Pro 10W · X3S 7W · X3S 12W · X4 22W / X4 Pro 22W · X4 Pro 40W · X5 22W · X5 Pro 33W</span></div>
       <div class="m"><b>Makerbase</b><span class="en">MKS DLC32 controller</span><span class="it">scheda MKS DLC32</span></div>
       <div class="m"><b class="en">Any other GRBL laser</b><b class="it">Qualsiasi altro laser GRBL</b><span class="en">Detected from the firmware and its settings</span><span class="it">Riconosciuto dal firmware e dalle sue impostazioni</span></div>
@@ -555,8 +611,8 @@ footer p{margin:0 0 8px}
       <span class="badge">USB: CH340 · CP210x · FTDI · native</span>
     </div>
     <p class="muted" style="margin-top:16px;font-size:14px">
-      <span class="en">The built-in material library is tuned on the Longer B1 40W; with other lasers start from <b>Laser → Material test</b> and save your own values. Galvo lasers and Ruida (CO₂) controllers are not supported.</span>
-      <span class="it">La libreria materiali inclusa è tarata sul Longer B1 40W; con altri laser parti da <b>Laser → Test materiale</b> e salva i tuoi valori. I laser galvo e i controller Ruida (CO₂) non sono supportati.</span>
+      <span class="en">The built-in material library is tuned on the Longer B1 40W; with other lasers start from <b>Laser → Materials → Material test</b> and save your own values. Galvo lasers and Ruida (CO₂) controllers are not supported.</span>
+      <span class="it">La libreria materiali inclusa è tarata sul Longer B1 40W; con altri laser parti da <b>Laser → Materiali → Test materiale</b> e salva i tuoi valori. I laser galvo e i controller Ruida (CO₂) non sono supportati.</span>
     </p>
   </div>
 </section>
@@ -592,12 +648,12 @@ footer p{margin:0 0 8px}
           <ul class="en"><li>Download <code>FreeLaserCut-<span data-cfg="version"></span>-Setup.exe</code> and open it. It installs for your user only, with no administrator rights, and adds Start menu and desktop shortcuts.</li>
             <li>The installer is not code-signed yet: if Windows shows <i>"Windows protected your PC"</i>, choose <b>More info → Run anyway</b>. You can check the file against the SHA-256 shown above.</li>
             <li>To remove it: Windows Settings → Apps. Your projects and settings stay in <code>%APPDATA%\FreeLaserCut</code>.</li>
-            <li><b>Linux:</b> download <code>FreeLaserCut-<span data-cfg-linux="version"></span>-x86_64.AppImage</code>, make it executable (<code>chmod +x</code>, or right click → Properties → Allow executing as a program) and open it. On first start it offers to add itself to the applications menu. To use the USB port, add your user to the <code>dialout</code> group once (<i>Laser → Detect machine → USB port permission…</i> explains how); Wi-Fi needs nothing. If it does not start, try <code>--appimage-extract-and-run</code>.</li>
+            <li><b>Linux:</b> download <code>FreeLaserCut-<span data-cfg-linux="version"></span>-x86_64.AppImage</code>, make it executable (<code>chmod +x</code>, or right click → Properties → Allow executing as a program) and open it. On first start it offers to add itself to the applications menu. To use the USB port, add your user to the <code>dialout</code> group once (<i>Laser → Machine setup → Detect machine → USB port permission…</i> explains how); Wi-Fi needs nothing. If it does not start, try <code>--appimage-extract-and-run</code>.</li>
             <li><b>macOS (preview):</b> download the .dmg for your Mac (Apple Silicon or Intel), open it and drag FreeLaserCut to Applications. On first start macOS blocks it because it is not signed by Apple: <i>System Settings → Privacy &amp; Security → Open Anyway</i>. The laser's USB port appears as <code>/dev/cu.usbserial…</code> or <code>/dev/cu.usbmodem…</code>; the camera asks for permission the first time. Wi-Fi works with lasers already on your network (the first step without a cable is not available on the Mac yet).</li></ul>
           <ul class="it"><li>Scarica <code>FreeLaserCut-<span data-cfg="version"></span>-Setup.exe</code> e aprilo. Si installa solo per il tuo utente, senza permessi da amministratore, con i collegamenti nel menu Start e sul desktop.</li>
             <li>L'installatore non è ancora firmato digitalmente: se Windows mostra <i>"PC protetto da Windows"</i> scegli <b>Ulteriori informazioni → Esegui comunque</b>. Puoi confrontare il file con lo SHA-256 indicato sopra.</li>
             <li>Per toglierlo: Impostazioni di Windows → App. Progetti e preferenze restano in <code>%APPDATA%\FreeLaserCut</code>.</li>
-            <li><b>Linux:</b> scarica <code>FreeLaserCut-<span data-cfg-linux="version"></span>-x86_64.AppImage</code>, rendilo eseguibile (<code>chmod +x</code>, oppure tasto destro → Proprietà → Consenti l'esecuzione come programma) e aprilo. Al primo avvio propone di aggiungersi al menu delle applicazioni. Per la porta USB aggiungi una volta il tuo utente al gruppo <code>dialout</code> (lo spiega <i>Laser → Riconosci la macchina → Permesso della porta USB…</i>); il Wi-Fi non chiede niente. Se non parte, prova con <code>--appimage-extract-and-run</code>.</li>
+            <li><b>Linux:</b> scarica <code>FreeLaserCut-<span data-cfg-linux="version"></span>-x86_64.AppImage</code>, rendilo eseguibile (<code>chmod +x</code>, oppure tasto destro → Proprietà → Consenti l'esecuzione come programma) e aprilo. Al primo avvio propone di aggiungersi al menu delle applicazioni. Per la porta USB aggiungi una volta il tuo utente al gruppo <code>dialout</code> (lo spiega <i>Laser → Configurazione della macchina → Riconosci la macchina → Permesso della porta USB…</i>); il Wi-Fi non chiede niente. Se non parte, prova con <code>--appimage-extract-and-run</code>.</li>
             <li><b>macOS (anteprima):</b> scarica il .dmg per il tuo Mac (Apple Silicon o Intel), aprilo e trascina FreeLaserCut in Applicazioni. Al primo avvio macOS lo blocca perché non è firmato da Apple: <i>Impostazioni di Sistema → Privacy e sicurezza → Apri comunque</i>. La porta USB del laser compare come <code>/dev/cu.usbserial…</code> o <code>/dev/cu.usbmodem…</code>; la camera chiede il permesso la prima volta. Il Wi-Fi funziona con i laser già nella tua rete (il primo passaggio senza cavo sul Mac non c'è ancora).</li></ul></article>
         <article class="step" id="g2"><h3><span class="num">2</span><span class="en">First start</span><span class="it">Primo avvio</span></h3>
           <ul class="en"><li>Read the safety notice, then choose the interface (<b>Workbench</b> or <b>Classic</b>) and <b>your laser model</b>.</li>
@@ -609,11 +665,11 @@ footer p{margin:0 0 8px}
         <article class="step" id="g3"><h3><span class="num">3</span><span class="en">Connect the laser</span><span class="it">Collega il laser</span></h3>
           <ul class="en"><li>Close other laser programs that may hold the USB port.</li>
             <li>Plug in the USB cable and click the machine status at the top (or <kbd>Ctrl</kbd>+<kbd>K</kbd>).</li>
-            <li>If it is not found, open <b>Laser → Detect machine</b>: it shows the USB chip, whether the driver is missing (with the official download), and adapts the profile to your controller.</li>
+            <li>If it is not found, open <b>Laser → Machine setup → Detect machine</b>: it shows the USB chip, whether the driver is missing (with the official download), and adapts the profile to your controller.</li>
             <li>Run <b>Homing</b> if your laser has limit switches.</li></ul>
           <ul class="it"><li>Chiudi gli altri programmi per il laser che possono occupare la porta USB.</li>
             <li>Collega il cavo USB e fai clic sullo stato della macchina in alto (o <kbd>Ctrl</kbd>+<kbd>K</kbd>).</li>
-            <li>Se non la trova, apri <b>Laser → Riconosci la macchina</b>: mostra il chip USB, se manca il driver (con il download ufficiale) e adatta il profilo alla tua scheda.</li>
+            <li>Se non la trova, apri <b>Laser → Configurazione della macchina → Riconosci la macchina</b>: mostra il chip USB, se manca il driver (con il download ufficiale) e adatta il profilo alla tua scheda.</li>
             <li>Esegui l'<b>Homing</b> se il laser ha i finecorsa.</li></ul></article>
         <article class="step" id="g4"><h3><span class="num">4</span><span class="en">Design or import</span><span class="it">Disegna o importa</span></h3>
           <ul class="en"><li>Tools: <kbd>V</kbd> select, <kbd>N</kbd> nodes, <kbd>L</kbd> lines, <kbd>R</kbd> rectangle, <kbd>E</kbd> ellipse, <kbd>P</kbd> polygon, <kbd>S</kbd> star, <kbd>F</kbd> shape gallery, <kbd>T</kbd> text.</li>
@@ -742,7 +798,7 @@ footer p{margin:0 0 8px}
 <footer>
   <div class="wrap foot">
     <div>
-      <p><b style="color:var(--muted)">FreeLaserCut (FLC)</b> · © 2026 fringuello79 · <a href="https://github.com/fringuello79/FreeLaserCut/blob/main/LICENSE">GNU GPL 3.0</a></p>
+      <p><b style="color:var(--muted)">FreeLaserCut (FLC, Free Laser Cut)</b> · © 2026 fringuello79 · <a href="https://github.com/fringuello79/FreeLaserCut/blob/main/LICENSE">GNU GPL 3.0</a></p>
       <p class="en">Independent project, not affiliated with any laser manufacturer. Product names are trademarks of their owners and are used only to describe compatibility.</p>
       <p class="it">Progetto indipendente, non affiliato ad alcun produttore di laser. I nomi dei prodotti sono marchi dei rispettivi titolari e sono citati solo per indicare la compatibilità.</p>
     </div>

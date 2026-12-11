@@ -304,8 +304,16 @@ def process(pil, st):
             h, w = g.shape
             keep = cv2.resize(keep, (w, h), interpolation=cv2.INTER_AREA)
     keep = np.minimum(keep, shape_mask(h, w, st.mask, st.edge_fade))
-    g = g * keep + 255.0 * (1.0 - keep)
-    return Image.fromarray(np.clip(np.rint(g), 0, 255).astype(np.uint8), "L")
+    if float(keep.min()) >= 1.0:  # niente di trasparente: l'immagine di sempre, a soli grigi (stesso G-code di prima)
+        return Image.fromarray(np.clip(np.rint(g), 0, 255).astype(np.uint8), "L")
+    # 0.23.16 (Giuseppe, foto senza sfondo in negativo): quello che non è foto (sfondo trasparente o tolto, fuori dalla
+    # forma, bordo sfumato) resta TRASPARENTE invece di diventare bianco. Prima il negativo trasformava quel bianco in
+    # nero e lo incideva; con la trasparenza le regolazioni (negativo compreso) valgono solo sulla foto
+    # (imaging.adjust_alpha). Dove la foto è piena o vuota lo scuro è identico a prima; sul bordo sfumato può cambiare di
+    # un livello su 255 (grigio e trasparenza arrotondati a 8 bit ciascuno).
+    lum = np.clip(np.rint(g), 0, 255).astype(np.uint8)
+    alpha = np.clip(np.rint(keep * 255.0), 0, 255).astype(np.uint8)
+    return Image.fromarray(np.dstack([lum, alpha]), "LA")
 
 
 def engrave_preview(pil, w_mm, h_mm, dpi, dither, brightness=0.0, contrast=0.0, gamma=1.0, negative=False,

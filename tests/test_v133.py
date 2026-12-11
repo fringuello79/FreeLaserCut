@@ -13,7 +13,7 @@ import cv2
 from PIL import Image, ImageDraw
 from PySide6.QtWidgets import QApplication
 app = QApplication([])
-from freelasercut.core import photo, photo_fx
+from freelasercut.core import imaging, photo, photo_fx
 from freelasercut.core.document import CutSettings, ImageShape
 
 results = []
@@ -78,7 +78,7 @@ check("foto da 24 megapixel larga 10 cm: ogni effetto in pochi secondi, alla ris
 # ------------------------------------------------------------------ dentro «Prepara foto»: sfondo e forma restano bianchi
 st = photo.PhotoSettings(effect="pencil", width_mm=120.0, mask="oval")
 p_img = photo.process(im, st)
-a = np.asarray(p_img)
+a = imaging.gray_on_white(p_img)  # 0.23.16: fuori dalla forma trasparente = bianco sul pezzo
 check("effetto con la forma ovale: gli angoli restano bianchi", a[0:20, 0:20].min() >= 250 and a.shape == (H, W))
 st2 = photo.PhotoSettings(effect="cartoon", width_mm=50.0)
 p2 = photo.process(Image.fromarray(np.asarray(huge).astype(np.uint8)), st2)

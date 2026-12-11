@@ -335,8 +335,7 @@ cur = bc.get(cur.uid)
 from freelasercut.ui.main_window import MainWindow
 
 w = MainWindow()
-check("Laser → Materiali imparati…", "learned" in w.acts and any(a is w.acts["learned"] for m in w.menuBar().actions()
-                                                                  if m.menu() for a in m.menu().actions()))
+check("Laser → Materiali → Materiali imparati…", "learned" in w.acts and any(a is w.acts["learned"] for a in w.laser_menu_actions()))
 doc = w.editor.doc
 doc.images["g"] = Image.fromarray((np.tile(np.linspace(255, 0, 200), (100, 1))).astype(np.uint8))
 im = ImageShape("g", 40, 20, layer=2)

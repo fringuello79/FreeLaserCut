@@ -763,7 +763,7 @@ w.show()
 spin(0.5)
 acts = w.acts
 check("E1 «Zone vietate alla testa…» nei menu Laser e Impostazioni, con la scheda della guida",
-      "zones" in acts and acts["zones"] in w.m_laser.actions() + [a for m in w.m_laser.findChildren(type(w.m_laser))
+      "zones" in acts and acts["zones"] in w.laser_menu_actions() + [a for m in w.m_laser.findChildren(type(w.m_laser))
                                                                   for a in m.actions()]
       and acts["zones"] in w.m_settings.actions() and "zones" in HELP)
 p = w.profile

@@ -44,7 +44,7 @@ app = QApplication([])
 QMessageBox.question = staticmethod(lambda *a, **k: QMessageBox.Yes)
 QMessageBox.information = staticmethod(lambda *a, **k: QMessageBox.Ok)
 QMessageBox.warning = staticmethod(lambda *a, **k: QMessageBox.Ok)
-from freelasercut.core import gcode, gears, geom, ops, photo, photo_clip, shapes_lib  # noqa: E402
+from freelasercut.core import gcode, gears, geom, imaging, ops, photo, photo_clip, shapes_lib  # noqa: E402
 from freelasercut.core.document import (  # noqa: E402
     Document, GroupShape, ImageShape, PathShape, RectShape, SpecialShape, shape_from_dict,
 )
@@ -563,7 +563,7 @@ def run_dialog(mask):
     spin(0.05)
     im_ = [l for x in ed.doc.shapes for l, _ in x.leaves() if isinstance(l, ImageShape)][0]
     ed.select([x for x in ed.doc.shapes])
-    return np.asarray(ed.doc.images[im_.image_id])
+    return imaging.gray_on_white(ed.doc.images[im_.image_id])  # 0.23.16: trasparenza composta sul bianco
 
 
 a1 = run_dialog("heart")

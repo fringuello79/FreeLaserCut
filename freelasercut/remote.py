@@ -98,10 +98,16 @@ class RemoteServer:
             s.disconnected.connect(s.deleteLater)
 
     def _read(self, sock):
+        from .makerhub_link import _alive
+
+        if not _alive(sock):  # 0.23.16: segnale arrivato dopo la chiusura della connessione
+            return
         buf = bytes(sock.property("buf") or b"") + bytes(sock.readAll())
         while b"\n" in buf:
             line, buf = buf.split(b"\n", 1)
             reply = self.handle(line)
+            if not _alive(sock):  # chiusa mentre il comando lavorava: la risposta non ha più dove andare
+                return
             sock.write((json.dumps(reply, ensure_ascii=False) + "\n").encode("utf-8"))
             sock.flush()
         sock.setProperty("buf", buf)

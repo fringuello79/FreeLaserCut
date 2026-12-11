@@ -137,6 +137,12 @@ def to_dark(pil_image):
     return 1.0 - lum
 
 
+def gray_on_white(pil_image):
+    """0.23.16: PIL -> grigi uint8 con le parti trasparenti composte sul bianco (come le vede to_dark). Da usare al
+    posto di convert("L"), che con un'immagine «LA» o «RGBA» butta via la trasparenza e mostra ciò che c'è sotto."""
+    return np.clip(np.rint((1.0 - to_dark(pil_image)) * 255.0), 0, 255).astype(np.uint8)
+
+
 # 0.22.3: immagini con le parti trasparenti (PNG con lo sfondo trasparente). Lo «scuro» di to_dark è già
 # moltiplicato per la trasparenza (trasparente = bianco = 0). Le regolazioni (negativo, luminosità, contrasto,
 # gamma) però vanno fatte sul disegno, non sul bianco messo al posto del trasparente: prima il negativo trasformava

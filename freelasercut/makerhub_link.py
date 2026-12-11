@@ -400,6 +400,17 @@ class Core:
         return response(404)
 
 
+def _alive(obj):
+    """0.23.16: True se l'oggetto Qt dietro a una connessione esiste ancora (una connessione chiusa può essere già
+    stata distrutta quando arriva un suo segnale in ritardo: «Internal C++ object … already deleted»)."""
+    try:
+        from shiboken6 import isValid
+
+        return bool(isValid(obj))
+    except Exception:  # noqa: BLE001
+        return True
+
+
 class Receiver:
     """Il ricevitore vero: un QTcpServer su 127.0.0.1, nel filo principale (niente fili, niente attese)."""
 
@@ -448,7 +459,7 @@ class Receiver:
             t.start(IDLE_MS)
 
     def _idle(self, s):
-        if s in self.socks:
+        if s in self.socks and _alive(s):
             s.abort()
 
     def _gone(self, s):
@@ -456,6 +467,9 @@ class Receiver:
             s.deleteLater()
 
     def _read(self, s):
+        if not _alive(s):  # 0.23.16: lettura arrivata dopo la chiusura (l'oggetto Qt non c'è più)
+            self.socks.pop(s, None)
+            return
         buf = self.socks.get(s)
         if buf is None:  # risposta già data (o connessione già chiusa): il resto non interessa
             s.readAll()
@@ -476,7 +490,8 @@ class Receiver:
         self._reply(s, out)
 
     def _reply(self, s, data):
-        if s not in self.socks:  # chiusa mentre il disegno entrava nel programma
+        if s not in self.socks or not _alive(s):  # chiusa mentre il disegno entrava nel programma
+            self.socks.pop(s, None)
             return
         self.socks[s] = None
         s.write(data)

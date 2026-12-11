@@ -1319,6 +1319,7 @@ class Document:
         self.import_order = []  # 0.20.1: i file importati, nell'ordine (nomi come in Shape.origin)
         self.path = None
         self.notes = ""  # 0.23.5: note del progetto (testo libero, mai inciso; ui/notes_tab.py)
+        self.preventivo = {}  # 0.23.16: costi e preventivo del lavoro (costi.py), solo se cambiato
         self.guides = []  # 0.20.9: guide del piano [("h", y) | ("v", x)] in mm sul piano come si vede (core/guides.py)
         # 0.23.9: zone vietate alla testa solo per questo progetto (core/zona.py: nel telaio della macchina, come nel
         # file; il piano ruotato non le sposta)
@@ -1589,6 +1590,12 @@ class Document:
         notes = getattr(self, "notes", "") or ""
         if notes.strip():  # 0.23.5: solo se c'è (le versioni precedenti ignorano la chiave)
             meta["notes"] = notes[:NOTES_MAX]
+        prev = getattr(self, "preventivo", None)
+        if prev:  # 0.23.16: solo se diverso da quello di serie (le versioni precedenti ignorano la chiave)
+            from .. import costi
+
+            if not costi.preventivo_vuoto(prev):
+                meta["preventivo"] = costi.pulisci_preventivo(prev)
         # 0.23.7: prima tutto il progetto in un file provvisorio accanto a quello vero, poi lo scambio (safe_write).
         # Prima il file vero veniva aperto in scrittura, quindi svuotato, e riempito dopo: un errore a metà (disco pieno,
         # chiavetta tolta, un valore che non si può scrivere, il PC che si spegne) lasciava sul disco un progetto vuoto
@@ -1652,6 +1659,10 @@ class Document:
         doc.guides = gd.clean(meta.get("guides") if isinstance(meta.get("guides"), list) else [])
         notes = meta.get("notes")
         doc.notes = notes[:NOTES_MAX] if isinstance(notes, str) else ""
+        from .. import costi
+
+        prev = meta.get("preventivo")
+        doc.preventivo = costi.pulisci_preventivo(prev) if isinstance(prev, dict) else {}
         from . import zona
 
         doc.zones = zona.pulisci(meta.get("zones") if isinstance(meta.get("zones"), list) else [])

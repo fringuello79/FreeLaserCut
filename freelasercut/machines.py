@@ -315,6 +315,23 @@ CATALOG = (
     # macchina chiusa, area 150 × 150 mm, 10 000 mm/min, moduli da 2,5, 3,5, 7 e 12 W. La pagina non dice scheda,
     # firmware né come si comanda l'aspiratore dei fumi (chiesto nella richiesta): nessun comando inventato.
     ("Acmer K1 (2,5W / 3,5W / 7W / 12W)", "Acmer", 150, 150, "2,5–12 W", 10000),
+    # 0.23.16, richieste del 10–11/12/2026. Tutte dalla sola pagina del produttore (SOURCES, lette l'11/12/2026),
+    # senza i dati di una scheda vera: si scelgono dall'elenco (SOLO_ELENCO); collegata, vale quello che dice la scheda.
+    # TOOCAA L2 (LASER-20261210-0503-F8C2): scheda tecnica ufficiale: area 400 × 395 mm per i moduli da 10 e 20 W,
+    # 400 mm/s, punto 0,08 × 0,18 (10 W) e 0,15 × 0,27 mm (20 W), USB-C e scheda TF, programmi per schede GRBL. Il
+    # produttore non dice quale lato è X: come per gli altri si usa il più piccolo per tutti e due (AREA_NOTE).
+    ("TOOCAA L2 10W", "TOOCAA", 395, 395, "10 W", 24000),
+    ("TOOCAA L2 20W", "TOOCAA", 395, 395, "20 W", 24000),
+    # Longer Ray5 miniS (LASER-20261211-0002-51BB): pagina ufficiale: «X*Y=130*120mm» per i moduli da 5,5 e 10 W
+    # (130 × 140 quelli da 2,5 e 3,5 W, che sono la «Longer Ray5 Mini» di prima), 12 000 mm/min, punto 0,06 × 0,06 mm
+    # (10 W) e 0,08 × 0,08 mm (5,5 W), scheda a 32 bit.
+    ("Longer Ray5 MiniS 10W", "Longer", 130, 120, "10 W", 12000),
+    ("Longer Ray5 MiniS 5,5W", "Longer", 130, 120, "5,5 W", 12000),
+    # Laservii M1s (LASER-20261211-0003-5DDD, che dava «30 × 30 mm»): pagina ufficiale: 305 × 205 mm con il modulo da
+    # 12 W, 285 × 205 mm con quello da 24 W, 36 000 mm/min, punto 0,05 × 0,08 (12 W) e 0,08 × 0,10 mm (24 W); firmware
+    # GRBL su scheda MKS ESP32 a struttura CoreXY.
+    ("Laservii M1s 12W", "Laservii", 305, 205, "12 W", 36000),
+    ("Laservii M1s 24W", "Laservii", 285, 205, "24 W", 36000),
 )
 # area dichiarata dal produttore, quando è stata ridotta per prudenza (vedi sopra)
 # 0.23.15: modelli messi nel catalogo dalla sola pagina del produttore, senza aver mai visto che cosa scrive la loro
@@ -322,18 +339,29 @@ CATALOG = (
 # stessa marca e con la stessa area che c'era già (una AlgoLaser 400 × 400 resta «Alpha 22W», la scheda «SC T1 P»
 # resta «Artilume T1-P 7W»: la U1 ha la stessa area con i lati scambiati). Quando arriva un rapporto con i dati di
 # una scheda vera, la voce esce da qui.
-SOLO_ELENCO = frozenset({"AlgoLaser DIY KIT MK3 15W", "Artilume U1", "Acmer K1 (2,5W / 3,5W / 7W / 12W)"})
+SOLO_ELENCO = frozenset({"AlgoLaser DIY KIT MK3 15W", "Artilume U1", "Acmer K1 (2,5W / 3,5W / 7W / 12W)",
+                         # 0.23.16
+                         "TOOCAA L2 10W", "TOOCAA L2 20W", "Longer Ray5 MiniS 10W", "Longer Ray5 MiniS 5,5W",
+                         "Laservii M1s 12W", "Laservii M1s 24W"})
 
 AREA_NOTE = {
     "Mecpow X3 5W": (410, 400), "Mecpow X3 Pro 10W": (410, 400), "Mecpow X4 22W / X4 Pro 22W": (410, 400),
     "Mecpow X4 Pro 40W": (400, 398), "Longer Ray5 Mini": (130, 140), "Creality CR-Laser Falcon 5W": (400, 415),
     "Atomstack A70 Max": (850, 800), "Longer Ray5 20W": (400, 365), "Enjoywood CEL-E10 Pro 10W": (410, 400),
     "Sculpfun C1 3W": (150, 130), "Sculpfun C1 6W": (150, 130),
+    "TOOCAA L2 10W": (400, 395), "TOOCAA L2 20W": (400, 395),  # 0.23.16
     "Sculpfun iCube Ultra Dual 12W": (150, 135), "Sculpfun iCube Ultra Dual 1.2W IR": (150, 135),
     "Sculpfun S30 Ultra 11W": (600, 600), "Sculpfun S30 Ultra 22W": (600, 600), "Sculpfun S30 Ultra 33W": (600, 600),
 }
 # pagine ufficiali da cui vengono i valori dei modelli aggiunti nella 0.12.0
 SOURCES = {
+    # 0.23.16
+    "TOOCAA L2 10W": "https://www.toocaa.com/blogs/user-guide/toocaa-l2-specification",
+    "TOOCAA L2 20W": "https://www.toocaa.com/blogs/user-guide/toocaa-l2-specification",
+    "Longer Ray5 MiniS 10W": "https://www.longer.net/products/longer-ray5-minis-laser-engraver",
+    "Longer Ray5 MiniS 5,5W": "https://www.longer.net/products/longer-ray5-minis-laser-engraver",
+    "Laservii M1s 12W": "https://laservii.com/products/m1s-enclosed-laser-engraver",
+    "Laservii M1s 24W": "https://laservii.com/products/m1s-enclosed-laser-engraver",
     # 0.23.15
     "Artilume T1-P 7W": "https://artilumelab.com/products/t1-foldable-laser-engraver-with-app-control-riser-protective-casing-portable-engraving-machine-for-beginners",
     "Enjoywood CEL-E10 Pro 10W": "https://enjoywoodtool.com/products/10w-laser-engraving-machine",
@@ -588,7 +616,11 @@ SPOTS = {"Mecpow X3 5W": (0.05, 0.07), "Mecpow X3 Pro 10W": (0.06, 0.08), "Mecpo
          "Sculpfun E1 12W": (0.04, 0.06), "Sculpfun E1 Pro 21W": (0.06, 0.08), "Sculpfun E1 3W IR": (0.03, 0.03),
          # 0.23.7: pagine ufficiali Sculpfun (11 W 0,08 × 0,08; 22 e 33 W 0,08 × 0,10)
          "Sculpfun S30 Ultra 11W": (0.08, 0.08), "Sculpfun S30 Ultra 22W": (0.08, 0.10),
-         "Sculpfun S30 Ultra 33W": (0.08, 0.10)}
+         "Sculpfun S30 Ultra 33W": (0.08, 0.10),
+         # 0.23.16: pagine ufficiali (SOURCES)
+         "TOOCAA L2 10W": (0.08, 0.18), "TOOCAA L2 20W": (0.15, 0.27),
+         "Longer Ray5 MiniS 10W": (0.06, 0.06), "Longer Ray5 MiniS 5,5W": (0.08, 0.08),
+         "Laservii M1s 12W": (0.05, 0.08), "Laservii M1s 24W": (0.08, 0.10)}
 # velocità della porta seriale dichiarata dal produttore, dove non è la solita (115200)
 BAUD = {"Atomstack Swift 7W": 460800, "Atomstack Swift 12W": 460800, "Atomstack Hurricane 55W CO2": 460800}
 # correzione della scansione avanti e indietro dichiarata dal produttore: [velocità mm/min, sfasamento mm]

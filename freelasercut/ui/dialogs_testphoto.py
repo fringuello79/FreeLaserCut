@@ -143,7 +143,7 @@ class PhotoResultDialog(QDialog):
         bb = QDialogButtonBox(QDialogButtonBox.Close)
         self.b_learn = QPushButton(style.icon("learn"), tr("Impara questo materiale…"))
         self.b_learn.setToolTip(tr("FreeLaserCut si ricorda come risponde questo materiale: anteprima sul tuo legno, "
-                                   "potenza per il tono che vuoi e toni delle foto corretti (Laser → Materiali "
+                                   "potenza per il tono che vuoi e toni delle foto corretti (Laser → Materiali → Materiali "
                                    "imparati)"))
         self.b_learn.setEnabled(bool(res.dark.size) and float(res.dark.max()) >= 0.08)
         self.b_learn.clicked.connect(self.learn)

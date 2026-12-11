@@ -125,7 +125,7 @@ class PrintCutDialog(QDialog):
         kb.setWordWrap(True)
         kb.setObjectName("muted")
         l3.addWidget(kb)
-        self.l_cam = QLabel(tr("Con la camera della testa: porta il mirino sul centro della crocetta (Laser → Vista della "
+        self.l_cam = QLabel(tr("Con la camera della testa: porta il mirino sul centro della crocetta (Laser → Telecamere → Vista della "
                                "testa…, un clic sul video) e premi «Dal centro camera»."))
         self.l_cam.setWordWrap(True)
         l3.addWidget(self.l_cam)

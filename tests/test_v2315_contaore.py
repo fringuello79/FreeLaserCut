@@ -686,7 +686,7 @@ os.environ["FLC_NO_DIALOGS"] = "1"
 # ------------------------------------------------------------------ E. finestra, menu, aiuto, rapporto
 print("E. Finestra e menu")
 check("E1 la voce è nel menu Laser, con la sua icona e il suggerimento",
-      w.acts["hours"] in w.m_laser.actions() and w.acts["hours"].text() == "Ore di lavoro e manutenzione…"
+      w.acts["hours"] in w.laser_menu_actions() and w.acts["hours"].text() == "Ore di lavoro e manutenzione…"
       and not w.acts["hours"].icon().isNull() and w.acts["hours"].isVisible() and w.acts["hours"].isEnabled())
 from freelasercut import admin  # noqa: E402
 

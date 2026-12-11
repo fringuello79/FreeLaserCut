@@ -14,6 +14,15 @@ from .widgets import section
 from freelasercut.i18n import tr  # noqa: E402
 
 
+def _source(t):
+    """Testo con le variabili di una forma: i codici QR/a barre lo tengono in «data» («text» lì dice solo se
+    stampare la scritta sotto il codice, ed è un sì/no)."""
+    if getattr(t, "kind", "") == "code":
+        return str(getattr(t, "data", "") or "")
+    s = getattr(t, "text", "")
+    return s if isinstance(s, str) else str(getattr(t, "data", "") or "")
+
+
 class VariablesDialog(QDialog):
     def __init__(self, texts=(), parent=None):
         super().__init__(parent)
@@ -135,7 +144,7 @@ class VariablesDialog(QDialog):
             return
         shown = []
         for t in self.texts[:6]:
-            shown.append("«" + variables.expand(getattr(t, "text", None) or getattr(t, "data", ""), t.var_offset, st).replace("\n", " ⏎ ") + "»")
+            shown.append("«" + variables.expand(_source(t), t.var_offset, st).replace("\n", " ⏎ ") + "»")
         more = f" … e altri {len(self.texts) - 6}" if len(self.texts) > 6 else ""
         self.preview.setText(tr("Anteprima: ") + "  ".join(shown) + more)
 

@@ -117,9 +117,9 @@ from freelasercut.ui.main_window import MainWindow
 from freelasercut.ui import dialogs_scan
 check("velocità scritte a mano", dialogs_scan.parse_speeds("3000, 6k;10000 abc 3000") == [3000.0, 6000.0, 10000.0])
 w = MainWindow()
-laser_menu = [m for m in w.menuBar().actions() if m.menu() and w.acts["material_test"] in m.menu().actions()][0].menu()
+laser_acts = w.laser_menu_actions()  # 0.23.16: il menu Laser ha i sottomenu
 check("Laser → Correzione della scansione avanti e indietro, accanto al test materiale",
-      w.acts["scan_offset"] in laser_menu.actions())
+      w.acts["scan_offset"] in laser_acts)
 w.profile.scan_offsets = [[6000, 0.1], [20000, 0.37]]
 d = w.scan_offset_dialog()
 check("la finestra mostra la tabella del profilo", d.values() == [[6000.0, 0.1], [20000.0, 0.37]], d.values())

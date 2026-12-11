@@ -177,6 +177,14 @@ class MachineProfile:
     # fuori dalla vista della camera sul coperchio): dove portare la testa dopo l'homing chiesto dall'utente. Angolo del PIANO come
     # lo vedi ("bl" dietro a sinistra, "br", "fl", "fr", "c" centro), "" = resta dov'è (come sempre)
     park_after_home: str = ""
+    # 0.23.16: pause di raffreddamento nei lavori lunghi (raffreddamento.py): ogni quanti minuti di lavoro, per quanti
+    # minuti, se riprende da sola, se spegne l'aria e se porta la testa da parte. Spente nei profili di prima
+    cool_on: bool = False
+    cool_every_min: float = 30.0
+    cool_for_min: float = 10.0
+    cool_auto: bool = True
+    cool_air_off: bool = True
+    cool_park: bool = False
 
     def park_point(self, margin=10.0):
         """0.23.11: il punto del piano (mm) del parcheggio dopo l'homing, o None."""

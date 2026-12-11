@@ -111,7 +111,7 @@ def collegato(on):
 # ------------------------------------------------------------------ A. dove si apre
 print("A. Dove si apre")
 check("A1 «Calibrazione delle telecamere…» nel menu Laser e in Impostazioni",
-      "camera_calib" in w.acts and w.acts["camera_calib"] in w.m_laser.actions()
+      "camera_calib" in w.acts and w.acts["camera_calib"] in w.laser_menu_actions()
       and w.acts["camera_calib"] in w.m_settings.actions()) if hasattr(w, "m_laser") else \
     check("A1 «Calibrazione delle telecamere…» fra i comandi (Banco: dal menu del programma)", "camera_calib" in w.acts)
 check("A2 i comandi di prima restano: Calibra… della testa, Calibra automaticamente e punti a mano dall'alto",

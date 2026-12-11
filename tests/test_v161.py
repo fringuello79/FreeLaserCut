@@ -47,7 +47,7 @@ check("valori scritti a mano: numeri da 1200 a 2000000, il resto no",
 from freelasercut.ui.main_window import MainWindow
 
 w = MainWindow()
-laser_menu = next(m.menu() for m in w.menuBar().actions() if m.menu() and w.acts["identify"] in m.menu().actions())
+laser_menu = w.m_laser_groups[[k for k in w.m_laser_groups if "Configurazione" in k][0]]  # 0.23.16: sottomenu
 acts = laser_menu.actions()
 check("Laser → Velocità della porta seriale…, subito dopo Riconosci la macchina",
       w.acts["serial_speed"] in acts and acts.index(w.acts["serial_speed"]) == acts.index(w.acts["identify"]) + 1)

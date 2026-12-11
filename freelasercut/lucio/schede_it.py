@@ -212,7 +212,7 @@ SCHEDE = [{'id': 'livello_spento',
  {'id': 'baud',
   'titolo': 'Velocità della porta (baud)',
   'risposta': 'Di solito non serve toccarla: le schede GRBL usano 115200 e «Riconosci la macchina» trova da solo la '
-              'velocità giusta. Se serve, Laser → «Velocità della porta seriale». Una porta USB la può usare un solo '
+              'velocità giusta. Se serve, Laser → Configurazione della macchina → «Velocità della porta seriale». Una porta USB la può usare un solo '
               'programma per volta: chiudi gli altri.',
   'refs': ['H:serial_speed', 'H:identify', 'H:connect'],
   'domande': ['dove imposto il baud rate',
@@ -397,7 +397,7 @@ SCHEDE = [{'id': 'livello_spento',
               'gerber in negativo', 'circuito stampato in negativo', 'pcb in negativo']},
  {'id': 'macchina_elenco',
   'titolo': "La mia macchina non è nell'elenco",
-  'risposta': 'Collega il laser e usa Laser → «Riconosci la macchina…»: legge la scheda e prepara il profilo; poi la '
+  'risposta': 'Collega il laser e usa Laser → Configurazione della macchina → «Riconosci la macchina…»: legge la scheda e prepara il profilo; poi la '
               "configurazione guidata chiede l'angolo dello 0 e fa la prova delle frecce. Se il modello manca "
               'davvero, dicci il nome con Aiuto → «Chiedi di aggiungere il tuo laser…»: lo aggiungiamo.',
   'refs': ['H:identify', 'H:setup_wizard', 'A:request_laser'],
@@ -535,7 +535,7 @@ SCHEDE = [{'id': 'livello_spento',
               'mandrino']},
  {'id': 'autofocus',
   'titolo': 'Asse Z e autofocus',
-  'risposta': "Laser → «Asse Z e autofocus…», solo con l'asse Z motorizzato. Con una sonda collegata all'ingresso "
+  'risposta': "Laser → Configurazione della macchina → «Asse Z e autofocus…», solo con l'asse Z motorizzato. Con una sonda collegata all'ingresso "
               "«Probe» della scheda l'autofocus fa scendere la testa fino al contatto.",
   'refs': ['H:autofocus'],
   'domande': ['autofocus',
@@ -723,7 +723,7 @@ SCHEDE = [{'id': 'livello_spento',
   'domande': ['quanto tempo ci mette', 'anteprima del lavoro', 'simulazione', 'tempo stimato', 'vedere come verrà']},
  {'id': 'test_materiale',
   'titolo': 'Trovare potenza e velocità giuste',
-  'risposta': 'Laser → «Test materiale…» incide una griglia potenza × velocità con le etichette; scegli il quadrato '
+  'risposta': 'Laser → Materiali → «Test materiale…» incide una griglia potenza × velocità con le etichette; scegli il quadrato '
               'migliore. La «Libreria materiali…» dà valori di partenza, adattati alla potenza ottica del tuo laser.',
   'refs': ['H:material_test', 'H:materials'],
   'domande': ['che potenza uso',
@@ -778,7 +778,7 @@ SCHEDE = [{'id': 'livello_spento',
               'i clic non funzionano']},
  {'id': 'k40',
   'titolo': 'K40 con scheda M2 Nano',
-  'risposta': 'Laser → «Collega una K40 (scheda M2 Nano)…», col cavo USB, senza cambiare scheda. Sulla K40 la '
+  'risposta': 'Laser → Configurazione della macchina → «Collega una K40 (scheda M2 Nano)…», col cavo USB, senza cambiare scheda. Sulla K40 la '
               'potenza si regola dalla manopola della macchina. È ancora in prova: se qualcosa non va, mandaci un '
               'rapporto.',
   'refs': ['H:k40_connect'],
@@ -897,13 +897,13 @@ SCHEDE = [{'id': 'livello_spento',
               'tenere solo una parte della foto']},
  {'id': 'guardia',
   'titolo': 'Sicurezza: fiamme',
-  'risposta': 'Laser → «Guardia fiamme…» (spenta di partenza): con una camera che guarda il piano, se vede una '
+  'risposta': 'Laser → Sicurezza → «Guardia fiamme…» (spenta di partenza): con una camera che guarda il piano, se vede una '
               'fiamma ferma il lavoro. È un aiuto in più: il laser non va mai lasciato da solo.',
   'refs': ['H:fire_guard'],
   'domande': ['se prende fuoco', 'fiamma durante il taglio', 'sicurezza incendio', 'allarme fuoco']},
  {'id': 'backup',
   'titolo': 'Impostazioni della scheda cambiate',
-  'risposta': 'Laser → «Copie delle impostazioni della scheda…»: FreeLaserCut salva da solo i parametri ($$) e da '
+  'risposta': 'Laser → Configurazione della macchina → «Copie delle impostazioni della scheda…»: FreeLaserCut salva da solo i parametri ($$) e da '
               'qui li rimetti come prima.',
   'refs': ['H:board_backup'],
   'domande': ['ho rovinato le impostazioni della scheda',
@@ -1617,7 +1617,7 @@ SCHEDE += [
  {'id': 'porta_non_vista',
   'titolo': 'Il PC non trova il laser (cavo, driver USB)',
   'risposta': "1) Usa un cavo USB per i dati: molti cavi servono solo a caricare. 2) Chiudi gli altri programmi che "
-              "usano il laser: la porta la può usare un programma per volta. 3) Laser → «Riconosci la macchina…»: "
+              "usano il laser: la porta la può usare un programma per volta. 3) Laser → Configurazione della macchina → «Riconosci la macchina…»: "
               "elenca le porte con il chip e il driver, e da lì installi un driver USB che hai sul PC (molti incisori "
               "usano il chip CH340). Su Linux l'utente deve far parte del gruppo dialout.",
   'refs': ['H:identify', 'H:connect'],
@@ -1644,7 +1644,7 @@ SCHEDE += [
               'c è il salvataggio automatico', 'ripristinare il progetto', 'ho perso il progetto']},
  {'id': 'area_lavoro',
   'titolo': "Area di lavoro (misura del piano) sbagliata",
-  'risposta': "Laser → «Riconosci la macchina…»: in basso c'è «Area di lavoro», larghezza × altezza in mm; con il "
+  'risposta': "Laser → Configurazione della macchina → «Riconosci la macchina…»: in basso c'è «Area di lavoro», larghezza × altezza in mm; con il "
               "laser collegato FreeLaserCut la legge anche dalla scheda. Se scegli il modello nella configurazione "
               "guidata (Impostazioni → «Configurazione guidata della macchina…») l'area arriva da sola.",
   'refs': ['H:identify', 'T:Area di lavoro', 'H:setup_wizard'],
@@ -1894,7 +1894,7 @@ for _sc in SCHEDE:
 SCHEDE += [
  {'id': 'test_materiale_scritte',
   'titolo': 'Test materiale: scritte più piccole, note e cornice',
-  'risposta': "Nella finestra Laser → «Test materiale…»: «Altezza delle scritte» rimpicciolisce numeri, titolo e spazi "
+  'risposta': "Nella finestra Laser → Materiali → «Test materiale…»: «Altezza delle scritte» rimpicciolisce numeri, titolo e spazi "
               "(con i quadrati piccoli il test occupa meno materiale); «Note» incide una riga sotto il titolo "
               "(materiale, data, impostazioni). Spuntando «Ritaglia il test con una cornice», nella riga «Cornice» "
               "scegli potenza, velocità e passate del taglio. Altezza e cornice restano per il test successivo.",
@@ -1964,7 +1964,7 @@ SCHEDE += [
 SCHEDE += [
  {'id': 'sposta_test_materiale',
   'titolo': 'Spostare il test materiali sul piano',
-  'risposta': "Nella finestra Laser → «Test materiale…», alla riga «Angolo in basso a sinistra», scrivi la X e la Y "
+  'risposta': "Nella finestra Laser → Materiali → «Test materiale…», alla riga «Angolo in basso a sinistra», scrivi la X e la Y "
               "del punto dove vuoi l'angolo del test. Il pulsante accanto mette il test dove si trova ora la testa: "
               "porta la testa sul materiale con le frecce e premilo.",
   'refs': ['T:Test materiale…', 'T:Angolo in basso a sinistra', 'T:Metti il test dove si trova ora la testa'],
@@ -2000,7 +2000,7 @@ SCHEDE += [
               'disegnare una linea perpendicolare a un lato', 'fermare la linea sul bordo di un cerchio']},
  {'id': 'ore_laser_manutenzione',
   'titolo': 'Ore di lavoro del laser e promemoria di manutenzione',
-  'risposta': "Menu Laser → «Ore di lavoro e manutenzione…». Il numero grande è il tempo a laser acceso, diviso fra "
+  'risposta': "Menu Laser → Ore, costi e manutenzione → «Ore di lavoro e manutenzione…». Il numero grande è il tempo a laser acceso, diviso fra "
               "incisione (livelli in Riempimento e Immagine) e taglio (livelli in Linea); sotto c'è il tempo dei "
               "lavori, senza le pause. FreeLaserCut conta da solo, una macchina alla volta, dalla versione 0.23.15. Con "
               "«Aggiungi…» crei un promemoria, per esempio «Pulizia della lente» ogni tot ore di incisione: te lo dice "
@@ -2012,4 +2012,46 @@ SCHEDE += [
               'contaore del laser', 'ore totali di lavoro del laser', 'azzerare le ore del laser',
               'ho cambiato il modulo laser come azzero le ore', 'statistiche delle ore dei lavori eseguiti',
               'ricordami la manutenzione della lente']},
+ {'id': 'costi_preventivo',
+  'titolo': 'Quanto costa un lavoro e a che prezzo venderlo',
+  'risposta': "Menu Laser → Ore, costi e manutenzione → «Costi e preventivo del lavoro…». Il tempo è quello "
+              "dell'anteprima; scrivi quantità, pezzi in un lavoro, materiale con il prezzo al m² o al foglio, sfrido, "
+              "minuti di preparazione e di rifinitura ed extra, e vedi subito il prezzo per pezzo, il totale e il "
+              "guadagno. In «Più dettagli» metti il costo orario della macchina, i watt alla presa e il prezzo "
+              "dell'energia, il prezzo e le ore di vita del laser, l'IVA e l'arrotondamento, e trovi i prezzi per 1, 5, "
+              "10, 25 e 50 pezzi. «Salva nelle note del progetto», «Copia» e «Salva CSV…» per mandarlo al cliente.",
+  'refs': ['T:Costi e preventivo del lavoro…', 'T:Più dettagli', 'T:Salva nelle note del progetto', 'T:Salva CSV…'],
+  'domande': ['quanto costa questo lavoro', 'calcolare il prezzo di vendita', 'fare un preventivo',
+              'calcolo dei costi del laser', 'costo orario della macchina', 'quanto far pagare un pezzo',
+              'prezzo per pezzo e per quantità', 'costo del materiale al metro quadro', 'consumo di corrente del laser',
+              'usura del tubo laser nel prezzo', 'margine di guadagno', 'preventivo per un cliente']},
+ {'id': 'pause_raffreddamento',
+  'titolo': 'Pause di raffreddamento nei lavori lunghi',
+  'risposta': "Menu Laser → Sicurezza → «Pause di raffreddamento…» (anche in Preferenze → Macchina). Scegli ogni "
+              "quanti minuti di lavoro fermarsi e per quanto: la macchina si ferma solo fra un tratto e l'altro, spegne "
+              "il laser e riprende dallo stesso punto, da sola o quando premi «Riprendi adesso». Se mancano meno di 2 "
+              "minuti alla fine la pausa si salta. Puoi spegnere l'aria e portare la testa da parte. Vale per i lavori "
+              "mandati da FreeLaserCut, non per il G-code salvato su file o su scheda SD.",
+  'refs': ['T:Pause di raffreddamento…', 'T:Riprendi adesso', "T:Spegni l'aria durante la pausa"],
+  'domande': ['pause durante i lavori lunghi', 'far raffreddare il laser', 'ogni 30 minuti fermarsi 10 minuti',
+              'il laser si scalda nei lavori lunghi', 'pausa automatica per il tubo', 'raffreddamento del modulo laser',
+              'fermare il lavoro ogni tanto', 'riprendere da solo dopo la pausa', 'pausa di raffreddamento']},
+ {'id': 'barra_tuoi_comandi',
+  'titolo': 'I comandi aggiunti alla barra non si vedono',
+  'risposta': "Con «Personalizza la barra» (Visualizza, o tasto destro su una barra) aggiungi i comandi che usi di "
+              "più. Se la finestra è stretta e in alto non ci stanno, vanno in una riga loro subito sotto la barra, "
+              "«I tuoi comandi»; allargando la finestra tornano su. Solo nell'interfaccia classica.",
+  'refs': ['T:Personalizza la barra…', 'H:fav_bar'],
+  'domande': ['personalizza la barra non fa niente', 'i comandi che ho aggiunto non compaiono',
+              'non vedo i miei comandi nella barra', 'la barra è troppo corta', 'comandi preferiti nella barra',
+              'riga dei miei comandi sotto la barra']},
+ {'id': 'vettorizza_zona',
+  'titolo': "Vettorizzare solo una parte di un'immagine",
+  'risposta': "In «Vettorizza immagine…» la rotella ingrandisce dove c'è il mouse, trascinando sposti la vista e "
+              "«Vedi tutto» la rimette intera. Con «Solo una zona» trascini un rettangolo: si vettorizza solo quella "
+              "parte, con più dettaglio e la soglia calcolata lì. «Tutta l'immagine» torna a tutta la foto.",
+  'refs': ['T:Solo una zona', "T:Tutta l'immagine", 'T:Vedi tutto'],
+  'domande': ["vettorizzare solo una parte dell'immagine", 'ingrandire nella vettorizzazione',
+              'zoom in vettorizza immagine', 'più dettaglio nella vettorizzazione', 'vettorizzare un pezzo della foto',
+              'ritagliare la zona da vettorizzare']},
 ]

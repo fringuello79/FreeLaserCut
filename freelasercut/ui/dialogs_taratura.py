@@ -395,7 +395,7 @@ class TaraturaDialog(QDialog):
         if cam is None or getattr(cam, "src", None) is None:
             return tr("Serve la camera del piano: sceglila nel pannello Camera. Senza camera usa «Con il telefono».")
         if cam.is_phone() or cam.is_raw() or getattr(cam, "model", None) is None:
-            return tr("La camera del piano non è calibrata: calibrala (Laser → Calibra la camera) o usa «Con il "
+            return tr("La camera del piano non è calibrata: calibrala (Laser → Telecamere → Calibrazione delle telecamere…) o usa «Con il "
                       "telefono».")
         return cam.model, cam.src
 
