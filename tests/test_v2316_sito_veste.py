@@ -11,6 +11,8 @@ D. due lingue: ogni schermata ha la sua gemella nell'altra lingua, e tutte si ca
    non si scarica la schermata della lingua che non si vede);
 E. collegamenti interni e schede: ogni «#qualcosa» e ogni aria-controls porta a un elemento che c'è;
 F. caratteri: ogni file dichiarato c'è, con la sua licenza accanto; quello caricato per primo è quello del nome;
+M. Lucio che si affaccia dietro le lettere: figure presenti e leggere, niente per chi ascolta la pagina, fermo con
+   «riduci movimento» e a pagina nascosta (dove cadono i suoi occhi lo misura la prova nel browser, sui pixel);
 L. le frasi in cima dicono che è per tutti i laser supportati, con i numeri contati dall'elenco delle macchine;
 G. movimento: la scena iniziale si spegne con «riduci movimento», il nome si vede anche senza JavaScript e con i
    colori forzati di Windows; le copie del nome (linea di taglio, righe, scia) sono solo per l'occhio;
@@ -171,6 +173,29 @@ def esame(pagina, esiste=None, peso=None):
         out.append("G nome: il riflesso deve vedersi anche se lo script si ferma")
     if not re.search(r"\.js \.engrave:not\(\.done\) \.wordmark\.kerf", stile) or "cut-anyway" not in stile:
         out.append("G nome: la linea di taglio deve vedersi anche senza JavaScript e, se lo script si ferma, dopo 5 secondi")
+    # M — Lucio dietro le lettere: figure presenti e leggere, palco nascosto a chi ascolta, spento con «riduci movimento»
+    figure = sorted(set(re.findall(r'"(lucio/[a-z_]+\.webp)"', copioni)))
+    if len(figure) != 4:
+        out.append(f"M Lucio: servono le quattro figure (fermo, saluta, volo a destra e a sinistra), trovate {figure}")
+    for rel in figure:
+        if not esiste(rel):
+            out.append(f"B file che manca: {rel}")
+        elif peso(rel) > 20_000:
+            out.append(f"I peso: {rel} pesa {peso(rel) // 1024} KB")
+    palco = [a for t, a in p.tag if a.get("id") == "lucio-stage"]
+    if len(palco) != 1 or palco[0].get("aria-hidden") != "true":
+        out.append("M Lucio: il palco c'è una volta sola ed è nascosto a chi ascolta la pagina")
+    if not re.search(r"@media \(prefers-reduced-motion:reduce\)\{[^@]*\.lucio-stage\{display:none\}|@media \(prefers-reduced-motion:reduce\)\{[^@]*,\.lucio-stage\{display:none\}", stile) \
+            or 'matchMedia("(prefers-reduced-motion: reduce)").matches) return;' not in copioni.split("lucio-stage")[1][:600]:
+        out.append("M Lucio: con «riduci movimento» non deve comparire né scaricare le figure")
+    if "document.hidden" not in copioni.split("lucio-stage")[1] or "IntersectionObserver" not in copioni.split("lucio-stage")[1]:
+        out.append("M Lucio: non deve girare a pagina nascosta o quando il nome non è in vista")
+    if 'class="raggio"' not in pagina or ".lucio.go .raggio{opacity:1" not in stile or 'classList.add("go")' not in copioni:
+        out.append("M Lucio: il raggio del laser si accende solo mentre si muove")
+    if re.search(r"opacity: ?fade|offset: ?0\.65", copioni.split("lucio-stage")[1]) or "g.out" not in copioni:
+        out.append("M Lucio: esce dal bordo dello schermo, non svanisce")
+    if "<img" in pagina[pagina.find('id="lucio-stage"'):pagina.find('id="lucio-stage"') + 200]:
+        out.append("M Lucio: la figura si crea dallo script, così non si scarica niente finché non serve")
     # L — le frasi in cima: FreeLaserCut è per tutti i laser che supporta, e i numeri sono quelli dell'elenco
     mac = pagina[pagina.find('<section id="machines">'):]
     mac = mac[:mac.find("</section>")]
@@ -215,6 +240,7 @@ for lettera, cosa in (("A", "struttura a posto: marcatori chiusi, identificativi
                       ("F", "caratteri con licenza, font-display:swap, quello del nome per primo"),
                       ("G", "movimento: riduci movimento, senza JavaScript, colori forzati"),
                       ("H", "download: pulsante grande, tre sistemi, scarico diretto solo dalle versioni su GitHub"),
+                      ("M", "Lucio: quattro figure leggere, palco nascosto a chi ascolta, fermo con riduci movimento e a pagina nascosta"),
                       ("L", "in cima: per tutti i laser supportati, con i numeri dell'elenco delle macchine; K40 nell'elenco"),
                       ("I", "peso: pagina, schermate e caratteri leggeri")):
     miei = [d for d in difetti if d.startswith(lettera + " ")]
@@ -250,6 +276,14 @@ GUASTI = [
     ("in cima torna «laser a diodo GRBL»", PAGINA.replace("con il tuo laser. Niente", "con il tuo laser a diodo GRBL. Niente", 1), None, None, "fa sembrare il programma"),
     ("K40 tolto dall'elenco delle macchine", PAGINA.replace('class="m k40"', 'class="m"', 1).replace("<b>K40</b>", "<b>K40</b><i></i>", 1), None, None, "L macchine"),
     ("riflesso che resta spento se lo script si ferma", PAGINA.replace(".wordmark.gloss{opacity:0;animation:gloss-anyway 0s 5s forwards}", ".wordmark.gloss{opacity:0}", 1), None, None, "G nome: il riflesso"),
+    ("una figura di Lucio che manca", PAGINA, lambda rel: rel != "lucio/saluta.webp" and os.path.isfile(os.path.join(DOCS, rel)), None, "B file che manca: lucio/saluta.webp"),
+    ("figura di Lucio pesante", PAGINA, None, lambda rel: 90_000 if rel == "lucio/fermo.webp" else os.path.getsize(os.path.join(DOCS, rel)), "I peso: lucio/fermo.webp"),
+    ("palco di Lucio letto da chi ascolta la pagina", PAGINA.replace('id="lucio-stage" aria-hidden="true"', 'id="lucio-stage"', 1), None, None, "M Lucio: il palco"),
+    ("Lucio che ignora «riduci movimento»", PAGINA.replace(",.lucio-stage{display:none}", "{display:none}", 1), None, None, "M Lucio: con «riduci movimento»"),
+    ("Lucio che gira anche a pagina nascosta", PAGINA.replace("!document.hidden && seen", "seen", 1), None, None, "M Lucio: non deve girare"),
+    ("figura di Lucio scaricata subito", PAGINA.replace('<div class="lucio">', '<div class="lucio"><img src="lucio/fermo.webp" alt="">', 1), None, None, "M Lucio: la figura si crea"),
+    ("raggio di Lucio sempre acceso", PAGINA.replace(".lucio.go .raggio{opacity:1", ".lucio .raggio{opacity:1", 1), None, None, "M Lucio: il raggio"),
+    ("Lucio che si ferma in mezzo allo schermo invece di uscire", PAGINA.replace("{x: g.out, y: g.fs * 0.8, r: 14}", "{x: g.W, y: g.fs * 0.8, r: 14}", 1).replace("show(\"volo_sx\", {x: g.out,", "show(\"volo_sx\", {x: g.W,", 1), None, None, "M Lucio: esce dal bordo"),
     ("copia del nome letta due volte da chi ascolta la pagina", PAGINA.replace('<div class="wordmark kerf" aria-hidden="true">', '<div class="wordmark kerf">', 1), None, None, "G nome: le copie"),
     ("linea di taglio che resta nascosta se lo script si ferma", PAGINA.replace("animation:cut-anyway 0s 5s forwards", "", 1).replace("@keyframes cut-anyway", "@keyframes cut-mai", 1), None, None, "G nome: la linea di taglio"),
     ("pulsante grande che scarica da qualsiasi indirizzo", PAGINA.replace(f'indexOf("{RILASCI}") === 0', 'indexOf("https://") === 0', 1), None, None, "H download: il pulsante grande"),

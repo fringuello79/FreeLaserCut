@@ -154,8 +154,8 @@ header.open .menu-btn span:nth-child(3){top:20px;transform:rotate(-45deg)}
   background:linear-gradient(180deg,rgba(151,165,193,.42) 1px,transparent 1px) 100% 0/12px 50px repeat-y,
              linear-gradient(180deg,rgba(151,165,193,.28) 1px,transparent 1px) 100% 0/6px 10px repeat-y}
 .hero-in{position:relative}
-.engrave{position:relative;display:inline-block;margin:12px 0 30px}
-.wordmark{font:800 clamp(54px,14.2vw,226px)/.9 "FLC Wordmark",var(--display);font-stretch:94%;letter-spacing:-.022em;margin:0;padding:.04em .02em .06em;
+.engrave{position:relative;display:inline-block;margin:12px 0 30px;--wm:clamp(50px,11.6vw,176px)}
+.wordmark{font:800 var(--wm)/.9 "FLC Wordmark",var(--display);font-stretch:94%;letter-spacing:-.022em;margin:0;padding:.04em .02em .06em;
   color:transparent;-webkit-background-clip:text;background-clip:text;background-image:linear-gradient(180deg,#FFFFFF 8%,#F2F5FC 46%,#CFD9EC 92%)}
 /* i tre colori del marchio (Free bianco, Laser celeste, Cut arancione), ognuno con la sua luce: chiaro in alto, pieno al centro, profondo in basso */
 .wordmark .l,.wordmark .c{color:transparent;-webkit-background-clip:text;background-clip:text}
@@ -180,6 +180,21 @@ header.open .menu-btn span:nth-child(3){top:20px;transform:rotate(-45deg)}
 .wordmark.kerf .l{text-shadow:0 .06em .1em rgba(2,6,16,.55),0 .1em .32em rgba(92,184,255,.30)}
 .wordmark.kerf .c{text-shadow:0 .06em .1em rgba(2,6,16,.55),0 .1em .32em rgba(255,122,46,.30)}
 .wordmark.gap{-webkit-text-stroke:max(.047em,3.4px) var(--night)}
+/* Lucio: sta dietro le lettere (sopra la linea di taglio, sotto il colore) e si vede solo dai buchi e sopra le minuscole.
+   Il palco finisce alla linea di base del nome (.82em dall'alto): sotto, Lucio è nascosto. */
+.lucio-stage{position:absolute;left:0;top:0;width:100%;height:.82em;font-size:var(--wm);z-index:-1;pointer-events:none;clip-path:inset(-100vh -100vw 0 -100vw)}
+.lucio{position:absolute;left:0;bottom:0;width:clamp(26px,.36em,62px);aspect-ratio:1;opacity:0;will-change:transform}
+/* un filo scuro attorno, un'ombra sotto e una luce fredda dietro: così ha corpo e non sembra un ritaglio di carta */
+.lucio img{position:relative;display:block;width:100%;height:100%;filter:drop-shadow(0 0 .8px rgba(3,7,16,.95)) drop-shadow(0 .03em .035em rgba(2,6,16,.6)) drop-shadow(0 0 .05em rgba(150,205,255,.34))}
+/* il suo laser: un raggio che esce dall'ugello, acceso solo mentre si muove */
+.raggio{position:absolute;left:var(--nx,49%);top:var(--ny,78%);width:0;height:0;transform:rotate(var(--nr,0deg));opacity:0}
+.raggio::before,.raggio::after{content:"";position:absolute;top:0;border-radius:0 0 50% 50%}
+.raggio::before{left:-.045em;width:.09em;height:.34em;background:linear-gradient(180deg,rgba(92,184,255,.85),rgba(92,184,255,.35) 55%,rgba(92,184,255,0));filter:blur(.018em)}
+.raggio::after{left:-.011em;width:.022em;height:.3em;background:linear-gradient(180deg,#fff,#CFEBFF 35%,rgba(160,215,255,.6) 70%,rgba(160,215,255,0))}
+.lucio.go .raggio{opacity:1;animation:raggio .09s steps(2) infinite alternate}
+@keyframes raggio{to{opacity:.78}}
+.lucio.on img{animation:lucio-bob 1.5s ease-in-out infinite alternate}
+@keyframes lucio-bob{to{transform:translateY(-2px) rotate(1.5deg)}}
 .engrave::before{content:"";position:absolute;inset:-12% -4%;z-index:-1;pointer-events:none;opacity:0;transition:opacity 1.2s ease;
   background:radial-gradient(closest-side at 52% 50%,rgba(92,184,255,.18),rgba(92,184,255,.06) 55%,transparent),radial-gradient(closest-side at 86% 55%,rgba(255,122,46,.12),transparent 70%)}
 .engrave.done::before,html:not(.js) .engrave::before{opacity:1}
@@ -208,8 +223,8 @@ header.open .menu-btn span:nth-child(3){top:20px;transform:rotate(-45deg)}
 .engrave.done .head{opacity:0;transition:transform .9s cubic-bezier(.45,0,.25,1) .15s,opacity .35s ease 1.05s}
 .engrave.done .wordmark.hot{opacity:0;transition:opacity 1.1s ease}
 .engrave.done .wordmark.lines{opacity:0;transition:opacity 1.4s ease .1s}
-@media (prefers-reduced-motion:reduce){.js .engrave:not(.done) .wordmark:not([aria-hidden]){clip-path:none;animation:none}.js .engrave .wordmark.kerf,.js .engrave .wordmark.gap{clip-path:inset(-.5em);animation:none;transition:none}.js .engrave .wordmark.gloss{opacity:1;animation:none;transition:none}.gantry,.head,.heat,.readout,.wordmark.hot,.wordmark.lines{display:none}.engrave::before{opacity:1;transition:none}}
-@media (forced-colors:active){.wordmark{color:CanvasText;background:none}.wordmark span{color:inherit;background:none}.wordmark[aria-hidden],.gantry,.head,.heat,.readout,.engrave::before{display:none}}
+@media (prefers-reduced-motion:reduce){.js .engrave:not(.done) .wordmark:not([aria-hidden]){clip-path:none;animation:none}.js .engrave .wordmark.kerf,.js .engrave .wordmark.gap{clip-path:inset(-.5em);animation:none;transition:none}.js .engrave .wordmark.gloss{opacity:1;animation:none;transition:none}.gantry,.head,.heat,.readout,.wordmark.hot,.wordmark.lines,.lucio-stage{display:none}.engrave::before{opacity:1;transition:none}}
+@media (forced-colors:active){.wordmark{color:CanvasText;background:none}.wordmark span{color:inherit;background:none}.wordmark[aria-hidden],.lucio-stage,.gantry,.head,.heat,.readout,.engrave::before{display:none}}
 
 .hero-copy{max-width:700px}
 .hero-copy .lead{font-size:clamp(19px,1.7vw,22px);color:var(--soft)}
@@ -391,6 +406,7 @@ footer a{color:var(--mute)}
       <h1 class="wordmark" id="hero-title">Free<span class="l">Laser</span><span class="c">Cut</span></h1>
       <div class="wordmark kerf" aria-hidden="true">Free<span class="l">Laser</span><span class="c">Cut</span></div>
       <div class="wordmark gap" aria-hidden="true">Free<span class="l">Laser</span><span class="c">Cut</span></div>
+      <div class="lucio-stage" id="lucio-stage" aria-hidden="true"><div class="lucio"><i class="raggio"></i></div></div>
       <div class="wordmark gloss" aria-hidden="true">Free<span class="l">Laser</span><span class="c">Cut</span></div>
       <div class="wordmark lines" aria-hidden="true">Free<span class="l">Laser</span><span class="c">Cut</span></div>
       <div class="wordmark hot" aria-hidden="true">Free<span class="l">Laser</span><span class="c">Cut</span></div>
@@ -1130,6 +1146,112 @@ document.querySelectorAll("[data-set-lang]").forEach(b => b.addEventListener("cl
     }
     requestAnimationFrame(frame);
   }
+})();
+
+/* ---- Lucio: ogni tanto si nasconde dietro le lettere, guarda dai buchi passando da una all'altra, poi scappa ----
+   Sta sotto il colore delle lettere, quindi si vede solo dove la lettera è vuota. Le misure dei buchi vengono dal
+   carattere del nome (in em, dall'origine della lettera e dalla linea di base); la posizione di ogni lettera si
+   legge dalla pagina. Niente Lucio con «riduci movimento», a pagina nascosta, o se il carattere non è arrivato. */
+(function () {
+  var box = document.getElementById("engrave"), stage = document.getElementById("lucio-stage");
+  if (!box || !stage || !stage.animate || !window.IntersectionObserver) return;
+  if (window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+  var h1 = box.querySelector("h1"), el = stage.firstElementChild, img = new Image();
+  img.alt = ""; img.width = img.height = 192;
+  var POSE = {fermo: "lucio/fermo.webp", saluta: "lucio/saluta.webp", volo_dx: "lucio/volo_dx.webp", volo_sx: "lucio/volo_sx.webp"};
+  var UGELLO = {fermo: [49, 78, 0], saluta: [44.5, 78, 0], volo_dx: [44, 72.5, 22], volo_sx: [56, 72.5, -22]};  // dove esce il raggio (% della figura) e come è inclinato
+  var XH = 0.528, EYE_X = 0.49, EYE_Y = 0.43, EYES_W = 0.36;  // altezza delle minuscole; occhi di Lucio nella sua figura
+  var HOLE = {e: [0.255, 0.366, 0.152], a: [0.262, 0.187, 0.176], C: [0.30, 0.33, 0.21]};  // centro x, centro y, larghezza
+  var ready = null, busy = false, seen = false, timer = 0, runs = 0, cur = null;
+  var slide = "cubic-bezier(.45,0,.25,1)", pop = "cubic-bezier(.3,1.3,.5,1)";
+  new IntersectionObserver(function (es) { seen = es[0].isIntersecting; }, {threshold: 0.6}).observe(box);
+  function load() {
+    if (!ready) ready = Promise.all(Object.keys(POSE).map(function (k) {
+      return new Promise(function (ok, no) { var i = new Image(); i.onload = ok; i.onerror = no; i.src = POSE[k]; });
+    }));
+    return ready;
+  }
+  function wait(ms) { return new Promise(function (ok) { setTimeout(ok, ms); }); }
+  function T(p) { return "translate(" + p.x.toFixed(1) + "px," + (-p.y).toFixed(1) + "px) rotate(" + (p.r || 0) + "deg)"; }
+  function place(p) { cur = p; el.style.transform = T(p); }
+  function pose(k) {
+    img.src = POSE[k];
+    el.style.setProperty("--nx", UGELLO[k][0] + "%"); el.style.setProperty("--ny", UGELLO[k][1] + "%"); el.style.setProperty("--nr", UGELLO[k][2] + "deg");
+  }
+  function go(p, ms, ease) {  // mentre si muove ha il laser acceso
+    el.classList.add("go");
+    var an = el.animate([{transform: T(cur)}, {transform: T(p)}], {duration: ms, easing: ease || pop, fill: "forwards"});
+    return an.finished.then(function () { place(p); an.cancel(); el.classList.remove("go"); });
+  }
+  function fly(from, to, ease) {  // in volo: la durata segue la distanza, così la velocità è la stessa su ogni schermo
+    var d = Math.sqrt(Math.pow(to.x - from.x, 2) + Math.pow(to.y - from.y, 2));
+    place(from);
+    return go(to, Math.max(800, Math.min(2400, d / 0.55)), ease);
+  }
+  /* dove stanno lettere e buchi, adesso (cambia con la larghezza della finestra) */
+  function geo() {
+    var fs = parseFloat(getComputedStyle(h1).fontSize), S = el.offsetWidth, b = box.getBoundingClientRect();
+    var word = [h1.firstChild, h1.children[0].firstChild, h1.children[1].firstChild];  // «Free», «Laser», «Cut»
+    function x0(w, i) { var r = document.createRange(); r.setStart(word[w], i); r.setEnd(word[w], i + 1); return r.getBoundingClientRect().left - b.left; }
+    function over(w, i, cx, up) { return {x: x0(w, i) + cx * fs - S / 2, y: XH * fs + (up || 0.56) * S - S}; }  // sbuca sopra la minuscola
+    function hole(w, i, h) {  // gli occhi nel buco; se Lucio è più largo del buco (schermi piccoli) sbuca da sopra
+      if (S * EYES_W > fs * h[2]) return over(w, i, h[0]);
+      return {x: x0(w, i) + h[0] * fs - S * EYE_X, y: h[1] * fs + S * EYE_Y - S};
+    }
+    return {fs: fs, S: S, W: b.width, out: document.documentElement.clientWidth - b.left + S * 0.4,  // appena oltre il bordo destro dello schermo
+
+            e1: hole(0, 2, HOLE.e), a: hole(1, 1, HOLE.a), e3: hole(1, 3, HOLE.e), C: hole(2, 0, HOLE.C),
+            u: over(2, 1, 0.259, 0.82), s: over(1, 2, 0.245), r: over(0, 1, 0.2)};
+  }
+  function under(p) { return {x: p.x, y: -el.offsetWidth - 6}; }  // sotto la linea di base: non si vede
+  function show(k, p) { pose(k); if (!img.parentNode) el.appendChild(img); place(p); el.style.opacity = 1; el.classList.add("on"); }
+  function hide() { el.style.opacity = 0; el.classList.remove("on"); el.classList.remove("go"); }
+  var ROUTE = [
+    function (g) {  // da sinistra a destra: guarda dai buchi, saluta dalla «u» e vola via
+      show("fermo", under(g.e1));
+      return go(g.e1, 420).then(function () { return wait(1300); })
+        .then(function () { return go(g.a, 520, slide); }).then(function () { return wait(1200); })
+        .then(function () { return go(g.e3, 480, slide); }).then(function () { return wait(1200); })
+        .then(function () { return go(g.C, 520, slide); }).then(function () { return wait(1400); })
+        .then(function () { return go(under(g.u), 340, "ease-in"); })
+        .then(function () { pose("saluta"); return go(g.u, 420); }).then(function () { return wait(1700); })
+        .then(function () { pose("volo_dx"); return fly(cur, {x: g.out, y: g.fs * 0.8, r: 14}, "cubic-bezier(.5,0,.9,.7)"); });  // esce dal bordo dello schermo
+    },
+    function (g) {  // arriva in volo da destra, si infila dietro le lettere e torna a nascondersi
+      show("volo_sx", {x: g.out, y: g.fs * 0.85, r: -12});
+      return fly(cur, {x: g.u.x, y: g.u.y + g.S * 0.5, r: -6}, "cubic-bezier(.2,.5,.3,1)")
+        .then(function () { pose("fermo"); return go(g.u, 260, slide); }).then(function () { return wait(1300); })
+        .then(function () { return go(g.C, 500, slide); }).then(function () { return wait(1300); })
+        .then(function () { return go(g.e3, 520, slide); }).then(function () { return wait(1200); })
+        .then(function () { return go(g.a, 480, slide); }).then(function () { return wait(1200); })
+        .then(function () { return go(g.e1, 560, slide); }).then(function () { return wait(1400); })
+        .then(function () { return go(under(g.e1), 320, "ease-in"); });
+    },
+    function (g) {  // una sbirciata veloce da sopra, in due punti
+      show("fermo", under(g.s));
+      return go(g.s, 420).then(function () { return wait(1500); })
+        .then(function () { return go(under(g.s), 260, "ease-in"); })
+        .then(function () { place(under(g.r)); return wait(500); })
+        .then(function () { return go(g.r, 420); }).then(function () { return wait(1300); })
+        .then(function () { return go(under(g.r), 260, "ease-in"); });
+    }
+  ];
+  function later(ms) { clearTimeout(timer); timer = setTimeout(run, ms); }
+  function run(which) {
+    if (busy) return;
+    var ok = box.classList.contains("done") && !document.hidden && seen &&
+             document.fonts && document.fonts.check('800 20px "FLC Wordmark"');
+    if (!ok) { later(3000); return; }
+    busy = true;
+    load().then(function () {
+      var k = typeof which === "number" ? which : runs === 0 ? 0 : Math.floor(Math.random() * ROUTE.length);
+      runs++;
+      return ROUTE[k](geo());
+    }).then(function () { hide(); busy = false; later(22000 + Math.random() * 18000); },
+            function () { hide(); busy = false; });  // figure non arrivate: niente Lucio, senza riprovare
+  }
+  (function first() { if (box.classList.contains("done")) later(2400); else setTimeout(first, 400); })();
+  document.addEventListener("flc-lucio", function (e) { clearTimeout(timer); run(e.detail); });  // per le prove
 })();
 
 /* ---- interfacce: Banco / Classica ---- */
