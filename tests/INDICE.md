@@ -1,7 +1,7 @@
 # Prove automatiche di FreeLaserCut, per area
 
 Generato da `tests/run_tests.py` (non modificare a mano): ogni suite sta nell'area della sua descrizione.
-Suite: 526. Lancio completo: `python tests/run_tests.py`; una sola: `python tests/<file> [banco]`.
+Suite: 527. Lancio completo: `python tests/run_tests.py`; una sola: `python tests/<file> [banco]`.
 
 ## Wi-Fi, rete e telefono (29)
 
@@ -414,7 +414,7 @@ Suite: 526. Lancio completo: `python tests/run_tests.py`; una sola: `python test
 - `test_v2314_forbici_veloci.py` (Banco): Forbici svelte, nell'interfaccia Banco
 - `test_v2315_linea_guide_bordi.py` (Banco): Guida e bordi dello strumento Linea, nell'interfaccia Banco
 
-## Interfaccia (116)
+## Interfaccia (117)
 
 - `test_v06.py`: Lingue: inglese, italiano, spagnolo, francese, portoghese, tedesco
 - `test_v07.py`: Interfaccia Banco: ricerca comandi, strati, percorso, menu radiale, cabina, Officina
@@ -528,6 +528,7 @@ Suite: 526. Lancio completo: `python tests/run_tests.py`; una sola: `python test
 - `test_v2315_mcp_piani.py` (Banco): Piani e note dal collegamento con Claude, nell'interfaccia Banco
 - `test_v2316_costi.py` (Banco): Costi e preventivo nell'interfaccia Banco
 - `test_v2316_raffreddamento_righe.py` (Banco): Pause di raffreddamento nei pannelli, nell'interfaccia Banco
+- `test_v2316_sito_veste.py`: La veste nuova del sito (Ale): struttura, file citati che esistono, niente caricato da altri siti, schermate nelle due lingue caricate solo quando servono, caratteri con licenza, movimento che si spegne, download sicuro, peso; guasti messi apposta
 - `test_v2316_lotto_1112.py` (Banco): Rapporti dell'11/12, nell'interfaccia Banco
 - `test_v2316_pausa_ferma.py` (Banco): Pausa che non riparte da sola, nell'interfaccia Banco
 - `test_v2316_menu_laser.py` (Banco): Menu Laser in sottomenu, nell'interfaccia Banco

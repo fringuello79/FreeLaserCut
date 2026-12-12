@@ -59,175 +59,309 @@
 <!-- ricerca: fine -->
 <link rel="icon" type="image/svg+xml" href="logo/logo.svg">
 <link rel="icon" type="image/png" href="logo/logo_256.png">
+<link rel="preload" href="fonts/bricolage-wordmark.woff2" as="font" type="font/woff2" crossorigin>
+<script>document.documentElement.classList.add('js')</script>
 <style>
+/* FreeLaserCut, sito. Colori: il blu è la luce del laser a diodo (450 nm), l'arancio è il calore della bruciatura,
+   l'argento è il segno che il laser lascia sull'alluminio anodizzato. Caratteri inclusi nella pagina (OFL, fonts/). */
+/* il nome grande ha un carattere suo di 1,5 KB (solo le sue lettere), caricato per primo; i titoli usano il file dei titoli */
+@font-face{font-family:"FLC Wordmark";src:url(fonts/bricolage-wordmark.woff2) format("woff2");font-weight:800;font-stretch:94%;font-display:swap}
+@font-face{font-family:"Bricolage Grotesque";src:url(fonts/bricolage-grotesque.woff2) format("woff2");font-weight:600 800;font-stretch:90% 100%;font-display:swap}
+@font-face{font-family:"Instrument Sans";src:url(fonts/instrument-sans-latin-400-normal.woff2) format("woff2");font-weight:400;font-display:swap}
+@font-face{font-family:"Instrument Sans";src:url(fonts/instrument-sans-latin-400-italic.woff2) format("woff2");font-weight:400;font-style:italic;font-display:swap}
+@font-face{font-family:"Instrument Sans";src:url(fonts/instrument-sans-latin-600-normal.woff2) format("woff2");font-weight:600;font-display:swap}
+@font-face{font-family:"Instrument Sans";src:url(fonts/instrument-sans-latin-700-normal.woff2) format("woff2");font-weight:700 800;font-display:swap}
 :root{
-  --bg:#070A11; --bg2:#0B0F18; --card:#10151F; --card2:#141B28; --line:#1D2536; --line2:#2A3550;
-  --text:#E8EDF7; --muted:#94A0B8; --dim:#6F7C96;
-  --blue:#4FB4FF; --violet:#8B7CFF; --orange:#FF7A2E; --amber:#FFB347; --green:#3DD68C; --red:#E5484D;
-  --radius:16px; --wrap:1120px;
+  --night:#0C1322; --night2:#0F1829; --panel:#131C2F; --panel2:#18233A; --line:#22304C; --line2:#2F4267;
+  --ink:#EAF0FA; --soft:#C6D1E6; --mute:#97A5C1; --dim:#6B7A98;
+  --diode:#5CB8FF; --diode-deep:#2E7CF6; --ember:#FF7A2E; --ember-hot:#FFC58F; --silver:#F4F7FD;
+  --red:#E5484D; --green:#3DD68C; --violet:#A99BFF;
+  --display:"Bricolage Grotesque","Segoe UI",system-ui,sans-serif;
+  --text:"Instrument Sans","Segoe UI",system-ui,-apple-system,Roboto,Arial,sans-serif;
+  --wrap:1180px; --r-s:10px; --r-m:14px; --r-l:22px;
 }
 *{box-sizing:border-box}
-html{scroll-behavior:smooth}
-body{margin:0;background:var(--bg);color:var(--text);font:16px/1.6 "Inter","Segoe UI",system-ui,-apple-system,Roboto,"Helvetica Neue",Arial,sans-serif;-webkit-font-smoothing:antialiased}
+html{scroll-behavior:smooth;scroll-padding-top:76px}
+@media (prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
+body{margin:0;background:var(--night);color:var(--ink);font:17px/1.62 var(--text);-webkit-font-smoothing:antialiased;text-rendering:optimizeLegibility}
 html[lang="en"] .it, html[lang="it"] .en{display:none !important}
-a{color:var(--blue);text-decoration:none}
-a:hover{text-decoration:underline}
+a{color:var(--diode);text-decoration:none}
+a:hover{text-decoration:underline;text-underline-offset:3px}
+:focus-visible{outline:2px solid var(--diode);outline-offset:3px;border-radius:6px}
 img{max-width:100%;height:auto;display:block}
-code,kbd{font-family:"JetBrains Mono","Cascadia Mono",Consolas,monospace;font-size:.88em}
-kbd{background:var(--card2);border:1px solid var(--line2);border-bottom-width:2px;border-radius:6px;padding:1px 6px;color:var(--text);white-space:nowrap}
-.wrap{max-width:var(--wrap);margin:0 auto;padding:0 20px}
-section{padding:72px 0;border-top:1px solid var(--line)}
-h1,h2,h3{line-height:1.2;margin:0 0 12px}
-h2{font-size:clamp(26px,3.4vw,36px);letter-spacing:-.02em}
-h3{font-size:18px}
+b,strong{font-weight:700;color:var(--ink)}
+code,kbd{font-family:"Cascadia Mono",Consolas,"DejaVu Sans Mono",monospace;font-size:.86em}
+code{color:var(--soft)}
+kbd{background:var(--panel2);border:1px solid var(--line2);border-bottom-width:2px;border-radius:6px;padding:1px 6px;color:var(--ink);white-space:nowrap}
+.wrap{max-width:var(--wrap);margin:0 auto;padding:0 24px}
+section{padding:104px 0;position:relative}
+h1,h2,h3{margin:0 0 14px;font-family:var(--display);color:var(--ink)}
+h2{font-size:clamp(32px,4.4vw,52px);line-height:1.04;font-weight:700;font-stretch:90%;letter-spacing:-.03em;max-width:20ch;text-wrap:balance}
+h3{font-size:19px;line-height:1.25;font-weight:650;letter-spacing:-.01em}
 p{margin:0 0 12px}
-.kicker{font-size:12px;font-weight:700;letter-spacing:.14em;text-transform:uppercase;color:var(--orange);margin-bottom:10px}
-.lead{font-size:18px;color:#C9D3E6;max-width:760px}
-.muted{color:var(--muted)}
+.kicker{font:600 16px/1.3 var(--text);color:var(--diode);margin:0 0 14px}
+.lead{font-size:19px;line-height:1.55;color:var(--soft);max-width:64ch;text-wrap:pretty}
+.muted{color:var(--mute)}
 
-/* barra in alto */
-header{position:sticky;top:0;z-index:10;background:rgba(7,10,17,.86);backdrop-filter:blur(10px);border-bottom:1px solid var(--line)}
-.nav{display:flex;align-items:center;gap:18px;height:62px}
-.brand{display:flex;align-items:center;gap:10px;color:var(--text);font-weight:800;letter-spacing:-.01em}
-.brand img{width:32px;height:32px;border-radius:8px}
+/* ------------------------------------------------------------ barra in alto */
+header{position:sticky;top:0;z-index:20;background:rgba(12,19,34,.72);backdrop-filter:saturate(1.4) blur(14px);-webkit-backdrop-filter:saturate(1.4) blur(14px);border-bottom:1px solid rgba(47,66,103,.55)}
+.nav{display:flex;align-items:center;gap:18px;height:64px}
+.brand{display:flex;align-items:center;gap:10px;color:var(--ink);font:750 19px/1 var(--display);letter-spacing:-.02em;flex:none}
+.brand img{width:34px;height:34px;border-radius:9px}
 .brand:hover{text-decoration:none}
-.links{display:flex;gap:18px;margin-left:auto;font-size:14px}
-.links a{color:var(--muted)}
-.links a:hover{color:var(--text);text-decoration:none}
-/* Tutorial in risalto nel menù: arancione, ogni tanto un riflesso lento che lo attraversa */
-.links a.nav-tut{font-weight:700;color:var(--orange);background:linear-gradient(100deg,var(--orange) 0%,var(--orange) 42%,#FFE1CC 50%,var(--orange) 58%,var(--orange) 100%);background-size:260% 100%;background-position:100% 0;-webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent;animation:tutSheen 9s ease-in-out 2.5s infinite}
-.links a.nav-tut:hover{filter:brightness(1.18)}
-@keyframes tutSheen{0%,80%{background-position:100% 0}95%,100%{background-position:0 0}}
-@media (prefers-reduced-motion:reduce){.links a.nav-tut{animation:none}}
+.links{display:flex;align-items:center;gap:16px;margin-left:auto;font-size:14.5px}
+.links a{color:var(--mute);transition:color .15s;white-space:nowrap}
+.links a:hover{color:var(--ink);text-decoration:none}
+.links a[href="#get"]{color:var(--ink);font-weight:600}
+.links a.nav-tut{font-weight:700;color:var(--ember)}
 .links .heart{width:12px;height:11px;fill:#F4A7B9;display:inline-block;vertical-align:-1px;margin-right:5px}
-
-.lang{display:flex;border:1px solid var(--line2);border-radius:999px;overflow:hidden}
-.lang button{background:none;border:0;color:var(--muted);font:600 13px/1 inherit;padding:7px 11px;cursor:pointer}
-.lang button[aria-pressed="true"]{background:var(--card2);color:var(--text)}
-/* telefono e tablet (0.18.3): il menù si apre dal pulsante a tre lineette in alto a destra */
-.menu-btn{display:none;position:relative;flex:none;width:44px;height:44px;padding:0;border:1px solid var(--line2);border-radius:12px;background:var(--card);cursor:pointer;-webkit-tap-highlight-color:transparent}
-.menu-btn span{position:absolute;left:11px;right:11px;height:2px;border-radius:2px;background:var(--text);transition:transform .2s ease,opacity .15s ease,top .2s ease}
+.ico-link{display:inline-flex;align-items:center;gap:6px}
+.ico-link .gh{width:18px;height:18px}
+.ico-link .sm{display:none}
+.lang{display:flex;border:1px solid var(--line2);border-radius:999px;overflow:hidden;flex:none}
+.lang button{background:none;border:0;color:var(--mute);font:600 13px/1 var(--text);padding:8px 12px;cursor:pointer}
+.lang button[aria-pressed="true"]{background:var(--panel2);color:var(--ink)}
+.menu-btn{display:none;position:relative;flex:none;width:44px;height:44px;padding:0;border:1px solid var(--line2);border-radius:12px;background:var(--panel);cursor:pointer;-webkit-tap-highlight-color:transparent}
+.menu-btn span{position:absolute;left:11px;right:11px;height:2px;border-radius:2px;background:var(--ink);transition:transform .2s ease,opacity .15s ease,top .2s ease}
 .menu-btn span:nth-child(1){top:14px}.menu-btn span:nth-child(2){top:20px}.menu-btn span:nth-child(3){top:26px}
 header.open .menu-btn span:nth-child(1){top:20px;transform:rotate(45deg)}
 header.open .menu-btn span:nth-child(2){opacity:0}
 header.open .menu-btn span:nth-child(3){top:20px;transform:rotate(-45deg)}
-@media (prefers-reduced-motion:reduce){.menu-btn span{transition:none}}
-@media (max-width:1080px){
+@media (max-width:1199px){
   .nav{gap:10px}
   .lang{margin-left:auto}
   .lang button{padding:11px 13px;font-size:14px}
   .menu-btn{display:block}
-  .links{display:none;position:absolute;left:0;right:0;top:100%;margin:0;flex-direction:column;gap:0;padding:6px 20px 12px;background:#0A0E17;border-bottom:1px solid var(--line);box-shadow:0 18px 40px rgba(0,0,0,.55);font-size:17px;max-height:calc(100vh - 62px);max-height:calc(100dvh - 62px);overflow-y:auto;overscroll-behavior:contain}
+  .links{display:none;position:absolute;left:0;right:0;top:100%;margin:0;flex-direction:column;align-items:stretch;gap:0;padding:6px 24px 14px;background:#0E1626;border-bottom:1px solid var(--line);box-shadow:0 24px 48px rgba(0,0,0,.5);font-size:17px;max-height:calc(100vh - 64px);overflow-y:auto}
   header.open .links{display:flex}
-  .links a{display:flex;align-items:center;min-height:50px;padding:6px 4px;border-bottom:1px solid var(--line);color:var(--text)}
+  .links a{display:flex;align-items:center;min-height:50px;padding:6px 4px;border-bottom:1px solid var(--line);color:var(--ink)}
   .links a:last-child{border-bottom:0}
-  .links a.nav-tut{display:block;line-height:38px;width:max-content;max-width:100%;border-bottom:0}
-  .links a.nav-tut + a{border-top:1px solid var(--line)}
-  .links .heart{margin-right:8px}
+  .ico-link .sm{display:inline}
 }
 
-/* apertura */
-.hero{padding:64px 0 40px;border-top:0;background:radial-gradient(900px 420px at 70% -10%,rgba(139,124,255,.18),transparent 60%),radial-gradient(700px 380px at 10% 0%,rgba(79,180,255,.12),transparent 60%)}
-.hero-grid{display:grid;grid-template-columns:1.05fr .95fr;gap:40px;align-items:center}
-@media (max-width:920px){.hero-grid{grid-template-columns:1fr}}
-.wordmark{font-size:clamp(40px,6.4vw,68px);font-weight:900;letter-spacing:-.035em;line-height:1;margin:0 0 14px}
-.wordmark .l{background:linear-gradient(90deg,var(--blue),var(--violet));-webkit-background-clip:text;background-clip:text;color:transparent}
-.wordmark .c{background:linear-gradient(90deg,var(--amber),var(--orange));-webkit-background-clip:text;background-clip:text;color:transparent}
-.hero-logo{display:flex;align-items:center;gap:16px;margin-bottom:18px}
-.hero-logo img{width:76px;height:76px;border-radius:18px;box-shadow:0 10px 40px rgba(79,180,255,.18)}
-.badges{display:flex;flex-wrap:wrap;gap:8px;margin:18px 0 26px}
-.badge{font-size:12px;font-weight:600;color:#C9D3E6;border:1px solid var(--line2);background:var(--card);border-radius:999px;padding:4px 10px}
+/* ------------------------------------------------------------ apertura: il piano della macchina */
+.hero{padding:84px 0 120px;overflow:hidden;isolation:isolate;
+  background:radial-gradient(1100px 520px at 12% -8%,rgba(92,184,255,.16),transparent 62%),
+             radial-gradient(800px 420px at 96% 12%,rgba(255,122,46,.08),transparent 60%),var(--night)}
+.bed{position:absolute;inset:0;z-index:-1;pointer-events:none;
+  background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='48' height='27.71' viewBox='0 0 30 17.32'%3E%3Cpath d='M0 8.66L5 0h10l5 8.66-5 8.66H5zM20 8.66h10' fill='none' stroke='%23C6D1E6' stroke-opacity='.075' stroke-width='.55'/%3E%3C/svg%3E");
+  -webkit-mask-image:radial-gradient(120% 90% at 30% 20%,#000 30%,transparent 78%);mask-image:radial-gradient(120% 90% at 30% 20%,#000 30%,transparent 78%)}
+.ruler-x,.ruler-y{position:absolute;opacity:.75}
+.ruler-x{top:0;left:24px;right:0;height:18px;border-bottom:1px solid rgba(151,165,193,.22);
+  background:linear-gradient(90deg,rgba(151,165,193,.42) 1px,transparent 1px) 0 100%/50px 12px repeat-x,
+             linear-gradient(90deg,rgba(151,165,193,.28) 1px,transparent 1px) 0 100%/10px 6px repeat-x}
+.ruler-y{top:18px;left:0;bottom:0;width:18px;border-right:1px solid rgba(151,165,193,.22);
+  background:linear-gradient(180deg,rgba(151,165,193,.42) 1px,transparent 1px) 100% 0/12px 50px repeat-y,
+             linear-gradient(180deg,rgba(151,165,193,.28) 1px,transparent 1px) 100% 0/6px 10px repeat-y}
+.hero-in{position:relative}
+.engrave{position:relative;display:inline-block;margin:12px 0 30px}
+.wordmark{font:800 clamp(54px,14.2vw,226px)/.9 "FLC Wordmark",var(--display);font-stretch:94%;letter-spacing:-.022em;margin:0;padding:.04em .02em .06em;
+  color:transparent;-webkit-background-clip:text;background-clip:text;background-image:linear-gradient(180deg,#FFFFFF 8%,#F2F5FC 46%,#CFD9EC 92%)}
+/* i tre colori del marchio (Free bianco, Laser celeste, Cut arancione), ognuno con la sua luce: chiaro in alto, pieno al centro, profondo in basso */
+.wordmark .l,.wordmark .c{color:transparent;-webkit-background-clip:text;background-clip:text}
+.wordmark .l{background-image:linear-gradient(180deg,#B5E1FF 8%,var(--diode) 46%,#2A82EC 92%)}
+.wordmark .c{background-image:linear-gradient(180deg,#FFC08A 8%,var(--ember) 48%,#E2500A 92%)}
+/* cinque copie del nome, solo per l'occhio: riflesso, righe dell'incisione e scia calda sopra; linea di taglio e ombra sotto */
+.wordmark[aria-hidden]{position:absolute;inset:0;pointer-events:none;background-image:none}
+.wordmark[aria-hidden] span{background-image:none}
+.wordmark.lines,.wordmark.hot{opacity:0}
+/* il riflesso: una luce dall'alto, al centro, con il bordo curvo come su una superficie lucida; una sola per tutto il nome */
+.wordmark.gloss{background-image:radial-gradient(75% 62% at 50% -6%,rgba(255,255,255,.34),rgba(255,255,255,.10) 78%,rgba(255,255,255,0) 79.5%)}
+.wordmark.lines{background-image:repeating-linear-gradient(180deg,transparent 0 2px,rgba(8,16,34,.36) 2px 3px)}
+.wordmark.hot{background-image:linear-gradient(180deg,#FFFDF6,#FFE9C4 50%,#FFD29A)}
+/* la linea di taglio: un contorno staccato dalle lettere, del colore di ogni pezzo (come «Contorno» nel programma).
+   Sotto: contorno largo colorato; sopra quello, un contorno più stretto del colore del fondo che lascia solo il filo. */
+.wordmark.kerf,.wordmark.gap{z-index:-1;clip-path:inset(-.5em)}
+.wordmark.kerf{-webkit-text-stroke:max(.061em,5px) rgba(244,247,253,.5)}
+.wordmark.kerf .l{-webkit-text-stroke-color:rgba(92,184,255,.62)}
+.wordmark.kerf .c{-webkit-text-stroke-color:rgba(255,122,46,.68)}
+/* il pezzo tagliato si stacca dal piano: ombra sotto, e la luce del suo colore che si riflette sul piano */
+.wordmark.kerf{text-shadow:0 .06em .1em rgba(2,6,16,.55),0 .1em .32em rgba(244,247,253,.10)}
+.wordmark.kerf .l{text-shadow:0 .06em .1em rgba(2,6,16,.55),0 .1em .32em rgba(92,184,255,.30)}
+.wordmark.kerf .c{text-shadow:0 .06em .1em rgba(2,6,16,.55),0 .1em .32em rgba(255,122,46,.30)}
+.wordmark.gap{-webkit-text-stroke:max(.047em,3.4px) var(--night)}
+.engrave::before{content:"";position:absolute;inset:-12% -4%;z-index:-1;pointer-events:none;opacity:0;transition:opacity 1.2s ease;
+  background:radial-gradient(closest-side at 52% 50%,rgba(92,184,255,.18),rgba(92,184,255,.06) 55%,transparent),radial-gradient(closest-side at 86% 55%,rgba(255,122,46,.12),transparent 70%)}
+.engrave.done::before,html:not(.js) .engrave::before{opacity:1}
+.heat{position:absolute;left:0;top:0;width:0;height:0;opacity:0;pointer-events:none}
+.heat i{position:absolute;left:-140px;top:-26px;width:280px;height:52px;border-radius:50%;background:radial-gradient(closest-side,rgba(255,138,69,.55),rgba(255,122,46,.16) 60%,transparent)}
+.gantry,.head,.readout{position:absolute;left:0;top:0;opacity:0;pointer-events:none;will-change:transform}
+.gantry{left:-60vw;width:200vw;height:1px;background:linear-gradient(90deg,transparent,rgba(92,184,255,.45) 30%,rgba(92,184,255,.45) 70%,transparent);box-shadow:0 0 10px rgba(92,184,255,.35)}
+.head{width:0;height:0}
+.head i{position:absolute;left:-9px;top:-9px;width:18px;height:18px;border-radius:50%;
+  background:radial-gradient(circle,#fff 0 18%,#CFEBFF 30%,rgba(92,184,255,.9) 48%,rgba(92,184,255,0) 72%);
+  box-shadow:0 0 18px 6px rgba(92,184,255,.55),0 0 60px 18px rgba(46,124,246,.25)}
+.readout{font:600 12px/1 var(--text);font-variant-numeric:tabular-nums;color:var(--diode);white-space:nowrap;margin:16px 0 0 14px;letter-spacing:.02em}
+/* con lo script: il nome resta nascosto finché il laser non lo incide; dopo 5 s si vede comunque */
+.js .engrave:not(.done) .wordmark:not([aria-hidden]){clip-path:polygon(0 0,0 0,0 0);animation:show-anyway 0s 5s forwards}
+@keyframes show-anyway{to{clip-path:none}}
+/* la linea di taglio arriva dopo l'incisione, come in un lavoro vero: prima si incide, poi si taglia il contorno */
+.js .engrave:not(.done) .wordmark.kerf,.js .engrave:not(.done) .wordmark.gap{clip-path:inset(-.5em 100% -.5em -.5em);animation:cut-anyway 0s 5s forwards}
+@keyframes cut-anyway{to{clip-path:inset(-.5em)}}
+/* per ultimo arriva il riflesso, quando il pezzo è finito */
+.js .engrave:not(.done) .wordmark.gloss{opacity:0;animation:gloss-anyway 0s 5s forwards}
+@keyframes gloss-anyway{to{opacity:1}}
+.engrave.done .wordmark.gloss{transition:opacity 1.1s ease .55s}
+.engrave.done .wordmark.kerf,.engrave.done .wordmark.gap{transition:clip-path .9s cubic-bezier(.45,0,.25,1) .15s}
+.engrave.run .gantry,.engrave.run .head,.engrave.run .readout,.engrave.run .wordmark.hot,.engrave.run .wordmark.lines,.engrave.run .heat{opacity:1}
+.engrave.done .gantry,.engrave.done .readout,.engrave.done .heat{opacity:0;transition:opacity .6s ease .2s}
+.engrave.done .head{opacity:0;transition:transform .9s cubic-bezier(.45,0,.25,1) .15s,opacity .35s ease 1.05s}
+.engrave.done .wordmark.hot{opacity:0;transition:opacity 1.1s ease}
+.engrave.done .wordmark.lines{opacity:0;transition:opacity 1.4s ease .1s}
+@media (prefers-reduced-motion:reduce){.js .engrave:not(.done) .wordmark:not([aria-hidden]){clip-path:none;animation:none}.js .engrave .wordmark.kerf,.js .engrave .wordmark.gap{clip-path:inset(-.5em);animation:none;transition:none}.js .engrave .wordmark.gloss{opacity:1;animation:none;transition:none}.gantry,.head,.heat,.readout,.wordmark.hot,.wordmark.lines{display:none}.engrave::before{opacity:1;transition:none}}
+@media (forced-colors:active){.wordmark{color:CanvasText;background:none}.wordmark span{color:inherit;background:none}.wordmark[aria-hidden],.gantry,.head,.heat,.readout,.engrave::before{display:none}}
+
+.hero-copy{max-width:700px}
+.hero-copy .lead{font-size:clamp(19px,1.7vw,22px);color:var(--soft)}
+.hero-copy .lead:nth-child(n+3){font-size:16px;color:var(--mute);margin-top:18px;padding-left:16px;border-left:2px solid var(--ember)}
+.hero-cta{display:flex;flex-wrap:wrap;align-items:center;gap:14px 18px;margin:34px 0 26px}
+.more{font-size:15px;color:var(--mute);border-bottom:1px dashed rgba(151,165,193,.5)}
+.more:hover{color:var(--ink);text-decoration:none}
+.badges{display:flex;flex-wrap:wrap;gap:8px}
+.badge{font-size:13px;font-weight:600;color:var(--soft);border:1px solid var(--line2);background:rgba(19,28,47,.7);border-radius:999px;padding:5px 12px}
+
+/* ------------------------------------------------------------ pulsanti */
 .cta{display:flex;flex-wrap:wrap;gap:12px;align-items:center}
-.btn{display:inline-flex;align-items:center;gap:10px;border-radius:14px;padding:14px 22px;font-weight:800;font-size:16px;border:1px solid transparent;cursor:pointer}
-.btn:hover{text-decoration:none;filter:brightness(1.06)}
-.btn-main{background:var(--orange);color:#1A0E05}
-.btn-ghost{background:var(--card);color:var(--text);border-color:var(--line2)}
-.btn svg{width:20px;height:20px}
-.btn-linux{background:var(--card);color:var(--text);border-color:rgba(255,154,61,.55)}
-.btn-linux small{font-size:12px;font-weight:600;color:var(--muted)}
-.btn-linux .two{display:flex;flex-direction:column;line-height:1.15;text-align:left}
-.linux-note{border-left:3px solid var(--orange);padding:6px 0 6px 12px}
-.btn-mac{background:var(--card);color:var(--text);border-color:rgba(200,205,215,.55)}
-.btn-mac small{font-size:12px;font-weight:600;color:var(--muted)}
-.btn-mac .two{display:flex;flex-direction:column;line-height:1.15;text-align:left}
-.mac-note{border-left:3px solid #c8cdd7;padding:6px 0 6px 12px}
-.btn-learn{background:linear-gradient(135deg,rgba(79,180,255,.16),rgba(139,124,255,.16));color:var(--text);border-color:rgba(79,180,255,.55);box-shadow:0 0 0 0 rgba(79,180,255,0);transition:box-shadow .25s}
-.btn-learn:hover{box-shadow:0 6px 26px rgba(79,180,255,.25)}
-.btn-learn svg{color:var(--blue)}
-.btn-learn .two{display:flex;flex-direction:column;line-height:1.15;text-align:left}
-.btn-learn small{font-size:12px;font-weight:600;color:var(--muted)}
-.learn-box{display:flex;flex-wrap:wrap;align-items:center;gap:16px;margin:22px 0 6px;padding:16px 18px;border:1px solid rgba(79,180,255,.45);border-radius:16px;background:linear-gradient(135deg,rgba(79,180,255,.08),rgba(139,124,255,.08))}
-.learn-box p{margin:0;flex:1 1 320px;color:#C9D3E6}
-.dlmeta{font-size:13px;color:var(--muted);margin-top:12px}
-.dlmeta code{color:#C9D3E6;word-break:break-all}
-.shot{border-radius:14px;overflow:hidden;border:1px solid var(--line2);box-shadow:0 30px 80px rgba(0,0,0,.55)}
-.shot figcaption{font-size:13px;color:var(--muted);padding:10px 14px;background:var(--card);border-top:1px solid var(--line)}
-
-/* schede */
-.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:14px;margin-top:28px}
-.card{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);padding:20px}
-.card h3{display:flex;align-items:center;gap:10px}
-.card .ico{width:34px;height:34px;flex:none;border-radius:10px;display:grid;place-items:center;background:var(--card2);border:1px solid var(--line2);color:var(--blue)}
-.card .ico svg{width:18px;height:18px}
-.card p{color:#B8C3D8;font-size:15px;margin:0}
-.card.new{border-color:rgba(255,122,46,.55);background:linear-gradient(180deg,rgba(255,122,46,.08),var(--card) 60%)}
-.tag{font-size:11px;font-weight:800;letter-spacing:.08em;color:#1A0E05;background:var(--orange);border-radius:6px;padding:2px 6px;margin-left:auto}
-
-/* prima / dopo */
-.ba{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-top:26px}
-@media (max-width:760px){.ba{grid-template-columns:1fr}}
-.ba figure{margin:0}
-.ba .label{font-size:12px;font-weight:700;letter-spacing:.1em;text-transform:uppercase;color:var(--muted);margin:0 0 8px}
-.points{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:10px 24px;margin:26px 0 0;padding:0;list-style:none}
-.points li{padding-left:22px;position:relative;color:#C9D3E6;font-size:15px}
-.points li:before{content:"";position:absolute;left:0;top:.62em;width:10px;height:10px;border-radius:3px;background:var(--orange)}
-
-/* macchine */
-.machines{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:10px;margin-top:24px}
-.m{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px 14px}
-.m b{display:block}
-.m span{font-size:13px;color:var(--muted)}
-.fw{display:flex;flex-wrap:wrap;gap:8px;margin-top:18px}
-
-/* guida */
-.guide{display:grid;grid-template-columns:240px 1fr;gap:36px;margin-top:28px}
-@media (max-width:860px){.guide{grid-template-columns:1fr}.toc{position:static !important}}
-.toc{position:sticky;top:84px;align-self:start;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px}
-.toc ol{margin:0;padding-left:20px;font-size:14px}
-.toc li{margin:4px 0}
-.toc a{color:#C9D3E6}
-.step{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);padding:22px;margin-bottom:14px;scroll-margin-top:80px}
-.step h3{display:flex;gap:12px;align-items:center;font-size:19px}
-.num{width:30px;height:30px;flex:none;border-radius:50%;background:var(--orange);color:#1A0E05;display:grid;place-items:center;font-weight:900;font-size:14px}
-.step ul{margin:8px 0 0;padding-left:20px;color:#C9D3E6}
-.step li{margin:5px 0}
-.warn{border-color:rgba(229,72,77,.5);background:linear-gradient(180deg,rgba(229,72,77,.08),var(--card) 60%)}
-.warn .num{background:var(--red);color:#fff}
-
-/* futuro e sostegno */
-.road{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:14px;margin-top:26px}
-.road .card h3{font-size:16px}
-.state{font-size:11px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;border-radius:6px;padding:2px 7px;margin-left:auto;white-space:nowrap}
-.s-next{background:rgba(79,180,255,.15);color:var(--blue)}
-.s-idea{background:rgba(139,124,255,.15);color:#B9AFFF}
-.s-help{background:rgba(61,214,140,.14);color:var(--green)}
-.s-done{background:rgba(255,122,46,.16);color:var(--orange)}
-.support{display:grid;grid-template-columns:1.2fr .8fr;gap:24px;align-items:center}
-@media (max-width:860px){.support{grid-template-columns:1fr}}
-.btn-white{background:#fff;color:#0E1734}
+.btn{display:inline-flex;align-items:center;gap:12px;border-radius:var(--r-m);padding:14px 22px;font:700 16px/1.2 var(--text);border:1px solid transparent;cursor:pointer;color:var(--ink);transition:transform .15s ease,box-shadow .2s ease,background-color .2s}
+.btn:hover{text-decoration:none}
+.btn:active{transform:translateY(1px)}
+.btn svg{width:20px;height:20px;flex:none}
+.btn .two{display:flex;flex-direction:column;line-height:1.15;text-align:left}
+.btn small{font-size:12.5px;font-weight:600;opacity:.75;margin-top:3px}
+.btn-main{background:linear-gradient(180deg,#FF8A45,var(--ember));color:#1B0C03;box-shadow:0 10px 30px -8px rgba(255,122,46,.6),inset 0 1px 0 rgba(255,255,255,.35)}
+.btn-main:hover{box-shadow:0 16px 40px -8px rgba(255,122,46,.75),inset 0 1px 0 rgba(255,255,255,.35)}
+.btn-main small{color:#3A1A06;opacity:.85}
+.btn-xl{padding:17px 26px 17px 22px;font-size:18px;border-radius:16px}
+.btn-ghost,.btn-linux,.btn-mac{background:var(--panel);border-color:var(--line2)}
+.btn-ghost:hover,.btn-linux:hover,.btn-mac:hover{border-color:#41598A;background:var(--panel2)}
+.btn-learn{background:rgba(92,184,255,.08);border-color:rgba(92,184,255,.45)}
+.btn-learn:hover{background:rgba(92,184,255,.14);box-shadow:0 10px 30px -10px rgba(92,184,255,.5)}
+.btn-learn svg{color:var(--diode)}
+.btn-white{background:var(--silver);color:#0E1734}
 .btn-white .heart{color:var(--red)}
 
-footer{border-top:1px solid var(--line);padding:36px 0 50px;color:var(--dim);font-size:13px}
+/* ------------------------------------------------------------ due interfacce */
+#interfaces{padding-top:24px;margin-top:-64px;background:linear-gradient(180deg,transparent,var(--night2) 30%,var(--night))}
+#interfaces h2,#interfaces .kicker,#interfaces .lead{margin-left:auto;margin-right:auto;text-align:center}
+#interfaces .lead{margin-bottom:28px}
+.ui-switch{display:flex;width:max-content;margin:0 auto 22px;padding:4px;border:1px solid var(--line2);border-radius:999px;background:var(--panel)}
+.ui-switch button{border:0;background:none;color:var(--mute);font:600 15px/1 var(--text);padding:11px 22px;border-radius:999px;cursor:pointer;transition:color .15s,background-color .2s}
+.ui-switch button[aria-selected="true"]{background:var(--diode-deep);color:#fff;box-shadow:0 6px 18px -6px rgba(46,124,246,.8)}
+.screen{position:relative;border-radius:var(--r-l);padding:10px;background:linear-gradient(180deg,#1B2843,#111A2C);border:1px solid #33486F;
+  box-shadow:0 50px 120px -30px rgba(0,0,0,.8),0 0 0 1px rgba(255,255,255,.02) inset,0 -1px 0 rgba(92,184,255,.25) inset}
+.screen::before{content:"";position:absolute;left:12%;right:12%;top:-1px;height:1px;background:linear-gradient(90deg,transparent,rgba(92,184,255,.8),transparent)}
+.ui-view{margin:0}
+.ui-view img{border-radius:12px;width:100%;aspect-ratio:16/10;object-fit:cover;background:#0D1424}
+.ui-view figcaption{padding:16px 6px 6px;text-align:center;color:var(--mute);font-size:15px}
+.ui-view.show{animation:view-in .35s ease}
+@keyframes view-in{from{opacity:.25}to{opacity:1}}
+@media (prefers-reduced-motion:reduce){.ui-view.show{animation:none}}
+
+/* ------------------------------------------------------------ download */
+.get{background:var(--night2);border-top:1px solid var(--line);border-bottom:1px solid var(--line)}
+.os-tabs{display:inline-flex;gap:4px;padding:4px;margin:18px 0 18px;border:1px solid var(--line2);border-radius:12px;background:var(--panel)}
+.os-tabs button{border:0;background:none;color:var(--mute);font:600 15px/1 var(--text);padding:11px 18px;border-radius:9px;cursor:pointer}
+.os-tabs button[aria-selected="true"]{background:var(--panel2);color:var(--ink);box-shadow:inset 0 -2px 0 var(--ember)}
+.os-panel{background:var(--panel);border:1px solid var(--line);border-radius:var(--r-l);padding:28px}
+.os-act{display:flex;flex-wrap:wrap;gap:12px;margin-bottom:20px}
+.dlmeta{font-size:15px;line-height:1.65;color:var(--mute);max-width:84ch;margin:0}
+.dlmeta code{color:var(--soft);word-break:break-all}
+.linux-note,.mac-note{border:0;padding:0}
+
+/* ------------------------------------------------------------ schede delle funzioni */
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(290px,1fr));gap:14px;margin-top:34px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:var(--r-m);padding:22px}
+.card h3{display:flex;align-items:flex-start;gap:12px;font-size:18px}
+.card .ico{width:36px;height:36px;flex:none;border-radius:10px;display:grid;place-items:center;background:rgba(92,184,255,.09);border:1px solid rgba(92,184,255,.28);color:var(--diode);margin-top:-2px}
+.card .ico svg{width:18px;height:18px}
+.card p{color:var(--mute);font-size:15.5px;line-height:1.58;margin:0}
+.card p i{color:var(--soft);font-style:normal}
+.tag{font:700 12px/1 var(--text);color:var(--mute);border:1px solid var(--line2);border-radius:6px;padding:4px 7px;margin-left:auto;margin-top:2px;flex:none}
+.card.new{border-color:rgba(255,122,46,.5);background:linear-gradient(160deg,rgba(255,122,46,.10),var(--panel) 55%)}
+.card.new .ico{background:rgba(255,122,46,.12);border-color:rgba(255,122,46,.4);color:var(--ember)}
+.card.new .tag{color:#1B0C03;background:var(--ember);border-color:var(--ember)}
+.feat:not(.open) > .card:nth-child(n+10){display:none}
+.more-btn{margin:22px auto 0;display:flex}
+
+/* ------------------------------------------------------------ prima e dopo, elenchi */
+.ba{display:grid;grid-template-columns:1fr 1fr;gap:18px;margin-top:30px}
+@media (max-width:760px){.ba{grid-template-columns:1fr}}
+.ba figure{margin:0}
+.ba .label{font:650 15px/1.2 var(--display);color:var(--soft);margin:0 0 10px}
+.shot{border-radius:var(--r-m);overflow:hidden;border:1px solid var(--line2);box-shadow:0 30px 70px -24px rgba(0,0,0,.75);margin:0}
+.shot figcaption{font-size:14px;color:var(--mute);padding:12px 16px;background:var(--panel);border-top:1px solid var(--line)}
+.points{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:12px 30px;margin:32px 0 0;padding:0;list-style:none}
+.points li{padding-left:24px;position:relative;color:var(--soft);font-size:15.5px}
+.points li:before{content:"";position:absolute;left:0;top:.72em;width:12px;height:2px;border-radius:2px;background:var(--diode);box-shadow:0 0 8px rgba(92,184,255,.7)}
+
+/* ------------------------------------------------------------ macchine */
+.machines{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:12px;margin-top:30px}
+.m{background:var(--panel);border:1px solid var(--line);border-radius:var(--r-s);padding:14px 16px}
+.m b{display:block;font:700 17px/1.3 var(--display);letter-spacing:-.01em;margin-bottom:3px}
+.m span{font-size:14px;color:var(--mute)}
+.m:last-child{border-style:dashed;border-color:var(--line2)}
+.fw{display:flex;flex-wrap:wrap;gap:8px;margin-top:20px}
+
+/* ------------------------------------------------------------ guida */
+.learn-box{display:flex;flex-wrap:wrap;align-items:center;gap:18px;margin:26px 0 8px;padding:20px 22px;border:1px solid rgba(92,184,255,.4);border-radius:var(--r-l);background:linear-gradient(120deg,rgba(92,184,255,.10),rgba(46,124,246,.04))}
+.learn-box p{margin:0;flex:1 1 340px;color:var(--soft)}
+.guide{display:grid;grid-template-columns:250px 1fr;gap:40px;margin-top:34px}
+@media (max-width:880px){.guide{grid-template-columns:1fr}.toc{position:static !important}}
+.toc{position:sticky;top:88px;align-self:start;border-left:1px solid var(--line2);padding:4px 0 4px 18px}
+.toc ol{margin:0;padding-left:18px;font-size:15px;color:var(--dim)}
+.toc li{margin:6px 0}
+.toc a{color:var(--soft)}
+.step{background:var(--panel);border:1px solid var(--line);border-radius:var(--r-m);padding:24px 26px;margin-bottom:14px;scroll-margin-top:84px}
+.step h3{display:flex;gap:14px;align-items:center;font-size:21px}
+.num{width:32px;height:32px;flex:none;border-radius:50%;background:var(--ember);color:#1B0C03;display:grid;place-items:center;font:800 15px/1 var(--display)}
+.step ul{margin:10px 0 0;padding-left:20px;color:var(--soft);font-size:16px}
+.step li{margin:7px 0}
+.warn{border-color:rgba(229,72,77,.5);background:linear-gradient(160deg,rgba(229,72,77,.10),var(--panel) 55%)}
+.warn .num{background:var(--red);color:#fff}
+
+/* ------------------------------------------------------------ sviluppi, grazie, sostegno */
+.road{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:14px;margin-top:32px}
+.road .card h3{font-size:17px;flex-wrap:wrap}
+.state{font:700 12px/1 var(--text);border-radius:6px;padding:4px 8px;margin-left:auto;white-space:nowrap}
+.s-next{background:rgba(92,184,255,.14);color:var(--diode)}
+.s-idea{background:rgba(169,155,255,.14);color:var(--violet)}
+.s-help{background:rgba(61,214,140,.13);color:var(--green)}
+.s-done{background:rgba(255,122,46,.14);color:var(--ember)}
+#thanks{background:radial-gradient(900px 360px at 50% 0,rgba(92,184,255,.08),transparent 70%)}
+#thanks-names{margin-top:26px;font:600 clamp(19px,2vw,23px)/1.85 var(--display);letter-spacing:-.005em;color:var(--silver);max-width:none}
+.support{display:grid;grid-template-columns:1.25fr .75fr;gap:32px;align-items:center;padding:44px;border-radius:28px;border:1px solid rgba(255,122,46,.35);
+  background:radial-gradient(600px 260px at 0 0,rgba(255,122,46,.14),transparent 70%),radial-gradient(500px 240px at 100% 100%,rgba(92,184,255,.12),transparent 70%),var(--panel)}
+@media (max-width:880px){.support{grid-template-columns:1fr;padding:28px}}
+#support{padding-top:40px}
+
+footer{border-top:1px solid var(--line);padding:40px 0 56px;color:var(--dim);font-size:14px}
 footer p{margin:0 0 8px}
-.foot{display:flex;flex-wrap:wrap;gap:12px 28px;justify-content:space-between}
+footer a{color:var(--mute)}
+.foot{display:flex;flex-wrap:wrap;gap:12px 32px;justify-content:space-between}
+.foot > div{max-width:560px}
+
+@media (max-width:640px){
+  section{padding:72px 0}
+  .hero{padding:56px 0 96px}
+  .wrap{padding:0 18px}
+  .btn-xl{width:100%;justify-content:center}
+  .os-panel{padding:20px}
+  .ui-switch button{padding:10px 16px}
+  .ruler-y{display:none}
+  .ruler-x{left:0}
+  #interfaces .lead{text-align:left}
+  #interfaces h2{text-align:left;margin-left:0}
+  #interfaces .kicker{text-align:left}
+}
 </style>
 </head>
 <body>
 
 <header>
   <div class="wrap nav">
-    <a class="brand" href="#top"><img src="logo/logo_256.png" alt="">FreeLaserCut</a>
+    <a class="brand" href="#top"><img src="logo/logo_256.png" alt="" width="34" height="34"><span>FreeLaserCut</span></a>
     <nav class="links" id="site-menu" aria-label="Sections">
+      <a href="#get"><span class="en">Download</span><span class="it">Scarica</span></a>
       <a href="#interfaces"><span class="en">Interfaces</span><span class="it">Interfacce</span></a>
       <a href="#features"><span class="en">Features</span><span class="it">Funzioni</span></a>
       <a href="#nesting">Nesting</a>
@@ -237,7 +371,7 @@ footer p{margin:0 0 8px}
       <a class="nav-tut" href="costrutto.html">Tutorial</a>
       <a href="#future"><span class="en">Roadmap</span><span class="it">Sviluppi</span></a>
       <a href="#support"><svg class="heart" viewBox="0 0 16 14" aria-hidden="true"><path d="M8 13.6C6.2 12.2 0 8.4 0 4.3 0 1.9 1.9 0 4.2 0 5.8 0 7.2.9 8 2.2 8.8.9 10.2 0 11.8 0 14.1 0 16 1.9 16 4.3c0 4.1-6.2 7.9-8 9.3z"/></svg><span class="en">Support</span><span class="it">Sostieni</span></a>
-      <a href="https://github.com/fringuello79/FreeLaserCut">GitHub</a>
+      <a class="ico-link" href="https://github.com/fringuello79/FreeLaserCut" aria-label="GitHub"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" class="gh"><path d="M12 .5a11.5 11.5 0 0 0-3.64 22.41c.58.1.79-.25.79-.56v-2c-3.2.7-3.88-1.37-3.88-1.37-.53-1.33-1.28-1.69-1.28-1.69-1.05-.71.08-.7.08-.7 1.16.08 1.77 1.19 1.77 1.19 1.03 1.77 2.7 1.26 3.36.96.1-.75.4-1.26.73-1.55-2.55-.29-5.24-1.28-5.24-5.69 0-1.26.45-2.29 1.19-3.1-.12-.29-.52-1.46.11-3.05 0 0 .97-.31 3.17 1.18a11 11 0 0 1 5.77 0c2.2-1.49 3.17-1.18 3.17-1.18.63 1.59.23 2.76.11 3.05.74.81 1.19 1.84 1.19 3.1 0 4.42-2.7 5.39-5.26 5.68.41.36.78 1.06.78 2.14v3.17c0 .31.21.67.8.56A11.5 11.5 0 0 0 12 .5Z"/></svg><span class="sm">GitHub</span></a>
       <a href="https://www.youtube.com/@FreeLaserCut" target="_blank" rel="noopener">YouTube</a>
     </nav>
     <div class="lang" role="group" aria-label="Language / Lingua">
@@ -250,16 +384,37 @@ footer p{margin:0 0 8px}
 
 <main id="top">
 <!-- ================================================================ apertura -->
-<section class="hero">
-  <div class="wrap hero-grid">
-    <div>
-      <div class="hero-logo"><img src="logo/logo_256.png" alt="FreeLaserCut logo"></div>
-      <h1 class="wordmark">Free<span class="l">Laser</span><span class="c">Cut</span></h1>
-      <p class="lead en">Free, open-source software to <b>design, nest and engrave</b> with your GRBL diode laser. No subscription, no account, no tracking: download it and start engraving.</p>
-      <p class="lead it">Software <b>libero e gratuito</b> per <b>disegnare, disporre e incidere</b> con il tuo laser a diodo GRBL. Niente abbonamenti, niente account, niente tracciamenti: lo scarichi e incidi.</p>
-      <p class="lead en"><b>Free K40 laser software with native M2 Nano controller support. No hardware upgrade required.</b> New in 0.22.9.</p>
-      <p class="lead it"><b>Software libero per i laser K40, con supporto nativo della scheda M2 Nano. Nessuna modifica all'hardware.</b> Novità della 0.22.9.</p>
-      <div class="badges">
+<section class="hero" aria-labelledby="hero-title">
+  <div class="bed" aria-hidden="true"><div class="ruler-x"></div><div class="ruler-y"></div></div>
+  <div class="wrap hero-in">
+    <div class="engrave" id="engrave">
+      <h1 class="wordmark" id="hero-title">Free<span class="l">Laser</span><span class="c">Cut</span></h1>
+      <div class="wordmark kerf" aria-hidden="true">Free<span class="l">Laser</span><span class="c">Cut</span></div>
+      <div class="wordmark gap" aria-hidden="true">Free<span class="l">Laser</span><span class="c">Cut</span></div>
+      <div class="wordmark gloss" aria-hidden="true">Free<span class="l">Laser</span><span class="c">Cut</span></div>
+      <div class="wordmark lines" aria-hidden="true">Free<span class="l">Laser</span><span class="c">Cut</span></div>
+      <div class="wordmark hot" aria-hidden="true">Free<span class="l">Laser</span><span class="c">Cut</span></div>
+      <div class="heat" aria-hidden="true"><i></i></div>
+      <div class="gantry" aria-hidden="true"></div>
+      <div class="head" aria-hidden="true"><i></i></div>
+      <div class="readout" aria-hidden="true"></div>
+    </div>
+    <div class="hero-copy">
+      <p class="lead en">Free, open-source software to <b>design, nest and engrave</b> with your laser. No subscription, no account, no tracking: download it and start engraving.</p>
+      <p class="lead it">Software <b>libero e gratuito</b> per <b>disegnare, disporre e incidere</b> con il tuo laser. Niente abbonamenti, niente account, niente tracciamenti: lo scarichi e incidi.</p>
+      <p class="lead en"><b>More than 60 models from 18 brands ready to pick, any GRBL laser, and K40 machines on their stock M2 Nano board.</b> <a href="#machines">See the list</a></p>
+      <p class="lead it"><b>Più di 60 modelli di 18 marche già pronti, qualsiasi laser GRBL e i K40 con la loro scheda M2 Nano originale.</b> <a href="#machines">Vedi l'elenco</a></p>
+    </div>
+    <div class="hero-cta">
+      <a class="btn btn-main btn-xl" id="hero-dl" href="#get"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12M7 10l5 5 5-5M5 21h14"/></svg>
+        <span class="two"><span class="en" data-os-label="en">Download free</span><span class="it" data-os-label="it">Scarica gratis</span><small><span class="en">Windows · Linux · macOS</span><span class="it">Windows · Linux · macOS</span></small></span></a>
+      <a class="btn btn-learn" href="costrutto.html">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9.5"/><path d="M10 8.5v7l5.5-3.5z" fill="currentColor"/></svg>
+          <span class="two"><span class="en">Learn it in 10 missions</span><span class="it">Imparalo in 10 missioni</span><small><span class="en">Interactive tutorial in the browser · Italian</span><span class="it">Tutorial interattivo nel browser · niente da installare</span></small></span>
+        </a>
+      <a class="more" href="#get"><span class="en">Other systems, checksum and notes</span><span class="it">Altri sistemi, impronta e note</span></a>
+    </div>
+    <div class="badges">
         <span class="badge">GPL-3.0</span>
         <span class="badge">Windows 10 / 11</span>
         <span class="badge">Linux · AppImage</span>
@@ -268,28 +423,49 @@ footer p{margin:0 0 8px}
         <span class="badge">K40 · M2 Nano</span>
         <span class="badge">EN · IT · ES · FR · PT</span>
       </div>
-      <div class="cta">
-        <a class="btn btn-main" id="download" href="https://github.com/fringuello79/FreeLaserCut/releases/latest" target="_blank" rel="noopener">
+  </div>
+</section>
+
+
+<!-- ================================================================ due interfacce -->
+<section id="interfaces">
+  <div class="wrap">
+    <p class="kicker"><span class="en">Two interfaces, same commands</span><span class="it">Due interfacce, stessi comandi</span></p>
+    <h2><span class="en">Work the way you are used to</span><span class="it">Lavora come sei abituato</span></h2>
+    <p class="lead en">Coming from other laser software? Choose <b>Classic</b>: menu bar, toolbars, layer table and side panels, exactly where you expect them. Prefer more room for the bed? Choose <b>Workbench</b>. You pick at first start and can switch any time from <b>Settings → Interface</b>.</p>
+    <p class="lead it">Arrivi da altri software laser? Scegli la <b>Classica</b>: barra dei menu, barre degli strumenti, tabella dei livelli e pannelli laterali, esattamente dove te li aspetti. Vuoi più spazio per il piano? Scegli il <b>Banco</b>. Si sceglie al primo avvio e si cambia quando vuoi da <b>Impostazioni → Interfaccia</b>.</p>
+    <div class="ui-switch" role="tablist" aria-label="Interface / Interfaccia">
+      <button type="button" role="tab" aria-selected="true" aria-controls="ui-banco" id="sw-banco"><span class="en">Workbench</span><span class="it">Banco</span></button>
+      <button type="button" role="tab" aria-selected="false" aria-controls="ui-classica" id="sw-classica"><span class="en">Classic</span><span class="it">Classica</span></button>
+    </div>
+    <div class="screen">
+      <figure class="ui-view" role="tabpanel" id="ui-banco" aria-labelledby="sw-banco"><img class="en" src="screenshot/banco-en.webp" alt="FreeLaserCut Workbench interface: layer cards on the left, the bed in the centre, the guided job panel on the right" width="1440" height="900" loading="lazy"><img class="it" src="screenshot/banco-it.webp" alt="Interfaccia Banco di FreeLaserCut: schede degli strati a sinistra, il piano al centro, il percorso guidato a destra" width="1440" height="900" loading="lazy">
+        <figcaption><span class="en">The <b>Workbench</b> interface: the bed fills the screen, layers are cards, the job is guided step by step.</span><span class="it">L'interfaccia <b>Banco</b>: il piano occupa lo schermo, gli strati sono schede, il lavoro è guidato passo per passo.</span> <span class="en">Full-screen bed, layer cards, guided job panel, command search and radial menu.</span><span class="it">Piano a tutto schermo, schede degli strati, percorso guidato, ricerca comandi e menu radiale.</span></figcaption></figure>
+      <figure class="ui-view" role="tabpanel" id="ui-classica" aria-labelledby="sw-classica" hidden><img class="en" src="screenshot/classica-en.webp" alt="FreeLaserCut Classic interface: menu bar, toolbars, tools on the left, layer table and laser panel on the right" width="1440" height="900" loading="lazy"><img class="it" src="screenshot/classica-it.webp" alt="Interfaccia Classica di FreeLaserCut: barra dei menu, barre degli strumenti, strumenti a sinistra, tabella dei livelli e pannello del laser a destra" width="1440" height="900" loading="lazy">
+        <figcaption><span class="en">Menus, toolbars, layer table with speed and power, laser panel always visible, colour palette.</span><span class="it">Menu, barre degli strumenti, tabella dei livelli con velocità e potenza, pannello laser sempre visibile, tavolozza dei colori.</span></figcaption></figure>
+    </div>
+  </div>
+</section>
+
+<!-- ================================================================ download -->
+<section id="get" class="get">
+  <div class="wrap">
+    <h2><span class="en">Download FreeLaserCut</span><span class="it">Scarica FreeLaserCut</span></h2>
+    <p class="lead en">One program, three systems. No account and no administrator rights; once installed it updates itself on Windows.</p>
+    <p class="lead it">Un programma, tre sistemi. Niente account e niente permessi da amministratore; una volta installato, su Windows si aggiorna da solo.</p>
+    <div class="os-tabs" role="tablist" aria-label="Operating system / Sistema operativo">
+      <button type="button" role="tab" id="tab-win" aria-controls="os-win" aria-selected="true">Windows</button>
+      <button type="button" role="tab" id="tab-linux" aria-controls="os-linux" aria-selected="false">Linux</button>
+      <button type="button" role="tab" id="tab-mac" aria-controls="os-mac" aria-selected="false">macOS</button>
+    </div>
+    <div class="os-panel" role="tabpanel" id="os-win" aria-labelledby="tab-win">
+      <div class="os-act"><a class="btn btn-main" id="download" href="https://github.com/fringuello79/FreeLaserCut/releases/latest" target="_blank" rel="noopener">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12M7 10l5 5 5-5M5 21h14"/></svg>
           <span class="en">Download free for Windows</span><span class="it">Scarica gratis per Windows</span>
-        </a>
-        <a class="btn btn-linux" id="dl-linux" href="https://github.com/fringuello79/FreeLaserCut/releases/latest" target="_blank" rel="noopener">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12M7 10l5 5 5-5M5 21h14"/></svg>
-          <span class="two"><span class="en">Download for Linux</span><span class="it">Scarica per Linux</span><small><span class="en">AppImage · tested by its users</span><span class="it">AppImage · collaudata da chi la usa</span></small></span>
-        </a>
-        <a class="btn btn-mac" id="dl-mac" href="#mac-note">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12M7 10l5 5 5-5M5 21h14"/></svg>
-          <span class="two"><span class="en">Download for Mac</span><span class="it">Scarica per Mac</span><small><span class="en">Preview · looking for testers</span><span class="it">Anteprima · cerchiamo collaudatori</span></small></span>
-        </a>
-        <a class="btn btn-learn" href="costrutto.html">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9.5"/><path d="M10 8.5v7l5.5-3.5z" fill="currentColor"/></svg>
-          <span class="two"><span class="en">Learn it in 10 missions</span><span class="it">Imparalo in 10 missioni</span><small><span class="en">Interactive tutorial in the browser · Italian</span><span class="it">Tutorial interattivo nel browser · niente da installare</span></small></span>
-        </a>
-        <a class="btn btn-ghost" href="https://github.com/fringuello79/FreeLaserCut">
+        </a><a class="btn btn-ghost" href="https://github.com/fringuello79/FreeLaserCut">
           <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 .5a11.5 11.5 0 0 0-3.64 22.41c.58.1.79-.25.79-.56v-2c-3.2.7-3.88-1.37-3.88-1.37-.53-1.33-1.28-1.69-1.28-1.69-1.05-.71.08-.7.08-.7 1.16.08 1.77 1.19 1.77 1.19 1.03 1.77 2.7 1.26 3.36.96.1-.75.4-1.26.73-1.55-2.55-.29-5.24-1.28-5.24-5.69 0-1.26.45-2.29 1.19-3.1-.12-.29-.52-1.46.11-3.05 0 0 .97-.31 3.17 1.18a11 11 0 0 1 5.77 0c2.2-1.49 3.17-1.18 3.17-1.18.63 1.59.23 2.76.11 3.05.74.81 1.19 1.84 1.19 3.1 0 4.42-2.7 5.39-5.26 5.68.41.36.78 1.06.78 2.14v3.17c0 .31.21.67.8.56A11.5 11.5 0 0 0 12 .5Z"/></svg>
           <span class="en">Source code</span><span class="it">Codice sorgente</span>
-        </a>
-      </div>
+        </a></div>
       <p class="dlmeta">
         <span class="en">Version <b data-cfg="version"></b> · <span data-cfg="size"></span> · Python and all libraries included, no administrator rights needed.</span>
         <span class="it">Versione <b data-cfg="version"></b> · <span data-cfg="size"></span> · Python e librerie inclusi, non servono permessi da amministratore.</span>
@@ -297,6 +473,12 @@ footer p{margin:0 0 8px}
         <span class="it">Da <a href="https://github.com/fringuello79/FreeLaserCut/releases/latest">GitHub Releases</a>. Collegamento alternativo: <a class="drive-link" href="#">Google Drive</a> (fai clic su <b>Scarica</b>; Drive avvisa che non può controllare i virus nei file grandi: conferma con <b>Scarica comunque</b>). Una volta installato, FreeLaserCut si aggiorna da solo: <i>Aiuto → Cerca aggiornamenti…</i></span>
         <br>SHA-256: <code data-cfg="sha256"></code>
       </p>
+    </div>
+    <div class="os-panel" role="tabpanel" id="os-linux" aria-labelledby="tab-linux" hidden>
+      <div class="os-act"><a class="btn btn-linux" id="dl-linux" href="https://github.com/fringuello79/FreeLaserCut/releases/latest" target="_blank" rel="noopener">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12M7 10l5 5 5-5M5 21h14"/></svg>
+          <span class="two"><span class="en">Download for Linux</span><span class="it">Scarica per Linux</span><small><span class="en">AppImage · tested by its users</span><span class="it">AppImage · collaudata da chi la usa</span></small></span>
+        </a></div>
       <p class="dlmeta linux-note" id="linux-note">
         <span class="en"><b>Linux</b> (AppImage, 64-bit, Ubuntu 22.04 / Debian 12 / Fedora 35 or newer) · version <b data-cfg-linux="version"></b> · <span data-cfg-linux="size"></span>.
           It is the same program as the Windows version, released together with it and checked by the same automated tests. Development and testing with a real laser and camera, however, are done on Windows: <b>testing on Linux is done by the people who install it</b>, on their own computer. If something does not work, please report it from <i>Help → Send a report to support</i>: the report already contains the distribution and the technical details, and every report helps fix the problem for everyone.</span>
@@ -304,6 +486,12 @@ footer p{margin:0 0 8px}
           È lo stesso programma della versione per Windows, esce insieme a lei e passa le stesse prove automatiche. Lo sviluppo e le prove con il laser e la camera veri però si fanno su Windows: <b>il collaudo su Linux lo fa chi lo installa</b>, sul proprio computer. Se qualcosa non va, segnalalo da <i>Aiuto → Invia un rapporto all'assistenza</i>: il rapporto contiene già la distribuzione e le informazioni tecniche, e ogni segnalazione serve a correggere il problema per tutti.</span>
         <br>SHA-256: <code data-cfg-linux="sha256"></code>
       </p>
+    </div>
+    <div class="os-panel" role="tabpanel" id="os-mac" aria-labelledby="tab-mac" hidden>
+      <div class="os-act"><a class="btn btn-mac" id="dl-mac" href="#mac-note">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12M7 10l5 5 5-5M5 21h14"/></svg>
+          <span class="two"><span class="en">Download for Mac</span><span class="it">Scarica per Mac</span><small><span class="en">Preview · looking for testers</span><span class="it">Anteprima · cerchiamo collaudatori</span></small></span>
+        </a></div>
       <p class="dlmeta mac-note" id="mac-note">
         <span class="en"><b>macOS</b> (14.4 Sonoma or newer) · <b>preview</b> · version <b data-cfg-mac="version"></b>:
           <a data-mac="arm64" href="https://github.com/fringuello79/FreeLaserCut/releases/latest" target="_blank" rel="noopener">Apple Silicon (M1, M2, M3, M4…)</a> <span data-cfg-mac="arm64"></span> ·
@@ -319,185 +507,165 @@ footer p{margin:0 0 8px}
           È la <b>prima versione per Mac</b>: passa le prove automatiche sui Mac di GitHub, ma nessuno l'ha ancora usata con un laser vero. <b>Cerchiamo collaudatori</b>: se qualcosa non va, segnalalo da <i>Aiuto → Invia un rapporto all'assistenza</i>. Sul Mac l'aggiornamento si fa a mano, con il .dmg nuovo.</span>
       </p>
     </div>
-    <figure class="shot" style="margin:0">
-      <img src="screenshot/banco.png" alt="FreeLaserCut Workbench interface: layers on the left, the bed in the centre, the guided job panel on the right" width="1440" height="900">
-      <figcaption><span class="en">The <b>Workbench</b> interface: the bed fills the screen, layers are cards, the job is guided step by step.</span><span class="it">L'interfaccia <b>Banco</b>: il piano occupa lo schermo, gli strati sono schede, il lavoro è guidato passo per passo.</span></figcaption>
-    </figure>
-  </div>
-</section>
-
-<!-- ================================================================ due interfacce -->
-<section id="interfaces">
-  <div class="wrap">
-    <div class="kicker"><span class="en">Two interfaces, same commands</span><span class="it">Due interfacce, stessi comandi</span></div>
-    <h2><span class="en">Work the way you are used to</span><span class="it">Lavora come sei abituato</span></h2>
-    <p class="lead en">Coming from other laser software? Choose <b>Classic</b>: menu bar, toolbars, layer table and side panels, exactly where you expect them. Prefer more room for the bed? Choose <b>Workbench</b>. You pick at first start and can switch any time from <b>Settings → Interface</b>.</p>
-    <p class="lead it">Arrivi da altri software laser? Scegli la <b>Classica</b>: barra dei menu, barre degli strumenti, tabella dei livelli e pannelli laterali, esattamente dove te li aspetti. Vuoi più spazio per il piano? Scegli il <b>Banco</b>. Si sceglie al primo avvio e si cambia quando vuoi da <b>Impostazioni → Interfaccia</b>.</p>
-    <div class="ba">
-      <figure><p class="label"><span class="en">Classic</span><span class="it">Classica</span></p><div class="shot"><img src="screenshot/classica.png" alt="FreeLaserCut Classic interface: menu bar, toolbars, tools on the left, layer table and laser panel on the right, colour palette at the bottom" loading="lazy" width="1440" height="900"></div>
-        <p class="muted" style="font-size:14px;margin-top:10px"><span class="en">Menus, toolbars, layer table with speed and power, laser panel always visible, colour palette.</span><span class="it">Menu, barre degli strumenti, tabella dei livelli con velocità e potenza, pannello laser sempre visibile, tavolozza dei colori.</span></p></figure>
-      <figure><p class="label"><span class="en">Workbench</span><span class="it">Banco</span></p><div class="shot"><img src="screenshot/banco.png" alt="FreeLaserCut Workbench interface: full-screen bed with layer cards and the guided job panel" loading="lazy" width="1440" height="900"></div>
-        <p class="muted" style="font-size:14px;margin-top:10px"><span class="en">Full-screen bed, layer cards, guided job panel, command search and radial menu.</span><span class="it">Piano a tutto schermo, schede degli strati, percorso guidato, ricerca comandi e menu radiale.</span></p></figure>
-    </div>
   </div>
 </section>
 
 <!-- ================================================================ funzioni -->
 <section id="features">
   <div class="wrap">
-    <div class="kicker"><span class="en">Features</span><span class="it">Funzioni</span></div>
+    <p class="kicker"><span class="en">Features</span><span class="it">Funzioni</span></p>
     <h2><span class="en">Everything from the drawing to the finished piece</span><span class="it">Tutto, dal disegno al pezzo finito</span></h2>
     <p class="lead en">A complete engraving and cutting workflow, designed around the job instead of around menus.</p>
     <p class="lead it">Un flusso completo di incisione e taglio, pensato attorno al lavoro invece che attorno ai menu.</p>
-    <div class="grid">
+    <div class="grid feat" id="feat-grid" data-shown="9">
       <div class="card new"><h3><span class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="3" width="14" height="18" rx="2"/><path d="M8 7h8M8 11h2M12 11h2M16 11h0M8 15h2M12 15h2M8 18h8"/></svg></span><span class="en">Job costs and quote</span><span class="it">Costi e preventivo del lavoro</span><span class="tag">0.23.16</span></h3>
         <p class="en"><i>Laser → Hours, costs and maintenance → Job costs and quote…</i>: the machine time comes from the preview, with the laser-on time apart. Add quantity, material, waste, preparation and finishing: you get the price per piece, the order total, the profit and what weighs most, plus energy, laser wear, VAT and a price table for 1 to 50 pieces. Your machine costs stay on your computer.</p>
         <p class="it"><i>Laser → Ore, costi e manutenzione → Costi e preventivo del lavoro…</i>: il tempo della macchina è quello dell'anteprima, con il laser acceso a parte. Aggiungi quantità, materiale, sfrido, preparazione e rifinitura: hai il prezzo per pezzo, il totale dell'ordine, il guadagno e che cosa pesa di più, più energia, usura del laser, IVA e i prezzi da 1 a 50 pezzi. I costi della tua macchina restano sul tuo computer.</p></div>
       <div class="card new"><h3><span class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v8"/><path d="M8 7l4 4 4-4"/><circle cx="12" cy="16" r="5"/><path d="M12 14v2l1.5 1"/></svg></span><span class="en">Cooling pauses in long jobs</span><span class="it">Pause di raffreddamento nei lavori lunghi</span><span class="tag">0.23.16</span></h3>
         <p class="en"><i>Laser → Safety → Cooling pauses…</i>: every so many minutes of work the machine stops to let the laser cool down, only between one stroke and the next, then resumes from the same point by itself. Choose how often and for how long, whether to turn the air off and to move the head aside; with less than 2 minutes left the pause is skipped.</p>
         <p class="it"><i>Laser → Sicurezza → Pause di raffreddamento…</i>: ogni tot minuti di lavoro la macchina si ferma per far raffreddare il laser, solo fra un tratto e l'altro, poi riprende da sola dallo stesso punto. Scegli ogni quanto e per quanto, se spegnere l'aria e portare la testa da parte; se mancano meno di 2 minuti la pausa si salta.</p></div>
-      <div class="card new"><h3><span class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg></span><span class="en">Laser work hours and maintenance reminders</span><span class="it">Ore di lavoro del laser e promemoria di manutenzione</span><span class="tag">0.23.15</span></h3>
+      <div class="card"><h3><span class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg></span><span class="en">Laser work hours and maintenance reminders</span><span class="it">Ore di lavoro del laser e promemoria di manutenzione</span><span class="tag">0.23.15</span></h3>
         <p class="en"><i>Laser → Hours, costs and maintenance → Work hours and maintenance…</i> counts by itself, machine by machine, the hours with the laser on, split between engraving and cutting, and the time of the jobs. Add your own reminders, for example cleaning the lens every so many hours: FreeLaserCut tells you at the end of a job and before the next one, never during, and never blocks the start.</p>
         <p class="it"><i>Laser → Ore, costi e manutenzione → Ore di lavoro e manutenzione…</i> conta da solo, macchina per macchina, le ore a laser acceso, divise fra incisione e taglio, e il tempo dei lavori. Aggiungi i tuoi promemoria, per esempio la pulizia della lente ogni tot ore: FreeLaserCut lo dice a fine lavoro e prima del successivo, mai durante, e non blocca mai l'avvio.</p></div>
-      <div class="card new"><h3><span class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="4" width="16" height="16" rx="2"/><path d="M8 9h8M8 12h8M8 15h8"/></svg></span><span class="en">Fill and outline on the same layer</span><span class="it">Riempimento e contorno sullo stesso livello</span><span class="tag">0.23.15</span></h3>
+      <div class="card"><h3><span class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="4" width="16" height="16" rx="2"/><path d="M8 9h8M8 12h8M8 15h8"/></svg></span><span class="en">Fill and outline on the same layer</span><span class="it">Riempimento e contorno sullo stesso livello</span><span class="tag">0.23.15</span></h3>
         <p class="en">In the settings of a Fill layer, «Go over the outline after the fill»: once the fill is done the laser goes over the edge of the same shapes, with its own speed, power and passes. A clean edge, or engraving and cutting a shape without duplicating it on two layers.</p>
         <p class="it">Nelle impostazioni di un livello in Riempimento, «Ripassa il contorno dopo il riempimento»: finito il riempimento il laser ripassa il bordo delle stesse forme, con la sua velocità, la sua potenza e le sue passate. Un bordo netto, oppure incidere e tagliare una forma senza duplicarla su due livelli.</p></div>
-      <div class="card new"><h3><span class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="7" height="7" rx="1"/><rect x="14" y="4" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><path d="M17.5 14v7M14 17.5h7"/></svg></span><span class="en">Layers within reach in the Workbench</span><span class="it">Banco: i livelli a portata di mano</span><span class="tag">0.23.13</span></h3>
+      <div class="card"><h3><span class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="7" height="7" rx="1"/><rect x="14" y="4" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><path d="M17.5 14v7M14 17.5h7"/></svg></span><span class="en">Layers within reach in the Workbench</span><span class="it">Banco: i livelli a portata di mano</span><span class="tag">0.23.13</span></h3>
         <p class="en">The layer of the selection is the first button of the bar under it, always in view. The same choice of colours also opens from the colour next to each layer, from «+ New layer…», from the centre of the right-click menu and from <i>Edit → Change layer (colour)…</i>; its title says whether it applies to the selection, to the whole layer or to the next drawings.</p>
         <p class="it">Il livello della selezione è il primo pulsante della barra sotto di lei, sempre in vista. La stessa scelta dei colori si apre anche dal colore accanto a ogni strato, da «+ Nuovo strato…», dal centro del menu del tasto destro e da <i>Modifica → Cambia livello (colore)…</i>; il titolo dice se vale per la selezione, per tutto lo strato o per i prossimi disegni.</p></div>
-      <div class="card new"><h3><span class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M7 7h3v3H7zM14 7h3v3h-3zM7 14h3v3H7zM14 14h3v3h-3z"/></svg></span><span class="en">Material test made to measure</span><span class="it">Test materiali su misura</span><span class="tag">0.23.13</span></h3>
+      <div class="card"><h3><span class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M7 7h3v3H7zM14 7h3v3h-3zM7 14h3v3H7zM14 14h3v3h-3z"/></svg></span><span class="en">Material test made to measure</span><span class="it">Test materiali su misura</span><span class="tag">0.23.13</span></h3>
         <p class="en">Choose the height of the numbers (small squares, small test), add a line of notes under the title and set power, speed and passes of the cutting frame. A long title no longer ends up outside the frame.</p>
         <p class="it">Scegli l'altezza dei numeri (quadrati piccoli, test piccolo), aggiungi una riga di note sotto il titolo e regola potenza, velocità e passate della cornice di taglio. Un titolo lungo non finisce più fuori dalla cornice.</p></div>
-      <div class="card new"><h3><span class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="6" width="18" height="14" rx="2"/><circle cx="12" cy="13" r="3.5"/><path d="M8 6l1.5-2h5L16 6"/></svg></span><span class="en">Support reports with photos, only if you want</span><span class="it">Rapporti con le foto, solo se vuoi</span><span class="tag">0.23.13</span></h3>
+      <div class="card"><h3><span class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="6" width="18" height="14" rx="2"/><circle cx="12" cy="13" r="3.5"/><path d="M8 6l1.5-2h5L16 6"/></svg></span><span class="en">Support reports with photos, only if you want</span><span class="it">Rapporti con le foto, solo se vuoi</span><span class="tag">0.23.13</span></h3>
         <p class="en">In <i>Help → Send a report to support…</i> you can attach the camera photos saved by FreeLaserCut and up to 3 photos of your own, scaled down and without the camera data. Nothing is attached unless you choose it. <a href="privacy.html#report">Privacy</a></p>
         <p class="it">In <i>Aiuto → Invia un rapporto all'assistenza…</i> puoi allegare le foto della camera salvate da FreeLaserCut e fino a 3 foto tue, rimpicciolite e senza i dati della fotocamera. Niente viene allegato se non lo scegli tu. <a href="privacy.html#rapporto">Privacy</a></p></div>
-      <div class="card new"><h3><span class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6h16M4 12h10M4 18h13"/><circle cx="19" cy="12" r="2"/></svg></span><span class="en">What's new, version by version</span><span class="it">Novità delle versioni</span><span class="tag">0.23.12</span></h3>
+      <div class="card"><h3><span class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6h16M4 12h10M4 18h13"/><circle cx="19" cy="12" r="2"/></svg></span><span class="en">What's new, version by version</span><span class="it">Novità delle versioni</span><span class="tag">0.23.12</span></h3>
         <p class="en"><i>Help → What's new</i> lists what changed in each version, one line per change: a click opens the full explanation. Search across all versions or keep only the main changes. After an update that skips several versions, a strip at the top offers the list.</p>
         <p class="it"><i>Aiuto → Novità delle versioni</i> elenca che cosa è cambiato in ogni versione, una riga per novità: un clic apre la spiegazione. Puoi cercare in tutte le versioni o tenere solo le principali. Dopo un aggiornamento che salta più versioni, una striscia in alto propone l'elenco.</p></div>
-      <div class="card new"><h3><span class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3 3 8l9 5 9-5-9-5z"/><path d="M3 13l9 5 9-5"/><path d="M3 18l9 5 9-5"/></svg></span><span class="en">See which layer is engraving</span><span class="it">Vedi quale livello sta incidendo</span><span class="tag">0.23.12</span></h3>
+      <div class="card"><h3><span class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3 3 8l9 5 9-5-9-5z"/><path d="M3 13l9 5 9-5"/><path d="M3 18l9 5 9-5"/></svg></span><span class="en">See which layer is engraving</span><span class="it">Vedi quale livello sta incidendo</span><span class="tag">0.23.12</span></h3>
         <p class="en">During the job a small orange laser in the Layers panel marks the layer being engraved and a tick marks the finished ones; the status bar says how far you are, for example layer 2 of 3.</p>
         <p class="it">Durante il lavoro, nel pannello Livelli un piccolo laser arancione segna il livello in incisione e una spunta quelli già finiti; la barra di stato dice a che punto sei, per esempio livello 2 di 3.</p></div>
-      <div class="card new"><h3><span class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M12 8v8M8 12h8"/></svg></span><span class="en">Import a project into another one</span><span class="it">Importa un progetto dentro un altro</span><span class="tag">0.23.12</span></h3>
+      <div class="card"><h3><span class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M12 8v8M8 12h8"/></svg></span><span class="en">Import a project into another one</span><span class="it">Importa un progetto dentro un altro</span><span class="tag">0.23.12</span></h3>
         <p class="en"><i>File → Import…</i>, or dragging onto the bed, also accepts .flcut projects: on an open drawing the shapes are added with their layers and settings, and a single Undo removes them.</p>
         <p class="it"><i>File → Importa…</i>, o il trascinamento sul piano, accetta anche i progetti .flcut: su un disegno già aperto le forme si aggiungono con i loro livelli e parametri, e un solo Annulla le toglie.</p></div>
-      <div class="card new"><h3><span class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 18a4 4 0 0 1-.5-8A6 6 0 0 1 18 9a4.5 4.5 0 0 1-.5 9z"/><path d="M12 12v6M9.5 15.5 12 18l2.5-2.5"/></svg></span><span class="en">Google Drive</span><span class="it">Google Drive</span><span class="tag">0.23.11</span></h3>
+      <div class="card"><h3><span class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 18a4 4 0 0 1-.5-8A6 6 0 0 1 18 9a4.5 4.5 0 0 1-.5 9z"/><path d="M12 12v6M9.5 15.5 12 18l2.5-2.5"/></svg></span><span class="en">Google Drive</span><span class="it">Google Drive</span><span class="tag">0.23.11</span></h3>
         <p class="en">Open and save projects, drawings and photos straight on your own Google Drive: <i>File → Open from Google Drive…</i> and <i>Save to Google Drive…</i>. FreeLaserCut only sees the files it saved or that you point it to, and nothing goes through our servers. <a href="privacy.html#google-drive">Privacy</a></p>
         <p class="it">Apri e salva progetti, disegni e foto direttamente sul tuo Google Drive: <i>File → Apri da Google Drive…</i> e <i>Salva su Google Drive…</i>. FreeLaserCut vede solo i file che ha salvato lui o che gli indichi tu, e niente passa dai nostri server. <a href="privacy.html#google-drive-it">Privacy</a></p></div>
-      <div class="card new"><h3><span class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 21 21 3M3 21v-5M3 21h5M14 21h7v-7"/></svg></span><span class="en">Measure that snaps to edges</span><span class="it">Misura che si aggancia al bordo</span><span class="tag">0.23.11</span></h3>
+      <div class="card"><h3><span class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 21 21 3M3 21v-5M3 21h5M14 21h7v-7"/></svg></span><span class="en">Measure that snaps to edges</span><span class="it">Misura che si aggancia al bordo</span><span class="tag">0.23.11</span></h3>
         <p class="en">With the Measure tool (<kbd>M</kbd>) the ends snap to any point of an outline and, while dragging, to the square point on a side: the shortest distance, such as the thickness of a wall. Nodes, corners and centres still come first; <kbd>Alt</kbd> leaves the point free.</p>
         <p class="it">Con lo strumento Misura (<kbd>M</kbd>) i capi si attaccano a un punto qualsiasi del contorno e, trascinando, al punto a squadra su un lato: la distanza più corta, per esempio lo spessore di una parete. Nodi, angoli e centri hanno sempre la precedenza; <kbd>Alt</kbd> lascia il punto libero.</p></div>
-      <div class="card new"><h3><span class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M8 8l8 8M16 8l-8 8"/></svg></span><span class="en">No-go zones for the head</span><span class="it">Zone vietate alla testa</span><span class="tag">0.23.11</span></h3>
+      <div class="card"><h3><span class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M8 8l8 8M16 8l-8 8"/></svg></span><span class="en">No-go zones for the head</span><span class="it">Zone vietate alla testa</span><span class="tag">0.23.11</span></h3>
         <p class="en">Draw on the bed the zones the head must not cross (a clamp, a screw, the rotary): with the laser off the head goes around them, and a job that would engrave inside one does not start. On machines with a motorised Z the head can pass over a zone by lifting, only after a two-step lift test. From 0.23.10 a zone is moved and resized on the bed with the mouse; from 0.23.11 the <i>Preview…</i> window too shows the real path the head will follow. <i>Settings → No-go zones for the head…</i></p>
         <p class="it">Disegni sul piano le zone dove la testa non deve passare (un morsetto, una vite, il rotativo): a laser spento la testa gira intorno, e un lavoro che inciderebbe dentro una zona non parte. Sulle macchine con la Z motorizzata la testa può passare sopra alzandosi, solo dopo una prova in due passi. Dalla 0.23.10 una zona si sposta e si allarga sul piano con il mouse; dalla 0.23.11 anche la finestra <i>Anteprima…</i> mostra il percorso vero che la testa farà. <i>Impostazioni → Zone vietate alla testa…</i></p></div>
-      <div class="card new"><h3><span class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M13 2 3 14h9l-1 8 10-12h-9z"/></svg></span><span class="en">Fast check before starting</span><span class="it">Verifica veloce prima di partire</span><span class="tag">0.23.9</span></h3>
+      <div class="card"><h3><span class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M13 2 3 14h9l-1 8 10-12h-9z"/></svg></span><span class="en">Fast check before starting</span><span class="it">Verifica veloce prima di partire</span><span class="tag">0.23.9</span></h3>
         <p class="en">The board checks only the lines that could give a different error, with the same result: a large photo is checked in seconds instead of minutes, and photos above 40,000 lines are now checked too. Also new: a slow approach to the design at the start of the job, and smooth zooming while the laser works.</p>
         <p class="it">La scheda controlla solo le righe che possono dare un errore diverso, con lo stesso risultato: una foto grande si verifica in pochi secondi invece che in minuti, e ora si verificano anche le foto oltre le 40 000 righe. Nuovi anche l'avvicinamento lento al disegno all'inizio del lavoro e lo zoom pronto mentre il laser lavora.</p></div>
-      <div class="card new"><h3><span class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a8 8 0 0 1-8 8H5l-2 2V12a8 8 0 0 1 8-8h2a8 8 0 0 1 8 8z"/><path d="M9 10h.01M15 10h.01M9 14c1 1 5 1 6 0"/></svg></span><span class="en">Lucio, the assistant</span><span class="it">Lucio, l'assistente</span><span class="tag">0.23.6</span></h3>
+      <div class="card"><h3><span class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a8 8 0 0 1-8 8H5l-2 2V12a8 8 0 0 1 8-8h2a8 8 0 0 1 8 8z"/><path d="M9 10h.01M15 10h.01M9 14c1 1 5 1 6 0"/></svg></span><span class="en">Lucio, the assistant</span><span class="it">Lucio, l'assistente</span><span class="tag">0.23.6</span></h3>
         <p class="en">Ask in your own words («how do I cut last?», «why doesn't it engrave?»): Lucio looks through answers that were written and checked by hand, and with <i>Show me</i> he opens the right menu and flies to point at the command. No Internet, nothing made up; if he does not know, he says so. In testing, in Italian, English (from 0.23.8) and German (from 0.23.9): the button with his face at the bottom, or <kbd>Ctrl</kbd>+<kbd>F1</kbd>. <a href="privacy.html#lucio">What is sent</a></p>
         <p class="it">Fai una domanda con parole tue («come metto il taglio per ultimo?», «perché non incide?»): Lucio cerca fra risposte scritte e controllate a mano, e con <i>Mostrami</i> apre il menu giusto e vola a indicarti il comando. Niente Internet, niente di inventato; se non la sa, lo dice. In prova, in italiano, in inglese (dalla 0.23.8) e in tedesco (dalla 0.23.9): il pulsante con la sua faccia in basso, o <kbd>Ctrl</kbd>+<kbd>F1</kbd>. <a href="privacy.html#lucio">Che cosa viene inviato</a></p></div>
-      <div class="card new"><h3><span class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><defs><linearGradient id="sfum" x1="0" x2="1"><stop offset="0" stop-color="currentColor" stop-opacity="1"/><stop offset="1" stop-color="currentColor" stop-opacity="0.1"/></linearGradient></defs><rect x="3" y="5" width="18" height="14" rx="2" fill="url(#sfum)"/></svg></span><span class="en">SVG gradients</span><span class="it">Sfumature degli SVG</span><span class="tag">0.23.8</span></h3>
+      <div class="card"><h3><span class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><defs><linearGradient id="sfum" x1="0" x2="1"><stop offset="0" stop-color="currentColor" stop-opacity="1"/><stop offset="1" stop-color="currentColor" stop-opacity="0.1"/></linearGradient></defs><rect x="3" y="5" width="18" height="14" rx="2" fill="url(#sfum)"/></svg></span><span class="en">SVG gradients</span><span class="it">Sfumature degli SVG</span><span class="tag">0.23.8</span></h3>
         <p class="en">An SVG shape filled with a linear or radial gradient, even fading to transparent, comes in as a photo clipped to its shape, on a greyscale Image layer: the laser changes power point by point and the gradient shows on the material. Before, it came in solid black. Long photo jobs also no longer stutter while the bed is redrawn.</p>
         <p class="it">Una figura dell'SVG riempita con una sfumatura lineare o radiale, anche verso il trasparente, entra come una foto ritagliata sulla sua forma, su un livello Immagine in scala di grigi: il laser cambia potenza punto per punto e la sfumatura si vede sul materiale. Prima arrivava nera piena. In più le foto lunghe non vanno più a scatti mentre il piano si ridisegna.</p></div>
-      <div class="card new"><h3><span class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 8v8M8 12h8"/></svg></span><span class="en">Is your laser missing?</span><span class="it">Il tuo laser non c'è?</span><span class="tag">0.23.7</span></h3>
+      <div class="card"><h3><span class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 8v8M8 12h8"/></svg></span><span class="en">Is your laser missing?</span><span class="it">Il tuo laser non c'è?</span><span class="tag">0.23.7</span></h3>
         <p class="en">Under the list of models, wherever you choose the laser, <i>Ask us to add it…</i> sends brand and model to the project; with the laser connected you can add what its board says (firmware version and settings), which is what helps most. You read everything before it leaves. New in this version: the Sculpfun S30 Ultra (11, 22 and 33 W). <a href="privacy.html#laser">What is sent</a></p>
         <p class="it">Sotto l'elenco dei modelli, dovunque si sceglie il laser, <i>Chiedi di aggiungerlo…</i> manda marca e modello al progetto; con il laser collegato puoi aggiungere quello che dice la sua scheda (versione del firmware e impostazioni), che è quello che serve di più. Prima di mandare leggi tutto quello che parte. Nuova in questa versione: la Sculpfun S30 Ultra (11, 22 e 33 W). <a href="privacy.html#laser">Che cosa viene inviato</a></p></div>
-      <div class="card new"><h3><span class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3 4 6v6c0 5 3.5 8 8 9 4.5-1 8-4 8-9V6z"/><path d="m9 12 2 2 4-4"/></svg></span><span class="en">Safer jobs and saves</span><span class="it">Lavori e salvataggi più sicuri</span><span class="tag">0.23.7</span></h3>
+      <div class="card"><h3><span class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3 4 6v6c0 5 3.5 8 8 9 4.5-1 8-4 8-9V6z"/><path d="m9 12 2 2 4-4"/></svg></span><span class="en">Safer jobs and saves</span><span class="it">Lavori e salvataggi più sicuri</span><span class="tag">0.23.7</span></h3>
         <p class="en">A job that goes outside the work area does not start, in every language. Saving can no longer damage the project already on disk if it is interrupted. An alarm during a job closes the job at once, and <i>Unlock</i> and <i>Homing</i> work straight away.</p>
         <p class="it">Un lavoro che esce dall'area di lavoro non si avvia, in tutte le lingue. Salvare non può più rovinare il progetto già sul disco se il salvataggio si interrompe. Un allarme durante un lavoro lo chiude subito, e <i>Sblocca</i> e <i>Homing</i> funzionano senza altro.</p></div>
-      <div class="card new"><h3><span class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z"/><path d="M14 3v6h6M8 13h8M8 17h5"/></svg></span><span class="en">Project notes</span><span class="it">Note del progetto</span><span class="tag">0.23.5</span></h3>
+      <div class="card"><h3><span class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z"/><path d="M14 3v6h6M8 13h8M8 17h5"/></svg></span><span class="en">Project notes</span><span class="it">Note del progetto</span><span class="tag">0.23.5</span></h3>
         <p class="en">The <i>Notes</i> tab at the bottom right of the bed opens a sheet for notes about the project: material, settings, who it is for. Notes are saved with the project, are never engraved and are not published in the Gallery.</p>
         <p class="it">La linguetta <i>Note</i> in basso a destra del piano apre un foglietto per gli appunti del progetto: materiale, impostazioni, per chi è. Le note si salvano con il progetto, non vengono mai incise e non si pubblicano nella Galleria.</p></div>
-      <div class="card new"><h3><span class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="m7 9 3 3-3 3M12 15h5"/></svg></span><span class="en">Macros</span><span class="it">Macro</span><span class="tag">0.23.5</span></h3>
+      <div class="card"><h3><span class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="m7 9 3 3-3 3M12 15h5"/></svg></span><span class="en">Macros</span><span class="it">Macro</span><span class="tag">0.23.5</span></h3>
         <p class="en">In the Movement tab, <i>Macros…</i> turns a few lines of G-code or GRBL commands into a button of your own: your machine's autofocus, the air, the park position. Macros run only when the machine is idle; if one turns the laser on or changes the board settings, FreeLaserCut asks every time.</p>
         <p class="it">Nella scheda Movimento, <i>Macro…</i> trasforma poche righe di G-code o di comandi GRBL in un pulsante tuo: l'autofocus della tua macchina, l'aria, la posizione di parcheggio. Le macro partono solo con la macchina ferma; se una accende il laser o cambia le impostazioni della scheda, FreeLaserCut chiede conferma ogni volta.</p></div>
-      <div class="card new"><h3><span class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z"/><path d="M14 3v6h6M8 15l3-3 3 3"/></svg></span><span class="en">Export DXF</span><span class="it">Esporta DXF</span><span class="tag">0.23.5</span></h3>
+      <div class="card"><h3><span class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z"/><path d="M14 3v6h6M8 15l3-3 3 3"/></svg></span><span class="en">Export DXF</span><span class="it">Esporta DXF</span><span class="tag">0.23.5</span></h3>
         <p class="en"><i>File → Export DXF…</i> saves the drawing for CAD programs: millimetres, bed coordinates, one DXF layer per layer with its colour, curves kept as curves. Photos stay out: for those use SVG.</p>
         <p class="it"><i>File → Esporta DXF…</i> salva il disegno per i programmi CAD: millimetri, coordinate del piano, un layer DXF per livello con il suo colore, curve che restano curve. Le foto restano fuori: per quelle c'è l'SVG.</p></div>
-      <div class="card new"><h3><span class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m5 8 6 6M4 14l6-6 2-3M2 5h12M7 2h1M22 22l-5-10-5 10M14 18h6"/></svg></span><span class="en">German</span><span class="it">Tedesco</span><span class="tag">0.23.5</span></h3>
+      <div class="card"><h3><span class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m5 8 6 6M4 14l6-6 2-3M2 5h12M7 2h1M22 22l-5-10-5 10M14 18h6"/></svg></span><span class="en">German</span><span class="it">Tedesco</span><span class="tag">0.23.5</span></h3>
         <p class="en">FreeLaserCut speaks German: <i>Settings → Language</i> → Deutsch. Translation by PeterZ.</p>
         <p class="it">FreeLaserCut parla tedesco: <i>Impostazioni → Lingua</i> → Deutsch. Traduzione di PeterZ.</p></div>
-      <div class="card new"><h3><span class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2 2 7l10 5 10-5-10-5z"/><path d="m2 17 10 5 10-5M2 12l10 5 10-5"/></svg></span><span class="en">Layers for new projects</span><span class="it">Livelli dei progetti nuovi</span><span class="tag">0.23.4</span></h3>
+      <div class="card"><h3><span class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2 2 7l10 5 10-5-10-5z"/><path d="m2 17 10 5 10-5M2 12l10 5 10-5"/></svg></span><span class="en">Layers for new projects</span><span class="it">Livelli dei progetti nuovi</span><span class="tag">0.23.4</span></h3>
         <p class="en">Set your layers once (for example blue = outline, red = cut) and choose <i>Laser → Layers → Use these layers for new projects</i>: every new project and every imported file starts with them, even after closing the program. Saved projects keep their own layers; <i>Laser → Layers → Factory layers for new projects</i> goes back to the usual values.</p>
         <p class="it">Imposta i livelli una volta (per esempio blu = contorno, rosso = taglio) e scegli <i>Laser → Livelli → Usa questi livelli per i progetti nuovi</i>: ogni progetto nuovo e ogni file importato parte da lì, anche dopo aver chiuso il programma. I progetti salvati tengono i loro livelli; <i>Laser → Livelli → Livelli dei progetti nuovi come di fabbrica</i> torna ai valori di sempre.</p></div>
-      <div class="card new"><h3><span class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="7" y="2" width="10" height="20" rx="2"/><path d="M12 7v4M10 9h4M11 18h2"/></svg></span><span class="en">Firefly from your phone</span><span class="it">Lucciola dal telefono</span><span class="tag">0.23.4</span></h3>
+      <div class="card"><h3><span class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="7" y="2" width="10" height="20" rx="2"/><path d="M12 7v4M10 9h4M11 18h2"/></svg></span><span class="en">Firefly from your phone</span><span class="it">Lucciola dal telefono</span><span class="tag">0.23.4</span></h3>
         <p class="en">From the phone page you can now turn the Firefly on and off while you line up the piece, and move the head to see where it points. It uses the power chosen on the PC, you allow it on the PC for that session only, and the first time it is turned on from the PC to read the warning. It turns off by itself after 5 minutes without moving, if the phone loses the network or the page is closed, and when a job starts.</p>
         <p class="it">Dalla pagina del telefono ora puoi accendere e spegnere la Lucciola mentre sistemi il pezzo, e muovere la testa per vedere dove punta. Usa la potenza scelta sul PC, la permetti sul PC solo per quella sessione e la prima volta si accende dal PC, per leggere l'avviso. Si spegne da sola dopo 5 minuti senza movimenti, se il telefono perde la rete o si chiude la pagina, e quando parte un lavoro.</p></div>
-      <div class="card new"><h3><span class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="12" rx="2"/><path d="M7 21h10M12 17v4M8 11h8"/></svg></span><span class="en">K40 with the stock M2 Nano board</span><span class="it">K40 con la scheda originale M2 Nano</span><span class="tag">0.22.9</span></h3>
+      <div class="card"><h3><span class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="12" rx="2"/><path d="M7 21h10M12 17v4M8 11h8"/></svg></span><span class="en">K40 with the stock M2 Nano board</span><span class="it">K40 con la scheda originale M2 Nano</span><span class="tag">0.22.9</span></h3>
         <p class="en"><b>Free K40 laser software with native M2 Nano controller support. No hardware upgrade required.</b> FreeLaserCut talks straight to the stock board over the USB cable: plug it in and the K40 shows up in the list of ports (or use <i>Laser → Machine setup → Connect a K40 (M2 Nano board)…</i>), then Connect and Homing, like any other laser. Design, frame and run your jobs with pause and stop. Power stays on the machine's knob: the program switches the laser on and off, so photos are engraved with a dither, not in greyscale (a greyscale photo switches to a dither by itself, from 0.23.3). Photos and fills use the board's own raster mode (from 0.23.2): at the end of each line the board slows down, turns and steps down by itself, so the head no longer knocks; from 0.23.4 also lines engraved in one direction only, without the small jerk at the end of each line. The joystick moves the head smoothly (from 0.23.3). On Windows the board needs its driver (the one from the machine's original program, or libusb-win32). Tested on a real K40 by co-developer Evoluzione2; the first few times stay near the machine, ready to press Stop.</p>
         <p class="it"><b>Software libero per i laser K40, con supporto nativo della scheda M2 Nano. Nessuna modifica all'hardware.</b> FreeLaserCut parla direttamente con la scheda originale attraverso il cavo USB: collegata, la K40 compare nell'elenco delle porte (oppure <i>Laser → Configurazione della macchina → Collega una K40 (scheda M2 Nano)…</i>), poi Connetti e Homing, come con gli altri laser. Disegni, fai il contorno e avvii i lavori, con pausa e stop. La potenza resta sulla manopola della macchina: il programma accende e spegne il laser, quindi le foto si incidono con un retino, non in scala di grigi (dalla 0.23.3 una foto in scala di grigi passa da sola al retino). Foto e riempimenti usano il modo raster della scheda (dalla 0.23.2): a fine riga è la scheda a rallentare, girare e scendere di una riga, quindi la testa non sbatte più; dalla 0.23.4 anche le righe incise in un verso solo, senza lo scatto a fine riga. Il joystick muove la testa senza scatti (dalla 0.23.3). Su Windows serve il driver della scheda (quello del programma originale della macchina oppure libusb-win32). Provata su una K40 vera dal co-sviluppatore Evoluzione2; le prime volte resta vicino alla macchina, pronto a premere Stop.</p></div>
-      <div class="card new"><h3><span class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><path d="M17.5 14v7M14 17.5h7"/></svg></span><span class="en">FreeLaserCut Gallery</span><span class="it">Galleria FreeLaserCut</span><span class="tag">0.22</span></h3>
+      <div class="card"><h3><span class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><path d="M17.5 14v7M14 17.5h7"/></svg></span><span class="en">FreeLaserCut Gallery</span><span class="it">Galleria FreeLaserCut</span><span class="tag">0.22</span></h3>
         <p class="en">Share your jobs and download other people's straight from the program: <i>File → Share to the Gallery…</i> and <i>File → FreeLaserCut Gallery…</i>. Every job has its preview, material and thickness, the author's laser and settings, stars and «I made it too»; it opens as a new project with a reminder to check power and speed on your laser. No account and no e-mail: only the cleaned project, the preview, the photos you choose (without EXIF data) and the form leave your computer. Automatic checks, and jobs reported by several people hide themselves. <a href="privacy.html#gallery">What is sent</a></p>
         <p class="it">Condividi i tuoi lavori e scarica quelli degli altri direttamente dal programma: <i>File → Condividi nella Galleria…</i> e <i>File → Galleria FreeLaserCut…</i>. Ogni lavoro ha l'anteprima, materiale e spessore, laser e parametri dell'autore, le stelle e «L'ho fatto anch'io»; si apre come progetto nuovo, con il promemoria di controllare potenza e velocità sul tuo laser. Niente account e niente email: dal tuo computer escono solo il progetto ripulito, l'anteprima, le foto che scegli (senza i dati EXIF) e il modulo. Controlli automatici, e i lavori segnalati da più persone si nascondono da soli. <a href="privacy.html#galleria">Che cosa viene inviato</a></p></div>
-      <div class="card new"><h3><span class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 9h4V6h4v3h4V6h4v3h2v10H3z"/></svg></span><span class="en">Joints that follow the material</span><span class="it">Incastri che seguono il materiale</span><span class="tag">0.22</span></h3>
+      <div class="card"><h3><span class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 9h4V6h4v3h4V6h4v3h2v10H3z"/></svg></span><span class="en">Joints that follow the material</span><span class="it">Incastri che seguono il materiale</span><span class="tag">0.22</span></h3>
         <p class="en">A box made for 4 mm plywood and you have 6 mm? Select the pieces and use <i>Fit the joints to the thickness…</i>: FreeLaserCut finds the thickness the design was made for, and slots, holes, notches and tabs change together, keeping the design's clearance and the outside sizes of finger-jointed boxes. It also works with files made with Boxes.py.</p>
         <p class="it">Una scatola disegnata per il compensato da 4 mm e tu hai quello da 6? Seleziona i pezzi e usa <i>Adatta gli incastri allo spessore…</i>: FreeLaserCut trova lo spessore per cui è fatto il disegno, e fessure, fori, tacche e linguette cambiano insieme, tenendo il gioco del disegno e le misure esterne delle scatole a dita. Funziona anche con i file fatti con Boxes.py.</p></div>
-      <div class="card new"><h3><span class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 8h11a3 3 0 1 0-3-3"/><path d="M3 12h15a3 3 0 1 1-3 3"/><path d="M3 16h7"/></svg></span><span class="en">The setup wizard checks the air</span><span class="it">La configurazione guidata prova l'aria</span><span class="tag">0.22</span></h3>
+      <div class="card"><h3><span class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 8h11a3 3 0 1 0-3-3"/><path d="M3 12h15a3 3 0 1 1-3 3"/><path d="M3 16h7"/></svg></span><span class="en">The setup wizard checks the air</span><span class="it">La configurazione guidata prova l'aria</span><span class="tag">0.22</span></h3>
         <p class="en">A new step in <i>Settings → Guided machine setup</i>: «Test 1» and «Test 2» switch the air assist on for 2 seconds with the laser off, and you just say which one started it. No need to know whether your board uses M8 or M7; the air always switches off again. On the Mac this version needs macOS 14.4 or newer.</p>
         <p class="it">Un passo nuovo in <i>Impostazioni → Configurazione guidata della macchina</i>: «Prova 1» e «Prova 2» accendono l'aria per 2 secondi a laser spento, e basta dire con quale è partita. Non serve sapere se la scheda usa M8 o M7; l'aria si rispegne sempre. Sul Mac questa versione chiede macOS 14.4 o più recente.</p></div>
-      <div class="card new"><h3><span class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2l8 4v6c0 5-3.5 8.5-8 10-4.5-1.5-8-5-8-10V6z"/><path d="M9 12l2 2 4-4"/></svg></span><span class="en">Fixes from your reports</span><span class="it">Correzioni dai vostri rapporti</span><span class="tag">0.21.2</span></h3>
+      <div class="card"><h3><span class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2l8 4v6c0 5-3.5 8.5-8 10-4.5-1.5-8-5-8-10V6z"/><path d="M9 12l2 2 4-4"/></svg></span><span class="en">Fixes from your reports</span><span class="it">Correzioni dai vostri rapporti</span><span class="tag">0.21.2</span></h3>
         <p class="en">The Firefly button no longer shows error windows after closing Print and cut. «Continuous» arrows and the joystick stop at the edge your machine really accepts, even when the profile is larger, and a refused move is explained with a one-click fix. Camera calibration stops at once if the board restarts by itself. Steadier first start on the Mac. New in the catalog: VEVOR A7 and Sculpfun iCube Ultra Dual, infrared module included.</p>
         <p class="it">La Lucciola non dà più finestre d'errore dopo aver chiuso Stampa e taglia. Le frecce «Continuo» e il joystick si fermano al bordo che la macchina accetta davvero, anche con un profilo più grande, e uno spostamento rifiutato viene spiegato con la correzione a un clic. La calibrazione della camera si ferma subito se la scheda si riavvia da sola. Primo avvio più stabile sul Mac. Nuove nel catalogo: VEVOR A7 e Sculpfun iCube Ultra Dual, anche con il modulo infrarosso.</p></div>
-      <div class="card new"><h3><span class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="8" width="20" height="10" rx="5"/><path d="M7 13h4M9 11v4M15.5 12h.01M17.5 14h.01"/></svg></span><span class="en">Real joystick and gentler travel moves</span><span class="it">Joystick vero e spostamenti più delicati</span><span class="tag">0.21.2</span></h3>
+      <div class="card"><h3><span class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="8" width="20" height="10" rx="5"/><path d="M7 13h4M9 11v4M15.5 12h.01M17.5 14h.01"/></svg></span><span class="en">Real joystick and gentler travel moves</span><span class="it">Joystick vero e spostamenti più delicati</span><span class="tag">0.21.2</span></h3>
         <p class="en">Move the head with a real controller (Logitech G13 in joystick mode, Xbox or PlayStation pad, USB joystick), in testing: it is turned on by hand every time, works after homing, never goes above the jog speed and no button turns the laser on. Travel moves with the laser off can run at a constant speed inside fills, or slower across the whole job, for less vibration. Alt+Shift+L turns the Firefly on and off.</p>
         <p class="it">La testa si muove con un controller vero (Logitech G13 in modalità joystick, pad Xbox o PlayStation, joystick USB), in prova: si accende a mano ogni volta, funziona dopo l'homing, non supera mai la velocità del jog e nessun pulsante accende il laser. Gli spostamenti a laser spento possono andare a velocità costante dentro i riempimenti, o più lenti in tutto il lavoro, per meno vibrazioni. Alt+Maiusc+L accende e spegne la Lucciola.</p></div>
-      <div class="card new"><h3><span class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="6" width="20" height="12" rx="2"/><path d="M6 10h.01M10 10h.01M14 10h.01M18 10h.01M7 14h10"/></svg></span><span class="en">Move the head from the keyboard</span><span class="it">La testa mossa con la tastiera</span><span class="tag">0.21</span></h3>
+      <div class="card"><h3><span class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="6" width="20" height="12" rx="2"/><path d="M6 10h.01M10 10h.01M14 10h.01M18 10h.01M7 14h10"/></svg></span><span class="en">Move the head from the keyboard</span><span class="it">La testa mossa con la tastiera</span><span class="tag">0.21</span></h3>
         <p class="en">Alt+Shift+arrows move the head by the chosen step, even with objects selected and with the Print and cut window in front; Alt+1 … Alt+5 choose a step from 0.1 to 100 mm, Alt+Home goes to the origin, Ctrl+1 and Ctrl+2 take the two Print and cut marks. A small wireless keypad becomes a remote control.</p>
         <p class="it">Alt+Maiusc+frecce muovono la testa del passo scelto, anche con degli oggetti selezionati e con la finestra Stampa e taglia davanti; Alt+1 … Alt+5 scelgono il passo da 0,1 a 100 mm, Alt+Home va all'origine, Ctrl+1 e Ctrl+2 prendono le due crocette di Stampa e taglia. Un tastierino senza fili diventa un telecomando.</p></div>
-      <div class="card new"><h3><span class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="3"/><path d="M12 3v3M12 18v3M3 12h3M18 12h3"/></svg></span><span class="en">Zero corner and joystick you can trust</span><span class="it">Angolo dello 0 e joystick affidabili</span><span class="tag">0.21.1</span></h3>
+      <div class="card"><h3><span class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="3"/><path d="M12 3v3M12 18v3M3 12h3M18 12h3"/></svg></span><span class="en">Zero corner and joystick you can trust</span><span class="it">Angolo dello 0 e joystick affidabili</span><span class="tag">0.21.1</span></h3>
         <p class="en">The corner where your laser homes no longer gets lost: if the profile says two different things, FreeLaserCut asks where the head goes when homing and fixes it with one click; the Creality Falcon A1 starts out right. The joystick now follows your hand: the head turns in about a tenth of a second on any controller, instead of finishing seconds of old moves.</p>
         <p class="it">L'angolo dove il laser fa l'homing non si perde più: se il profilo dice due cose diverse, FreeLaserCut chiede dove va la testa con l'homing e lo sistema con un clic; il Creality Falcon A1 parte già giusto. Il joystick ora segue la mano: la testa gira in circa un decimo di secondo con qualsiasi scheda, invece di finire secondi di movimenti vecchi.</p></div>
-      <div class="card new"><h3><span class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="8" height="8" rx="1"/><rect x="13" y="13" width="8" height="8" rx="1"/><path d="M13 3h8v8M3 13h8v8"/></svg></span><span class="en">Gray shapes, chosen in the program</span><span class="it">Forme grigie, scelte nel programma</span><span class="tag">0.21.1</span></h3>
+      <div class="card"><h3><span class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="8" height="8" rx="1"/><rect x="13" y="13" width="8" height="8" rx="1"/><path d="M13 3h8v8M3 13h8v8"/></svg></span><span class="en">Gray shapes, chosen in the program</span><span class="it">Forme grigie, scelte nel programma</span><span class="tag">0.21.1</span></h3>
         <p class="en">Give a filled shape a gray, from black to white, in the Properties panel: it is engraved with the power of its gray, like a photo, black at full power and white not at all. Before, the gray could only come from an SVG file. <i>Prepare photo</i> also works on a photo cut to a shape, from the right-click menu too.</p>
         <p class="it">Dai a una forma riempita un grigio, dal nero al bianco, nel pannello Proprietà: si incide con la potenza del suo grigio, come una foto, il nero a piena potenza e il bianco per niente. Prima il grigio poteva arrivare solo da un file SVG. <i>Prepara foto</i> funziona anche sulla foto ritagliata con una forma, anche dal tasto destro.</p></div>
-      <div class="card new"><h3><span class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12h3M10 12h4M17 12h3"/><path d="M12 3v3M12 18v3"/></svg></span><span class="en">Dashed lines, crop, stamps</span><span class="it">Tratteggio, ritaglio, timbri</span><span class="tag">0.21</span></h3>
+      <div class="card"><h3><span class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12h3M10 12h4M17 12h3"/><path d="M12 3v3M12 18v3"/></svg></span><span class="en">Dashed lines, crop, stamps</span><span class="it">Tratteggio, ritaglio, timbri</span><span class="tag">0.21</span></h3>
         <p class="en">Cut lines in dashes (stroke on, stroke off) for folds and tear-off lines. Crop drawings with a shape or to the work bed: lines stay lines, fills stay closed. A ramp in fills for rubber stamps: the power rises from the edge, so the raised letters get sloped shoulders. On lasers with a motorized Z, the Z can go down at each pass.</p>
         <p class="it">Taglia le linee a tratti (acceso, spento) per pieghe e linee da strappare. Ritaglia i disegni con una forma o al piano di lavoro: le linee restano linee, i riempimenti restano chiusi. La rampa nei riempimenti per i timbri in gomma: la potenza sale dal bordo e le lettere in rilievo hanno i fianchi a scivolo. Sui laser con lo Z motorizzato, lo Z può scendere a ogni passata.</p></div>
-      <div class="card new"><h3><span class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 3-6.7"/><path d="M3 4v5h5"/><path d="M12 8v4l3 2"/></svg></span><span class="en">Resume after a power cut, start from here</span><span class="it">Ripresa dopo un blackout, parti da qui</span><span class="tag">0.21</span></h3>
+      <div class="card"><h3><span class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 3-6.7"/><path d="M3 4v5h5"/><path d="M12 8v4l3 2"/></svg></span><span class="en">Resume after a power cut, start from here</span><span class="it">Ripresa dopo un blackout, parti da qui</span><span class="tag">0.21</span></h3>
         <p class="en">The running job is saved on the PC with the line the machine reached: if the power goes off, even to the computer, FreeLaserCut offers to resume it when you open it again. In the job preview, move the time slider and press <i>Start from here</i> to restart from any point.</p>
         <p class="it">Il lavoro in corso viene salvato sul PC con la riga a cui è arrivata la macchina: se manca la corrente, anche al computer, alla riapertura FreeLaserCut propone di riprenderlo. Nell'anteprima del lavoro porta il cursore del tempo e premi <i>Parti da qui</i> per ripartire da qualsiasi punto.</p></div>
-      <div class="card new"><h3><span class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="6" rx="1.5"/><rect x="3" y="14" width="18" height="6" rx="1.5"/><path d="M7 7h.01M7 17h.01"/></svg></span><span class="en">Several lasers, each with its name</span><span class="it">Più laser, ognuno con il suo nome</span><span class="tag">0.20.9</span></h3>
+      <div class="card"><h3><span class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="6" rx="1.5"/><rect x="3" y="14" width="18" height="6" rx="1.5"/><path d="M7 7h.01M7 17h.01"/></svg></span><span class="en">Several lasers, each with its name</span><span class="it">Più laser, ognuno con il suo nome</span><span class="tag">0.20.9</span></h3>
         <p class="en">If you own more than one laser, the <i>Laser</i> list at the top of the Laser panel switches between them: work area, settings and the port each one connects on change at once. Give each laser its own name (“Garage B1”), add another one as a copy or from a ready-made model, remove the ones you no longer use.</p>
         <p class="it">Se hai più di un laser, la tendina <i>Laser</i> in cima al pannello Laser passa dall'uno all'altro: area di lavoro, impostazioni e porta di ciascuno cambiano subito. Dai a ogni laser il suo nome («B1 del garage»), aggiungine un altro come copia o da un modello pronto, togli quelli che non usi più.</p></div>
-      <div class="card new"><h3><span class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 8h18M8 3v18"/><path d="M12 12l7 2-2 6-6-1z"/></svg></span><span class="en">Guides, warping and slot width</span><span class="it">Guide, deformazione e larghezza delle fessure</span><span class="tag">0.20.9</span></h3>
+      <div class="card"><h3><span class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 8h18M8 3v18"/><path d="M12 12l7 2-2 6-6-1z"/></svg></span><span class="en">Guides, warping and slot width</span><span class="it">Guide, deformazione e larghezza delle fessure</span><span class="tag">0.20.9</span></h3>
         <p class="en">Drag guides out of the rulers and snap to them. Warp a design in perspective with four points, or bend it smoothly with a 4 × 4 grid of points. Change the width of joint slots (for example from 3 to 4 mm for thicker plywood) without redrawing the part. A photo prepared with a shape (heart, star…) is now really cut to that shape on the bed, ready for nesting and for a cut outline.</p>
         <p class="it">Tira fuori le guide dai righelli e agganciati. Deforma un disegno in prospettiva con quattro punti, oppure piegalo in modo morbido con una griglia di 4 × 4 punti. Cambia la larghezza delle fessure degli incastri (per esempio da 3 a 4 mm per un compensato più spesso) senza ridisegnare il pezzo. Una foto preparata con una forma (cuore, stella…) ora sul piano è davvero ritagliata a quella forma, pronta per il nesting e per il contorno da tagliare.</p></div>
-      <div class="card new"><h3><span class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1L7 17M17 7l2.1-2.1"/><circle cx="12" cy="12" r="7"/></svg></span><span class="en">Gears that really mesh</span><span class="it">Ingranaggi che ingranano davvero</span><span class="tag">0.20.6</span></h3>
+      <div class="card"><h3><span class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1L7 17M17 7l2.1-2.1"/><circle cx="12" cy="12" r="7"/></svg></span><span class="en">Gears that really mesh</span><span class="it">Ingranaggi che ingranano davvero</span><span class="tag">0.20.6</span></h3>
         <p class="en">The gear shape now has true involute teeth: choose teeth, module (tooth size), pressure angle, backlash and root fillet, plus a shaft hole, D-shaped or with a keyway, and lightening windows. Two gears with the same module mesh at the distance you would expect; the hole stays the same size when you scale the gear.</p>
         <p class="it">L'ingranaggio ora ha i denti veri a evolvente: scegli denti, modulo (la grandezza del dente), angolo di pressione, gioco e raccordo al piede, più il foro per l'albero, anche a D o con la cava per la linguetta, e le finestre di alleggerimento. Due ruote con lo stesso modulo ingranano alla distanza che ti aspetti; il foro resta della stessa misura quando ingrandisci la ruota.</p></div>
-      <div class="card new"><h3><span class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="7" y="2" width="10" height="9" rx="2"/><circle cx="12" cy="6.5" r="2"/><path d="M12 11v4"/><path d="M5 21h14"/><path d="M8 18h8"/></svg></span><span class="en">Head camera</span><span class="it">Camera della testa</span><span class="tag">0.20</span></h3>
+      <div class="card"><h3><span class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="7" y="2" width="10" height="9" rx="2"/><circle cx="12" cy="6.5" r="2"/><path d="M12 11v4"/><path d="M5 21h14"/><path d="M8 18h8"/></svg></span><span class="en">Head camera</span><span class="it">Camera della testa</span><span class="tag">0.20</span></h3>
         <p class="en">A small USB camera mounted next to the laser looks at the piece up close. One full calibration, once and for all, on a piece of cardboard of about 15 × 10 cm: FreeLaserCut engraves a grid of dots, photographs it in every part of the image and measures lens, tilt, scale and distance from the laser, then tells you how precise it is. Then you move the laser or the camera where you click, set the origin under the crosshair to resume a job, find a board from two corners and place the design on it, build a 1:1 mosaic photo of the bed with clean seams and even correct the photo of the camera above the bed. You always choose which of the connected cameras is on the head and which one looks at the bed, and you can redo the calibration whenever you want.</p>
         <p class="it">Una piccola telecamera USB fissata accanto al laser guarda il pezzo da vicino. Una sola calibrazione completa, una volta per tutte, su un cartone di circa 15 × 10 cm: FreeLaserCut incide una griglia di puntini, la fotografa in ogni parte dell'immagine e misura lente, inclinazione, scala e distanza dal laser, poi ti dice quanto è precisa. Poi porti il laser o la camera dove fai clic, metti l'origine sotto il mirino per riprendere un lavoro, trovi una tavola da due angoli e ci appoggi il disegno, fai una foto del piano a mosaico in scala 1:1 con le giunte nette e correggi perfino la foto della camera sopra il piano. Scegli sempre tu quale delle telecamere collegate è sulla testa e quale guarda il piano, e la calibrazione si può rifare quando vuoi.</p></div>
-      <div class="card new"><h3><span class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20s-7-4.4-7-9.5A3.9 3.9 0 0 1 12 8a3.9 3.9 0 0 1 7 2.5C19 15.6 12 20 12 20z"/><rect x="2" y="3" width="20" height="18" rx="2"/></svg></span><span class="en">Photos cut to shape, fonts you can try</span><span class="it">Foto ritagliate a forma, caratteri da provare</span><span class="tag">0.20.6</span></h3>
+      <div class="card"><h3><span class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20s-7-4.4-7-9.5A3.9 3.9 0 0 1 12 8a3.9 3.9 0 0 1 7 2.5C19 15.6 12 20 12 20z"/><rect x="2" y="3" width="20" height="18" rx="2"/></svg></span><span class="en">Photos cut to shape, fonts you can try</span><span class="it">Foto ritagliate a forma, caratteri da provare</span><span class="tag">0.20.6</span></h3>
         <p class="en">Clip a photo with any closed shape of your drawing (a heart, a star, a text): it is shown, measured and engraved only inside the shape, and <i>Cut outline</i> adds the line to cut it out, even with a small margin. Photo preparation adds circle, heart, star, cloud and hexagon, drawn on the original where you move and resize the crop box, and the subject sketch can start from empty so you paint exactly what to keep. While you scroll the font list, your own text on the bed is shown in the font under the pointer; letter and line spacing are right next to it.</p>
         <p class="it">Ritaglia una foto con una forma chiusa qualsiasi del disegno (un cuore, una stella, un testo): si vede, si misura e si incide solo dentro la forma, e <i>Contorno da tagliare</i> aggiunge la linea per ritagliarla, anche con un filo di margine. In Prepara foto ci sono anche cerchio, cuore, stella, nuvola ed esagono, disegnati sull'originale dove sposti e allarghi il riquadro del ritaglio, e lo schizzo del soggetto può partire da vuoto, così dipingi tu esattamente cosa tenere. Mentre scorri l'elenco dei caratteri, il tuo testo sul piano si vede con il carattere sotto il puntatore; spaziatura delle lettere e delle righe sono lì accanto.</p></div>
-      <div class="card new"><h3><span class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 21h18"/><path d="M4 16c3-8 6 4 9-4s5-6 7-4"/></svg></span><span class="en">Clean paths, freehand</span><span class="it">Tracciati puliti, mano libera</span><span class="tag">0.20</span></h3>
+      <div class="card"><h3><span class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 21h18"/><path d="M4 16c3-8 6 4 9-4s5-6 7-4"/></svg></span><span class="en">Clean paths, freehand</span><span class="it">Tracciati puliti, mano libera</span><span class="tag">0.20</span></h3>
         <p class="en">Simplify paths rebuilds traced images and heavy DXF files with fewer nodes and smooth curves, never moving more than the tolerance you choose, and shows the G-code lines before and after. Plus a freehand drawing tool, align and distribute on single nodes, and small arrows to nudge sizes by 0.1 mm.</p>
         <p class="it">Semplifica tracciati ricostruisce immagini vettorizzate e DXF pesanti con meno nodi e curve morbide, senza scostarsi più della tolleranza che scegli, e mostra le righe di G-code prima e dopo. In più lo strumento Mano libera, Allinea e Distribuisci sui singoli nodi e le freccette per cambiare le misure di 0,1 mm.</p></div>
-      <div class="card new"><h3><span class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3v18h18"/><path d="M6 18c3-1 4.5-8 8-10.5S19 6 20 6"/><circle cx="9" cy="14.5" r="1"/><circle cx="13.5" cy="9" r="1"/><circle cx="18" cy="6.6" r="1"/></svg></span><span class="en">Learns your wood</span><span class="it">Impara il tuo legno</span><span class="tag">0.16</span></h3>
+      <div class="card"><h3><span class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3v18h18"/><path d="M6 18c3-1 4.5-8 8-10.5S19 6 20 6"/><circle cx="9" cy="14.5" r="1"/><circle cx="13.5" cy="9" r="1"/><circle cx="18" cy="6.6" r="1"/></svg></span><span class="en">Learns your wood</span><span class="it">Impara il tuo legno</span><span class="tag">0.16</span></h3>
         <p class="en">Take a photo of a material test and FreeLaserCut learns how your own wood responds to the laser, getting more precise with every photo. Then it predicts the result with your wood's real colours, tells you the power for the tone you want and spreads the grays of a photo evenly on the real material, so dark tones no longer clump together. Works with any GRBL laser, no extra hardware.</p>
         <p class="it">Fotografa un test materiale e FreeLaserCut impara come risponde il tuo legno al laser, sempre più preciso a ogni foto. Poi prevede il risultato con i colori veri del tuo legno, ti dice la potenza per il tono che vuoi e distribuisce i grigi di una foto in modo uniforme sul materiale vero, così i toni scuri non si impastano più. Con qualsiasi laser GRBL, senza hardware in più.</p></div>
-      <div class="card new"><h3><span class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 8V6a2 2 0 0 1 2-2h4l2 2"/><rect x="3" y="8" width="18" height="12" rx="2"/><path d="M13 4h4l2 2v2"/></svg></span><span class="en">Work plates</span><span class="it">Piani di lavoro</span><span class="tag">0.15</span></h3>
+      <div class="card"><h3><span class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 8V6a2 2 0 0 1 2-2h4l2 2"/><rect x="3" y="8" width="18" height="12" rx="2"/><path d="M13 4h4l2 2v2"/></svg></span><span class="en">Work plates</span><span class="it">Piani di lavoro</span><span class="tag">0.15</span></h3>
         <p class="en">Several jobs in one project, as tabs on the edge of the bed: while the laser engraves Plate 1 you already prepare Plate 2, with the objects of the other plates shown in grey as a reference, or all plates side by side in an overview. Same machine and layers, its own undo history for each plate, everything saved in a single file.</p>
         <p class="it">Più lavori nello stesso progetto, come linguette sul bordo del piatto: mentre il laser incide il Piano 1 prepari già il Piano 2, con gli oggetti degli altri piani in grigio come riferimento, o tutti i piani affiancati in una vista d'insieme. Stessa macchina e stessi livelli, annulla separato per ogni piano, tutto salvato in un solo file.</p></div>
-      <div class="card new"><h3><span class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 20h12"/><path d="M7 16h10"/><path d="M8 12h8"/><path d="M9 8h6"/><path d="M10.5 4h3"/></svg></span><span class="en">3D sculpture from a model</span><span class="it">Scultura 3D da modello</span><span class="tag">0.14</span></h3>
+      <div class="card"><h3><span class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 20h12"/><path d="M7 16h10"/><path d="M8 12h8"/><path d="M9 8h6"/><path d="M10.5 4h3"/></svg></span><span class="en">3D sculpture from a model</span><span class="it">Scultura 3D da modello</span><span class="tag">0.14</span></h3>
         <p class="en">Open an .stl or .obj model (or use one of the included shapes) and FreeLaserCut slices it into a wooden sculpture: stacked layers to glue, each one marked with where the next goes and numbered, or interlocking profiles that slot together without glue. A 3D preview drawn by your graphics card turns in real time with the mouse, shows the finished piece and animates the assembly; the pieces are laid out on your sheets, marks first and cuts last.</p>
         <p class="it">Apri un modello .stl o .obj (o usa una delle forme incluse) e FreeLaserCut lo trasforma in una scultura di legno: strati da incollare, ognuno con inciso dove va il successivo e il suo numero, oppure sagome che si incastrano senza colla. L'anteprima 3D, disegnata dalla scheda grafica e da girare con il mouse in tempo reale, mostra la scultura finita e anima il montaggio; i pezzi vengono sistemati sui tuoi fogli, prima i segni e per ultimi i tagli.</p></div>
-      <div class="card new"><h3><span class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5h5a2.5 2.5 0 1 1 5 0h5v5a2.5 2.5 0 1 0 0 5v5h-5a2.5 2.5 0 1 0-5 0H4v-5a2.5 2.5 0 1 1 0-5z"/></svg></span><span class="en">Photo puzzle</span><span class="it">Puzzle da foto</span><span class="tag">0.13.6</span></h3>
+      <div class="card"><h3><span class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5h5a2.5 2.5 0 1 1 5 0h5v5a2.5 2.5 0 1 0 0 5v5h-5a2.5 2.5 0 1 0-5 0H4v-5a2.5 2.5 0 1 1 0-5z"/></svg></span><span class="en">Photo puzzle</span><span class="it">Puzzle da foto</span><span class="tag">0.13.6</span></h3>
         <p class="en">Any photo becomes a jigsaw puzzle: choose size and number of pieces, also heart- or circle-shaped or in a shape you drew. The tabs are different every time, tiny pieces near the edge join their neighbour, and the job engraves the photo first, then cuts the inner sides and the outline last.</p>
         <p class="it">Qualsiasi foto diventa un puzzle: scegli misure e numero di pezzi, anche a forma di cuore, di cerchio o di una forma disegnata da te. Gli incastri sono ogni volta diversi, i pezzetti vicino al bordo si uniscono al vicino e il lavoro incide prima la foto, poi taglia i lati interni e per ultimo il contorno.</p></div>
-      <div class="card new"><h3><span class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="10" r="2"/><path d="m21 16-5-5-9 9"/></svg></span><span class="en">Photo preparation</span><span class="it">Prepara foto</span><span class="tag">0.10</span></h3>
+      <div class="card"><h3><span class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="10" r="2"/><path d="m21 16-5-5-9 9"/></svg></span><span class="en">Photo preparation</span><span class="it">Prepara foto</span><span class="tag">0.10</span></h3>
         <p class="en">Crop, remove the background, boost contrast, add an oval mask and pick a ready-made material. A 4-tile test shows the best dithering on the real material. A photo can also become fill bands and lines that adapt to its tones.</p>
         <p class="it">Ritaglia, togli lo sfondo, migliora il contrasto, aggiungi una maschera ovale e scegli un materiale pronto. Una prova su 4 tasselli mostra la retinatura migliore sul materiale vero. La foto può anche diventare fasce di riempimento e linee che si adattano ai suoi toni.</p></div>
-      <div class="card new"><h3><span class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="2.5"/><path d="M13 6h4v4h-4zM6.5 13.5 10 17.5H6.5zM13.5 13h3.5v4h-3.5z"/></svg></span><span class="en">Nesting</span><span class="it">Nesting</span><span class="tag">0.9</span></h3>
+      <div class="card"><h3><span class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="2.5"/><path d="M13 6h4v4h-4zM6.5 13.5 10 17.5H6.5zM13.5 13h3.5v4h-3.5z"/></svg></span><span class="en">Nesting</span><span class="it">Nesting</span><span class="tag">0.9</span></h3>
         <p class="en">Arranges your parts on the material with minimum waste, using their real shape, on irregular offcuts and across several sheets. Shared edges can be cut only once.</p>
         <p class="it">Sistema i pezzi sul materiale con il minimo spreco, usando la loro sagoma vera, anche sugli avanzi irregolari e su più pannelli. I lati in comune si possono tagliare una volta sola.</p></div>
-      <div class="card new"><h3><span class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="5" height="5" x="3" y="3" rx="1"/><rect width="5" height="5" x="16" y="3" rx="1"/><rect width="5" height="5" x="3" y="16" rx="1"/><path d="M21 16h-3a2 2 0 0 0-2 2v3M12 7v3a2 2 0 0 1-2 2H7M16 12h1M12 16v5"/></svg></span><span class="en">QR codes and barcodes</span><span class="it">QR e codici a barre</span><span class="tag">0.9</span></h3>
+      <div class="card"><h3><span class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="5" height="5" x="3" y="3" rx="1"/><rect width="5" height="5" x="16" y="3" rx="1"/><rect width="5" height="5" x="3" y="16" rx="1"/><path d="M21 16h-3a2 2 0 0 0-2 2v3M12 7v3a2 2 0 0 1-2 2H7M16 12h1M12 16v5"/></svg></span><span class="en">QR codes and barcodes</span><span class="it">QR e codici a barre</span><span class="tag">0.9</span></h3>
         <p class="en">QR, Code 128, EAN-13, EAN-8, UPC-A and Code 39 as clean vector shapes, with serial numbers for batches and a negative version for anodized metal and slate.</p>
         <p class="it">QR, Code 128, EAN-13, EAN-8, UPC-A e Code 39 come forme vettoriali pulite, con numeri di serie per le serie e versione in negativo per anodizzato e ardesia.</p></div>
-      <div class="card new"><h3><span class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 18c4-7 14-7 18 0" stroke-dasharray="2 3"/><path d="M7 12.5 8.5 6.5 10.5 11.5M7.6 10h2.3M13 6.5v5.5M13 6.5h2.2a1.4 1.4 0 0 1 0 2.8H13M13 9.3h2.6a1.4 1.4 0 0 1 0 2.8H13"/></svg></span><span class="en">Text on a path</span><span class="it">Testo su tracciato</span><span class="tag">0.9</span></h3>
+      <div class="card"><h3><span class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 18c4-7 14-7 18 0" stroke-dasharray="2 3"/><path d="M7 12.5 8.5 6.5 10.5 11.5M7.6 10h2.3M13 6.5v5.5M13 6.5h2.2a1.4 1.4 0 0 1 0 2.8H13M13 9.3h2.6a1.4 1.4 0 0 1 0 2.8H13"/></svg></span><span class="en">Text on a path</span><span class="it">Testo su tracciato</span><span class="tag">0.9</span></h3>
         <p class="en">Text that follows any line or outline, still editable: position, alignment, distance and direction.</p>
         <p class="it">Testo che segue qualsiasi linea o contorno e resta modificabile: posizione, allineamento, distanza e verso.</p></div>
-      <div class="card new"><h3><span class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><ellipse cx="6" cy="12" rx="3" ry="6"/><path d="M6 6h11a3 6 0 0 1 0 12H6M19 3.5 21 6l-2.5 1.5M12 9v6"/></svg></span><span class="en">Rotary</span><span class="it">Rotativo</span><span class="tag">0.9</span></h3>
+      <div class="card"><h3><span class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><ellipse cx="6" cy="12" rx="3" ry="6"/><path d="M6 6h11a3 6 0 0 1 0 12H6M19 3.5 21 6l-2.5 1.5M12 9v6"/></svg></span><span class="en">Rotary</span><span class="it">Rotativo</span><span class="tag">0.9</span></h3>
         <p class="en">Glasses, tumblers, bottles and cylinders with a roller or chuck rotary: design as on a flat sheet, FreeLaserCut scales the Y axis and the speed.</p>
         <p class="it">Bicchieri, borracce, bottiglie e cilindri con un rotativo a rulli o a mandrino: disegni come su un foglio, FreeLaserCut scala l'asse Y e la velocità.</p></div>
       <div class="card"><h3><span class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="3" width="20" height="14" rx="2"/><path d="M8 21h8M12 17v4"/></svg></span><span class="en">Two interfaces</span><span class="it">Due interfacce</span></h3>
@@ -534,19 +702,20 @@ footer p{margin:0 0 8px}
         <p class="en">Can be connected to Claude Desktop (MCP) to design and prepare jobs by chat. It never starts the laser on its own.</p>
         <p class="it">Si può collegare a Claude Desktop (MCP) per disegnare e preparare i lavori in chat. Non avvia mai il laser da solo.</p></div>
     </div>
+    <button type="button" class="btn btn-ghost more-btn" id="feat-more" aria-expanded="false" aria-controls="feat-grid"><span class="en">Show all 61 features</span><span class="it">Mostra tutte le 61 funzioni</span></button>
   </div>
 </section>
 
 <!-- ================================================================ nesting -->
 <section id="nesting">
   <div class="wrap">
-    <div class="kicker"><span class="en">Nesting</span><span class="it">Nesting</span></div>
+    <p class="kicker"><span class="en">Nesting</span><span class="it">Nesting</span></p>
     <h2><span class="en">Optimize space: less material, fewer offcuts</span><span class="it">Ottimizza lo spazio: meno materiale, meno scarti</span></h2>
     <p class="lead en"><b>Arrange → Optimize space</b> (<kbd>Alt</kbd>+<kbd>N</kbd>) packs your parts as close as possible to the origin, keeping the spacing you choose.</p>
     <p class="lead it"><b>Disponi → Ottimizza lo spazio</b> (<kbd>Alt</kbd>+<kbd>N</kbd>) avvicina i pezzi il più possibile all'origine, rispettando la distanza che scegli.</p>
     <div class="ba">
-      <figure><p class="label"><span class="en">Before</span><span class="it">Prima</span></p><div class="shot"><img src="screenshot/nesting_prima.png" alt="Parts scattered on the bed before nesting" loading="lazy" width="1440" height="900"></div></figure>
-      <figure><p class="label"><span class="en">After — one click</span><span class="it">Dopo — un clic</span></p><div class="shot"><img src="screenshot/nesting_dopo.png" alt="The same parts packed inside a 320 × 270 mm sheet after nesting" loading="lazy" width="1440" height="900"></div></figure>
+      <figure><p class="label"><span class="en">Before</span><span class="it">Prima</span></p><div class="shot"><img class="en" src="screenshot/nesting_prima-en.webp" alt="Parts scattered over a 250 × 200 mm sheet before nesting" loading="lazy" width="1440" height="900"><img class="it" src="screenshot/nesting_prima-it.webp" alt="Pezzi sparsi su un pannello di 250 × 200 mm prima del nesting" loading="lazy" width="1440" height="900"></div></figure>
+      <figure><p class="label"><span class="en">After — one click</span><span class="it">Dopo — un clic</span></p><div class="shot"><img class="en" src="screenshot/nesting_dopo-en.webp" alt="The same parts packed into one corner of the sheet after nesting" loading="lazy" width="1440" height="900"><img class="it" src="screenshot/nesting_dopo-it.webp" alt="Gli stessi pezzi raccolti in un angolo del pannello dopo il nesting" loading="lazy" width="1440" height="900"></div></figure>
     </div>
     <ul class="points">
       <li class="en">Uses each part's true outline, not its bounding box</li><li class="it">Usa la sagoma vera di ogni pezzo, non il rettangolo che lo contiene</li>
@@ -563,11 +732,11 @@ footer p{margin:0 0 8px}
 <!-- ================================================================ codici -->
 <section id="codes">
   <div class="wrap">
-    <div class="kicker"><span class="en">Since 0.9</span><span class="it">Dalla 0.9</span></div>
+    <p class="kicker"><span class="en">Since 0.9</span><span class="it">Dalla 0.9</span></p>
     <h2><span class="en">Codes, curved text and cylinders</span><span class="it">Codici, testo curvo e cilindri</span></h2>
     <p class="lead en">A QR code on a coaster, numbered barcodes on a batch of tags, text bent along a curve, a logo wrapped around a tumbler: all made in FreeLaserCut, without other programs.</p>
     <p class="lead it">Un QR su un sottobicchiere, codici a barre numerati su una serie di targhette, una scritta lungo una curva, un logo attorno a una borraccia: tutto dentro FreeLaserCut, senza altri programmi.</p>
-    <figure class="shot" style="margin:26px 0 0"><img src="screenshot/codici.png" alt="A coaster with a QR code and curved text, and three tags with numbered Code 128 barcodes and QR codes" loading="lazy" width="1440" height="900">
+    <figure class="shot" style="margin:26px 0 0"><img class="en" src="screenshot/codici-en.webp" alt="A coaster with a QR code and curved text, three tags with numbered Code 128 barcodes and QR codes, and an EAN-13" loading="lazy" width="1440" height="900"><img class="it" src="screenshot/codici-it.webp" alt="Un sottobicchiere con QR e testo curvo, tre targhette con codici Code 128 numerati e QR, e un EAN-13" loading="lazy" width="1440" height="900">
       <figcaption><span class="en">QR code and text on a curve on a coaster; three tags with serial numbers (FLC-0001, 0002, 0003) as Code 128 and QR; an EAN-13.</span><span class="it">QR e testo su curva su un sottobicchiere; tre targhette numerate (FLC-0001, 0002, 0003) con Code 128 e QR; un EAN-13.</span></figcaption></figure>
     <ul class="points">
       <li class="en"><b>Tools → QR code or barcode</b> (<kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>Q</kbd>): put <code>{n}</code> in the content and every copy of a grid array gets its own number</li><li class="it"><b>Strumenti → Codice QR o a barre</b> (<kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>Q</kbd>): metti <code>{n}</code> nel contenuto e ogni copia di una serie a griglia ha il suo numero</li>
@@ -580,8 +749,8 @@ footer p{margin:0 0 8px}
 <!-- ================================================================ macchine -->
 <section id="machines">
   <div class="wrap">
-    <div class="kicker"><span class="en">Machines</span><span class="it">Macchine</span></div>
-    <h2><span class="en">Works with your diode laser</span><span class="it">Funziona con il tuo laser a diodo</span></h2>
+    <p class="kicker"><span class="en">Machines</span><span class="it">Macchine</span></p>
+    <h2><span class="en">Works with your laser</span><span class="it">Funziona con il tuo laser</span></h2>
     <p class="lead en">Pick your model at first start, even before connecting it. When you connect, FreeLaserCut reads the real work area, power scale, speed and buffer from the controller.</p>
     <p class="lead it">Scegli il modello al primo avvio, anche prima di collegarlo. Quando lo colleghi, FreeLaserCut legge dalla scheda area di lavoro, scala di potenza, velocità e buffer reali.</p>
     <div class="machines">
@@ -603,6 +772,7 @@ footer p{margin:0 0 8px}
       <div class="m"><b>TOOCAA</b><span>L2 10W / 20W</span></div>
       <div class="m"><b>Laservii</b><span>M1s 12W / 24W</span></div>
       <div class="m"><b>Mecpow</b><span>X3 5W · X3 Pro 10W · X3S 7W · X3S 12W · X4 22W / X4 Pro 22W · X4 Pro 40W · X5 22W · X5 Pro 33W</span></div>
+      <div class="m k40"><b>K40</b><span class="en">CO₂ machines on their stock M2 Nano board, no hardware change</span><span class="it">macchine CO₂ con la loro scheda M2 Nano originale, senza modifiche</span></div>
       <div class="m"><b>Makerbase</b><span class="en">MKS DLC32 controller</span><span class="it">scheda MKS DLC32</span></div>
       <div class="m"><b class="en">Any other GRBL laser</b><b class="it">Qualsiasi altro laser GRBL</b><span class="en">Detected from the firmware and its settings</span><span class="it">Riconosciuto dal firmware e dalle sue impostazioni</span></div>
     </div>
@@ -620,7 +790,7 @@ footer p{margin:0 0 8px}
 <!-- ================================================================ guida -->
 <section id="guide">
   <div class="wrap">
-    <div class="kicker"><span class="en">Quick guide</span><span class="it">Guida rapida</span></div>
+    <p class="kicker"><span class="en">Quick guide</span><span class="it">Guida rapida</span></p>
     <h2><span class="en">From download to the first engraving</span><span class="it">Dal download alla prima incisione</span></h2>
     <p class="lead en">The essentials in nine steps. In the program, press <kbd>Shift</kbd>+<kbd>F1</kbd> (or the <b>?</b> button) and hover any command to read what it does; <kbd>F1</kbd> lists all shortcuts. The complete manual is in the <a href="https://github.com/fringuello79/FreeLaserCut#readme">README</a> (Italian). Video tutorials are on the <a href="https://www.youtube.com/@FreeLaserCut" target="_blank" rel="noopener">Free Laser Cut YouTube channel</a>.</p>
     <p class="lead it">L'essenziale in nove passi. Nel programma premi <kbd>Maiusc</kbd>+<kbd>F1</kbd> (o il pulsante <b>?</b>) e passa il mouse su un comando per leggere cosa fa; <kbd>F1</kbd> elenca tutte le scorciatoie. Il manuale completo è nel <a href="https://github.com/fringuello79/FreeLaserCut#readme">README</a>. I video tutorial sono sul <a href="https://www.youtube.com/@FreeLaserCut" target="_blank" rel="noopener">canale YouTube Free Laser Cut</a>.</p>
@@ -727,7 +897,7 @@ footer p{margin:0 0 8px}
 <!-- ================================================================ sviluppi -->
 <section id="future">
   <div class="wrap">
-    <div class="kicker"><span class="en">Roadmap</span><span class="it">Sviluppi</span></div>
+    <p class="kicker"><span class="en">Roadmap</span><span class="it">Sviluppi</span></p>
     <h2><span class="en">Where FreeLaserCut can go next</span><span class="it">Dove può arrivare FreeLaserCut</span></h2>
     <p class="lead en">It is written in Python and Qt, open source and modular: every part below can grow with the community's help.</p>
     <p class="lead it">È scritto in Python e Qt, è open source e modulare: ognuna di queste parti può crescere con l'aiuto della comunità.</p>
@@ -764,13 +934,13 @@ footer p{margin:0 0 8px}
 <!-- I nomi sono quelli di freelasercut/thanks.py: una prova automatica controlla che qui ci siano tutti. -->
 <section id="thanks">
   <div class="wrap">
-    <div class="kicker"><span class="en">Thanks</span><span class="it">Grazie</span></div>
+    <p class="kicker"><span class="en">Thanks</span><span class="it">Grazie</span></p>
     <h2><span class="en">Thanks to those who helped</span><span class="it">Grazie a chi ci ha aiutato</span></h2>
     <p class="lead en">FreeLaserCut gets better because someone tries it, talks about it and tells us what doesn't work.</p>
     <p class="lead it">FreeLaserCut migliora perché qualcuno lo prova, lo racconta e ci dice che cosa non va.</p>
     <p class="lead en" id="codev-en" style="margin-top:14px"><b>Co-developers:</b> Evoluzione2 and Stefano Modena</p>
     <p class="lead it" id="codev-it" style="margin-top:14px"><b>Co-sviluppatori:</b> Evoluzione2 e Stefano Modena</p>
-    <p id="thanks-names" style="margin-top:22px;font-size:18px;font-weight:600;line-height:1.9;color:#C9D3E6">Stefano Modena · MakerHub · leone2805 · Evoluzione2 · rinosp · Brenda-IT · giorgiobattisti56-wq · giuseppegrassano77-coder · OrsoLaser · Roberto C. · SpikeTheDragon40k · Deborah · Paolo1968 · DolomiticHunter · Mauro C. · Gianni · marcello · Sengir · Daniel Z. · solboricua · universalecinema-boop · Paul H. · Michele S. · LaserJack · andreacanti · istevenep · pier · Richmond · lucatambu · Costanzo · maurodani76 · PeterZ · Modesto · Valerio P. · Schivo · Michele V. · Sergio P. · Mamdoh · Jens · Francesco · MicheleM · Francesco B. · Stefano C. · Jonny</p>
+    <p id="thanks-names">Stefano Modena · MakerHub · leone2805 · Evoluzione2 · rinosp · Brenda-IT · giorgiobattisti56-wq · giuseppegrassano77-coder · OrsoLaser · Roberto C. · SpikeTheDragon40k · Deborah · Paolo1968 · DolomiticHunter · Mauro C. · Gianni · marcello · Sengir · Daniel Z. · solboricua · universalecinema-boop · Paul H. · Michele S. · LaserJack · andreacanti · istevenep · pier · Richmond · lucatambu · Costanzo · maurodani76 · PeterZ · Modesto · Valerio P. · Schivo · Michele V. · Sergio P. · Mamdoh · Jens · Francesco · MicheleM · Francesco B. · Stefano C. · Jonny</p>
     <p style="margin-top:14px;color:var(--muted)">
       <span class="en">The same names are engraved on the start-up screen of the program. Up to version 0.20.6 the list also thanks everyone who left their name in a report to support. From now on it gathers those who help FreeLaserCut actively and regularly (repeated tests, ideas, code, translations) or with a donation. If that's you, write your name when you send a report (<i>Help → Send a report to support</i>).</span>
       <span class="it">Gli stessi nomi sono incisi sulla schermata di avvio del programma. Fino alla versione 0.20.6 l'elenco ringrazia anche chi ci ha lasciato il proprio nome in un rapporto all'assistenza. Da qui in poi raccoglie chi aiuta FreeLaserCut in modo attivo e con regolarità (prove ripetute, idee, codice, traduzioni) o con una donazione. Se è il tuo caso, scrivi il tuo nome quando mandi un rapporto (<i>Aiuto → Invia un rapporto all'assistenza</i>).</span>
@@ -782,7 +952,7 @@ footer p{margin:0 0 8px}
 <section id="support">
   <div class="wrap support">
     <div>
-      <div class="kicker"><span class="en">Support</span><span class="it">Sostieni</span></div>
+      <p class="kicker"><span class="en">Support</span><span class="it">Sostieni</span></p>
       <h2><span class="en">Free today, free tomorrow</span><span class="it">Gratis oggi, gratis domani</span></h2>
       <p class="lead en">FreeLaserCut is complete and free, and it will stay that way. If it saves you time or money, a voluntary donation helps it keep growing. A ⭐ on GitHub helps too.</p>
       <p class="lead it">FreeLaserCut è completo e gratuito, e lo resterà. Se ti fa risparmiare tempo o denaro, una donazione volontaria lo aiuta a crescere. Anche una ⭐ su GitHub aiuta.</p>
@@ -880,7 +1050,7 @@ fetch("https://api.github.com/repos/fringuello79/FreeLaserCut/releases/latest", 
 function setLang(l) {
   document.documentElement.lang = l;
   document.querySelectorAll("[data-set-lang]").forEach(b => b.setAttribute("aria-pressed", String(b.dataset.setLang === l)));
-  document.title = l === "it" ? "FreeLaserCut — software libero per incisione laser" : "FreeLaserCut — free laser engraving software";
+  document.title = l === "it" ? "FreeLaserCut (Free Laser Cut) — software libero per incisione laser" : "FreeLaserCut (Free Laser Cut) — free laser engraving software";
   try { localStorage.setItem("flc-lang", l); } catch (e) {}
 }
 let saved = null;
@@ -902,6 +1072,135 @@ document.querySelectorAll("[data-set-lang]").forEach(b => b.addEventListener("cl
     var close = function (m) { if (m.matches) set(false); };
     if (wide.addEventListener) wide.addEventListener('change', close); else if (wide.addListener) wide.addListener(close);
   }
+})();
+
+/* ---- apertura: il laser incide il nome riga per riga, come un'incisione raster (una volta sola, all'apertura) ---- */
+(function () {
+  var box = document.getElementById("engrave");
+  if (!box) return;
+  var cold = box.querySelector("h1"), hot = box.querySelector(".wordmark.hot"), lines = box.querySelector(".wordmark.lines");
+  var head = box.querySelector(".head"), gantry = box.querySelector(".gantry"), ro = box.querySelector(".readout");
+  var heat = box.querySelector(".heat");
+  var reduce = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  function finish() { cold.style.clipPath = ""; box.classList.add("done"); }
+  if (reduce || !window.requestAnimationFrame) { finish(); return; }
+  /* parte quando i caratteri sono pronti, ma non aspetta più di 1,2 s; se la pagina è rimasta in una scheda nascosta
+     o è passato troppo tempo, niente scena: il nome si vede e basta (un momento solo, all'apertura) */
+  var ready = (document.fonts && document.fonts.ready) ? document.fonts.ready : Promise.resolve();
+  var late = new Promise(function (ok) { setTimeout(ok, 1200); });
+  Promise.race([ready, late]).then(function () { setTimeout(start, 200); });
+  function start() {
+    if (document.hidden || performance.now() > 4000) { finish(); return; }
+    var W = cold.offsetWidth, H = cold.offsetHeight;
+    var top = H * 0.07, bot = H * 0.93, rows = Math.max(16, Math.round((bot - top) / 7));
+    rows += rows % 2;  // righe pari: l'ultima finisce a sinistra, da dove parte la passata di taglio del contorno
+    var rh = (bot - top) / rows;
+    var rowT = Math.max(42, Math.min(70, 1900 / rows)), mm = 0.24, t0 = 0;
+    function pt(x, y) { return x.toFixed(1) + "px " + y.toFixed(1) + "px"; }
+    function clip(y0, y1, x, ltr, from) {
+      return ltr ? "polygon(" + [pt(0, from), pt(W, from), pt(W, y0), pt(x, y0), pt(x, y1), pt(0, y1)].join(",") + ")"
+                 : "polygon(" + [pt(0, from), pt(W, from), pt(W, y1), pt(x, y1), pt(x, y0), pt(0, y0)].join(",") + ")";
+    }
+    function mask(y) {
+      var m = "linear-gradient(180deg,transparent " + (y - rh * 5).toFixed(1) + "px,#000 " + (y + rh).toFixed(1) + "px)";
+      hot.style.webkitMaskImage = m; hot.style.maskImage = m;
+    }
+    box.classList.add("run");
+    function frame(now) {
+      if (!t0) t0 = now;
+      var e = (now - t0) / rowT, r = Math.floor(e);
+      if (r >= rows) { end(); return; }
+      var f = e - r, ltr = r % 2 === 0, x = (ltr ? f : 1 - f) * W, y0 = top + r * rh, y1 = y0 + rh, yc = (y0 + y1) / 2;
+      cold.style.clipPath = lines.style.clipPath = clip(y0, y1, x, ltr, 0);
+      hot.style.clipPath = clip(y0, y1, x, ltr, Math.max(0, y0 - rh * 6));
+      mask(y0);
+      head.style.transform = "translate(" + x.toFixed(1) + "px," + yc.toFixed(1) + "px)";
+      gantry.style.transform = "translateY(" + yc.toFixed(1) + "px)";
+      ro.style.transform = head.style.transform;
+      heat.style.transform = head.style.transform;
+      ro.textContent = "X " + (x * mm).toFixed(1) + "   Y " + ((H - yc) * mm).toFixed(1);
+      requestAnimationFrame(frame);
+    }
+    function end() {
+      cold.style.clipPath = lines.style.clipPath = "none";
+      hot.style.clipPath = "none";
+      mask(bot);
+      box.classList.add("done");  // le righe sfumano nel colore pieno e parte la passata di taglio
+      head.style.transform = "translate(" + (W + 10) + "px," + (bot + rh).toFixed(1) + "px)";  // la testa corre lungo il nome mentre compare il contorno, poi si spegne
+    }
+    requestAnimationFrame(frame);
+  }
+})();
+
+/* ---- interfacce: Banco / Classica ---- */
+(function () {
+  var tabs = document.querySelectorAll(".ui-switch [role=tab]");
+  function pick(t) {
+    tabs.forEach(function (b) {
+      var on = b === t, p = document.getElementById(b.getAttribute("aria-controls"));
+      b.setAttribute("aria-selected", String(on)); b.tabIndex = on ? 0 : -1;
+      if (p) { p.hidden = !on; if (on) { p.classList.remove("show"); void p.offsetWidth; p.classList.add("show"); } }
+    });
+  }
+  tabs.forEach(function (b, i) {
+    b.addEventListener("click", function () { pick(b); });
+    b.addEventListener("keydown", function (e) {
+      if (e.key === "ArrowRight" || e.key === "ArrowLeft") { var n = tabs[(i + (e.key === "ArrowRight" ? 1 : tabs.length - 1)) % tabs.length]; pick(n); n.focus(); }
+    });
+  });
+})();
+
+/* ---- download: la scheda del sistema di chi guarda, e il pulsante grande dell'apertura ---- */
+(function () {
+  var ua = (navigator.userAgentData && navigator.userAgentData.platform) || navigator.platform || navigator.userAgent || "";
+  /* telefono o tablet: il programma è per computer, quindi niente «per Windows» a caso e niente download diretto */
+  var touch = /android|iphone|ipad|ipod/i.test(navigator.userAgent) || (/mac/i.test(ua) && navigator.maxTouchPoints > 1);
+  var os = touch ? "" : /mac/i.test(ua) ? "mac" : /linux|x11|cros/i.test(ua) ? "linux" : "win";
+  var tabs = document.querySelectorAll(".os-tabs [role=tab]");
+  function pick(t) {
+    tabs.forEach(function (b) {
+      var on = b === t, p = document.getElementById(b.getAttribute("aria-controls"));
+      b.setAttribute("aria-selected", String(on)); b.tabIndex = on ? 0 : -1; if (p) p.hidden = !on;
+    });
+  }
+  tabs.forEach(function (b, i) {
+    b.addEventListener("click", function () { pick(b); });
+    b.addEventListener("keydown", function (e) {
+      if (e.key === "ArrowRight" || e.key === "ArrowLeft") { var n = tabs[(i + (e.key === "ArrowRight" ? 1 : tabs.length - 1)) % tabs.length]; pick(n); n.focus(); }
+    });
+  });
+  var mine = document.getElementById(os === "mac" ? "tab-mac" : os === "linux" ? "tab-linux" : "tab-win");
+  if (mine) pick(mine);
+  var names = {win: "Windows", linux: "Linux", mac: "Mac"};
+  if (os) document.querySelectorAll("[data-os-label]").forEach(function (el) {
+    el.textContent = (el.dataset.osLabel === "it" ? "Scarica gratis per " : "Download free for ") + names[os];
+  });
+  /* il pulsante grande scarica subito solo se il collegamento è già quello dell'ultima versione su GitHub; in ogni
+     altro caso (Mac: prima si sceglie il processore; GitHub che non risponde; telefono) porta alla sezione.
+     È un collegamento normale: per il clic prende l'indirizzo del file, poi torna a puntare alla sezione, dove
+     intanto la pagina scorre (lì ci sono impronta e note). */
+  var big = document.getElementById("hero-dl");
+  if (big) big.addEventListener("click", function () {
+    var a = document.getElementById(os === "linux" ? "dl-linux" : os === "win" ? "download" : "");
+    if (mine) pick(mine);
+    if (a && a.href.indexOf("https://github.com/fringuello79/FreeLaserCut/releases/download/") === 0) {
+      big.href = a.href;
+      setTimeout(function () { big.href = "#get"; document.getElementById("get").scrollIntoView(); }, 0);
+    }
+  });
+})();
+
+/* ---- funzioni: le prime nove, poi tutte ---- */
+(function () {
+  var grid = document.getElementById("feat-grid"), btn = document.getElementById("feat-more");
+  if (!grid || !btn) return;
+  btn.addEventListener("click", function () {
+    var open = !grid.classList.contains("open");
+    grid.classList.toggle("open", open); btn.setAttribute("aria-expanded", String(open));
+    btn.hidden = open;
+    var first = grid.children[Number(grid.dataset.shown) || 0];  // chi usa la tastiera continua dalla prima scheda nuova
+    if (open && first) { first.tabIndex = -1; first.focus({preventScroll: true}); }
+  });
 })();
 </script>
 </body>
