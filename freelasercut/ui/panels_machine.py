@@ -838,6 +838,10 @@ class MovePanel(QWidget):
             zr.addWidget(w)
         zr.addStretch(1)
         v.addWidget(self.z_box)
+        from .z_reference_ui import ZReferenceBox
+
+        self.z_reference = ZReferenceBox(ctl, get_profile, self)
+        v.addWidget(self.z_reference)
         self.z_box.setVisible(bool(getattr(self.get_profile(), "z_motor", False)))
         self.ctl.status_changed.connect(self._z_visible)
         v.addWidget(row(QLabel(tr("Velocità jog")), self.feed))
