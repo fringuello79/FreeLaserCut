@@ -27,6 +27,8 @@ from .grbl_codes import ALARMS, ERRORS, alarm_text, bad_travel
 from .blackbox import BlackBox
 from .job_clock import RIGHE_NEL_BUFFER, JobClock, cumulative_from_preview
 from .sim import SimSerial
+from .z_reference import (ZReference, configuration as z_configuration, OFF as Z_OFF, MOVE as Z_MOVE,
+                          MAX_AGE as Z_MAX_AGE, TOL as Z_TOL)
 from . import netport
 
 SIM_PORT = "SIMULATORE"
@@ -259,6 +261,7 @@ class GrblController(QObject):
         self._pending = collections.deque()
         self._inflight = collections.deque()
         self._wco = [0.0, 0.0, 0.0]
+        self._z_reference = ZReference()
         self.last_status = {"state": "Disconnesso"}
         self.status_time = 0.0
         self.rx_buffer = RX_BUFFER
@@ -568,6 +571,8 @@ class GrblController(QObject):
             return
         self._running = False
         self._ser = None
+        with self._lock:
+            self._z_reference.invalidate(clear=True)
         if self._fire_timer is not None:  # puntino o Lucciola accesi: l'M5 qui sotto li spegne
             self._fire_timer.cancel()
             self._fire_timer = None
@@ -608,6 +613,7 @@ class GrblController(QObject):
             self._epoch += 1  # 0.23.7: le righe già prese da _pump e non ancora scritte non devono più partire
             self._pending.clear()
             self._inflight.clear()
+            self._z_reference.invalidate()
             self.user_paused = False
             self._cool = None
             self._pause_wait = False
@@ -635,6 +641,8 @@ class GrblController(QObject):
             if not lines:
                 return
         with self._lock:
+            if tag not in (Z_OFF, Z_MOVE):
+                self._z_reference.cancel_request()
             if self.user_paused and self._job_active:
                 # 0.23.16 (riesame): in pausa il comando passa davanti alle righe del lavoro e parte subito. Prima
                 # finiva in fondo alla coda e, per mandarlo, partivano tutte le righe del livello dopo senza Riprendi
@@ -871,6 +879,7 @@ class GrblController(QObject):
                         if cool is not None and cool["armed"] and self._job_state.safe(self._laser_mode()):
                             cool["hold"] = True  # questa riga parte, le prossime aspettano la pausa
                     self._inflight.append(cmd)
+                    self._z_reference.sent(cmd.line, cmd.tag)
                     used += cmd.length
                     to_send.append(cmd)
                 epoch = self._epoch
@@ -883,6 +892,18 @@ class GrblController(QObject):
                 with self._gate:
                     if epoch != self._epoch:
                         break
+                    if cmd.tag == Z_MOVE:
+                        zones_active = self.zone_guard() is not None
+                        with self._lock:
+                            ref = self._z_reference
+                            if (zones_active or not ref.moving or cmd.data != ref.generation or self.rotary_z or not self.connected
+                                    or self._job_active or self._check is not None or self._af is not None
+                                    or self.fire_active or self.last_status.get("state") != "Idle"):
+                                if cmd in self._inflight:
+                                    self._inflight.remove(cmd)
+                                ref.moving = False
+                                ref.failed = True
+                                continue
                     self._write_raw((cmd.line + "\n").encode())
                 if cmd.tag == "job":
                     self._job_track(cmd)
@@ -988,9 +1009,22 @@ class GrblController(QObject):
         self.buffer_probed.emit(firma, False)
 
     def realtime(self, byte):
-        if byte == 0x18 or byte == b"\x18":
-            self._reset_asked_t = time.time()  # il banner che arriverà è la risposta al nostro reset
-            self._reset_wait = self._reset_asked_t  # 0.23.12 (N1): un lavoro nuovo aspetta quel saluto
+        if byte in (0x18, b"\x18", 0x21, b"!", 0x85, b"\x85"):
+            # Keep a not-yet-sent Z return behind the same reset/cancel gate.
+            with self._gate:
+                with self._lock:
+                    if byte in (0x18, b"\x18"):
+                        self._reset_asked_t = time.time()  # il banner che arriverà è la risposta al nostro reset
+                        self._reset_wait = self._reset_asked_t
+                        self._z_reference.invalidate()
+                    else:
+                        self._z_reference.cancel_request()
+                        if self._z_reference.moving:
+                            self._z_reference.failed = True
+                        self._z_reference.moving = False
+                        self._z_reference.idle_count = 0
+                self._write_raw(bytes([byte]) if isinstance(byte, int) else byte)
+            return
         self._write_raw(bytes([byte]) if isinstance(byte, int) else byte)
 
     # --------------------------------------------------------- comandi utente
@@ -2092,6 +2126,64 @@ class GrblController(QObject):
         if dz:
             self.send_line(f"$J=G91 G21 Z{dz:.3f} F{feed:.0f}")
 
+    def _z_reference_available_locked(self):
+        return (self.connected and self.port != K40_PORT and not self.rotary_z and not self._job_active
+                and self._probe is None and not self._reset_wait
+                and self._check is None and self._af is None and not self.fire_active
+                and self.last_status.get("state") == "Idle" and not (self._pending or self._inflight))
+
+    def z_reference_state(self):
+        with self._lock:
+            r = self._z_reference
+            cfg = z_configuration(self.board_settings)
+            r.expire()
+            available = self._z_reference_available_locked() and r.request is None
+            # Display-only relative height, based on a fresh machine-coordinate report.
+            # Never display a guessed zero or a position from the virtual check mode.
+            relative_z = None
+            state = str(self.last_status.get("state", "")).split(":", 1)[0]
+            if (self.connected and self.port != K40_PORT and not self.rotary_z
+                    and self._check is None and state in ("Idle", "Jog", "Run", "Hold")
+                    and cfg is not None and r.home is not None and r.saved is not None
+                    and r.home[1] == cfg and r.saved[2] == cfg
+                    and abs(r.saved[1] - r.home[0]) <= Z_TOL
+                    and r.z is not None and time.monotonic() - r.stamp <= Z_MAX_AGE
+                    and abs(r.z - r.home[0]) <= cfg[2] + Z_TOL):
+                relative_z = r.z - r.saved[0]
+            return {"saved": None if r.saved is None else r.saved[0], "generation": r.generation,
+                    "relative_z": relative_z,
+                    "homed": r.home is not None and r.home[1] == cfg,
+                    "can_save": available and r.ready(cfg), "can_return": available and r.can_return(cfg),
+                    "moving": r.moving or r.request is not None, "z": r.z, "failed": r.failed}
+
+    def save_z_reference(self, generation, expected_z):
+        with self._lock:
+            return (self._z_reference.generation == generation and self._z_reference_available_locked()
+                    and self._z_reference.z is not None and abs(self._z_reference.z - expected_z) <= 0.001
+                    and self._z_reference.save(z_configuration(self.board_settings)))
+
+    def return_z_reference(self, generation, expected_z, expected_target):
+        if self.zone_guard() is not None:
+            return False
+        with self._lock:
+            if (self._z_reference.generation != generation or not self._z_reference_available_locked()
+                    or self._z_reference.z is None or abs(self._z_reference.z - expected_z) > 0.001
+                    or self._z_reference.saved is None or self._z_reference.saved[0] != expected_target
+                    or not self._z_reference.begin_return(z_configuration(self.board_settings))):
+                return False
+            self._pending.append(_Cmd("M5 S0", Z_OFF))
+        self._pump()
+        return True
+
+    def clear_z_reference(self, invalidate=False):
+        with self._lock:
+            r = self._z_reference
+            if invalidate:
+                r.invalidate(clear=True)
+            elif not r.moving:
+                r.saved = r.request = None
+                r.failed = False
+
     def autofocus(self, distance, travel, feed, slow, toward_minus=True):
         """0.17.12: autofocus con sonda (G38.2). Ritorna False (con il motivo in autofocus_done) se non può partire.
         Alla fine: autofocus_done(True, messaggio, z del tocco) oppure (False, motivo, None)."""
@@ -2413,6 +2505,22 @@ class GrblController(QObject):
                     and time.time() - self._check_end_t > 3.0):  # subito dopo una verifica il report può essere vecchio
                 self.exit_stale_check()
             self.status_time = time.time()
+            move = None
+            zones_active = self.zone_guard() is not None if self._z_reference.request is not None else False
+            with self._lock:
+                zref = self._z_reference
+                zcfg = z_configuration(self.board_settings)
+                zref.status(line, st["state"], not (self._pending or self._inflight), zcfg, self.rotary_z)
+                if zones_active:
+                    zref.cancel_request()
+                if self._z_reference_available_locked() and zref.request is not None:
+                    move = zref.next_move(zcfg)
+                    if move is not None:
+                        cmd = _Cmd(move, Z_MOVE)
+                        cmd.data = zref.generation
+                        self._pending.append(cmd)
+            if move is not None:
+                self._pump()
             bf = st.get("buffer")
             if bf and len(bf) >= 2:
                 top = self._bf_max
@@ -2460,6 +2568,8 @@ class GrblController(QObject):
             self.last_reply = time.time()
             with self._lock:
                 head = self._inflight.popleft() if self._inflight else None
+                if head is not None:
+                    self._z_reference.ack(head.line, head.tag, is_ok)
             if head is not None and head.tag == "job":
                 self.box.acked(head.data, is_ok, len(self._inflight))
             if head is not None and head.tag not in ("job", "check", "probe") and (head.tag != "joy" or not is_ok):
@@ -2564,6 +2674,7 @@ class GrblController(QObject):
             code = _code(line)
             alarm_txt = alarm_text(line, self._door_seen())
             with self._lock:
+                self._z_reference.invalidate()
                 homing = any(c.line.strip().upper().replace(" ", "") == "$H" for c in list(self._inflight) + list(self._pending))
             self._last_alarm = (code, time.time())
             self._last_alarm_txt = alarm_txt
