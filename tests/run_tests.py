@@ -994,6 +994,7 @@ if __name__ == "__main__":
     run_suite("test_v2317_lucio_schede.py", "0.23.17: sei schede nuove di Lucio (doppio clic sulla foto, centine della Scultura 3D, K40 con le linee veloci, macro su un altro computer, costi dal disegno e monetina, calibrazione contro il finecorsa) nelle tre lingue; guasto messo apposta")
     run_suite("test_v2317_area_riesame.py", "0.23.17, F dopo il riesame: «Usa X × Y» regge alle riletture di «$$» (anche quella che la calibrazione fa da sola con i motori alimentati da fermi) e l'area resta ferma durante una procedura; «Allinea con la camera della testa» passa dal cancello e resta nella zona sicura (posizioni misurate sul simulatore con finecorsa vero); profilo rinominato che tiene il modello riconosciuto; parcheggio delle prove di materiale senza domanda e senza spostamento se l'area è in eccesso; guasti messi apposta", "classica")
     run_suite("test_v2317_area_riesame.py", "F dopo il riesame, nell'interfaccia Banco", "banco")
+    run_suite("test_mappa.py", "Mappa del codice (ARCHITETTURA.md) completa e aggiornata e impatto delle modifiche sulle prove (tools/impatto.py); guasti messi apposta")
     if "--camera" in sys.argv:
         print("Camera AutoCam (circa 6 minuti)");  test_camera()
     flush()

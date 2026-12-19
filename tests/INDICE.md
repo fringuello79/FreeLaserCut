@@ -1,7 +1,7 @@
 # Prove automatiche di FreeLaserCut, per area
 
 Generato da `tests/run_tests.py` (non modificare a mano): ogni suite sta nell'area della sua descrizione.
-Suite: 592. Lancio completo: `python tests/run_tests.py`; una sola: `python tests/<file> [banco]`.
+Suite: 593. Lancio completo: `python tests/run_tests.py`; una sola: `python tests/<file> [banco]`.
 
 ## Wi-Fi, rete e telefono (33)
 
@@ -599,7 +599,7 @@ Suite: 592. Lancio completo: `python tests/run_tests.py`; una sola: `python test
 - `test_v2318_banco_scala.py` (Banco): La scala del Banco, avviando la prova come Banco (senza gli avvii veri)
 - `test_v2317_area_riesame.py` (Banco): F dopo il riesame, nell'interfaccia Banco
 
-## Avvio, installazione, aggiornamenti e assistenza (17)
+## Avvio, installazione, aggiornamenti e assistenza (18)
 
 - `test_v104_aggiorna.py`: Aggiornamento dal programma: Release di GitHub, SHA-256, installatore /AGGIORNA
 - `test_v178.py`: Ricevitore dei rapporti attivo: pulsante Invia
@@ -618,6 +618,7 @@ Suite: 592. Lancio completo: `python tests/run_tests.py`; una sola: `python test
 - `test_v2311_avvio_cartella.py`: Doppio clic su un progetto (segnalazione del 3/12): Python non carica più moduli dalla cartella del progetto (serial.py, numpy.py… accanto al file), difesa in __main__ e -P in tutti gli avvii di Windows e dello Store, avvio vero da una cartella trappola, cartella «freelasercut» finta, associazione dei vecchi .fbrn, guasti voluti
 - `test_v2312_impostazioni.py`: Impostazioni rovinate che bloccavano l'avvio (riesame, N3): letture con tipo e limiti in un punto solo, le cinque chiavi che fermavano la finestra, giro di tutte le chiavi con valori rovinati, «Avvia con le impostazioni predefinite» con quelle di prima messe da parte, guasti voluti
 - `test_v2312_mcp_avvio.py`: Server MCP avviato da una cartella con moduli finti (N8): pulizia dei percorsi come all'avvio del programma, «-P» nel comando di «Collega Claude», guasti voluti
+- `test_mappa.py`: Mappa del codice (ARCHITETTURA.md) completa e aggiornata e impatto delle modifiche sulle prove (tools/impatto.py); guasti messi apposta
 
 ## Altro (6)
 
