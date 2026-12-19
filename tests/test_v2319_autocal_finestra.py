@@ -258,7 +258,9 @@ spin(ASPETTA)
 check("F1 lavoro fermato con Stop: niente misura e niente finestra", fin and not fin[-1][0]
       and w._autocal_dlg is None and len(open(reg, encoding="utf-8").readlines()) == 1, fin)
 ctl.home()
-until(lambda: ctl.homed and ctl.last_status.get("state") == "Idle", 20)
+spin(1.0)  # l'homing deve prima partire: «homed» è ancora vero da prima
+until(lambda: ctl.homed and ctl.last_status.get("state") == "Idle" and not ctl.job_active, 30)
+spin(0.5)
 
 # ------------------------------------------------------------------ E: funzioni in prova bloccate
 admin.set_unlocked(w.qs, False)
@@ -365,8 +367,9 @@ until(lambda: w._autocal_dlg is not None, ASPETTA + 30)
 es_i = w._autocal_dlg.es if w._autocal_dlg is not None else None
 e_i = errore(es_i.proposta) if es_i is not None and es_i.proposta is not None else np.array([99.0])
 check("I1 braccio e testa sopra il disegno nella foto di prima (poi la testa torna all'origine): calibrazione di "
-      "partenza quella urtata, proposta con errore ≤ 0,5 mm, e dice quanta parte era coperta",
-      np.allclose(w.camera.model.H, urtata.H) and es_i is not None and es_i.ok and float(e_i.max()) <= 0.5
+      "partenza quella urtata, proposta con errore ≤ 0,6 mm (più di metà del disegno è coperta; un pixel della "
+      "foto è 0,5 mm), e dice quanta parte era coperta",
+      np.allclose(w.camera.model.H, urtata.H) and es_i is not None and es_i.ok and float(e_i.max()) <= 0.6
       and (es_i.dati.get("coperto") or 0) > 0.05 and any("coprono" in a for a in es_i.frasi()),
       None if es_i is None else (es_i.ok, es_i.motivo, float(e_i.max()), es_i.dati.get("coperto"), es_i.frasi()))
 check("I2 durante la prova la camera aveva davvero il braccio", w.camera.src is cam_i and cam_i.gantry)

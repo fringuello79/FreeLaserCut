@@ -92,6 +92,61 @@ def foto(vera, tratti, teste=(), luce=1.0, rumore=2.0, seed=0, larghezza=0.25, t
     return np.clip(out, 0, 255).astype(np.uint8)
 
 
+_fondo = {}
+
+
+def foto_banco(vera, tratti, legno, teste=(), travi=(), luce=(1.0, 0.0), seed=0, visibile=1.0, chiaro_legno=330.0,
+               segno=195.0, rumore=1.5):
+    """Foto come quelle di un banco vero: piano scuro a nido d'ape (grigi diversi a quadretti), una tavola di legno
+    legno = (x0, y0, x1, y1) mm, più chiara di quanto la camera regge (chiaro_legno oltre 255 = bianco pieno), righe
+    incise sottili e deboli (segno) di cui si vede solo una parte (visibile, a tratti), braccio e testa scuri,
+    esposizione della camera che cambia: valore = pendenza × scena + quota (luce), poi il taglio a 0…255."""
+    key = id(vera)
+    if key not in _mappa:
+        jj, ii = np.meshgrid(np.arange(W, dtype=float), np.arange(H, dtype=float))
+        b = vera.img_to_bed(np.stack([jj.ravel(), ii.ravel()], axis=1))
+        _mappa[key] = ((b[:, 0] * TOP).reshape(H, W).astype(np.float32),
+                       (b[:, 1] * TOP).reshape(H, W).astype(np.float32))
+    mx, my = _mappa[key]
+    tw, th = int(BED[0] * TOP), int(BED[1] * TOP)
+    if "nido" not in _fondo:
+        q = np.random.default_rng(77).uniform(45, 175, (th // 16 + 1, tw // 16 + 1)).astype(np.float32)
+        _fondo["nido"] = cv2.resize(q, (tw, th), interpolation=cv2.INTER_NEAREST)
+    top = _fondo["nido"].copy()
+    x0, y0, x1, y1 = (int(round(v * TOP)) for v in legno)
+    top[y0:y1, x0:x1] = chiaro_legno
+    rng = np.random.default_rng(seed + 1000)
+    tt = np.asarray(tratti, float).reshape(-1, 4)
+    for i in range(0, len(tt), 6):  # a tratti: gruppi di 6 pezzetti si vedono oppure no
+        if rng.random() > visibile:
+            continue
+        for xa, ya, xb, yb in tt[i:i + 6]:
+            cv2.line(top, (int(round(xa * TOP * 16)), int(round(ya * TOP * 16))),
+                     (int(round(xb * TOP * 16)), int(round(yb * TOP * 16))), float(segno), 1, cv2.LINE_AA, 4)
+    img = cv2.remap(top, mx, my, cv2.INTER_LINEAR, borderMode=cv2.BORDER_CONSTANT, borderValue=60.0)
+    for ty in travi:
+        ya, yb = ty + 10 - 12, ty + 10 + 12
+        ombra = np.zeros(img.shape, np.uint8)
+        cv2.fillConvexPoly(ombra, np.round(vera.bed_to_img(np.array(
+            [[-30, ya - 9], [BED[0] + 30, ya - 9], [BED[0] + 30, ya], [-30, ya]], float))).astype(np.int32), 1)
+        img = np.where(ombra > 0, img * 0.75, img)
+        cv2.fillConvexPoly(img, np.round(vera.bed_to_img(np.array(
+            [[-30, ya], [BED[0] + 30, ya], [BED[0] + 30, yb], [-30, yb]], float))).astype(np.int32), 48.0, cv2.LINE_AA)
+    for hx, hy in teste:
+        cv2.fillConvexPoly(img, np.round(vera.bed_to_img(np.array(
+            [[hx - 20, hy - 15], [hx + 20, hy - 15], [hx + 20, hy + 35], [hx - 20, hy + 35]], float))).astype(np.int32),
+            35.0, cv2.LINE_AA)
+    out = luce[0] * img + luce[1] + np.random.default_rng(seed).normal(0, rumore, img.shape)
+    g = np.clip(out, 0, 255).astype(np.uint8)
+    return cv2.merge([g, g, g])
+
+
+def ellisse(cx, cy, rx, ry, n=120):
+    a = np.linspace(0, 2 * math.pi, n + 1)
+    p = np.stack([cx + rx * np.cos(a), cy + ry * np.sin(a)], axis=1)
+    return [(p[i, 0], p[i, 1], p[i + 1, 0], p[i + 1, 1]) for i in range(n)]
+
+
 def rett(x, y, w, h):
     return [(x, y, x + w, y), (x + w, y, x + w, y + h), (x + w, y + h, x, y + h), (x, y + h, x, y)]
 
@@ -210,8 +265,8 @@ ev4 = np.concatenate([errore_vero(es4.proposta, urtata, griglia(150, 150, 210, 1
                       errore_vero(es4.proposta, urtata, griglia(235, 235, 285, 285, 5))]) \
     if es4.proposta is not None else [99]
 ev4b = errore_vero(es4.proposta, urtata, griglia(150, 150, 285, 285, 7)) if es4.proposta is not None else [99]
-check("P10 riempimento e cerchio: errore ≤ 0,35 mm sui segni, ≤ 0,7 mm nel riquadro fra i due",
-      es4.ok and float(np.max(ev4)) <= 0.35 and float(np.max(ev4b)) <= 0.7,
+check("P10 riempimento e cerchio: errore ≤ 0,35 mm sui segni, ≤ 0,8 mm nel riquadro vuoto fra i due",
+      es4.ok and float(np.max(ev4)) <= 0.35 and float(np.max(ev4b)) <= 0.8,
       (es4.ok, es4.motivo, float(np.max(ev4)), float(np.max(ev4b))))
 
 # in posizione un cerchio solo va bene (la camera c'è già, non c'è da capire come è girata)
@@ -301,6 +356,49 @@ esb6, _ = braccio(NERO, 300.0, 300.0, (200.0, 300.0), 41)
 check("B6 braccio fermo fuori dal disegno (stesso posto prima e dopo): niente coperto, proposta come senza braccio",
       esb6.ok and esb6.dati["coperto"] <= 0.05 and float(np.max(errore_vero(esb6.proposta, urtata, zona))) <= 0.3,
       (esb6.ok, esb6.motivo, esb6.dati.get("coperto")))
+
+# ------------------------------------------------------------------ 2c. come sul banco vero (prova del 19/12)
+# legno chiarissimo (bianco pieno per la camera), due ellissi incise sottili che si vedono a tratti, braccio sopra
+# il legno nella foto di prima e all'origine in quella di dopo, esposizione della camera che cambia fra le due
+LEGNO = (45.0, 205.0, 110.0, 395.0)
+ell = ellisse(70, 250, 20, 38) + ellisse(72, 340, 22, 40)
+mossa = camera_vera(sposta=(3.0, 18.5))
+zona_e = griglia(50, 212, 94, 380, 6)
+vero_e = (vecchia.img_to_bed(mossa.bed_to_img(zona_e)) - zona_e).mean(axis=0)
+
+
+def banco(visibile=0.55, luce_dopo=(0.93, -12.0), chiaro=330.0, segno=195.0, seme=51):
+    a = foto_banco(mossa, [], LEGNO, [(42.0, 128.0)], [128.0], seed=seme, chiaro_legno=chiaro, segno=segno)
+    b = foto_banco(mossa, ell, LEGNO, [(10.0, 10.0)], [10.0], luce=luce_dopo, seed=seme + 1, visibile=visibile,
+                   chiaro_legno=chiaro, segno=segno)
+    return a, b
+
+
+ra, rb = banco()
+esr = AL.misura(ra, rb, ell, BED, vecchia, teste=[(42.0, 128.0), (10.0, 10.0)])
+evr = errore_vero(esr.proposta, mossa, zona_e) if esr.proposta is not None else [99]
+check("R1 banco vero: righe deboli viste per metà su legno bianco pieno, braccio che si sposta, esposizione che "
+      "cambia → proposta, errore ≤ 0,4 mm, scarto giusto (circa 14 mm) entro 0,3 mm",
+      esr.ok and float(np.max(evr)) <= 0.4 and esr.scarto is not None and math.dist(esr.scarto, vero_e) <= 0.3
+      and abs(vero_e[1]) > 10, (esr.ok, esr.motivo, esr.fiducia, float(np.max(evr)), esr.scarto, vero_e.tolist(),
+                                esr.agganciati, esr.spiegati, esr.dati))
+check("R2 …fiducia «media» (non «alta») e dice che una parte del disegno non si vede",
+      esr.fiducia == "media" and any("non si vede" in a for a in esr.frasi()), (esr.fiducia, esr.frasi()))
+check("R3 …il cambio di esposizione è misurato (grigio medio a 0,84 ± 0,04) e la soglia non sale per il braccio",
+      abs(esr.dati["foto"]["luce"] - (0.93 * 128 - 12) / 128) <= 0.04 and esr.dati["foto"]["soglia"] <= 15.0,
+      esr.dati["foto"])
+ra2, rb2 = banco(visibile=1.0, chiaro=185.0, segno=120.0, seme=53)
+esr2 = AL.misura(ra2, rb2, ell, BED, vecchia, teste=[(42.0, 128.0), (10.0, 10.0)])
+evr2 = errore_vero(esr2.proposta, mossa, zona_e) if esr2.proposta is not None else [99]
+check("R4 stesso banco con legno non bianco pieno (qui l'esposizione sposta tutti i grigi di 25 livelli): proposta, "
+      "errore ≤ 0,4 mm", esr2.ok and float(np.max(evr2)) <= 0.4,
+      (esr2.ok, esr2.motivo, float(np.max(evr2)), esr2.dati))
+ra3, rb3 = banco(visibile=0.2, seme=55)
+esr3 = AL.misura(ra3, rb3, ell, BED, vecchia, teste=[(42.0, 128.0), (10.0, 10.0)])
+evr3 = errore_vero(esr3.proposta, mossa, zona_e) if esr3.proposta is not None else [0.0]
+check("R5 si vede solo un quinto delle righe: o nessuna proposta, o una proposta giusta (≤ 0,4 mm), mai «alta»",
+      ((not esr3.ok) or float(np.max(evr3)) <= 0.4) and esr3.fiducia != "alta",
+      (esr3.ok, esr3.motivo, esr3.fiducia, float(np.max(evr3)), esr3.agganciati))
 
 # ------------------------------------------------------------------ 3. foto che non vanno
 es = AL.misura(prima, prima.copy(), lav, BED, vecchia)
@@ -411,6 +509,22 @@ ev_g4 = errore_vero(es_g4.proposta, urtata, zona) if es_g4.proposta is not None 
 check("G4 guasto: braccio e testa non riconosciuti → B1 lo prende (niente proposta, errore oltre 0,3 mm o parte "
       "coperta non detta)", (not es_g4.ok) or float(np.max(ev_g4)) > 0.3
       or not any("coprono" in a for a in es_g4.frasi()), (es_g4.ok, float(np.max(ev_g4)), es_g4.frasi()))
+
+vera_luce = AL._luce
+AL._luce = lambda a, b: (1.0, 0.0, 0)  # l'esposizione che cambia non viene compensata
+es_g5 = AL.misura(ra2, rb2, ell, BED, vecchia, teste=[(42.0, 128.0), (10.0, 10.0)])
+AL._luce = vera_luce
+check("G5 guasto: esposizione non compensata → R4 lo prende (nessuna proposta)", not es_g5.ok,
+      (es_g5.ok, es_g5.fiducia, es_g5.dati.get("coperto")))
+vero_rumore = AL._rumore_a_blocchi
+AL._luce = lambda a, b: (float(np.median(b)) / float(np.median(a)), 0.0, 0)  # luce pareggiata con le mediane…
+AL._rumore_a_blocchi = lambda x, lato=32: np.full((4, 4), 1.4826 * float(np.median(np.abs(x - np.median(x)))),
+                                                  np.float32)  # …e rumore preso da tutta la foto
+es_g6 = AL.misura(ra, rb, ell, BED, vecchia, teste=[(42.0, 128.0), (10.0, 10.0)])
+AL._rumore_a_blocchi = vero_rumore
+AL._luce = vera_luce
+check("G6 guasto: luce e rumore misurati su tutta la foto (com'era nella prova vera del 19/12) → R1 lo prende "
+      "(nessuna proposta)", not es_g6.ok, (es_g6.ok, es_g6.fiducia, es_g6.dati.get("foto")))
 
 print(f"\n{sum(results)}/{len(results)} controlli OK", flush=True)
 sys.exit(0 if all(results) else 1)

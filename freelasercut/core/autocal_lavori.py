@@ -13,6 +13,12 @@ Come si sovrappone: si confrontano le zone bruciate (non punti), sulla foto radd
 Il segno visto è di solito più largo del disegno (bruciatura, sfocatura): l'allargamento si misura e si mette nel
 disegno, così non sposta la sovrapposizione.
 
+Foto vere (vedi cambiato): la camera cambia da sola l'esposizione quando il braccio si sposta, e si compensa
+misurandola sui riquadri rimasti uguali; il rumore si prende dai riquadri tranquilli; una riga incisa su legno
+chiaro scurisce di pochi livelli e si vede a tratti, quindi si cerca anche ciò che si scurisce poco ma in modo
+sottile rispetto allo sfondo vicino. Dove di una riga si vede solo un pezzo dritto, la cella misura lo spostamento
+solo di traverso alla riga (vedi _celle, _stima_pesata).
+
 Testa, braccio e ombre (vedi _coperto): in una delle due foto possono coprire parte del disegno. Ciò che si è
 schiarito non è mai una bruciatura (lì c'era la testa o il braccio); una fascia scura larga da parte a parte, o una
 macchia scura larga che non cade sulle parti larghe del disegno, è la testa, il braccio o la loro ombra. Quelle zone
@@ -42,6 +48,7 @@ from .. import camera_calib as CC
 
 # soglie (pixel della foto, salvo dove detto)
 MIN_SCURO_PX = 60  # pixel scuriti: sotto, non c'è abbastanza da misurare
+SOGLIA_FINE_MIN = 3.5  # livelli di grigio (su 255): sotto, una riga sottile non si distingue dal fondo
 LUCE_MAX = 0.25  # luminosità di insieme cambiata di più del 25 %: foto non confrontabili
 MOSSA_PX = 1.5  # spostamento di insieme fra prima e dopo: camera o pezzo mossi
 TESTA_MM = 30.0  # raggio della zona tolta comunque intorno al punto del laser, nelle due foto (il resto della
@@ -49,6 +56,7 @@ TESTA_MM = 30.0  # raggio della zona tolta comunque intorno al punto del laser, 
 SPESSO_MM = 4.0  # una macchia scura più larga di così che non corrisponde al disegno è testa, braccio o ombra
 SPESSO_CHIARO_MM = 3.0  # una zona schiarita più larga di così: lì prima c'era la testa o il braccio
 ATTORNO_MM = 6.0  # margine intorno a ciò che copre (ombra, bordo sfocato)
+POCO_VISIBILE = 0.35  # del disegno si deve vedere almeno questa parte, anche con le zone tutte d'accordo
 COPERTO_MAX = 0.6  # disegno coperto per più di così: non si misura
 CELLA_MM = 25.0  # scarto per zona: celle di questo lato
 SCARTO_MIN_MM = 0.3  # se la calibrazione di adesso sposta i segni meno di così (dappertutto), niente da cambiare
@@ -209,13 +217,17 @@ def cambiato(prima, dopo):
     if np.asarray(prima).shape != np.asarray(dopo).shape:
         return None, "le due foto hanno misure diverse"
     a, b = _grigio(prima), _grigio(dopo)
-    ma, mb = float(np.median(a)), float(np.median(b))
-    if ma < 8 or mb < 8:
+    if float(np.median(a)) < 8 or float(np.median(b)) < 8:
         return None, "foto troppo scura"
-    gain = mb / ma
+    # la camera regola da sola l'esposizione: quando il braccio si sposta, tutta la foto può scurirsi o schiarirsi
+    pend, quota, n_buoni = _luce(a, b)
+    gain = (pend * 128.0 + quota) / 128.0  # come cambia un grigio medio
     if abs(gain - 1.0) > LUCE_MAX:
         return None, "la luce è cambiata troppo fra prima e dopo"
-    b = b / gain
+    # si riporta «dopo» alla luce di «prima»; dove la foto è bruciata dalla luce (bianco pieno) l'esposizione non
+    # si vede e la correzione non si applica
+    peso = np.clip((np.maximum(a, b) - 230.0) / 20.0, 0.0, 1.0)
+    b = (1.0 - peso) * ((b - quota) / pend) + peso * b
     # spostamento di insieme: correlazione di fase su una copia ridotta (il fondo pesa molto più dei segni)
     sc = min(1.0, 640.0 / max(a.shape))
     a_s = cv2.resize(a, None, fx=sc, fy=sc, interpolation=cv2.INTER_AREA) if sc < 1.0 else a
@@ -226,20 +238,75 @@ def cambiato(prima, dopo):
     if resp > 0.15 and mossa > MOSSA_PX:
         return None, "la camera o il pezzo si sono mossi fra prima e dopo"
     d = a - b
-    rum = 1.4826 * float(np.median(np.abs(d - np.median(d)))) + 1e-3
+    # Due modi di «scurirsi», con due soglie:
+    # - netto e largo (riempimenti, ma anche testa, braccio, ombre): differenza assoluta, con il rumore preso dai
+    #   riquadri tranquilli della foto (un braccio che si sposta cambia un terzo dell'immagine: non è rumore);
+    # - sottile e debole (una riga incisa su legno chiaro scurisce anche solo di pochi livelli): differenza tolto lo
+    #   sfondo che cambia lentamente (luce, esposizione, ombre larghe), con il rumore misurato lì vicino.
+    rum_blocchi = _rumore_a_blocchi(d)
+    rum = float(np.percentile(rum_blocchi, 25)) + 1e-3
     soglia = max(10.0, 5.0 * rum)
-    m = (d > soglia).astype(np.uint8)
+    k = max(15, int(round(0.013 * max(d.shape)))) | 1
+    sfondo = cv2.medianBlur(np.clip(d + 128.0, 0, 255).astype(np.uint8), k).astype(np.float32) - 128.0
+    fine_ = d - sfondo
+    rum_loc = cv2.resize(_rumore_a_blocchi(fine_), (d.shape[1], d.shape[0]), interpolation=cv2.INTER_LINEAR)
+    soglia_fine = np.maximum(SOGLIA_FINE_MIN, 5.0 * cv2.GaussianBlur(rum_loc, (0, 0), 8.0))
+    m = ((d > soglia) | (fine_ > soglia_fine)).astype(np.uint8)
     # il rumore dà pixel isolati: si tolgono i gruppetti piccoli. Niente «apertura»: una riga sottile vista dalla
     # camera è larga anche un pixel solo e sparirebbe a tratti
     n, lab, st, _ = cv2.connectedComponentsWithStats(m, 8)
     keep = np.zeros(n, np.uint8)
-    keep[1:] = st[1:, cv2.CC_STAT_AREA] >= 6
+    keep[1:] = st[1:, cv2.CC_STAT_AREA] >= 4
     m = keep[lab]
-    scuro = np.clip((d - 0.5 * soglia) / (4.0 * soglia), 0.0, 1.0).astype(np.float32)
+    scuro = np.clip((np.maximum(d / soglia, fine_ / soglia_fine) - 0.5) / 4.0, 0.0, 1.0).astype(np.float32)
     # ciò che si è schiarito non è mai una bruciatura: è dove testa o braccio stavano in una delle due foto
     chiaro = cv2.morphologyEx((-d > soglia).astype(np.uint8), cv2.MORPH_OPEN, np.ones((2, 2), np.uint8))
-    return m, {"soglia": soglia, "rumore": rum, "luce": gain, "mossa_px": mossa, "scuro_px": int(m.sum()),
-               "chiaro_px": int(chiaro.sum()), "scuro": scuro, "chiaro": chiaro}
+    return m, {"soglia": soglia, "rumore": rum, "soglia_fine": float(np.median(soglia_fine)), "luce": gain,
+               "mossa_px": mossa, "scuro_px": int(m.sum()), "chiaro_px": int(chiaro.sum()), "scuro": scuro,
+               "chiaro": chiaro}
+
+
+def _blocchi(x, lato=32):
+    h, w = x.shape
+    hb, wb = max(1, h // lato), max(1, w // lato)
+    bl = x[:hb * lato, :wb * lato] if h >= lato and w >= lato else cv2.resize(x, (wb * lato, hb * lato))
+    return bl.reshape(hb, lato, wb, lato).transpose(0, 2, 1, 3).reshape(hb, wb, lato * lato)
+
+
+def _luce(a, b):
+    """Come è cambiata la luce fra le due foto: dopo ≈ pendenza × prima + quota, misurato sui riquadri che mostrano
+    la stessa cosa (stesso disegno dentro il riquadro, oppure tutti e due lisci) e non sono bruciati dalla luce.
+    Ritorna (pendenza, quota, riquadri usati); senza abbastanza riquadri: rapporto delle mediane."""
+    A, B = _blocchi(a), _blocchi(b)
+    ma, mb = A.mean(axis=2), B.mean(axis=2)
+    Ac, Bc = A - ma[..., None], B - mb[..., None]
+    va, vb = (Ac ** 2).mean(axis=2), (Bc ** 2).mean(axis=2)
+    cor = (Ac * Bc).mean(axis=2) / np.sqrt(va * vb + 1e-6)
+    buoni = (ma > 25) & (ma < 225) & (mb > 25) & (mb < 225) & ((cor > 0.9) | ((va < 16) & (vb < 16)))
+    x, y = ma[buoni].astype(float), mb[buoni].astype(float)
+    if len(x) < 30 or float(np.ptp(x)) < 30:
+        g = float(np.median(b)) / max(float(np.median(a)), 1.0)
+        return g, 0.0, int(len(x))
+    tieni = np.ones(len(x), bool)
+    pend, quota = 1.0, 0.0
+    for _ in range(4):  # retta ai minimi quadrati, scartando i riquadri che non le stanno vicino (parti coperte)
+        pend, quota = np.polyfit(x[tieni], y[tieni], 1)
+        res = y - (pend * x + quota)
+        lim = max(3.0, 2.5 * 1.4826 * float(np.median(np.abs(res[tieni] - np.median(res[tieni])))))
+        nuovi = np.abs(res) <= lim
+        if nuovi.sum() < 20 or np.array_equal(nuovi, tieni):
+            break
+        tieni = nuovi
+    if not 0.5 <= pend <= 2.0:
+        return float(np.median(b)) / max(float(np.median(a)), 1.0), 0.0, int(tieni.sum())
+    return float(pend), float(quota), int(tieni.sum())
+
+
+def _rumore_a_blocchi(x, lato=32):
+    """Rumore (deviazione robusta) in ogni riquadro di lato × lato pixel: matrice piccola, una cella per riquadro."""
+    bl = _blocchi(x, lato)
+    med = np.median(bl, axis=2, keepdims=True)
+    return (1.4826 * np.median(np.abs(bl - med), axis=2)).astype(np.float32)
 
 
 # ------------------------------------------------------------------ trasformazioni
@@ -451,9 +518,13 @@ def _misure(scuro, m, att, sdf, g, libera, bed_to_img, largo_mm):
 
 
 def _celle(r_scuro, mo, g, libera, lato_mm=CELLA_MM):
+    """Ogni cella: (x, y, dx, dy, M). (dx, dy) mm è lo spostamento trovato lì; M (2 × 2) dice in che direzioni vale:
+    dove del disegno si vede solo un pezzetto dritto, lo spostamento si misura di traverso alla riga e non lungo
+    la riga (lì M pesa zero). M viene dalle pendenze del disegno nei punti dove la foto mostra davvero un segno."""
     lato = int(round(lato_mm * g.ppm))
     bordo = int(round(4.0 * g.ppm))  # un po' di margine intorno alla cella: il segno può essere spostato
     gx, gy = cv2.Sobel(mo, cv2.CV_32F, 1, 0, ksize=3), cv2.Sobel(mo, cv2.CV_32F, 0, 1, ksize=3)
+    vicino = cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (int(round(1.2 * g.ppm)) | 1,) * 2)
     out = []
     for i0 in range(0, g.h, lato):
         for j0 in range(0, g.w, lato):
@@ -463,29 +534,78 @@ def _celle(r_scuro, mo, g, libera, lato_mm=CELLA_MM):
             if (lib == 0).mean() > 0.3:
                 continue
             sx, sy = gx[a0:a1, b0:b1] * (lib > 0), gy[a0:a1, b0:b1] * (lib > 0)
-            J = np.array([[float((sx * sx).sum()), float((sx * sy).sum())],
-                          [float((sx * sy).sum()), float((sy * sy).sum())]])
-            ev = np.linalg.eigvalsh(J)
-            if ev[1] <= 0 or ev[0] < 0.08 * ev[1] or ev[0] < 4.0 * lato:  # segni in una direzione sola, o pochi
+            if float((sx * sx).sum() + (sy * sy).sum()) < 8.0 * lato:  # in questa cella il disegno ha poco o niente
                 continue
             cx, cy = g.x0 + (j0 + lato / 2) / g.ppm, g.y0 + (i0 + lato / 2) / g.ppm
             W0 = np.eye(2, 3, dtype=np.float32)
+            vista = r_scuro[a0:a1, b0:b1]
             try:
-                ccc, Wc = cv2.findTransformECC(mo[a0:a1, b0:b1], r_scuro[a0:a1, b0:b1], W0, cv2.MOTION_TRANSLATION,
+                ccc, Wc = cv2.findTransformECC(mo[a0:a1, b0:b1], vista, W0, cv2.MOTION_TRANSLATION,
                                                (cv2.TERM_CRITERIA_EPS | cv2.TERM_CRITERIA_COUNT, 100, 1e-5), lib, 5)
             except cv2.error:
                 continue
             if ccc < 0.3:
                 continue  # in questa cella il disegno e la foto non si somigliano: niente misura
+            # dove la foto mostra un segno, riportato sul disegno con lo spostamento trovato
+            qui = cv2.warpAffine(vista, Wc, (vista.shape[1], vista.shape[0]),
+                                 flags=cv2.INTER_LINEAR | cv2.WARP_INVERSE_MAP)
+            peso = (cv2.dilate((qui > 0.08).astype(np.uint8), vicino) > 0) & (lib > 0)
+            if int(peso.sum()) < 6.0 * g.ppm:
+                continue  # meno di qualche millimetro di riga visibile
+            J = np.array([[float((sx * sx)[peso].sum()), float((sx * sy)[peso].sum())],
+                          [float((sx * sy)[peso].sum()), float((sy * sy)[peso].sum())]])
+            ev, vec = np.linalg.eigh(J)
+            if ev[1] <= 0:
+                continue
+            pesi = np.where(ev / ev[1] < 0.05, 0.0, ev / ev[1])  # la direzione lungo la riga non conta
+            M = (vec * pesi) @ vec.T
             dx, dy = float(Wc[0, 2]) / g.ppm, float(Wc[1, 2]) / g.ppm
-            if math.hypot(dx, dy) > 0.9 * bordo / g.ppm:
+            if _lungo(M, dx, dy) > 0.9 * bordo / g.ppm:
                 continue  # è scappato lontano da dove doveva essere: non è una misura
-            out.append((cx, cy, dx, dy))
+            out.append((cx, cy, dx, dy, M))
     return out
 
 
+def _lungo(M, dx, dy):
+    """Lunghezza dello spostamento contata solo nelle direzioni in cui la cella lo misura davvero (mm)."""
+    v = np.array([dx, dy], float)
+    return float(math.sqrt(max(0.0, v @ M @ v)))
+
+
 def _rms(celle):
-    return float(np.sqrt(np.mean([c[2] ** 2 + c[3] ** 2 for c in celle]))) if celle else None
+    return float(np.sqrt(np.mean([_lungo(c[4], c[2], c[3]) ** 2 for c in celle]))) if celle else None
+
+
+def _stima_pesata(C, D, Ms, tipo):
+    """Trasformazione 3 × 3 che porta i centri C in C + D, contando di ogni cella solo le direzioni in cui misura
+    (Ms). "sposta", "simile" o "affine"; se le celle non bastano a fissarla si scende a una più semplice."""
+    C, D = np.asarray(C, float), np.asarray(D, float)
+    m0 = C.mean(axis=0)
+    Cn, Yn = (C - m0) / 50.0, (C + D - m0) / 50.0  # numeri vicini a 1, per conti stabili
+    ordine = ["sposta", "simile", "affine"]
+    for t in ordine[ordine.index(tipo) if tipo in ordine else 2::-1]:
+        if t == "sposta":
+            A = sum(Ms)
+            v = sum(M @ (y - c) for M, c, y in zip(Ms, Cn, Yn))
+            sp = np.linalg.pinv(A, rcond=1e-3) @ v
+            Tn = np.array([[1, 0, sp[0]], [0, 1, sp[1]], [0, 0, 1.0]])
+            break
+        N = np.zeros((4, 4) if t == "simile" else (6, 6))
+        gv = np.zeros(len(N))
+        for M, (x, y), yy in zip(Ms, Cn, Yn):
+            X = np.array([[x, -y, 1, 0], [y, x, 0, 1.0]]) if t == "simile" else \
+                np.array([[x, y, 1, 0, 0, 0], [0, 0, 0, x, y, 1.0]])
+            N += X.T @ M @ X
+            gv += X.T @ M @ yy
+        ev = np.linalg.eigvalsh(N)
+        if ev[0] < 2e-3 * ev[-1]:
+            continue  # le celle non fissano questa trasformazione: una più semplice
+        q = np.linalg.solve(N, gv)
+        Tn = np.array([[q[0], -q[1], q[2]], [q[1], q[0], q[3]], [0, 0, 1.0]]) if t == "simile" else \
+            np.array([[q[0], q[1], q[2]], [q[3], q[4], q[5]], [0, 0, 1.0]])
+        break
+    Sn = np.array([[1 / 50.0, 0, -m0[0] / 50.0], [0, 1 / 50.0, -m0[1] / 50.0], [0, 0, 1.0]])
+    return np.linalg.inv(Sn) @ Tn @ Sn
 
 
 def _posizione(es, m, scuro, chiaro, att, sdf, g, tipo, modello, libera0):
@@ -544,16 +664,18 @@ def _posizione(es, m, scuro, chiaro, att, sdf, g, tipo, modello, libera0):
     prop = a_foto(Wb)
     es.dati["cc"] = _r(cc)
     # con la calibrazione di adesso, in ogni cella: quello che resta con la proposta più quanto le due differiscono
-    celle_prima = []
-    for x, y, dx, dy in celle:
+    # scarto zona per zona con la calibrazione di adesso: quanto le due calibrazioni differiscono lì, più quello
+    # che la cella misura ancora (solo nelle direzioni in cui misura)
+    es.zone = []
+    for x, y, dx, dy, M in celle:
         ddx, ddy = (_applica(Wb, [[x, y]]) - [[x, y]])[0]
-        celle_prima.append((x, y, float(ddx + dx), float(ddy + dy)))
-    es.prima_mm = _rms(celle_prima)
-    es.zone = [(x, y, dx, dy) for x, y, dx, dy in celle_prima]  # scarto misurato zona per zona, con quella di adesso
+        rx, ry = M @ np.array([dx, dy])
+        es.zone.append((x, y, float(ddx + rx), float(ddy + ry)))
     E = _bordo_bed(att, g)
     sc = _applica(Wb, E) - E  # dove la calibrazione di adesso mette sul piano il segno vero
     es.scarto = tuple(float(v) for v in sc.mean(axis=0))
     es.scarto_max = float(np.hypot(*sc.T).max())
+    es.prima_mm = float(np.sqrt(np.mean(np.hypot(*sc.T) ** 2)))  # errore della calibrazione di adesso sul lavoro
     _chiudi(es, prop, cc, agg, spi, celle, largo, len(E))
     if es.ok and es.scarto_max > GRANDE_MM:
         es.avvisi.append(("lo scarto è grande ({0:.1f} mm): se il pezzo è stato spostato dopo il lavoro, non usare "
@@ -732,17 +854,18 @@ def _a_foto0(Hb, g, bed, frame_size):
 
 def _affina(Wb, a_foto, scuro, m, att, sdf, g, libera, largo, tipo, giri=3):
     """Ogni cella misura da sola quanto resta da correggere; la correzione si stima dando a ogni cella lo stesso
-    peso (una zona grande piena non schiaccia una riga sottile lontana) e lasciando fuori le celle che non tornano
-    con le altre (un pezzo del disegno che nella foto manca). Wb entra in a_foto (a destra: Wb ∘ correzione).
-    Ritorna (Wb, agganciati, spiegati, celle buone)."""
+    peso (una zona grande piena non schiaccia una riga sottile lontana), contando di ognuna solo le direzioni in
+    cui misura, e lasciando fuori le celle che non tornano con le altre (un pezzo del disegno che nella foto
+    manca). Wb entra in a_foto (a destra: Wb ∘ correzione). Ritorna (Wb, agganciati, spiegati, celle buone)."""
     agg, spi, celle = _misure(scuro, m, att, sdf, g, libera, a_foto(Wb).bed_to_img, largo)
     ordine = ["sposta", "simile", "affine"]
     for _ in range(giri):
         if not celle:
             break
         C = np.array([c[:2] for c in celle])
-        D = np.array([c[2:] for c in celle])
-        if float(np.median(np.hypot(*D.T))) < 0.02:
+        D = np.array([c[2:4] for c in celle])
+        Ms = [c[4] for c in celle]
+        if _mediana(celle) < 0.02:
             break
         # la correzione dalle celle resta semplice: la prospettiva viene dalla rifinitura d'insieme, e poche celle
         # non reggono di più senza inventare dove non si è lavorato
@@ -751,8 +874,9 @@ def _affina(Wb, a_foto, scuro, m, att, sdf, g, libera, largo, tipo, giri=3):
         for _k in range(3):
             n = int(buone.sum())
             t_r = ordine[min(ordine.index(tipo) if tipo in ordine else 2, 2 if n >= 6 else 1 if n >= 3 else 0)]
-            R = _stima(C[buone], C[buone] + D[buone], t_r)
-            res = np.hypot(*(_applica(R, C) - (C + D)).T)
+            R = _stima_pesata(C[buone], D[buone], [M for M, b_ in zip(Ms, buone) if b_], t_r)
+            resto = _applica(R, C) - (C + D)
+            res = np.array([_lungo(M, r_[0], r_[1]) for M, r_ in zip(Ms, resto)])
             nuove = res <= max(0.3, 3.0 * float(np.median(res[buone])))
             if nuove.sum() < max(1, 0.5 * len(C)) or np.array_equal(nuove, buone):
                 break
@@ -763,13 +887,13 @@ def _affina(Wb, a_foto, scuro, m, att, sdf, g, libera, largo, tipo, giri=3):
             break
         Wb, agg, spi, celle = Wn, a2, s2, c2
     if celle:  # le celle che restano lontane dalle altre non contano per l'errore
-        r = np.array([math.hypot(c[2], c[3]) for c in celle])
+        r = np.array([_lungo(c[4], c[2], c[3]) for c in celle])
         celle = [c for c, v in zip(celle, r) if v <= max(0.3, 3.0 * float(np.median(r)))]
     return Wb, agg, spi, celle
 
 
 def _mediana(celle):
-    return float(np.median([math.hypot(c[2], c[3]) for c in celle])) if celle else 9.0
+    return float(np.median([_lungo(c[4], c[2], c[3]) for c in celle])) if celle else 9.0
 
 
 def _bordo_bed(att, g, passo_mm=1.0):
@@ -801,6 +925,10 @@ def _chiudi(es, prop, cc, agg, spi, celle, largo, n):
     if cc >= 0.6 and agg >= 0.85 and spi >= 0.7 and d <= 0.5:
         es.fiducia = "alta"
     elif cc >= 0.4 and agg >= 0.65 and spi >= 0.45 and d <= 1.0:
+        es.fiducia = "media"
+    elif agg >= POCO_VISIBILE and spi >= 0.6 and len(celle) >= 3 and d <= 0.5:
+        # si vede solo una parte del disegno (riga sottile a tratti su legno chiaro), ma almeno tre zone misurate
+        # ognuna per conto suo danno lo stesso spostamento, e ciò che si vede è quasi tutto disegno
         es.fiducia = "media"
     else:
         es.fiducia = "bassa"
