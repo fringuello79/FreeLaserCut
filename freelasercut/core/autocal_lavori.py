@@ -1,0 +1,798 @@
+# FreeLaserCut — © 2026 fringuello79 — GPL-3.0-or-later
+"""Calibrazione della camera del piano dai lavori fatti (funzione in prova).
+
+A lavoro finito la camera ha fotografato il piano prima e dopo. Quello che è diventato più scuro è ciò che il laser
+ha bruciato; FreeLaserCut sa esattamente dove l'ha comandato (i tratti accesi del lavoro, in mm del piano). Si
+sovrappone il disegno a ciò che vede la camera, si misura lo scarto e si prepara una calibrazione nuova.
+
+Come si sovrappone: si confrontano le zone bruciate (non punti), sulla foto raddrizzata in una griglia del piano.
+1) spostamento di insieme con una correlazione dei bordi (regge le parti che mancano e una camera urtata di molto);
+2) celle di 25 mm: ognuna misura da sola, con un allineamento locale, quanto resta da correggere; la correzione si
+   stima dando a ogni cella lo stesso peso e lasciando fuori le celle che non tornano;
+3) rifinitura d'insieme (prospettiva compresa), tenuta solo se le celle dicono che va meglio.
+Il segno visto è di solito più largo del disegno (bruciatura, sfocatura): l'allargamento si misura e si mette nel
+disegno, così non sposta la sovrapposizione.
+
+Due modi:
+- «posizione»: c'è già una calibrazione di questa camera. Lente e correzione restano quelle (sono della camera e
+  non cambiano se la camera si sposta); si ritrova solo dove guarda la camera. Un lavoro piccolo basta a rimettere
+  a posto una camera urtata.
+- «da zero»: nessuna calibrazione. Il primo aggancio si cerca fra le 8 posizioni possibili (4 rotazioni, specchiato
+  o no) del riquadro del lavoro; se due posizioni coincidono quasi allo stesso modo (disegno simmetrico) non si
+  propone niente. Solo prospettiva (la lente da un lavoro solo non si impara): buona nella zona del lavoro.
+
+Unità: bed = mm del piano (come la tela e l'anteprima), img = pixel della foto, ideale = pixel senza lente.
+Qui non si scrive niente e non si muove niente: si restituisce solo un esito (vedi Esito). La calibrazione salvata
+la sostituisce solo la persona, con «Usa questa» (vedi sostituisci/riprendi).
+"""
+import json
+import math
+import os
+import time
+
+import cv2
+import numpy as np
+
+from .. import camera_calib as CC
+
+# soglie (pixel della foto, salvo dove detto)
+MIN_SCURO_PX = 60  # pixel scuriti: sotto, non c'è abbastanza da misurare
+LUCE_MAX = 0.25  # luminosità di insieme cambiata di più del 25 %: foto non confrontabili
+MOSSA_PX = 1.5  # spostamento di insieme fra prima e dopo: camera o pezzo mossi
+TESTA_MM = 45.0  # raggio della zona coperta dalla testa intorno al punto del laser (vista dall'alto, la testa
+# sta più in alto del piano e appare spostata: il raggio la copre quasi sempre)
+CELLA_MM = 25.0  # scarto per zona: celle di questo lato
+SCARTO_MIN_MM = 0.3  # se la calibrazione di adesso sposta i segni meno di così (dappertutto), niente da cambiare
+GRANDE_MM = 5.0  # oltre: avviso (un pezzo spostato dopo il lavoro sembra una camera urtata)
+SPOSTA_MAX_MM = 40.0  # camera urtata: si cerca uno spostamento di insieme fino a questi mm
+PARI = 0.9  # da zero: un secondo aggancio diverso con almeno il 90 % della somiglianza del primo = ambiguo
+
+
+class Esito:
+    """Risultato della misura. ok=False: nessuna proposta, motivo dice perché (frase per la persona)."""
+
+    def __init__(self):
+        self.ok = False
+        self.motivo = ""
+        self.modo = ""  # "posizione" | "da zero"
+        self.proposta = None  # CameraModel | None
+        self.fiducia = ""  # "alta" | "media" | "bassa"
+        self.n_punti = 0  # punti del bordo del disegno usati
+        self.agganciati = 0.0  # frazione del disegno che trova il segno nella foto
+        self.spiegati = 0.0  # frazione di ciò che è cambiato nella foto spiegata dal disegno
+        self.prima_mm = None  # errore della calibrazione di adesso su questo lavoro (rms, mm); None in «da zero»
+        self.dopo_mm = None  # errore della proposta (rms, mm)
+        self.scarto = None  # (dx, dy) medio in mm: dove la calibrazione di adesso mette i segni rispetto al disegno
+        self.scarto_max = None  # mm
+        self.zone = []  # [(x, y, dx, dy)]: centro della cella e scarto misurato lì con la calibrazione di adesso, mm
+        self.zona = None  # (x, y, w, h) mm: dove si è misurato (lì la proposta è affidabile)
+        self.ppm = None  # pixel della foto per mm, nella zona del lavoro
+        self.avvisi = []  # frasi in più (non bloccanti): (testo con {0}…, valori…), da tradurre con tr(testo, *valori)
+        self.punti = None  # bordo del disegno in mm del piano (per mostrarlo sulla foto; non va nel registro)
+        self.dati = {}  # numeri per il registro (niente foto, niente disegni)
+
+    def frasi(self):
+        """Gli avvisi in italiano (le finestre li traducono con tr)."""
+        return [t[0].format(*t[1:]) for t in self.avvisi]
+
+    def per_registro(self):
+        d = {"ok": self.ok, "modo": self.modo, "fiducia": self.fiducia, "n_punti": self.n_punti,
+             "agganciati": round(self.agganciati, 3), "spiegati": round(self.spiegati, 3),
+             "prima_mm": _r(self.prima_mm), "dopo_mm": _r(self.dopo_mm),
+             "scarto": None if self.scarto is None else [_r(v) for v in self.scarto], "scarto_max": _r(self.scarto_max),
+             "zona": None if self.zona is None else [_r(v) for v in self.zona], "ppm": _r(self.ppm),
+             "motivo": self.motivo if not self.ok else ""}
+        d.update(self.dati)
+        return d
+
+
+def _r(v, n=3):
+    return None if v is None else round(float(v), n)
+
+
+# ------------------------------------------------------------------ il disegno: tratti accesi, in mm del piano
+def tratti_accesi(segs, dx=0.0, dy=0.0):
+    """Dai movimenti dell'anteprima (x0, y0, x1, y1, S, brucia, feed) i tratti col laser acceso, spostati sul piano."""
+    s = np.asarray(segs, float).reshape(-1, 7) if segs is not None and len(segs) else np.zeros((0, 7))
+    b = s[s[:, 5] > 0][:, 0:4].copy() if len(s) else np.zeros((0, 4))
+    b[:, [0, 2]] += dx
+    b[:, [1, 3]] += dy
+    return b[np.all(np.isfinite(b), axis=1)]
+
+
+class Griglia:
+    """Raster del piano: pixel (colonna j, riga i) ↔ mm (x0 + j / ppm, y0 + i / ppm). Righe verso Y crescente."""
+
+    def __init__(self, x0, y0, ppm, w, h):
+        self.x0, self.y0, self.ppm, self.w, self.h = float(x0), float(y0), float(ppm), int(w), int(h)
+
+    @classmethod
+    def attorno(cls, tratti, margine_mm=8.0, ppm=8.0, max_lato=1600):
+        t = np.asarray(tratti, float).reshape(-1, 4)
+        xs, ys = np.concatenate([t[:, 0], t[:, 2]]), np.concatenate([t[:, 1], t[:, 3]])
+        x0, y0 = xs.min() - margine_mm, ys.min() - margine_mm
+        w, h = xs.max() + margine_mm - x0, ys.max() + margine_mm - y0
+        ppm = min(float(ppm), max_lato / max(w, h, 1.0))
+        return cls(x0, y0, ppm, int(math.ceil(w * ppm)) + 1, int(math.ceil(h * ppm)) + 1)
+
+    def S(self):
+        """Matrice 3 × 3 da pixel della griglia a mm del piano."""
+        return np.array([[1 / self.ppm, 0, self.x0], [0, 1 / self.ppm, self.y0], [0, 0, 1]], float)
+
+    def punti(self):
+        jj, ii = np.meshgrid(np.arange(self.w, dtype=float), np.arange(self.h, dtype=float))
+        return np.stack([self.x0 + jj.ravel() / self.ppm, self.y0 + ii.ravel() / self.ppm], axis=1)
+
+
+def maschera_attesa(tratti, larghezza_mm=0.3, chiudi_mm=0.6, griglia=None):
+    """Raster del disegno bruciato nel sistema del piano: (maschera uint8 0/255, Griglia).
+    Le righe fitte di un riempimento si chiudono in una zona piena (come la vede la camera)."""
+    t = np.asarray(tratti, float).reshape(-1, 4)
+    if not len(t):
+        return None, None
+    g = griglia or Griglia.attorno(t)
+    m = np.zeros((g.h, g.w), np.uint8)
+    k = g.ppm * 16.0  # coordinate a 1/16 di pixel; il centro del pixel sta sulla coordinata intera
+    p = np.round(np.stack([(t[:, 0] - g.x0) * k, (t[:, 1] - g.y0) * k, (t[:, 2] - g.x0) * k, (t[:, 3] - g.y0) * k],
+                          axis=1)).astype(np.int64)
+    sp = max(1, int(round(larghezza_mm * g.ppm)))
+    for a, b, c, d in p:
+        cv2.line(m, (int(a), int(b)), (int(c), int(d)), 255, sp, cv2.LINE_8, 4)
+    kc = int(round(chiudi_mm * g.ppm))
+    if kc >= 2:
+        m = cv2.morphologyEx(m, cv2.MORPH_CLOSE, cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (kc | 1, kc | 1)))
+    return m, g
+
+
+def _distanza_firmata(mask):
+    """Distanza (pixel) dal bordo: positiva dentro il segno, negativa fuori."""
+    dentro = cv2.distanceTransform((mask > 0).astype(np.uint8), cv2.DIST_L2, 5)
+    fuori = cv2.distanceTransform((mask == 0).astype(np.uint8), cv2.DIST_L2, 5)
+    return dentro - fuori
+
+
+def _modello(sdf, largo_px):
+    """Il disegno come la camera vede il segno: bordo morbido, allargato di largo_px per parte."""
+    return np.clip(sdf + largo_px + 0.5, 0.0, 1.0).astype(np.float32)
+
+
+def _tipo_per(mask, g):
+    """Quanti gradi di libertà regge un lavoro: dipende da quanto è largo nelle due direzioni principali (mm) e da
+    quanto riempie il suo riquadro (due gruppi di segni lontani non reggono una prospettiva)."""
+    ys, xs = np.nonzero(mask)
+    if len(xs) < 8:
+        return "sposta"
+    P = np.stack([xs / g.ppm, ys / g.ppm], axis=1)
+    c = P - P.mean(axis=0)
+    _, vec = np.linalg.eigh(np.cov(c.T))
+    proi = c @ vec
+    corto, lungo = sorted(float(v) for v in (np.ptp(proi[:, 0]), np.ptp(proi[:, 1])))
+    if lungo < 20.0:
+        return "sposta"
+    if corto < 20.0 or lungo < 60.0:
+        return "simile"
+    # riquadro del piano diviso in 3 × 3: quante parti hanno segni
+    q = np.floor((P - P.min(axis=0)) / (np.ptp(P, axis=0) + 1e-9) * 2.999).astype(int)
+    piene = len(set(map(tuple, q)))
+    if corto < 80.0 or piene < 7:
+        return "affine" if piene >= 4 else "simile"
+    return "prospettiva"
+
+
+_MOTO = {"sposta": cv2.MOTION_TRANSLATION, "simile": cv2.MOTION_EUCLIDEAN, "affine": cv2.MOTION_AFFINE,
+         "prospettiva": cv2.MOTION_HOMOGRAPHY}
+
+
+# ------------------------------------------------------------------ la foto: che cosa è cambiato
+def _grigio(f):
+    f = np.asarray(f)
+    g = cv2.cvtColor(f, cv2.COLOR_BGR2GRAY) if f.ndim == 3 else f
+    return cv2.GaussianBlur(g.astype(np.float32), (0, 0), 1.0)
+
+
+def cambiato(prima, dopo):
+    """(maschera di ciò che si è scurito, info) oppure (None, motivo). info["scuro"]: quanto si è scurito ogni pixel
+    (0…1). La luce generale si pareggia; uno spostamento di tutta la foto (camera o pezzo mossi) ferma la misura."""
+    if prima is None or dopo is None:
+        return None, "manca la foto di prima o di dopo"
+    if np.asarray(prima).shape != np.asarray(dopo).shape:
+        return None, "le due foto hanno misure diverse"
+    a, b = _grigio(prima), _grigio(dopo)
+    ma, mb = float(np.median(a)), float(np.median(b))
+    if ma < 8 or mb < 8:
+        return None, "foto troppo scura"
+    gain = mb / ma
+    if abs(gain - 1.0) > LUCE_MAX:
+        return None, "la luce è cambiata troppo fra prima e dopo"
+    b = b / gain
+    # spostamento di insieme: correlazione di fase su una copia ridotta (il fondo pesa molto più dei segni)
+    sc = min(1.0, 640.0 / max(a.shape))
+    a_s = cv2.resize(a, None, fx=sc, fy=sc, interpolation=cv2.INTER_AREA) if sc < 1.0 else a
+    b_s = cv2.resize(b, None, fx=sc, fy=sc, interpolation=cv2.INTER_AREA) if sc < 1.0 else b
+    win = cv2.createHanningWindow(a_s.shape[::-1], cv2.CV_32F)
+    (sx, sy), resp = cv2.phaseCorrelate(a_s, b_s, win)
+    mossa = math.hypot(sx, sy) / sc
+    if resp > 0.15 and mossa > MOSSA_PX:
+        return None, "la camera o il pezzo si sono mossi fra prima e dopo"
+    d = a - b
+    rum = 1.4826 * float(np.median(np.abs(d - np.median(d)))) + 1e-3
+    soglia = max(10.0, 5.0 * rum)
+    m = (d > soglia).astype(np.uint8)
+    m = cv2.morphologyEx(m, cv2.MORPH_OPEN, np.ones((2, 2), np.uint8))
+    n, lab, st, _ = cv2.connectedComponentsWithStats(m, 8)
+    keep = np.zeros(n, np.uint8)
+    keep[1:] = st[1:, cv2.CC_STAT_AREA] >= 4
+    m = keep[lab]
+    scuro = np.clip((d - 0.5 * soglia) / (4.0 * soglia), 0.0, 1.0).astype(np.float32)
+    return m, {"soglia": soglia, "rumore": rum, "luce": gain, "mossa_px": mossa, "scuro_px": int(m.sum()),
+               "chiaro_px": int(((b - a) > soglia).sum()), "scuro": scuro}
+
+
+# ------------------------------------------------------------------ trasformazioni
+def _stima(A, B, tipo):
+    """Trasformazione 3 × 3 da A a B (N × 2), ai minimi quadrati: "sposta", "simile", "affine", "prospettiva".
+    Con pochi punti si scende a una trasformazione più semplice."""
+    A, B = np.asarray(A, float), np.asarray(B, float)
+    T = np.eye(3)
+    if tipo == "sposta" or len(A) < 2:
+        T[:2, 2] = (B - A).mean(axis=0)
+        return T
+    if tipo == "simile" or len(A) < 3:
+        ma, mb = A.mean(axis=0), B.mean(axis=0)
+        za, zb = (A - ma) @ [1, 1j], (B - mb) @ [1, 1j]
+        den = float((np.abs(za) ** 2).sum())
+        c = complex((np.conj(za) * zb).sum() / den) if den > 1e-9 else 1.0
+        if tipo != "simile":
+            c = c / abs(c) if abs(c) > 1e-9 else 1.0  # con 2 punti: solo rotazione e spostamento
+        T[:2, :2] = [[c.real, -c.imag], [c.imag, c.real]]
+        T[:2, 2] = mb - T[:2, :2] @ ma
+        return T
+    if tipo == "affine" or len(A) < 5:
+        X = np.hstack([A, np.ones((len(A), 1))])
+        sol, *_ = np.linalg.lstsq(X, B, rcond=None)
+        T[:2, :] = sol.T
+        return T
+    Hm, _ = cv2.findHomography(A.astype(np.float64), B.astype(np.float64), 0)
+    return Hm if Hm is not None and np.all(np.isfinite(Hm)) else _stima(A, B, "affine")
+
+
+def _applica(T, P):
+    P = np.asarray(P, float)
+    if not len(P):
+        return P.reshape(0, 2)
+    return cv2.perspectiveTransform(P.reshape(-1, 1, 2), np.asarray(T, float)).reshape(-1, 2)
+
+
+def _ecc(modello, foto, W0, tipo, maschera=None, livelli=(2.0, 1.0)):
+    """Allinea il disegno (modello, nella griglia) alla foto: W con foto(W x) ≈ modello(x). Ritorna (cc, W) o
+    (0, None) se non converge. Prima a risoluzione ridotta e sfocata (arriva da più lontano), poi piena (precisione).
+    Un livello che non converge si salta e si riparte da dove si era."""
+    W = _a3(np.asarray(W0, float))
+    moto = _MOTO[tipo]
+    cc, riusciti = 0.0, 0
+    for liv in livelli:
+        S = np.diag([1 / liv, 1 / liv, 1.0])
+        if liv > 1.0:
+            mo = cv2.GaussianBlur(cv2.resize(modello, None, fx=1 / liv, fy=1 / liv, interpolation=cv2.INTER_AREA),
+                                  (0, 0), 1.5)
+            fo = cv2.GaussianBlur(cv2.resize(foto, None, fx=1 / liv, fy=1 / liv, interpolation=cv2.INTER_AREA),
+                                  (0, 0), 1.5)
+            ma = None if maschera is None else cv2.resize(maschera, (mo.shape[1], mo.shape[0]),
+                                                          interpolation=cv2.INTER_NEAREST)
+        else:
+            mo, fo, ma = modello, foto, maschera
+        Wl = S @ W @ np.linalg.inv(S)
+        Wl = Wl.astype(np.float32) if moto == cv2.MOTION_HOMOGRAPHY else Wl[:2].astype(np.float32).copy()
+        try:
+            c, Wl = cv2.findTransformECC(mo, fo, Wl, moto,
+                                         (cv2.TERM_CRITERIA_EPS | cv2.TERM_CRITERIA_COUNT, 200, 1e-6), ma, 5)
+        except cv2.error:
+            continue
+        cc, riusciti = float(c), riusciti + 1
+        W = np.linalg.inv(S) @ _a3(Wl) @ S
+    if not riusciti or livelli[-1] == 1.0 and riusciti and cc <= 0.0:
+        return 0.0, None
+    return cc, W
+
+
+def _a3(W):
+    W = np.asarray(W, float)
+    if W.shape == (2, 3):
+        W = np.vstack([W, [0, 0, 1]])
+    return W
+
+
+# ------------------------------------------------------------------ la misura
+def misura(prima, dopo, tratti, bed, modello=None, teste=(), spessore_mm=None):
+    """prima, dopo: foto BGR della camera del piano (stessa camera, stessa posizione).
+    tratti: (N, 4) tratti accesi in mm del piano (tratti_accesi). bed: (larghezza, profondità) mm.
+    modello: calibrazione di adesso (CameraModel) o None. teste: posizioni della testa sul piano (mm) nelle due foto.
+    Non scrive niente: ritorna un Esito."""
+    es = Esito()
+    es.dati = {"spessore_mm": _r(spessore_mm, 2), "risoluzione": None, "data": time.strftime("%Y-%m-%d %H:%M")}
+    m, info = cambiato(prima, dopo)
+    if m is None:
+        es.motivo = info
+        return es
+    h, w = m.shape
+    es.dati["risoluzione"] = [w, h]
+    scuro = info.pop("scuro")
+    es.dati["foto"] = {k: _r(v) for k, v in info.items()}
+    t = np.asarray(tratti, float).reshape(-1, 4)
+    if not len(t):
+        es.motivo = "nel lavoro non ci sono tratti col laser acceso"
+        return es
+    if int(m.sum()) < MIN_SCURO_PX:
+        es.motivo = "nella foto non si vedono abbastanza segni del lavoro"
+        return es
+    att, g = maschera_attesa(t)
+    ys, xs = np.nonzero(att)
+    if len(xs) < 20:
+        es.motivo = "il disegno è troppo piccolo per misurare"
+        return es
+    es.zona = (g.x0 + xs.min() / g.ppm, g.y0 + ys.min() / g.ppm, (xs.max() - xs.min()) / g.ppm,
+               (ys.max() - ys.min()) / g.ppm)
+    tipo = _tipo_per(att, g)
+    es.dati["correzione"] = tipo
+    es.punti = _bordo_bed(att, g)
+    if modello is not None and tuple(modello.frame_size) != (w, h):
+        es.avvisi.append(("la calibrazione di adesso è di un'altra risoluzione: rifaccio da zero",))
+        modello = None
+    # la testa non conta: zona coperta intorno a dove si trovava, nelle due foto
+    libera = np.full((g.h, g.w), 255, np.uint8)
+    for hx, hy in (teste or ()):
+        cv2.circle(libera, (int(round((hx - g.x0) * g.ppm)), int(round((hy - g.y0) * g.ppm))),
+                   int(round(TESTA_MM * g.ppm)), 0, -1)
+    sdf = _distanza_firmata(att)
+    if modello is not None:
+        _posizione(es, m, scuro, att, sdf, g, tipo, modello, libera)
+    else:
+        _da_zero(es, m, scuro, att, sdf, g, tipo, tuple(bed), (w, h), libera)
+    return es
+
+
+def _rettifica(img, model_bed_to_img, g, interp=cv2.INTER_LINEAR, passo=4):
+    """La foto vista dall'alto sulla griglia, secondo un modello (funzione mm → pixel). La mappa si calcola ogni
+    passo pixel e si interpola (la corrispondenza è liscia: l'errore resta sotto il centesimo di pixel)."""
+    hc, wc = (g.h - 1) // passo + 2, (g.w - 1) // passo + 2
+    jj, ii = np.meshgrid(np.arange(wc, dtype=float) * passo, np.arange(hc, dtype=float) * passo)
+    P = model_bed_to_img(np.stack([g.x0 + jj.ravel() / g.ppm, g.y0 + ii.ravel() / g.ppm], axis=1))
+    # da griglia rada a piena: il punto rado k sta sul pixel pieno k × passo
+    xs = (np.arange(g.w, dtype=np.float32) / passo).astype(np.float32)
+    ys = (np.arange(g.h, dtype=np.float32) / passo).astype(np.float32)
+    gx, gy = np.meshgrid(xs, ys)
+    mx = cv2.remap(P[:, 0].reshape(hc, wc).astype(np.float32), gx, gy, cv2.INTER_LINEAR)
+    my = cv2.remap(P[:, 1].reshape(hc, wc).astype(np.float32), gx, gy, cv2.INTER_LINEAR)
+    return cv2.remap(img, mx, my, interp, borderMode=cv2.BORDER_CONSTANT, borderValue=0)
+
+
+def _largo(m_rett, att, libera, g):
+    """Di quanto (mm per parte) il segno visto è più largo del disegno: area in più ÷ lunghezza del bordo."""
+    fascia = cv2.dilate(att, cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (int(6 * g.ppm) | 1,) * 2)) > 0
+    sel = fascia & (libera > 0)
+    a_vista = float((m_rett[sel] > 0).sum())
+    a_att = float((att[sel] > 0).sum())
+    bordo = float(((att - cv2.erode(att, np.ones((3, 3), np.uint8))) > 0)[sel].sum())
+    if bordo < 10:
+        return 0.0
+    return float(np.clip((a_vista - a_att) / bordo / g.ppm, -0.5, 1.5))
+
+
+def _misure(scuro, m, att, sdf, g, libera, bed_to_img, largo_mm):
+    """Il disegno messo sulla foto con un modello: (agganciati, spiegati, celle).
+    celle: [(x, y, dx, dy)] mm, spostamento che resta in ogni cella di CELLA_MM dove il disegno ha segni in tutte e
+    due le direzioni (misurato con un allineamento locale: è quanto il segno vero sta lontano dal disegno lì)."""
+    m_r = _rettifica(m * 255, bed_to_img, g, cv2.INTER_NEAREST) > 0
+    att_l = (sdf + largo_mm * g.ppm) > 0
+    tol = max(1, int(round(0.4 * g.ppm)))
+    ker = cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (2 * tol + 1,) * 2)
+    lib = libera > 0
+    vicino_vista = cv2.dilate(m_r.astype(np.uint8), ker) > 0
+    vicino_att = cv2.dilate(att_l.astype(np.uint8), ker) > 0
+    n_att = int((att_l & lib).sum())
+    n_vista = int((m_r & lib).sum())
+    agg = float((att_l & lib & vicino_vista).sum()) / n_att if n_att else 0.0
+    spi = float((m_r & lib & vicino_att).sum()) / n_vista if n_vista else 0.0
+    return agg, spi, _celle(_rettifica(scuro, bed_to_img, g), _modello(sdf, largo_mm * g.ppm), g, libera)
+
+
+def _celle(r_scuro, mo, g, libera, lato_mm=CELLA_MM):
+    lato = int(round(lato_mm * g.ppm))
+    bordo = int(round(4.0 * g.ppm))  # un po' di margine intorno alla cella: il segno può essere spostato
+    gx, gy = cv2.Sobel(mo, cv2.CV_32F, 1, 0, ksize=3), cv2.Sobel(mo, cv2.CV_32F, 0, 1, ksize=3)
+    out = []
+    for i0 in range(0, g.h, lato):
+        for j0 in range(0, g.w, lato):
+            a0, a1 = max(0, i0 - bordo), min(g.h, i0 + lato + bordo)
+            b0, b1 = max(0, j0 - bordo), min(g.w, j0 + lato + bordo)
+            lib = libera[a0:a1, b0:b1]
+            if (lib == 0).mean() > 0.3:
+                continue
+            sx, sy = gx[a0:a1, b0:b1] * (lib > 0), gy[a0:a1, b0:b1] * (lib > 0)
+            J = np.array([[float((sx * sx).sum()), float((sx * sy).sum())],
+                          [float((sx * sy).sum()), float((sy * sy).sum())]])
+            ev = np.linalg.eigvalsh(J)
+            if ev[1] <= 0 or ev[0] < 0.08 * ev[1] or ev[0] < 4.0 * lato:  # segni in una direzione sola, o pochi
+                continue
+            cx, cy = g.x0 + (j0 + lato / 2) / g.ppm, g.y0 + (i0 + lato / 2) / g.ppm
+            W0 = np.eye(2, 3, dtype=np.float32)
+            try:
+                ccc, Wc = cv2.findTransformECC(mo[a0:a1, b0:b1], r_scuro[a0:a1, b0:b1], W0, cv2.MOTION_TRANSLATION,
+                                               (cv2.TERM_CRITERIA_EPS | cv2.TERM_CRITERIA_COUNT, 100, 1e-5), lib, 5)
+            except cv2.error:
+                continue
+            if ccc < 0.3:
+                continue  # in questa cella il disegno e la foto non si somigliano: niente misura
+            dx, dy = float(Wc[0, 2]) / g.ppm, float(Wc[1, 2]) / g.ppm
+            if math.hypot(dx, dy) > 0.9 * bordo / g.ppm:
+                continue  # è scappato lontano da dove doveva essere: non è una misura
+            out.append((cx, cy, dx, dy))
+    return out
+
+
+def _rms(celle):
+    return float(np.sqrt(np.mean([c[2] ** 2 + c[3] ** 2 for c in celle]))) if celle else None
+
+
+def _posizione(es, m, scuro, att, sdf, g, tipo, modello, libera):
+    """La camera c'era già: si ritrova dove guarda ora, tenendo la sua lente."""
+    es.modo = "posizione"
+    es.ppm = _scala_px_mm(modello.bed_to_img, g)
+    S, Si = g.S(), np.linalg.inv(g.S())
+
+    def a_foto(Wb_):
+        p_ = CC.CameraModel(modello.H @ Wb_, modello.coef, modello.order, modello.center, modello.scale, modello.bed,
+                            modello.frame_size, k=modello.k)
+        p_.valid = modello.valid
+        return p_
+
+    # 1) spostamento di insieme (camera urtata anche di molto), sul disegno visto con la calibrazione di adesso
+    r_scuro = _rettifica(scuro, modello.bed_to_img, g)
+    m_r = _rettifica(m * 255, modello.bed_to_img, g, cv2.INTER_NEAREST)
+    largo = _largo(m_r, att, libera, g)
+    dx, dy = _sposta_grossa(_modello(sdf, largo * g.ppm), r_scuro, libera, g)
+    Wb = np.array([[1, 0, dx / g.ppm], [0, 1, dy / g.ppm], [0, 0, 1.0]])
+    largo = _largo(_rettifica(m * 255, a_foto(Wb).bed_to_img, g, cv2.INTER_NEAREST), att, libera, g)
+    # 2) zona per zona, ogni cella da sola; la correzione si stima con lo stesso peso per ogni cella
+    Wb, agg, spi, celle = _affina(Wb, a_foto, scuro, m, att, sdf, g, libera, largo, tipo, giri=6)
+    # 3) rifinitura d'insieme (prospettiva compresa), tenuta solo se le celle dicono che va meglio
+    cc = 0.0
+    if celle:
+        r_now = _rettifica(scuro, a_foto(Wb).bed_to_img, g)
+        cc, Wc = _ecc(_modello(sdf, largo * g.ppm), r_now, np.eye(3), tipo, libera, livelli=(2.0, 1.0))
+        if Wc is not None:
+            Wn = Wb @ S @ Wc @ Si
+            a2, s2, c2 = _misure(scuro, m, att, sdf, g, libera, a_foto(Wn).bed_to_img, largo)
+            if len(c2) >= len(celle) and _mediana(c2) <= _mediana(celle) + 0.02:
+                Wb, agg, spi, celle = Wn, a2, s2, c2
+    if not celle:
+        es.motivo = "il disegno non si sovrappone a ciò che vede la camera"
+        return
+    prop = a_foto(Wb)
+    es.dati["cc"] = _r(cc)
+    # con la calibrazione di adesso, in ogni cella: quello che resta con la proposta più quanto le due differiscono
+    celle_prima = []
+    for x, y, dx, dy in celle:
+        ddx, ddy = (_applica(Wb, [[x, y]]) - [[x, y]])[0]
+        celle_prima.append((x, y, float(ddx + dx), float(ddy + dy)))
+    es.prima_mm = _rms(celle_prima)
+    es.zone = [(x, y, dx, dy) for x, y, dx, dy in celle_prima]  # scarto misurato zona per zona, con quella di adesso
+    E = _bordo_bed(att, g)
+    sc = _applica(Wb, E) - E  # dove la calibrazione di adesso mette sul piano il segno vero
+    es.scarto = tuple(float(v) for v in sc.mean(axis=0))
+    es.scarto_max = float(np.hypot(*sc.T).max())
+    _chiudi(es, prop, cc, agg, spi, celle, largo, len(E))
+    if es.ok and es.scarto_max > GRANDE_MM:
+        es.avvisi.append(("lo scarto è grande ({0:.1f} mm): se il pezzo è stato spostato dopo il lavoro, non usare "
+                          "questa calibrazione", es.scarto_max))
+    if es.ok and es.scarto_max < SCARTO_MIN_MM:
+        es.ok = False
+        es.motivo = "la calibrazione di adesso va già bene su questo lavoro: niente da cambiare"
+        es.proposta = None
+
+
+def _da_zero(es, m, scuro, att, sdf, g, tipo, bed, frame_size, libera):
+    """Nessuna calibrazione: si prova a sovrapporre il disegno nelle 8 posizioni possibili del suo riquadro."""
+    es.modo = "da zero"
+    ys, xs = np.nonzero(att)
+    P_att = np.stack([xs, ys], axis=1).astype(np.float32)  # pixel della griglia
+    rect_e = cv2.minAreaRect(P_att)
+    if min(rect_e[1]) < 2.0 * g.ppm:
+        es.motivo = "il lavoro è quasi una riga sola: per agganciare da zero serve un disegno largo nelle due direzioni"
+        return
+    box_e = cv2.boxPoints(rect_e).astype(float)
+    insiemi = [m]
+    n, lab, st, _ = cv2.connectedComponentsWithStats(m, 8)
+    if n > 2:  # la testa (scura) può comparire come una macchia grossa: si prova anche senza la più grande
+        grossa = 1 + int(np.argmax(st[1:, cv2.CC_STAT_AREA]))
+        insiemi.append(np.where(lab == grossa, 0, m).astype(np.uint8))
+    # le 8 posizioni si provano su una griglia ridotta (2 pixel per mm): costa poco e basta per scegliere
+    gc, f = _griglia_ridotta(g, 2.0)
+    att_c = (cv2.resize(att, (gc.w, gc.h), interpolation=cv2.INTER_AREA) > 64).astype(np.uint8) * 255
+    lib_c = cv2.resize(libera, (gc.w, gc.h), interpolation=cv2.INTER_NEAREST)
+    mo_c = _modello(_distanza_firmata(att_c), 0.0)
+    Cf = np.diag([f, f, 1.0])  # pixel della griglia piena → pixel della griglia ridotta
+    sol = []
+    for mm in insiemi:
+        yy, xx = np.nonzero(mm)
+        if len(xx) < MIN_SCURO_PX:
+            continue
+        O = np.stack([xx, yy], axis=1).astype(np.float32)
+        lo, hi = np.percentile(O, 0.5, axis=0), np.percentile(O, 99.5, axis=0)
+        O = O[np.all((O >= lo) & (O <= hi), axis=1)]
+        rect_o = cv2.minAreaRect(O)
+        if min(rect_o[1]) < 3.0:
+            continue
+        box_o = cv2.boxPoints(rect_o).astype(float)
+        foto = scuro * mm.astype(np.float32) if mm is not m else scuro
+        for spec in (False, True):
+            for giro in range(4):
+                idx = [(giro + (-j if spec else j)) % 4 for j in range(4)]
+                W0 = _stima(box_e, box_o[idx], "affine") @ np.linalg.inv(Cf)  # griglia ridotta → foto
+                r = _ecc_raddrizzato(mo_c, foto, W0, "affine", lib_c, gc, bed, frame_size)
+                if r is None:
+                    continue
+                Wc = r[1]
+                m_r = _rettifica(mm * 255, _a_foto0(Wc @ np.linalg.inv(gc.S()), gc, bed, frame_size).bed_to_img,
+                                 gc, cv2.INTER_NEAREST) > 0
+                sol.append((_sovrapposti(att_c > 0, m_r, lib_c > 0), Wc @ Cf, mm))
+    if not sol:
+        es.motivo = "il disegno non si sovrappone a ciò che vede la camera"
+        return
+    sol.sort(key=lambda z: -z[0])
+    cc, W, mm = sol[0]
+    es.dati["sovrapposti"] = _r(cc)
+    # due agganci diversi che spiegano la foto quasi allo stesso modo: disegno simmetrico, non si sa quale è giusto
+    centro = P_att[:: max(1, len(P_att) // 500)]
+    P_best = _applica(W, centro)
+    s = math.sqrt(abs(np.linalg.det(W[:2, :2])))
+    for cc2, W2, _m2 in sol[1:]:
+        if cc2 < PARI * cc:
+            break
+        if float(np.median(np.hypot(*(_applica(W2, centro) - P_best).T))) > max(3.0, 2.0 * s * g.ppm):
+            es.motivo = ("il disegno è simmetrico: da zero non si capisce come è girata la camera. Serve una "
+                         "calibrazione di partenza o un lavoro non simmetrico (per esempio una «L» o una scritta)")
+            es.dati["agganci_pari"] = [round(cc, 3), round(cc2, 3)]
+            return
+    foto = scuro * mm.astype(np.float32) if mm is not m else scuro
+
+    def a_foto(W_):
+        return _a_foto0(W_ @ np.linalg.inv(g.S()), g, bed, frame_size)
+
+    prop = a_foto(W)
+    largo = _largo(_rettifica(mm * 255, prop.bed_to_img, g, cv2.INTER_NEAREST), att, libera, g)
+    r2 = _ecc_raddrizzato(_modello(sdf, largo * g.ppm), foto, W, tipo if tipo != "sposta" else "simile", libera, g,
+                          bed, frame_size, livelli=(2.0, 1.0))
+    if r2 is not None:
+        cc, W = r2
+    es.dati["cc"] = _r(cc)
+    Wb, agg, spi, celle = _affina(W @ np.linalg.inv(g.S()), lambda Wb_: _a_foto0(Wb_, g, bed, frame_size), foto, mm,
+                                  att, sdf, g, libera, largo, tipo)
+    prop = _a_foto0(Wb, g, bed, frame_size)
+    es.ppm = _scala_px_mm(prop.bed_to_img, g)
+    _chiudi(es, prop, cc, agg, spi, celle, largo, len(_bordo_bed(att, g)))
+    if es.ok:
+        es.avvisi.append(("calibrazione buona nella zona del lavoro, solo stimata nel resto del piano",))
+
+
+def _sposta_grossa(mo, foto, libera, g, max_mm=SPOSTA_MAX_MM):
+    """Spostamento di insieme (pixel della griglia) per cui il disegno cade meglio sui segni: correlazione semplice
+    dei bordi, su copie ridotte a 1 pixel per mm e sfocate. Regge le parti del disegno che nella foto mancano, e
+    con i bordi una zona piena grande non pesa più di una riga lunga quanto il suo contorno."""
+    f = min(1.0, 1.0 / g.ppm)
+    lib = (libera > 0).astype(np.float32)
+
+    def bordi(x):
+        x = cv2.GaussianBlur(cv2.resize(x * lib, None, fx=f, fy=f, interpolation=cv2.INTER_AREA), (0, 0), 1.0)
+        return cv2.GaussianBlur(cv2.magnitude(cv2.Sobel(x, cv2.CV_32F, 1, 0), cv2.Sobel(x, cv2.CV_32F, 0, 1)),
+                                (0, 0), 1.5)
+
+    a, b = bordi(mo), bordi(foto)
+    a = a - a.mean()
+    b = b - b.mean()
+    h, w = a.shape
+    H, W = cv2.getOptimalDFTSize(2 * h), cv2.getOptimalDFTSize(2 * w)
+    Fa = np.fft.rfft2(a, (H, W))
+    Fb = np.fft.rfft2(b, (H, W))
+    c = np.fft.irfft2(Fb * np.conj(Fa), (H, W))
+    lim = int(round(max_mm * g.ppm * f))
+    yy = np.r_[0:lim + 1, H - lim:H]
+    xx = np.r_[0:lim + 1, W - lim:W]
+    sub = c[np.ix_(yy, xx)]
+    i, j = np.unravel_index(int(np.argmax(sub)), sub.shape)
+    dy, dx = yy[i], xx[j]
+    dy = dy - H if dy > H // 2 else dy
+    dx = dx - W if dx > W // 2 else dx
+    return float(dx) / f, float(dy) / f
+
+
+def _griglia_ridotta(g, ppm):
+    f = min(1.0, ppm / g.ppm)
+    return Griglia(g.x0, g.y0, g.ppm * f, max(8, int(round(g.w * f))), max(8, int(round(g.h * f)))), f
+
+
+def _sovrapposti(att, vista, lib):
+    """Quanto il disegno e il segno visto coincidono (0…1), con un pixel di tolleranza."""
+    k = np.ones((3, 3), np.uint8)
+    a, v = att & lib, vista & lib
+    na, nv = int(a.sum()), int(v.sum())
+    if not na or not nv:
+        return 0.0
+    agg = float((a & (cv2.dilate(v.astype(np.uint8), k) > 0)).sum()) / na
+    spi = float((v & (cv2.dilate(a.astype(np.uint8), k) > 0)).sum()) / nv
+    return agg * spi
+
+
+def _ecc_raddrizzato(mo, foto, W0, tipo, libera, g, bed, frame_size, livelli=(4.0, 2.0, 1.0)):
+    """Allineamento quando la foto è in un'altra scala: la si raddrizza sulla griglia con W0 (griglia → foto), si
+    allinea lì e si compone. Ritorna (cc, W) o None."""
+    Sinv = np.linalg.inv(g.S())
+    r = _rettifica(foto, _a_foto0(W0 @ Sinv, g, bed, frame_size).bed_to_img, g)
+    cc, Wc = _ecc(mo, r, np.eye(3), tipo, libera, livelli=livelli)
+    if Wc is None:
+        return None
+    return cc, W0 @ Wc
+
+
+def _a_foto0(Hb, g, bed, frame_size):
+    """Modello «da zero»: solo una prospettiva dai mm del piano ai pixel della foto (niente lente)."""
+    return CC.CameraModel(Hb, None, 0, (g.x0 + g.w / (2 * g.ppm), g.y0 + g.h / (2 * g.ppm)), (50.0, 50.0), bed,
+                          frame_size)
+
+
+def _affina(Wb, a_foto, scuro, m, att, sdf, g, libera, largo, tipo, giri=3):
+    """Ogni cella misura da sola quanto resta da correggere; la correzione si stima dando a ogni cella lo stesso
+    peso (una zona grande piena non schiaccia una riga sottile lontana) e lasciando fuori le celle che non tornano
+    con le altre (un pezzo del disegno che nella foto manca). Wb entra in a_foto (a destra: Wb ∘ correzione).
+    Ritorna (Wb, agganciati, spiegati, celle buone)."""
+    agg, spi, celle = _misure(scuro, m, att, sdf, g, libera, a_foto(Wb).bed_to_img, largo)
+    ordine = ["sposta", "simile", "affine"]
+    for _ in range(giri):
+        if not celle:
+            break
+        C = np.array([c[:2] for c in celle])
+        D = np.array([c[2:] for c in celle])
+        if float(np.median(np.hypot(*D.T))) < 0.02:
+            break
+        # la correzione dalle celle resta semplice: la prospettiva viene dalla rifinitura d'insieme, e poche celle
+        # non reggono di più senza inventare dove non si è lavorato
+        buone = np.ones(len(C), bool)
+        R = np.eye(3)
+        for _k in range(3):
+            n = int(buone.sum())
+            t_r = ordine[min(ordine.index(tipo) if tipo in ordine else 2, 2 if n >= 6 else 1 if n >= 3 else 0)]
+            R = _stima(C[buone], C[buone] + D[buone], t_r)
+            res = np.hypot(*(_applica(R, C) - (C + D)).T)
+            nuove = res <= max(0.3, 3.0 * float(np.median(res[buone])))
+            if nuove.sum() < max(1, 0.5 * len(C)) or np.array_equal(nuove, buone):
+                break
+            buone = nuove
+        Wn = Wb @ R
+        a2, s2, c2 = _misure(scuro, m, att, sdf, g, libera, a_foto(Wn).bed_to_img, largo)
+        if len(c2) < 0.8 * len(celle) or _mediana(c2) >= _mediana(celle):
+            break
+        Wb, agg, spi, celle = Wn, a2, s2, c2
+    if celle:  # le celle che restano lontane dalle altre non contano per l'errore
+        r = np.array([math.hypot(c[2], c[3]) for c in celle])
+        celle = [c for c, v in zip(celle, r) if v <= max(0.3, 3.0 * float(np.median(r)))]
+    return Wb, agg, spi, celle
+
+
+def _mediana(celle):
+    return float(np.median([math.hypot(c[2], c[3]) for c in celle])) if celle else 9.0
+
+
+def _bordo_bed(att, g, passo_mm=1.0):
+    cs, _ = cv2.findContours(att, cv2.RETR_LIST, cv2.CHAIN_APPROX_NONE)
+    passo = max(1, int(round(passo_mm * g.ppm)))
+    pts = [c.reshape(-1, 2)[::passo] for c in cs if len(c) >= 3]
+    if not pts:
+        return np.zeros((0, 2))
+    p = np.concatenate(pts).astype(float)
+    return np.stack([g.x0 + p[:, 0] / g.ppm, g.y0 + p[:, 1] / g.ppm], axis=1)
+
+
+def _scala_px_mm(bed_to_img, g):
+    """Pixel della foto per mm del piano, al centro della griglia."""
+    c = np.array([[g.x0 + g.w / (2 * g.ppm), g.y0 + g.h / (2 * g.ppm)]])
+    a, bx, by = bed_to_img(c), bed_to_img(c + [1.0, 0.0]), bed_to_img(c + [0.0, 1.0])
+    return float(0.5 * (np.hypot(*(bx - a)[0]) + np.hypot(*(by - a)[0])))
+
+
+def _chiudi(es, prop, cc, agg, spi, celle, largo, n):
+    """Numeri finali, fiducia e decisione di proporre o no. celle: errore che resta, zona per zona."""
+    dopo = _rms(celle)
+    es.agganciati, es.spiegati, es.dopo_mm, es.n_punti = agg, spi, dopo, int(n)
+    es.dati["celle"] = len(celle)
+    es.dati["allargamento_mm"] = _r(largo)  # quanto il segno visto è più largo del disegno, per parte
+    prop.rms_mm = dopo
+    prop.n_points = int(n)
+    d = 9.0 if dopo is None else dopo
+    if cc >= 0.6 and agg >= 0.85 and spi >= 0.7 and d <= 0.5:
+        es.fiducia = "alta"
+    elif cc >= 0.4 and agg >= 0.65 and spi >= 0.45 and d <= 1.0:
+        es.fiducia = "media"
+    else:
+        es.fiducia = "bassa"
+        es.motivo = ("il disegno non si sovrappone bene a ciò che vede la camera (pezzo mosso, testa davanti o segni "
+                     "poco visibili?)")
+        return
+    es.proposta = prop
+    es.ok = True
+    if agg < 0.85:
+        es.avvisi.append(("una parte del disegno non si vede nella foto (circa il {0} %): testa davanti, pezzo non "
+                          "inciso o fuori dall'inquadratura?", round(100 * (1 - agg))))
+
+
+# ------------------------------------------------------------------ file: «Usa questa» e «Riprendi quella di prima»
+def file_prima(camera_path):
+    base, ext = os.path.splitext(camera_path)
+    return base + "_prima" + (ext or ".json")
+
+
+def sostituisci(camera_path, proposta, extra):
+    """«Usa questa»: la calibrazione di adesso va da parte (si può riprendere), la proposta prende il suo posto.
+    Senza una calibrazione di prima si mette da parte un segno «nessuna»."""
+    from .. import safe_write
+
+    prima = file_prima(camera_path)
+    if os.path.exists(camera_path):
+        with open(camera_path, encoding="utf-8") as fh:
+            vecchio = fh.read()
+        json.loads(vecchio)  # si mette da parte solo un file leggibile
+        safe_write.write_text(prima, vecchio)
+    else:
+        safe_write.write_text(prima, json.dumps({"nessuna": True}))
+    proposta.save(camera_path, extra)
+
+
+def riprendi(camera_path):
+    """Scambia la calibrazione di adesso con quella messa da parte (così si può anche tornare indietro).
+    Ritorna True se ha scambiato."""
+    from .. import safe_write
+
+    prima = file_prima(camera_path)
+    if not os.path.exists(prima):
+        return False
+    with open(prima, encoding="utf-8") as fh:
+        p = fh.read()
+    dp = json.loads(p)
+    ora = None
+    if os.path.exists(camera_path):
+        with open(camera_path, encoding="utf-8") as fh:
+            ora = fh.read()
+    if dp.get("nessuna"):
+        if ora is None:
+            return False
+        safe_write.write_text(prima, ora)
+        os.remove(camera_path)
+        return True
+    safe_write.write_text(prima, ora if ora is not None else json.dumps({"nessuna": True}))
+    safe_write.write_text(camera_path, p)
+    return True
+
+
+def c_e_prima(camera_path):
+    return os.path.exists(file_prima(camera_path))
+
+
+def registra(path, esito, profilo="", impronta=""):
+    """Una riga per misura nel registro locale (solo numeri: niente foto, disegni o nomi di file)."""
+    d = esito.per_registro()
+    d["profilo"] = str(profilo)[:60]
+    d["calibrazione"] = str(impronta)[:16]
+    try:
+        with open(path, "a", encoding="utf-8") as fh:
+            fh.write(json.dumps(d, ensure_ascii=False) + "\n")
+    except OSError:
+        pass
+
+
+def impronta(camera_path):
+    import hashlib
+
+    try:
+        with open(camera_path, "rb") as fh:
+            return hashlib.sha256(fh.read()).hexdigest()[:16]
+    except OSError:
+        return ""

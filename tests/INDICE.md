@@ -1,7 +1,7 @@
 # Prove automatiche di FreeLaserCut, per area
 
 Generato da `tests/run_tests.py` (non modificare a mano): ogni suite sta nell'area della sua descrizione.
-Suite: 592. Lancio completo: `python tests/run_tests.py`; una sola: `python tests/<file> [banco]`.
+Suite: 595. Lancio completo: `python tests/run_tests.py`; una sola: `python tests/<file> [banco]`.
 
 ## Wi-Fi, rete e telefono (33)
 
@@ -39,7 +39,7 @@ Suite: 592. Lancio completo: `python tests/run_tests.py`; una sola: `python test
 - `test_v2318_frecce_bordi.py`: 0.23.18 (Falcon A1 di Roberto C., freccia oltre lo 0 e riavvio): dopo l'homing i passi delle frecce restano dentro il piano, un aiuto unico per croce, tastiera, Stampa e taglia e telefono; matrice di 5120 casi con la riga $J= vera (angoli, coordinate negative, rotazioni), clic veloci con la posizione in ritardo, senza homing, K40, galvo e rotativo identici; guasti voluti
 - `test_v2318_frecce_bordi.py` (Banco): 0.23.18 (Falcon A1 di Roberto C., freccia oltre lo 0 e riavvio): dopo l'homing i passi delle frecce restano dentro il piano, un aiuto unico per croce, tastiera, Stampa e taglia e telefono; matrice di 5120 casi con la riga $J= vera (angoli, coordinate negative, rotazioni), clic veloci con la posizione in ritardo, senza homing, K40, galvo e rotativo identici; guasti voluti (Banco)
 
-## Telecamera e guardia fiamme (36)
+## Telecamera e guardia fiamme (38)
 
 - `test_v107.py`: Telecamera: la scelta si ricorda, «Nessuna» non accende la webcam
 - `test_v111.py`: Fiamma con il cuore bianco, nomi sotto i comandi
@@ -77,6 +77,8 @@ Suite: 592. Lancio completo: `python tests/run_tests.py`; una sola: `python test
 - `test_v2318_creality_calibrazione.py`: 0.23.18: promemoria nella calibrazione delle telecamere per Falcon A1 e A1 Pro (modello o scheda letta), area del modello con il pulsante della scheda Macchina, testi tradotti, procedura invariata; guasti voluti
 - `test_v2318_creality_calibrazione.py` (Banco): 0.23.18: promemoria nella calibrazione delle telecamere per Falcon A1 e A1 Pro (modello o scheda letta), area del modello con il pulsante della scheda Macchina, testi tradotti, procedura invariata; guasti voluti (Banco)
 - `test_v2317_area_riesame.py` (classica): 0.23.17, F dopo il riesame: «Usa X × Y» regge alle riletture di «$$» (anche quella che la calibrazione fa da sola con i motori alimentati da fermi) e l'area resta ferma durante una procedura; «Allinea con la camera della testa» passa dal cancello e resta nella zona sicura (posizioni misurate sul simulatore con finecorsa vero); profilo rinominato che tiene il modello riconosciuto; parcheggio delle prove di materiale senza domanda e senza spostamento se l'area è in eccesso; guasti messi apposta
+- `test_v2319_autocal_lavori.py`: 0.23.19 calibrazione della camera del piano dai lavori fatti (in prova), i conti: foto finte da una camera nota con lente, testa nelle foto, rumore; camera urtata ritrovata tenendo la lente (anche di 60 px), scarto per zona uguale a quello vero, lavori piccoli, riempimenti, calibrazione già buona; da zero con disegno non simmetrico e rifiuto dei disegni simmetrici; foto che non vanno (luce, camera mossa, niente segni, disegno sbagliato, pezzi mancanti); «Usa questa» e «Riprendi»; registro solo numeri; guasti messi apposta
+- `test_v2319_autocal_finestra.py`: 0.23.19 calibrazione dai lavori nel programma vero (in prova): simulatore e camera virtuale, calibrazione urtata, finestra a fine lavoro con scarto e proposta più precisa, file intatto finché non si preme, «Usa questa» e «Riprendi» avanti e indietro, registro e foto dell'ultima misura, G-code e righe mandate identici con la funzione accesa e spenta, niente con Stop o funzioni bloccate; guasti voluti
 
 ## Nesting e piani di lavoro (17)
 
@@ -473,7 +475,7 @@ Suite: 592. Lancio completo: `python tests/run_tests.py`; una sola: `python test
 - `test_v2314_forbici_veloci.py` (Banco): Forbici svelte, nell'interfaccia Banco
 - `test_v2315_linea_guide_bordi.py` (Banco): Guida e bordi dello strumento Linea, nell'interfaccia Banco
 
-## Interfaccia (123)
+## Interfaccia (124)
 
 - `test_v06.py`: Lingue: inglese, italiano, spagnolo, francese, portoghese, tedesco
 - `test_v07.py`: Interfaccia Banco: ricerca comandi, strati, percorso, menu radiale, cabina, Officina
@@ -598,6 +600,7 @@ Suite: 592. Lancio completo: `python tests/run_tests.py`; una sola: `python test
 - `test_v2317_riga_avvio.py` (Banco): Riga d'avvio, con il Banco
 - `test_v2318_banco_scala.py` (Banco): La scala del Banco, avviando la prova come Banco (senza gli avvii veri)
 - `test_v2317_area_riesame.py` (Banco): F dopo il riesame, nell'interfaccia Banco
+- `test_v2319_autocal_finestra.py` (Banco): 0.23.19 calibrazione dai lavori nel programma vero (in prova), nell'interfaccia Banco
 
 ## Avvio, installazione, aggiornamenti e assistenza (17)
 

@@ -1,0 +1,275 @@
+# FreeLaserCut — © 2026 fringuello79 — GPL-3.0-or-later
+"""Versione 0.23.19: calibrazione della camera del piano dai lavori fatti, nel programma vero (funzione in prova).
+
+Simulatore della scheda e camera virtuale che inquadra il piano e vede i segni che il simulatore brucia. La
+calibrazione salvata è quella giusta spostata di qualche pixel (camera urtata dopo la calibrazione).
+Casi: A lavoro vero finito bene → finestra con lo scarto e la proposta, più precisa di quella salvata, file della
+calibrazione intatto finché non si preme; B «Usa questa» e «Riprendi la calibrazione di prima» (avanti e indietro);
+C registro locale e foto dell'ultima misura; D G-code identico con la funzione accesa e spenta; E funzioni in prova
+bloccate: niente foto e voce nascosta; F lavoro fermato: niente misura; X guasti voluti (un errore della misura non
+ferma il lavoro).
+Uso: python tests/test_v2319_autocal_finestra.py [classica|banco]
+"""
+import json
+import os
+import sys
+import tempfile
+import time
+
+os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
+TMP = tempfile.mkdtemp()
+os.environ["APPDATA"] = TMP
+os.environ["XDG_CONFIG_HOME"] = TMP
+os.environ["FLC_SETTINGS_INI"] = os.path.join(tempfile.mkdtemp(), "prova.ini")
+os.environ["FLC_UI"] = "banco" if "banco" in sys.argv else "classica"
+os.environ["FLC_LANG"] = "it"
+os.environ.setdefault("FLC_SIM_GLITCH", "0")
+for _k in ("FLC_NO_DIALOGS", "FLC_NO_FIRST_RUN", "FLC_NO_UPDATE"):
+    os.environ[_k] = "1"
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, ROOT)
+sys.path.insert(0, os.path.join(ROOT, "tests"))
+UI = os.environ["FLC_UI"]
+results = []
+
+
+def check(name, cond, info=""):
+    results.append(bool(cond))
+    print(("  OK  " if cond else "  KO  ") + f"[{UI}] " + name, info if not cond else "", flush=True)
+
+
+import numpy as np  # noqa: E402
+from PySide6.QtWidgets import QApplication, QMessageBox  # noqa: E402
+
+app = QApplication([])
+QMessageBox.question = staticmethod(lambda *a, **k: QMessageBox.No)
+QMessageBox.information = staticmethod(lambda *a, **k: QMessageBox.Ok)
+QMessageBox.warning = staticmethod(lambda *a, **k: QMessageBox.Ok)
+QMessageBox.exec = lambda self: (setattr(self, "_auto", self.buttons()[0] if self.buttons() else None), 0)[1]
+QMessageBox.clickedButton = lambda self: getattr(self, "_auto", None)
+
+from freelasercut import admin  # noqa: E402
+from freelasercut import camera_calib as CC  # noqa: E402
+from freelasercut.camera import SIM_CAMERA, SimCamera, camera_file  # noqa: E402
+from freelasercut.core import autocal_lavori as AL  # noqa: E402
+from freelasercut.core.document import EllipseShape, RectShape  # noqa: E402
+from freelasercut.grbl import SIM_PORT  # noqa: E402
+from freelasercut.profile import config_dir  # noqa: E402
+from freelasercut.ui import autocal_ui  # noqa: E402
+from freelasercut.ui import main_window  # noqa: E402
+
+main_window.apply_look(app)
+main_window.CheckResultDialog.exec = lambda self: 0
+
+
+def spin(t=0.05):
+    end = time.time() + t
+    while time.time() < end:
+        app.processEvents()
+        time.sleep(0.005)
+
+
+def until(fn, t=20.0):
+    end = time.time() + t
+    while time.time() < end and not fn():
+        app.processEvents()
+        time.sleep(0.005)
+    return fn()
+
+
+w = main_window.MainWindow()
+w.resize(1400, 900)
+w.show()
+spin(0.5)
+ed, ctl = w.editor, w.ctl
+w.port_combo.setCurrentIndex(w.port_combo.findData(SIM_PORT))
+w.toggle_connection(quiet=True)
+check("0a connessione al simulatore", until(lambda: ctl.connected and ctl.last_status.get("state") == "Idle", 8))
+ctl.sim.speedup = 20
+ctl.home()
+check("0b homing", until(lambda: ctl.homed and ctl.last_status.get("state") == "Idle", 20))
+
+# camera virtuale del piano (scelta come la sceglie la persona) e calibrazione «urtata»: quella giusta spostata di
+# 12 e −7 pixel
+vera = SimCamera(ctl.sim)  # solo per la geometria vera della camera virtuale (stessa di quella del pannello)
+bed = (float(w.profile.bed_x), float(w.profile.bed_y))
+xs, ys = np.linspace(15, bed[0] - 15, 7), np.linspace(15, bed[1] - 15, 7)
+griglia = np.array([(x, y) for x in xs for y in ys])
+giusta = CC.fit(griglia, vera.true_img(griglia), bed, (vera.W, vera.H))
+vera.close()
+T = np.array([[1, 0, 12.0], [0, 1, -7.0], [0, 0, 1]])
+urtata = CC.CameraModel(T @ giusta.H, giusta.coef, giusta.order, giusta.center, giusta.scale, bed, (vera.W, vera.H),
+                        k=giusta.k)
+urtata.save(camera_file(), {"camera_index": SIM_CAMERA, "method": "punti a mano"})
+autocal_ui.ricarica(w)
+w.camera.search(manual=True) if hasattr(w.camera, "search") else None
+until(lambda: w.camera.combo.findData(SIM_CAMERA) >= 0, 10)
+w.camera.combo.setCurrentIndex(w.camera.combo.findData(SIM_CAMERA))
+until(lambda: w.camera.src is not None and w.camera.src.get(after=0, timeout=0.2) is not None, 10)
+cam = w.camera.src
+spin(0.5)
+originale = open(camera_file(), "rb").read()
+check("0c camera del piano con la calibrazione «urtata» caricata", w.camera.model is not None
+      and np.allclose(w.camera.model.H, urtata.H))
+
+admin.set_unlocked(w.qs, True)
+w._apply_admin()
+check("0d funzioni in prova sbloccate: «Calibrazione dai lavori…» nel menu Laser → Telecamere",
+      w.acts["autocal"].isVisible() and w.acts["autocal"] in w.m_laser_groups[main_window.tr("Telecamere")].actions())
+
+from PySide6.QtGui import QTransform  # noqa: E402
+
+pezzi = [RectShape(110, 70), RectShape(30, 30), EllipseShape(36, 24)]
+for p_, (px, py) in zip(pezzi, ((150, 160), (165, 175), (215, 190))):  # un disegno non simmetrico al centro
+    p_.set_transform(QTransform.fromTranslate(px, py))
+ed.add(pezzi)
+spin(0.2)
+w.laser.verify_first.setChecked(False)
+w.laser.start_from.setCurrentIndex(w.laser.start_from.findData("absolute"))  # il lavoro dove sta nel disegno
+
+# ------------------------------------------------------------------ D: G-code identico accesa / spenta
+w.qs.setValue(autocal_ui.CHIAVE_ACCESA, True)
+righe_on = list(w.build_job().lines)
+admin.set_unlocked(w.qs, False)
+w._apply_admin()
+righe_off = list(w.build_job().lines)
+admin.set_unlocked(w.qs, True)
+w._apply_admin()
+check("D1 il lavoro (G-code) è identico con la funzione accesa e spenta", righe_on == righe_off and len(righe_on) > 10)
+
+fin = []
+ctl.job_finished.connect(lambda ok, msg: fin.append((ok, msg)))
+inviate = []
+ctl.line_sent.connect(lambda l: inviate.append(l))
+
+# ------------------------------------------------------------------ A: lavoro vero finito bene
+inviate.clear()
+w.start_job()
+check("A1 all'avvio c'è la foto «prima» e ci sono i tratti del lavoro sul piano",
+      until(lambda: getattr(w, "_autocal", None) is not None or bool(fin), 5) and w._autocal is not None
+      and w._autocal["prima"].shape == (vera.H, vera.W, 3) and len(w._autocal["tratti"]) > 4)
+until(lambda: bool(fin), 120)
+check("A2 il lavoro finisce bene", fin and fin[-1][0], fin)
+inviate_on = [l for l in inviate if l.startswith(("G", "M", "S"))]
+lavoro_on = list(ctl.job_lines or [])
+check("A4 a lavoro finito la finestra si apre da sola con la misura", until(
+    lambda: getattr(w, "_autocal_dlg", None) is not None and w._autocal_dlg.isVisible(), 60))
+dlg = w._autocal_dlg
+es = dlg.es
+check("A5 proposta pronta, modo «posizione», «Usa questa» acceso",
+      es is not None and es.ok and es.modo == "posizione" and dlg.b_usa.isEnabled(),
+      None if es is None else (es.ok, es.motivo, es.fiducia, es.dopo_mm, es.frasi()))
+zx, zy, zw, zh = es.zona if es is not None and es.zona else (60, 60, 100, 60)
+zona = np.array([(x, y) for x in np.linspace(zx, zx + zw, 8) for y in np.linspace(zy, zy + zh, 6)])
+
+
+def errore(mod):
+    return np.hypot(*(mod.img_to_bed(cam.true_img(zona)) - zona).T)
+
+
+e_prop = errore(es.proposta) if es is not None and es.proposta is not None else np.array([99.0])
+e_vec = errore(urtata)
+check("A6 sulla zona del lavoro la proposta sbaglia al massimo 0,5 mm (quella salvata più di 3)",
+      float(e_prop.max()) <= 0.5 and float(e_vec.min()) > 3.0, (float(e_prop.max()), float(e_vec.min())))
+check("A7 lo scarto mostrato è scritto nella finestra (X e Y in mm)", "Scarto" in dlg.testo.text()
+      and "X " in dlg.testo.text(), dlg.testo.text()[:200])
+check("A8 la foto con il disegno sopra (arancio = adesso, verde = proposta) si vede", dlg.foto.isVisible()
+      and not dlg.foto.pixmap().isNull())
+check("A9 finché non si preme niente, la calibrazione salvata è quella di prima, byte per byte",
+      open(camera_file(), "rb").read() == originale and np.allclose(w.camera.model.H, urtata.H))
+
+# ------------------------------------------------------------------ B: Usa questa / Riprendi
+dlg.b_usa.click()
+spin(0.3)
+nuovo, extra = CC.CameraModel.load(camera_file())
+check("B1 «Usa questa»: la proposta è in uso nel pannello della camera e nel file", np.allclose(nuovo.H, es.proposta.H)
+      and np.allclose(w.camera.model.H, es.proposta.H) and extra.get("method") == "dai lavori")
+check("B2 nel file restano numero della camera, metodo e i dati della misura (spessore, zona, fiducia)",
+      extra.get("camera_index") == SIM_CAMERA and extra.get("dai_lavori", {}).get("fiducia") == es.fiducia
+      and "spessore_mm" in extra.get("dai_lavori", {}), extra)
+check("B3 quella di prima è da parte, identica", open(AL.file_prima(camera_file()), "rb").read() == originale)
+check("B4 «Usa questa» non si preme due volte; «Riprendi» è acceso", not dlg.b_usa.isEnabled()
+      and dlg.b_prima.isEnabled())
+dlg.b_prima.click()
+spin(0.3)
+check("B5 «Riprendi la calibrazione di prima»: file e pannello tornano a quella di prima",
+      open(camera_file(), "rb").read() == originale and np.allclose(w.camera.model.H, urtata.H))
+dlg.b_prima.click()
+spin(0.3)
+check("B6 un secondo clic rimette quella dai lavori", np.allclose(w.camera.model.H, es.proposta.H))
+dlg.close()
+d2 = w.autocal_dialog()
+spin(0.2)
+check("B7 dal menu la finestra riapre l'ultima misura, con «Riprendi»", d2 is not None and d2.es is es
+      and d2.b_prima.isEnabled())
+d2.close()
+
+# ------------------------------------------------------------------ C: registro e foto dell'ultima misura
+reg = os.path.join(config_dir(), "autocal_lavori.jsonl")
+righe_reg = [json.loads(r) for r in open(reg, encoding="utf-8")] if os.path.exists(reg) else []
+testo_reg = open(reg, encoding="utf-8").read() if os.path.exists(reg) else ""
+check("C1 registro locale: una riga per misura, solo numeri (niente percorsi, niente foto)",
+      len(righe_reg) == 1 and righe_reg[0]["ok"] and TMP not in testo_reg and "png" not in testo_reg, testo_reg[:200])
+cart = os.path.join(config_dir(), "autocal_ultimo")
+check("C2 le due foto dell'ultima misura restano solo su questo PC (per i rapporti)",
+      all(os.path.exists(os.path.join(cart, f)) for f in ("prima.png", "dopo.png", "tratti.npy", "misura.json")))
+
+# ------------------------------------------------------------------ F: lavoro fermato
+fin.clear()
+w._autocal_dlg = None
+w.start_job()
+until(lambda: ctl.job_active and ctl.job_acked > 5, 20)
+ctl.stop_job()
+until(lambda: bool(fin), 30)
+spin(autocal_ui.ATTESA_MS / 1000 + 1.5)
+check("F1 lavoro fermato con Stop: niente misura e niente finestra", fin and not fin[-1][0]
+      and w._autocal_dlg is None and len(open(reg, encoding="utf-8").readlines()) == 1, fin)
+ctl.home()
+until(lambda: ctl.homed and ctl.last_status.get("state") == "Idle", 20)
+
+# ------------------------------------------------------------------ E: funzioni in prova bloccate
+admin.set_unlocked(w.qs, False)
+w._apply_admin()
+fin.clear()
+inviate.clear()
+w.start_job()
+spin(0.3)
+check("E1 funzioni in prova bloccate: nessuna foto all'avvio e voce del menu nascosta",
+      w._autocal is None and not w.acts["autocal"].isVisible() and w.autocal_dialog() is None)
+until(lambda: bool(fin), 120)
+spin(autocal_ui.ATTESA_MS / 1000 + 1.0)
+check("E2 …e a fine lavoro nessuna misura", fin and fin[-1][0] and w._autocal_dlg is None)
+inviate_off = [l for l in inviate if l.startswith(("G", "M", "S"))]
+lavoro_off = list(ctl.job_lines or [])
+check("A3 lavoro mandato e comandi fuori dal lavoro identici con la funzione accesa (A) e spenta (E): nessun "
+      "movimento o accensione in più", lavoro_on == lavoro_off and len(lavoro_on) > 10 and inviate_on == inviate_off,
+      (len(lavoro_on), len(lavoro_off), inviate_on, inviate_off))
+
+# ------------------------------------------------------------------ X: guasti voluti
+admin.set_unlocked(w.qs, True)
+w._apply_admin()
+vero = AL.tratti_accesi
+AL.tratti_accesi = lambda *a, **k: (_ for _ in ()).throw(RuntimeError("guasto voluto"))
+fin.clear()
+w.start_job()
+until(lambda: bool(fin), 120)
+AL.tratti_accesi = vero
+check("X1 guasto nella foto «prima» (errore voluto): il lavoro parte e finisce lo stesso", fin and fin[-1][0], fin)
+vera_misura = AL.misura
+AL.misura = lambda *a, **k: (_ for _ in ()).throw(RuntimeError("guasto voluto"))
+fin.clear()
+w._autocal_dlg = None
+w.start_job()
+until(lambda: bool(fin), 120)
+until(lambda: w._autocal_dlg is not None, autocal_ui.ATTESA_MS / 1000 + 10)
+AL.misura = vera_misura
+check("X2 guasto nella misura: il lavoro finisce bene e la finestra dice che non c'è proposta",
+      fin and fin[-1][0] and w._autocal_dlg is not None and not w._autocal_dlg.b_usa.isEnabled()
+      and "Nessuna proposta" in w._autocal_dlg.testo.text())
+w._autocal_dlg.close()
+
+cam.close()
+ctl.disconnect_port()
+spin(0.3)
+print(f"\n{sum(results)}/{len(results)} controlli OK", flush=True)
+os._exit(0 if all(results) else 1)
