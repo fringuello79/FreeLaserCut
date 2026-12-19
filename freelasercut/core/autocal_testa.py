@@ -1,0 +1,227 @@
+# FreeLaserCut — © 2026 fringuello79 — GPL-3.0-or-later
+"""Autocalibrazione, prima fase: calibrazione grossolana della telecamera dall'alto guardando la testa che si muove,
+a laser spento. Solo i conti: niente finestre, niente macchina (i movimenti li fa camera.AutoCam, metodo «testa»).
+
+Dato: la testa va in punti noti del piano (mm, coordinate del piano); in ogni punto, a macchina ferma, una foto.
+Si ricava dove sta la testa in ogni foto e, dalle coppie (punto del piano ↔ pixel), una prospettiva: un CameraModel
+come quello delle altre calibrazioni, senza lente, segnato «grossolano».
+
+Come si trova la testa: i punti sono a righe (stessa Y, X che cambia). Dentro una riga si muove solo la testa lungo
+il braccio, che resta fermo: lo sfondo della riga è la mediana delle foto della riga, la testa è ciò che differisce.
+Per questo ogni riga deve avere almeno tre punti, distanti più della larghezza della testa.
+
+Perché è grossolana (e che cosa la corregge): la camera vede il CORPO della testa, non il punto del laser. Il corpo
+sta più in alto del piano, quindi appare spostato verso l'esterno rispetto al punto sotto la camera (una scala
+attorno a quel punto: H / (H − h), con H altezza della camera e h della testa), e il suo centro non è sopra il laser
+(uno spostamento fisso). Sono errori regolari: li toglie il primo lavoro (autocal_lavori.misura con «grossolana»),
+che cerca insieme spostamento e scala.
+
+Invarianti: nessuna funzione qui solleva eccezioni per foto strane (ritorna un Esito con il motivo); il modello nasce
+solo se la testa è stata vista in abbastanza punti, non allineati, e i punti tornano fra loro.
+"""
+import math
+
+import cv2
+import numpy as np
+
+from .. import camera_calib as CC
+
+MIN_PUNTI = 8  # coppie buone per fidarsi della prospettiva (ne bastano 4, ma una testa trovata male capita)
+PICCO_MIN = 18.0  # livelli: differenza minima dallo sfondo della riga perché sia la testa
+SOGLIA_REL = 0.5  # la testa è dove la differenza supera questa parte del picco
+AREA_MIN = 0.0004  # della foto: più piccola di così non è la testa
+AREA_MAX = 0.25  # della foto: più grande di così è cambiato altro (luce, qualcuno davanti)
+RANSAC_PX = 0.03  # della diagonale della foto: quanto un punto può stare lontano dalla prospettiva comune (la testa vista
+#                   da sopra non è un punto del piano: qualche centimetro di scarto è normale)
+RMS_MAX_MM = 25.0  # oltre, i punti non tornano fra loro: niente modello
+SCALA_MAX = 0.30  # la scala in più che il primo lavoro cerca (testa alta fino a un quarto circa della camera)
+CAMBIA_TUTTO = 0.06  # parte della foto che cambia dentro una riga: con la camera fissa è la sola testa (meno dell'1 %)
+
+
+class Esito:
+    """ok=False: nessun modello, motivo dice perché (frase per la persona, da tradurre)."""
+
+    def __init__(self):
+        self.ok = False
+        self.motivo = ""
+        self.valori = ()  # numeri da mettere nel motivo ({0}, {1}…)
+        self.modello = None  # CameraModel | None
+        self.teste = []  # [(u, v) | None] per ogni punto
+        self.viste = 0  # in quanti punti la testa è stata trovata e usata
+        self.totale = 0
+        self.rms_mm = None  # quanto i punti tornano fra loro (non è l'errore sul piano: quello è più grande)
+        self.specchiata = False
+        self.gradi = 0.0  # com'è girata la camera: direzione di X+ del piano nella foto
+        self.zona = None  # (x, y, w, h) mm: parte del piano dove la testa è stata vista
+        self.nadir = None  # (x, y) mm: punto del piano sotto la camera (stima)
+        self.avvisi = []  # [(testo, *valori)]
+
+    def extra(self):
+        """Quello che si scrive nel file della calibrazione accanto al modello."""
+        return {"method": "testa", "grossolana": {"nadir": [round(float(v), 1) for v in (self.nadir or (0.0, 0.0))],
+                                                    "scala_max": SCALA_MAX, "viste": int(self.viste)}}
+
+
+def griglia(box, n_col=5, n_righe=5):
+    """Punti da visitare dentro box = (x0, y0, x1, y1) mm, a righe (Y costante), a serpentina.
+    -> (punti [(x, y)], n_col). Meno colonne se il piano è stretto (minimo 3)."""
+    x0, y0, x1, y1 = (float(v) for v in box)
+    n_col = max(3, min(int(n_col), int((x1 - x0) // 40) + 1))
+    n_righe = max(2, min(int(n_righe), int((y1 - y0) // 40) + 1))
+    xs = np.linspace(x0, x1, n_col)
+    ys = np.linspace(y0, y1, n_righe)
+    pts = []
+    for j, y in enumerate(ys):
+        pts += [(float(x), float(y)) for x in (xs if j % 2 == 0 else xs[::-1])]
+    return pts, n_col
+
+
+def _grigio(f):
+    f = np.asarray(f)
+    g = cv2.cvtColor(np.clip(f, 0, 255).astype(np.uint8), cv2.COLOR_BGR2GRAY) if f.ndim == 3 else f
+    return g.astype(np.float32)
+
+
+def teste(foto, n_col):
+    """Dove sta la testa in ogni foto: [(u, v) | None]. foto: nell'ordine di griglia(), n_col per riga."""
+    out = []
+    for r in range(0, len(foto), n_col):
+        riga = [_grigio(f) for f in foto[r:r + n_col]]
+        if len(riga) < 3:
+            out += [None] * len(riga)
+            continue
+        sfondo = np.median(np.stack(riga), axis=0)
+        h, w = sfondo.shape
+        for g in riga:
+            d = cv2.GaussianBlur(np.abs(g - sfondo), (0, 0), 3)
+            picco = float(d.max())
+            if picco < PICCO_MIN:
+                out.append(None)  # niente di diverso: la testa è fuori dall'inquadratura
+                continue
+            m = (d >= max(SOGLIA_REL * picco, 0.6 * PICCO_MIN)).astype(np.uint8)
+            n, lab, st, cen = cv2.connectedComponentsWithStats(m, 8)
+            if n <= 1:
+                out.append(None)
+                continue
+            k = 1 + int(np.argmax(st[1:, cv2.CC_STAT_AREA]))
+            x0, y0, w0, h0, area = (int(v) for v in st[k])
+            bordo = x0 <= 2 or y0 <= 2 or x0 + w0 >= w - 3 or y0 + h0 >= h - 3
+            if bordo or area < AREA_MIN * w * h or area > AREA_MAX * w * h:
+                out.append(None)  # a metà fuori dalla foto, un riflesso, oppure è cambiata mezza immagine
+                continue
+            out.append((float(cen[k][0]), float(cen[k][1])))
+    return out
+
+
+def tutto_cambia(foto, n_col):
+    """La camera è montata sulla testa (o il piano si muove al posto del braccio)? Vero se, dentro le righe, a
+    cambiare è più di metà della foto."""
+    quote = []
+    for r in range(0, len(foto), n_col):
+        riga = [_grigio(f) for f in foto[r:r + n_col]]
+        if len(riga) < 3:
+            continue
+        sfondo = np.median(np.stack(riga), axis=0)
+        quote += [float((np.abs(g - sfondo) > PICCO_MIN).mean()) for g in riga]
+    return bool(quote) and float(np.median(quote)) > CAMBIA_TUTTO
+
+
+def nadir(modello):
+    """Punto del piano che la camera vede al centro della foto: sta vicino al punto sotto la camera. Non serve di
+    più: un errore qui diventa uno spostamento, che il primo lavoro cerca comunque."""
+    w, h = modello.frame_size
+    p = modello.img_to_bed([[w / 2.0, h / 2.0]])[0]
+    return float(p[0]), float(p[1])
+
+
+def calibra(punti, foto, n_col, bed, frame_size):
+    """punti: [(x, y)] mm del piano (griglia()); foto: una per punto, BGR, testa ferma lì. -> Esito"""
+    es = Esito()
+    es.totale = len(punti)
+    try:
+        return _calibra(es, punti, foto, n_col, bed, frame_size)
+    except Exception as exc:  # noqa: BLE001 — foto inattese: niente modello, mai un errore a chi guarda
+        es.ok, es.modello = False, None
+        es.motivo = "errore nella misura"
+        es.avvisi.append((str(exc),))
+        return es
+
+
+def _calibra(es, punti, foto, n_col, bed, frame_size):
+    if len(punti) != len(foto) or len(punti) < 2 * 3:
+        es.motivo = "foto insufficienti"
+        return es
+    if tutto_cambia(foto, n_col):
+        es.motivo = ("muovendo la testa cambia tutta la foto: questa telecamera sembra montata sulla testa, oppure è "
+                     "il piano a muoversi. Serve una telecamera fissa che guarda il piano dall'alto")
+        return es
+    es.teste = teste(foto, n_col)
+    coppie = [(p, t) for p, t in zip(punti, es.teste) if t is not None]
+    if not coppie:
+        es.motivo = ("muovendo la testa nella foto non cambia niente: la telecamera scelta non guarda il piano (è "
+                     "quella giusta?) oppure la testa non si distingue dallo sfondo")
+        return es
+    if len(coppie) < MIN_PUNTI:
+        es.motivo = ("la testa si vede solo in {0} punti su {1}: la telecamera inquadra troppo poco piano, oppure la "
+                     "testa non si distingue dallo sfondo (prova con più luce o con un foglio chiaro sul piano)")
+        es.valori = (len(coppie), len(punti))
+        return es
+    B = np.array([c[0] for c in coppie], np.float64)
+    I = np.array([c[1] for c in coppie], np.float64)
+    if np.linalg.matrix_rank(B - B.mean(axis=0), tol=1.0) < 2:
+        es.motivo = "la testa si vede solo lungo una riga: la telecamera inquadra troppo poco piano"
+        return es
+    w, h = frame_size
+    H, buoni = cv2.findHomography(B.reshape(-1, 1, 2), I.reshape(-1, 1, 2), cv2.RANSAC, RANSAC_PX * math.hypot(w, h))
+    buoni = np.zeros(len(B), bool) if buoni is None else buoni.ravel().astype(bool)
+    if H is None or int(buoni.sum()) < MIN_PUNTI:
+        es.motivo = ("i punti in cui si vede la testa non tornano fra loro: la luce è cambiata o qualcosa si è mosso "
+                     "davanti alla telecamera. Riprova senza passare davanti")
+        return es
+    B, I = B[buoni], I[buoni]
+    H, _ = cv2.findHomography(B.reshape(-1, 1, 2), I.reshape(-1, 1, 2), 0)
+    if H is None or abs(np.linalg.det(H)) < 1e-12:
+        es.motivo = "i punti in cui si vede la testa non tornano fra loro"
+        return es
+    centro = (float(bed[0]) / 2.0, float(bed[1]) / 2.0)
+    mod = CC.CameraModel(H, None, 0, centro, (50.0, 50.0), tuple(float(v) for v in bed), (int(w), int(h)))
+    indietro = mod.img_to_bed(I)
+    if not np.all(np.isfinite(indietro)):
+        es.motivo = "i punti in cui si vede la testa non tornano fra loro"
+        return es
+    scarti = np.hypot(*(indietro - B).T)
+    es.rms_mm = float(np.sqrt(np.mean(scarti ** 2)))
+    if es.rms_mm > RMS_MAX_MM:
+        es.motivo = "i punti in cui si vede la testa non tornano fra loro"
+        return es
+    # com'è messa la camera: verso di X+ nella foto, e se l'immagine è specchiata (X e Y scambiati di mano)
+    c = np.array([centro])
+    o, ex, ey = (mod.bed_to_img(c + d)[0] for d in ([0.0, 0.0], [10.0, 0.0], [0.0, 10.0]))
+    vx, vy = ex - o, ey - o
+    es.gradi = float(math.degrees(math.atan2(vx[1], vx[0])))
+    # nella foto la Y cresce verso il basso: con una camera dritta sopra il piano X+ va a destra e Y+ in su,
+    # cioè il prodotto vettoriale (in pixel) è negativo. Positivo = immagine specchiata (o camera sotto il piano)
+    es.specchiata = bool(vx[0] * vy[1] - vx[1] * vy[0] > 0)
+    x0, y0, x1, y1 = B[:, 0].min(), B[:, 1].min(), B[:, 0].max(), B[:, 1].max()
+    es.zona = (float(x0), float(y0), float(x1 - x0), float(y1 - y0))
+    mod.rms_mm, mod.max_mm, mod.n_points = es.rms_mm, float(scarti.max()), int(len(B))
+    if len(B) < len(punti):  # fuori da dove la testa è stata vista la foto non c'è o non è affidabile
+        m = 20.0
+        mod.valid = (max(0.0, float(x0) - m), max(0.0, float(y0) - m),
+                     min(float(bed[0]), float(x1) + m) - max(0.0, float(x0) - m),
+                     min(float(bed[1]), float(y1) + m) - max(0.0, float(y0) - m))
+        es.avvisi.append(("la telecamera vede la testa in {0} punti su {1}: fuori da quella zona la foto non è "
+                          "affidabile", int(len(B)), len(punti)))
+    es.viste = int(len(B))
+    es.nadir = nadir(mod)
+    es.modello = mod
+    es.ok = True
+    return es
+
+
+def scala_attorno(centro, k):
+    """Matrice 3 × 3 (mm del piano → mm del piano) che toglie una scala (1 + k) attorno a `centro`: un punto visto a
+    quota della testa torna dov'è sul piano."""
+    cx, cy = float(centro[0]), float(centro[1])
+    s = 1.0 / (1.0 + float(k))
+    return np.array([[s, 0.0, cx * (1.0 - s)], [0.0, s, cy * (1.0 - s)], [0.0, 0.0, 1.0]], float)

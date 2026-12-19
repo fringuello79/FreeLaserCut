@@ -1,7 +1,10 @@
 # FreeLaserCut — © 2026 fringuello79 — GPL-3.0-or-later
 """Autocalibrazione: la telecamera dall'alto si ricalibra dai lavori fatti (0.23.19, per tutti, spenta di serie;
 si accende dalla finestra Laser → Telecamere → Autocalibrazione…). I conti stanno in core/autocal_lavori.py.
-Corregge una calibrazione che c'è già: senza calibrazione della telecamera dall'alto non misura.
+Corregge una calibrazione che c'è già: senza calibrazione della telecamera dall'alto non misura. Chi non l'ha mai
+calibrata preme «Calibra adesso»: la testa gira sul piano a laser spento e ne esce una calibrazione grossolana
+(core/autocal_testa.py), segnata «grossolana» nel file; il primo lavoro misurato bene la affina e la correzione entra
+da sola (una volta sola, con fiducia media o alta). Dopo, come sempre: solo con «Usa questa».
 
 Avvio del lavoro: una foto della camera del piano («prima») e i tratti accesi del lavoro, in mm del piano.
 Fine del lavoro (solo se finito bene): dopo un attimo una seconda foto («dopo»), la misura in sottofondo, poi una
@@ -34,6 +37,20 @@ FERMA_MS = 1000  # la testa deve restare nello stesso punto per questo tempo, co
 FERMA_MAX_S = 180.0  # oltre, niente misura (la testa non è mai tornata ferma)
 CHIAVE_ACCESA = "autocal_lavori_on"
 CHIAVE_SPESSORE = "autocal_spessore"
+# «Calibra adesso» muove la testa su tutto il piano: finché non è provato su una macchina vera resta per chi ha
+# sbloccato le funzioni in prova (gli altri trovano «Calibrazione delle telecamere…»)
+CALIBRA_ADESSO_PER_TUTTI = False
+
+
+def calibra_adesso_ok(win):
+    if CALIBRA_ADESSO_PER_TUTTI:
+        return True
+    from .. import admin
+
+    try:
+        return bool(admin.unlocked(win.qs))
+    except Exception:  # noqa: BLE001
+        return False
 
 
 def _config():
@@ -163,6 +180,7 @@ def _dopo(win, stato):
             return
         stato["teste"].append(_testa(win))
         modello = cam.model
+        grossolana = grossolana_di(cam)
         bed = (float(win.profile.bed_x), float(win.profile.bed_y))
         spessore = float(win.qs.value(CHIAVE_SPESSORE, 3.0) or 0.0)
     except Exception:  # noqa: BLE001
@@ -177,7 +195,8 @@ def _dopo(win, stato):
                 return
             stato["dopo"] = dopo.copy()
             teste = [t for t in stato["teste"] if t is not None]
-            risultato["esito"] = AL.misura(stato["prima"], dopo, stato["tratti"], bed, modello, teste, spessore)
+            risultato["esito"] = AL.misura(stato["prima"], dopo, stato["tratti"], bed, modello, teste, spessore,
+                                           grossolana=grossolana)
         except Exception as exc:  # noqa: BLE001
             risultato["esito"] = _vuoto("errore nella misura")
             risultato["esito"].dati["errore"] = str(exc)[:200]
@@ -196,6 +215,13 @@ def _dopo(win, stato):
         if es is None:
             return
         _salva_ultima(win, stato, es)
+        if grossolana and es.ok and es.proposta is not None and es.fiducia in ("alta", "media"):
+            # primo lavoro dopo la calibrazione grossolana: la correzione entra da sola (decisione del 19/12)
+            try:
+                _usa(win, es, spessore, "da sola")
+                es.da_sola = True
+            except (OSError, ValueError):
+                pass
         mostra(win, es, stato, spessore)
 
     timer.timeout.connect(guarda)
@@ -228,7 +254,19 @@ def _frasi_della_misura():
             tr("la testa o il braccio coprono circa il {0} % del disegno: misurato sul resto"),
             tr("non è un lavoro intero preparato dal disegno"), tr("lavoro con il rotativo"),
             tr("la camera del piano è spenta"), tr("la camera del piano non manda immagini"),
-            tr("la telecamera dall'alto non è ancora calibrata"))
+            tr("la telecamera dall'alto non è ancora calibrata"),
+            # prima fase («Calibra adesso», core/autocal_testa.py)
+            tr("foto insufficienti"), tr("i punti in cui si vede la testa non tornano fra loro"),
+            tr("i punti in cui si vede la testa non tornano fra loro: la luce è cambiata o qualcosa si è mosso davanti "
+               "alla telecamera. Riprova senza passare davanti"),
+            tr("la telecamera vede la testa in {0} punti su {1}: fuori da quella zona la foto non è affidabile"),
+            tr("la testa si vede solo in {0} punti su {1}: la telecamera inquadra troppo poco piano, oppure la testa "
+               "non si distingue dallo sfondo (prova con più luce o con un foglio chiaro sul piano)"),
+            tr("la testa si vede solo lungo una riga: la telecamera inquadra troppo poco piano"),
+            tr("muovendo la testa cambia tutta la foto: questa telecamera sembra montata sulla testa, oppure è il "
+               "piano a muoversi. Serve una telecamera fissa che guarda il piano dall'alto"),
+            tr("muovendo la testa nella foto non cambia niente: la telecamera scelta non guarda il piano (è quella "
+               "giusta?) oppure la testa non si distingue dallo sfondo"))
 
 
 def _vuoto(motivo):
@@ -254,6 +292,26 @@ def _salva_ultima(win, stato, es):
             json.dump({"teste": stato["teste"], **es.per_registro()}, fh, ensure_ascii=False, indent=1)
     except Exception:  # noqa: BLE001
         pass
+
+
+def grossolana_di(cam):
+    """{"nadir": …, "scala_max": …} se la calibrazione di adesso è quella grossolana fatta guardando la testa."""
+    g = (getattr(cam, "saved", None) or {}).get("grossolana")
+    return g if isinstance(g, dict) and getattr(cam, "model", None) is not None else None
+
+
+def _usa(win, es, spessore, come):
+    """La proposta diventa la calibrazione di adesso; quella di prima va da parte (si riprende)."""
+    from ..camera import camera_file
+
+    cam = win.camera
+    extra = {k: v for k, v in (cam.saved or {}).items() if k in ("camera_index", "park")}
+    extra["method"] = "dai lavori"
+    extra["dai_lavori"] = {"spessore_mm": float(spessore or 0.0), "fiducia": es.fiducia, "come": come,
+                           "zona": None if es.zona is None else [round(float(v), 1) for v in es.zona],
+                           "modo": es.modo, "data": time.strftime("%Y-%m-%d %H:%M")}
+    AL.sostituisci(camera_file(), es.proposta, extra)
+    ricarica(win)
 
 
 def mostra(win, es=None, stato=None, spessore=None):
@@ -313,9 +371,29 @@ class AutoCalDialog(QDialog):
         spiega.setTextFormat(Qt.RichText)
         spiega.setStyleSheet("color: %s;" % C["muted"])
         lay.addWidget(spiega)
-        self.b_calibra = QPushButton(tr("Calibrazione delle telecamere…"))
+        riga_cal = QHBoxLayout()
+        self.b_adesso = QPushButton(tr("Calibra adesso"))
+        self.b_adesso.setObjectName("primary")
+        self.b_adesso.setToolTip(tr("La testa si muove su tutto il piano a laser spento e la telecamera la segue "
+                                    "(circa un minuto)"))
+        self.b_adesso.clicked.connect(self.calibra_adesso)
+        self.b_ferma = QPushButton(tr("Ferma"))
+        self.b_ferma.clicked.connect(self._ferma)
+        self.b_ferma.hide()
+        self.b_calibra = QPushButton(tr("Altri modi di calibrare…"))
+        self.b_calibra.setToolTip(tr("Calibrazione delle telecamere: con il puntino laser o con i dischi incisi, "
+                                     "più precise fin da subito"))
         self.b_calibra.clicked.connect(lambda: self.win.camera_calibration())
-        lay.addWidget(self.b_calibra, 0, Qt.AlignLeft)
+        riga_cal.addWidget(self.b_adesso)
+        riga_cal.addWidget(self.b_ferma)
+        riga_cal.addWidget(self.b_calibra)
+        riga_cal.addStretch(1)
+        lay.addLayout(riga_cal)
+        self.giro = QLabel()
+        self.giro.setWordWrap(True)
+        self.giro.setTextFormat(Qt.RichText)
+        self.giro.hide()
+        lay.addWidget(self.giro)
         linea = QFrame()
         linea.setFrameShape(QFrame.HLine)
         lay.addWidget(linea)
@@ -369,11 +447,27 @@ class AutoCalDialog(QDialog):
         es = self.es
         cam = getattr(self.win, "camera", None)
         calibrata = getattr(cam, "model", None) is not None
-        self.b_calibra.setVisible(not calibrata)
+        in_corso = getattr(self, "_giro", None) is not None
+        adesso = calibra_adesso_ok(self.win)
+        self.b_adesso.setText(tr("Rifai da capo") if calibrata else tr("Calibra adesso"))
+        self.b_adesso.setObjectName("" if calibrata else "primary")
+        self.b_adesso.setEnabled(not in_corso)
+        self.b_adesso.setVisible(adesso)
+        self.b_calibra.setText(tr("Altri modi di calibrare…") if adesso else tr("Calibrazione delle telecamere…"))
+        self.b_calibra.setVisible(not calibrata and not in_corso)
         righe = []
-        if not calibrata:
+        if not calibrata and not adesso:
             righe.append("<b>" + tr("Prima calibra la telecamera dall'alto una volta") + "</b>: " + tr(
                 "l'autocalibrazione corregge una calibrazione che c'è già."))
+        elif not calibrata:
+            righe.append("<b>" + tr("La telecamera dall'alto non è ancora calibrata.") + "</b> " + tr(
+                "Premi «Calibra adesso»: la testa si muove su tutto il piano a laser spento (circa un minuto) e "
+                "ne esce una prima calibrazione approssimata, che si sistema da sola già dal primo lavoro. Prima "
+                "togli dal piano gli oggetti alti."))
+        elif grossolana_di(cam):
+            righe.append("<b>" + tr("Calibrazione approssimata") + "</b>: " + tr(
+                "può sbagliare di qualche centimetro. Si sistema da sola con il primo lavoro misurato: usa un "
+                "materiale chiaro."))
         if es is None:
             if self.chk.isChecked():
                 righe.append(tr("Nessuna misura ancora: fai un lavoro con la telecamera accesa."))
@@ -384,7 +478,12 @@ class AutoCalDialog(QDialog):
             if es.scarto is not None:
                 righe.append(tr("Scarto della calibrazione di adesso su questo lavoro: X {0} mm, Y {1} mm (al massimo "
                                 "{2:.1f} mm).", _mm(es.scarto[0]), _mm(es.scarto[1]), es.scarto_max or 0.0))
-            if es.ok:
+            if getattr(es, "da_sola", False):
+                righe.append("<b>" + tr("Calibrazione affinata con questo lavoro") + "</b> — " + tr(
+                    "la prima calibrazione era approssimata: l'ho corretta da sola. Se qualcosa non torna, «Torna "
+                    "alla calibrazione precedente».") + " " + tr("Errore che resta sul lavoro: {0:.2f} mm.",
+                                                                 es.dopo_mm or 0.0))
+            elif es.ok:
                 righe.append("<b>" + tr("Calibrazione proposta pronta") + "</b> — " + tr(
                     "errore che resta sul lavoro: {0:.2f} mm; fiducia: {1}.", es.dopo_mm or 0.0, tr(es.fiducia)))
                 if es.zona:
@@ -405,9 +504,112 @@ class AutoCalDialog(QDialog):
         self.testo.setText("<br><br>".join(righe))
         self.testo.setVisible(bool(righe))
         self.b_usa.setEnabled(bool(es is not None and es.ok and es.proposta is not None
-                                   and not getattr(self, "usata", False)))
+                                   and not getattr(self, "usata", False) and not getattr(es, "da_sola", False)))
         self.b_prima.setEnabled(AL.c_e_prima(camera_file()))
         self._disegna()
+
+    # ------------------------------------------------------------------ «Calibra adesso»
+    def calibra_adesso(self):
+        """Controlli, poi il giro della testa a laser spento (AutoCam, metodo «testa»)."""
+        from .. import camera as camera_mod
+        from . import area_gate
+
+        win, ctl, prof = self.win, self.win.ctl, self.win.profile
+        if not calibra_adesso_ok(win):
+            return
+        cam = win.camera
+        if cam is None or cam.src is None or cam.is_phone():
+            QMessageBox.information(self, tr("Autocalibrazione"), tr(
+                "Scegli prima la telecamera che guarda il piano dall'alto, nel pannello Camera."))
+            return
+        if not ctl.connected:
+            QMessageBox.information(self, tr("Autocalibrazione"), tr("Collega prima la macchina."))
+            return
+        if ctl.job_active:
+            QMessageBox.warning(self, tr("Autocalibrazione"), tr("C'è un lavoro in corso."))
+            return
+        if getattr(prof, "galvo", False) or win.rotary_settings():
+            QMessageBox.information(self, tr("Autocalibrazione"), tr(
+                "Con il galvo o con il rotativo la testa non si muove sul piano: qui non si può usare."))
+            return
+        if ctl.last_status.get("state") == "Alarm":
+            QMessageBox.warning(self, tr("Autocalibrazione"), tr(
+                "La macchina è in allarme: sblocca o fai l'homing prima."))
+            return
+        if not cam._camera_del_piano_ok() or not area_gate.check(self, win, "autocalibrazione"):
+            return
+        if prof.homing and not ctl.homed:
+            if QMessageBox.question(self, tr("Autocalibrazione"), tr(
+                    "Prima serve l'homing, così la testa sa dove si trova.\n\nFaccio l'homing adesso? Al termine "
+                    "premi di nuovo «Calibra adesso».")) == QMessageBox.Yes:
+                win.home_user()
+            return
+        bx, by = prof.travel() if hasattr(prof, "travel") else (prof.bed_x, prof.bed_y)
+        if not prof.homing:
+            from .dialogs_setup import corner_name
+
+            testo = (tr("La tua macchina non ha i finecorsa: conta le posizioni da dove si trova la testa quando la "
+                        "accendi.") + "\n\n" +
+                     tr("1. Se non l'hai fatto, spegni la macchina, porta la testa a mano nell'angolo dello 0 ({0}) e "
+                        "riaccendila.", corner_name(prof.corner_now())) + "\n" +
+                     tr("2. Controlla che l'area della macchina sia quella vera: {0:g} × {1:g} mm (si cambia nella "
+                        "scheda Macchina).", bx, by) + "\n\n" +
+                     tr("Poi la testa si muoverà piano su tutto il piano, a laser spento: tieni il mouse su «Ferma». "
+                        "Va bene?"))
+            feed = 2500
+        else:
+            testo = tr("La testa si muoverà su tutto il piano a laser spento, per circa un minuto, e la telecamera la "
+                       "seguirà. Togli dal piano gli oggetti alti e non passare davanti alla telecamera.\n\nVa bene?")
+            feed = 6000
+        if QMessageBox.question(self, tr("Autocalibrazione"), testo) != QMessageBox.Yes:
+            return
+        ac = camera_mod.AutoCam(ctl, cam.src, prof, method="testa")
+        ac.feed = feed
+        ac.progress.connect(self._avanza)
+        ac.finished.connect(self._finito)
+        self._giro = ac
+        self.giro.setText(tr("Guardo la testa…"))
+        self.giro.show()
+        self.b_ferma.show()
+        self.aggiorna()
+        ac.start()
+
+    def _ferma(self):
+        ac = getattr(self, "_giro", None)
+        if ac is not None:
+            ac.cancel()
+
+    def _avanza(self, i, n, testo):
+        self.giro.setText(testo)
+
+    def _finito(self, modello, msg):
+        from ..camera import camera_file
+
+        ac, self._giro = getattr(self, "_giro", None), None
+        self.b_ferma.hide()
+        es = getattr(ac, "esito_testa", None)
+        if modello is None or es is None or not es.ok:
+            self.giro.setText("<b>" + tr("Calibrazione non riuscita") + "</b>: " + (msg or tr("annullata")))
+            self.aggiorna()
+            return
+        cam = self.win.camera
+        extra = {"camera_index": cam.combo.currentData()} if getattr(cam, "combo", None) is not None else {}
+        extra.update(es.extra())
+        try:
+            AL.sostituisci(camera_file(), modello, extra)
+        except (OSError, ValueError) as exc:
+            self.giro.setText(tr("Non riesco a salvare: {0}", exc))
+            return
+        ricarica(self.win)
+        self.win.qs.setValue(CHIAVE_ACCESA, True)
+        self.chk.blockSignals(True)
+        self.chk.setChecked(True)
+        self.chk.blockSignals(False)
+        avvisi = "".join("<br>⚠ " + tr(t[0], *t[1:]) for t in es.avvisi)
+        self.giro.setText("<b>" + tr("Prima calibrazione fatta.") + "</b> " + tr(
+            "È approssimata: può sbagliare di qualche centimetro. Si sistema da sola già dal primo lavoro: usa un "
+            "materiale chiaro, su cui le incisioni si vedono bene.") + avvisi)
+        self.aggiorna()
 
     def _disegna(self):
         """La foto di dopo con il disegno sopra: arancio con la calibrazione di adesso, verde con la proposta."""
@@ -448,23 +650,14 @@ class AutoCalDialog(QDialog):
 
     # ------------------------------------------------------------------ azioni (solo su clic della persona)
     def usa(self):
-        from ..camera import camera_file
-
         es = self.es
         if es is None or not es.ok or es.proposta is None:
             return
-        cam = self.win.camera
-        extra = {k: v for k, v in (cam.saved or {}).items() if k in ("camera_index", "park")}
-        extra["method"] = "dai lavori"
-        extra["dai_lavori"] = {"spessore_mm": float(self.spessore.value()), "fiducia": es.fiducia,
-                               "zona": None if es.zona is None else [round(float(v), 1) for v in es.zona],
-                               "modo": es.modo, "data": time.strftime("%Y-%m-%d %H:%M")}
         try:
-            AL.sostituisci(camera_file(), es.proposta, extra)
+            _usa(self.win, es, self.spessore.value(), "usa questa")
         except (OSError, ValueError) as exc:
             QMessageBox.warning(self, tr("Autocalibrazione"), tr("Non riesco a salvare: {0}", exc))
             return
-        ricarica(self.win)
         self.win.statusBar().showMessage(tr("Autocalibrazione in uso. Quella precedente è da parte."), 8000)
         self.usata = True
         self.aggiorna()

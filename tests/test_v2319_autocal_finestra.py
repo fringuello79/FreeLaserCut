@@ -7,7 +7,8 @@ calibrazione salvata è quella giusta spostata di qualche pixel (camera urtata d
 Casi: A lavoro vero finito bene → finestra con lo scarto e la proposta, più precisa di quella salvata, file della
 calibrazione intatto finché non si preme; B «Usa questa» e «Riprendi la calibrazione di prima» (avanti e indietro);
 C registro locale e foto dell'ultima misura; D G-code identico con la funzione accesa e spenta; E spunta tolta:
-niente foto né misura, voce sempre nel menu; K finestra (spunta, telecamera mai calibrata, «va già bene»); F lavoro fermato: niente misura; H foto «dopo» solo a macchina ferma e avviso
+niente foto né misura, voce sempre nel menu; K finestra (spunta, telecamera mai calibrata, «va già bene»);
+C «Calibra adesso» da zero (testa a laser spento), poi il primo lavoro che affina da solo, e il ritorno; F lavoro fermato: niente misura; H foto «dopo» solo a macchina ferma e avviso
 all'avvio; I braccio dell'asse X sopra il disegno nella foto di prima; X guasti voluti (un errore della misura non
 ferma il lavoro).
 Uso: python tests/test_v2319_autocal_finestra.py [classica|banco]
@@ -294,11 +295,13 @@ check("A3 lavoro mandato e comandi fuori dal lavoro identici con la funzione acc
 modello_vero = w.camera.model
 w.camera.model = None
 motivo_k = autocal_ui._prepara(w, list(w.job.lines) if getattr(w, "job", None) is not None else [])
+admin.set_unlocked(w.qs, True)
 dk = w.autocal_dialog()
-check("K3 telecamera dall'alto mai calibrata: il lavoro non viene misurato e la finestra dice di calibrarla prima, "
-      "con il pulsante per farlo", motivo_k == "la telecamera dall'alto non è ancora calibrata"
-      and dk.b_calibra.isVisible() and main_window.tr("Prima calibra la telecamera dall'alto una volta")
-      in dk.testo.text(), (motivo_k, dk.testo.text()[:200]))
+admin.set_unlocked(w.qs, False)
+check("K3 telecamera dall'alto mai calibrata: il lavoro non viene misurato e la finestra propone «Calibra adesso»",
+      motivo_k == "la telecamera dall'alto non è ancora calibrata"
+      and dk.b_adesso.isVisible() and dk.b_adesso.text() == main_window.tr("Calibra adesso")
+      and "non è ancora calibrata" in dk.testo.text(), (motivo_k, dk.testo.text()[:200]))
 dk.close()
 w.camera.model = modello_vero
 debole = AL.Esito()
@@ -410,6 +413,89 @@ check("I1 braccio e testa sopra il disegno nella foto di prima (poi la testa tor
 check("I2 durante la prova la camera aveva davvero il braccio", w.camera.src is cam_i and cam_i.gantry)
 if w._autocal_dlg is not None:
     w._autocal_dlg.close()
+
+# ------------------------------------------------------------------ C: «Calibra adesso» da zero, poi il primo lavoro
+for f_ in (camera_file(), AL.file_prima(camera_file())):
+    if os.path.exists(f_):
+        os.remove(f_)
+autocal_ui.ricarica(w)
+cam_c = camera_nuova()
+w._autocal_dlg = None
+d = w.autocal_dialog()
+check("C00 funzioni in prova bloccate: «Calibra adesso» non c'è (muove la testa: prima va provato su una macchina "
+      "vera), c'è «Calibrazione delle telecamere…» e la spiegazione di prima", not d.b_adesso.isVisible()
+      and d.b_calibra.isVisible() and d.b_calibra.text() == main_window.tr("Calibrazione delle telecamere…")
+      and "Prima calibra la telecamera" in d.testo.text(), d.testo.text()[:160])
+d.close()
+admin.set_unlocked(w.qs, True)
+w._apply_admin()
+d = w.autocal_dialog()
+check("C0 funzioni in prova sbloccate, telecamera mai calibrata: in finestra «Calibra adesso» in evidenza, «Altri modi di calibrare…», e la "
+      "spiegazione", w.camera.model is None and d.b_adesso.isVisible() and d.b_adesso.isEnabled()
+      and d.b_adesso.text() == main_window.tr("Calibra adesso") and d.b_calibra.isVisible()
+      and "non è ancora calibrata" in d.testo.text(), d.testo.text()[:160])
+domande = []
+QMessageBox.question = staticmethod(lambda _p, _t, testo, *a, **k: (domande.append(testo), QMessageBox.Yes)[1])
+vero_homing = w.profile.homing
+w.profile.homing = False  # macchina senza finecorsa: la spiegazione giusta, e qui si risponde «No»
+QMessageBox.question = staticmethod(lambda _p, _t, testo, *a, **k: (domande.append(testo), QMessageBox.No)[1])
+d.calibra_adesso()
+w.profile.homing = vero_homing
+check("C1 macchina senza finecorsa: prima di muovere dice in parole semplici di portare la testa nello 0 prima di "
+      "accenderla e di controllare l'area, poi chiede; con «No» non si muove niente",
+      domande and "non ha i finecorsa" in domande[-1] and "angolo dello 0" in domande[-1] and "mm" in domande[-1]
+      and getattr(d, "_giro", None) is None, domande[-1:] if domande else None)
+QMessageBox.question = staticmethod(lambda _p, _t, testo, *a, **k: (domande.append(testo), QMessageBox.Yes)[1])
+inviate.clear()
+d.calibra_adesso()
+partito = getattr(d, "_giro", None) is not None
+until(lambda: getattr(d, "_giro", None) is None, 300)
+QMessageBox.question = staticmethod(lambda *a, **k: QMessageBox.No)
+salvata = json.load(open(camera_file(), encoding="utf-8")) if os.path.exists(camera_file()) else {}
+accese = [l for l in inviate if l.startswith(("M3", "M4")) or any(
+    p_.startswith("S") and p_[1:].replace(".", "", 1).isdigit() and float(p_[1:]) > 0 for p_ in l.split())]
+check("C2 «Calibra adesso»: il giro parte e finisce, nel file la calibrazione con metodo «testa» e il segno "
+      "«grossolana»", partito and salvata.get("method") == "testa" and "grossolana" in salvata
+      and w.camera.model is not None, (partito, d.giro.text()[:200], sorted(salvata)[:12]))
+check("C3 laser mai acceso durante il giro (nessun M3/M4, nessuna potenza): solo spostamenti",
+      not accese and sum(l.startswith("$J=") for l in inviate) >= 20, (accese[:5], len(inviate)))
+e_g = np.hypot(*(w.camera.model.img_to_bed(cam_c.true_img(griglia)) - griglia).T) if w.camera.model else [999]
+check("C4 la calibrazione grossolana sbaglia di centimetri, non di più (≤ 10 cm)", float(np.max(e_g)) <= 100.0,
+      float(np.max(e_g)))
+check("C5 la spunta si è accesa da sola e la finestra dice «approssimata, si sistema dal primo lavoro»",
+      autocal_ui.accesa(w) and d.chk.isChecked() and "Prima calibrazione fatta" in d.giro.text()
+      and "primo lavoro" in d.giro.text() and "approssimata" in d.testo.text(), (d.giro.text(), d.testo.text()))
+d.close()
+fin.clear()
+w._autocal_dlg = None
+w.start_job()
+until(lambda: bool(fin), 120)
+until(lambda: w._autocal_dlg is not None, ASPETTA + 30)
+dc = w._autocal_dlg
+es_c = dc.es if dc is not None else None
+salvata2 = json.load(open(camera_file(), encoding="utf-8")) if os.path.exists(camera_file()) else {}
+e_c = np.hypot(*(w.camera.model.img_to_bed(cam_c.true_img(zona)) - zona).T) if w.camera.model else [99.0]
+check("C6 primo lavoro dopo la calibrazione grossolana: la correzione entra da sola, errore ≤ 1 mm sulla zona del "
+      "lavoro (prima centimetri)", es_c is not None and getattr(es_c, "da_sola", False)
+      and salvata2.get("method") == "dai lavori" and (salvata2.get("dai_lavori") or {}).get("come") == "da sola"
+      and "grossolana" not in salvata2 and float(np.max(e_c)) <= 1.0,
+      None if es_c is None else (es_c.ok, es_c.motivo, es_c.fiducia, float(np.max(e_c)), es_c.dati.get("scala")))
+check("C7 …la finestra dice che l'ha affinata da sola, «Usa questa» spento, «Torna alla calibrazione precedente» "
+      "acceso", dc is not None and "affinata" in dc.testo.text() and not dc.b_usa.isEnabled()
+      and dc.b_prima.isEnabled(), None if dc is None else dc.testo.text()[:300])
+if dc is not None:
+    dc.b_prima.click()
+    spin(0.2)
+tornata = json.load(open(camera_file(), encoding="utf-8")) if os.path.exists(camera_file()) else {}
+check("C8 «Torna alla calibrazione precedente» rimette quella grossolana (e un altro clic quella affinata)",
+      tornata.get("method") == "testa" and "grossolana" in tornata, tornata.get("method"))
+if dc is not None:
+    dc.b_prima.click()
+    spin(0.2)
+    dc.close()
+check("C9 …e di nuovo quella affinata", json.load(open(camera_file(), encoding="utf-8")).get("method") == "dai lavori")
+admin.set_unlocked(w.qs, False)
+w._apply_admin()
 
 # ------------------------------------------------------------------ N: camera spenta, lo dice all'avvio
 w.camera.combo.setCurrentIndex(0)

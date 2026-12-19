@@ -1490,6 +1490,8 @@ class AutoCam(QObject):
 
     def _calibrate(self):
         bx, by = self.profile.bed_x, self.profile.bed_y
+        if self.method == "testa":
+            return self._testa_method()
         grid = cc.calibration_grid(bx, by, self.grid_n)
         size = self.cam.size
         if self.method in ("auto", "spot"):
@@ -1555,7 +1557,39 @@ class AutoCam(QObject):
 
     def _goto_bed(self, x, y):
         mx, my = self.profile.to_machine(x, y)
-        self.ctl.goto_machine(mx, my, 6000)
+        self.ctl.goto_machine(mx, my, getattr(self, "feed", 6000))
+
+    # ---- 0.23.19: Autocalibrazione, prima fase — la camera guarda la testa che si muove, a laser spento
+    esito_testa = None  # core.autocal_testa.Esito dell'ultimo giro
+
+    def _testa_method(self):
+        """Giro della testa su una griglia dentro la zona sicura; in ogni punto, a macchina ferma, una foto. Nessuna
+        accensione del laser: solo spostamenti a vuoto ($J). Ritorna (CameraModel grossolano | None, testo)."""
+        from . import head_camera as hc
+        from .core import autocal_testa as AT
+
+        self.incide = False  # un finecorsa toccato qui non riguarda dischi incisi
+        self._safe_off()
+        x0, y0, x1, y1 = hc.safe_box(self.profile, self.ctl)
+        punti, n_col = AT.griglia((x0, y0, x1, y1))
+        foto = []
+        for i, (x, y) in enumerate(punti):
+            self._check()
+            self.progress.emit(i, len(punti) + 1, tr("Guardo la testa: punto {0} di {1}", i + 1, len(punti)))
+            self._goto_bed(x, y)
+            self._wait_idle()
+            foto.append(cc._avg(self.cam.frames(3, after=time.time() + 0.3)))
+        self._check()
+        self._goto_bed(*punti[0])  # la testa torna dove ha cominciato (vicino allo 0)
+        self._wait_idle()
+        self.progress.emit(len(punti), len(punti) + 1, tr("Calcolo la calibrazione…"))
+        size = tuple(foto[0].shape[1::-1])
+        es = AT.calibra(punti, foto, n_col, (float(self.profile.bed_x), float(self.profile.bed_y)), size)
+        self.esito_testa = es
+        self.used_method = "testa"
+        if not es.ok:
+            return None, tr(es.motivo, *es.valori)
+        return es.modello, ""
 
     def _sicuro(self, x, y):
         """Il punto più vicino a (x, y) dentro la zona sicura delle calibrazioni (head_camera.safe_box: margine dai

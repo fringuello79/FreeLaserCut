@@ -2121,7 +2121,9 @@ SCHEDE += [
               "precedente» rimette quella di prima. Serve una telecamera dall'alto fissa, già calibrata una volta "
               '(Laser → Telecamere → «Calibrazione delle telecamere…»), buona luce e la testa che a fine lavoro non '
               'copre il disegno. Nei primi lavori usa un materiale chiaro: le incisioni si vedono meglio. Non muove la '
-              'testa e non cambia il lavoro.',
+              'testa e non cambia il lavoro. Se la telecamera non è mai stata calibrata, nella stessa finestra premi '
+              '«Calibra adesso»: la testa gira sul piano a laser spento e ne esce una prima calibrazione approssimata, '
+              'che il primo lavoro corregge da solo.',
   'refs': ['A:autocal', 'A:camera_calib'],
   'domande': ['autocalibrazione',
               "come attivo l'autocalibrazione",
@@ -2131,5 +2133,8 @@ SCHEDE += [
               "l'anteprima della camera è spostata rispetto all'incisione",
               'tornare alla calibrazione precedente della camera',
               'la calibrazione automatica della camera ha sbagliato',
-              'calibrazione automatica della telecamera']}
+              'calibrazione automatica della telecamera',
+              'calibrare la camera appena montata',
+              'la camera non è calibrata',
+              'calibra adesso']}
 ]

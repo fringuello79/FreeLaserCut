@@ -1,0 +1,343 @@
+# FreeLaserCut — © 2026 fringuello79 — GPL-3.0-or-later
+"""Versione 0.23.19: Autocalibrazione, prima fase — calibrazione grossolana della telecamera dall'alto guardando la
+testa che si muove a laser spento (core/autocal_testa.py), e primo lavoro che la affina (core/autocal_lavori.py con
+«grossolana»). Solo i conti, senza finestre.
+
+Camera finta vera in tre dimensioni: la testa e il braccio sono scatole alte sul piano, quindi dalla camera appaiono
+spostate come succede davvero (parallasse). Per ogni caso si misura l'errore contro la camera vera.
+
+T  la testa si trova in ogni foto; modello grossolano; quanto sbaglia (centimetri) e che l'errore è «regolare»
+   (tolti uno spostamento e una scala attorno al punto sotto la camera resta poco).
+O  camera girata di 90/180/270 gradi, specchiata, inclinata: verso degli assi riconosciuto da solo.
+L  il primo lavoro affina: proposta con errore ≤ 0,5 mm nella zona del lavoro (≤ 1 mm con la lente).
+X  casi in cui si ferma e dice perché: camera sbagliata, camera sulla testa, piano visto solo in parte, qualcuno
+   davanti in una foto, testa che non si distingue.
+G  guasti messi apposta.
+Uso: python tests/test_v2319_autocal_testa.py
+"""
+import math
+import os
+import sys
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, ROOT)
+
+import cv2  # noqa: E402
+import numpy as np  # noqa: E402
+
+from freelasercut.core import autocal_lavori as AL  # noqa: E402
+from freelasercut.core import autocal_testa as AT  # noqa: E402
+
+results = []
+
+
+def check(name, cond, info=""):
+    results.append(bool(cond))
+    print(("  OK  " if cond else "  KO  ") + name, info if not cond else "", flush=True)
+
+
+BED = (400.0, 400.0)
+W, H = 1920, 1080  # come la camera vera della prova del 19/12 (circa 2 pixel per mm)
+TOP = 3.0  # pixel per mm del piano disegnato
+
+
+class Camera3D:
+    """Camera a foro stenopeico sopra il piano Z = 0, con una lente radiale facoltativa."""
+
+    def __init__(self, sopra=(200.0, 200.0), alta=520.0, gira=0.0, inclina=0.0, specchia=False, f=1000.0, k=0.0):
+        self.C = np.array([sopra[0], sopra[1], alta], float)
+        self.f, self.k, self.specchia = float(f), float(k), specchia
+        a, t = math.radians(gira), math.radians(inclina)
+        # guarda in giù: asse x della foto = X del piano, asse y della foto = −Y del piano (Y+ in su nella foto)
+        giu = np.array([[1.0, 0, 0], [0, -1.0, 0], [0, 0, -1.0]])
+        rz = np.array([[math.cos(a), -math.sin(a), 0], [math.sin(a), math.cos(a), 0], [0, 0, 1.0]])
+        rx = np.array([[1.0, 0, 0], [0, math.cos(t), -math.sin(t)], [0, math.sin(t), math.cos(t)]])
+        self.R = rx @ rz @ giu
+        self.c = np.array([W / 2.0, H / 2.0])
+        self.fl = math.hypot(W / 2.0, H / 2.0)
+        jj, ii = np.meshgrid(np.arange(W, dtype=np.float32), np.arange(H, dtype=np.float32))
+        xd, yd = (jj - self.c[0]) / self.fl, (ii - self.c[1]) / self.fl
+        g = 1 + self.k * (xd * xd + yd * yd)
+        self.mx = (self.c[0] + xd * g * self.fl).astype(np.float32)
+        self.my = (self.c[1] + yd * g * self.fl).astype(np.float32)
+        b = np.float32([[0, 0], [BED[0], 0], [BED[0], BED[1]], [0, BED[1]]])
+        self.Hp = cv2.getPerspectiveTransform(b, self.senza_lente(np.c_[b, np.zeros(4)]).astype(np.float32))
+
+    def senza_lente(self, P):
+        p = (np.atleast_2d(np.asarray(P, float)) - self.C) @ self.R.T
+        u = self.f * p[:, :2] / p[:, 2:3]
+        if self.specchia:
+            u[:, 0] = -u[:, 0]
+        return u + self.c
+
+    def vera(self, bed_pts):
+        """Pixel veri (con la lente) di punti del piano."""
+        b = np.atleast_2d(np.asarray(bed_pts, float))
+        u = self.senza_lente(np.c_[b, np.zeros(len(b))])
+        xu = (u - self.c) / self.fl
+        xd = xu.copy()
+        for _ in range(40):
+            xd = xu / (1 + self.k * (xd ** 2).sum(axis=1, keepdims=True))
+        return self.c + xd * self.fl
+
+    def scatola(self, img, x0, x1, y0, y1, z0, z1, colore):
+        angoli = np.array([[x, y, z] for x in (x0, x1) for y in (y0, y1) for z in (z0, z1)], float)
+        hull = cv2.convexHull(np.round(self.senza_lente(angoli)).astype(np.int32))
+        cv2.fillConvexPoly(img, hull, colore, cv2.LINE_AA)
+
+    def foto(self, testa, piano, seed=0, luce=1.0, braccio=True, alta=(15.0, 75.0), colore=38.0, intruso=None):
+        """piano: immagine del piano visto da sopra (TOP px/mm, riga 0 = Y 0). testa: (x, y) del punto del laser."""
+        S = np.array([[1 / TOP, 0, 0], [0, 1 / TOP, 0], [0, 0, 1.0]])
+        img = cv2.warpPerspective(piano, self.Hp @ S, (W, H), flags=cv2.INTER_LINEAR, borderValue=55.0)
+        x, y = testa
+        if braccio:
+            self.scatola(img, -30, BED[0] + 30, y + 22, y + 46, 40, 68, 150.0)
+        self.scatola(img, x - 25, x + 25, y - 10, y + 45, alta[0], alta[1], colore)
+        if intruso is not None:
+            cv2.circle(img, intruso, 230, 90.0, -1, cv2.LINE_AA)
+        img = cv2.remap(img, self.mx, self.my, cv2.INTER_LINEAR, borderMode=cv2.BORDER_CONSTANT, borderValue=55.0)
+        out = np.clip(img * luce + np.random.default_rng(seed).normal(0, 2.0, img.shape), 0, 255).astype(np.uint8)
+        return cv2.merge([out, out, out])
+
+
+def piano_vuoto(colore=205.0, nido=False):
+    th, tw = int(BED[1] * TOP), int(BED[0] * TOP)
+    if nido:
+        q = np.random.default_rng(7).uniform(8, 70, (th // 15 + 1, tw // 15 + 1)).astype(np.float32)
+        return cv2.resize(q, None, fx=15, fy=15, interpolation=cv2.INTER_NEAREST)[:th, :tw].copy()
+    p = np.full((th, tw), colore, np.float32)
+    for y in range(0, th, 40):  # venature leggere: un piano del tutto liscio non esiste
+        cv2.line(p, (0, y), (tw, y + 9), colore - 9, 2)
+    return p
+
+
+def incidi(piano, tratti, segno=70.0):
+    p = piano.copy()
+    for xa, ya, xb, yb in tratti:
+        cv2.line(p, (int(round(xa * TOP * 16)), int(round(ya * TOP * 16))),
+                 (int(round(xb * TOP * 16)), int(round(yb * TOP * 16))), segno, 2, cv2.LINE_AA, 4)
+    return p
+
+
+def giro(cam, piano, box=(15.0, 15.0, 385.0, 385.0), seed=1, **kw):
+    punti, n_col = AT.griglia(box)
+    return punti, n_col, [cam.foto(p, piano, seed=seed + i, **kw) for i, p in enumerate(punti)]
+
+
+def errore(mod, cam, pts):
+    return np.hypot(*(mod.img_to_bed(cam.vera(pts)) - pts).T)
+
+
+def rete(x0, y0, x1, y1, n=7):
+    return np.array([(x, y) for x in np.linspace(x0, x1, n) for y in np.linspace(y0, y1, n)])
+
+
+def rett(x, y, w, h):
+    return [(x, y, x + w, y), (x + w, y, x + w, y + h), (x + w, y + h, x, y + h), (x, y + h, x, y)]
+
+
+def cerchio(cx, cy, r, n=72):
+    a = np.linspace(0, 2 * math.pi, n + 1)
+    return [(cx + r * math.cos(a[i]), cy + r * math.sin(a[i]), cx + r * math.cos(a[i + 1]),
+             cy + r * math.sin(a[i + 1])) for i in range(n)]
+
+
+TUTTO = rete(30, 30, 370, 370)
+VUOTO = piano_vuoto()
+
+# ------------------------------------------------------------------ T: la testa, il modello grossolano
+pt0, nc0 = AT.griglia((15.0, 15.0, 385.0, 385.0))
+check("T0 griglia a righe: 25 punti, 5 per riga, Y costante dentro ogni riga, a serpentina, tutti nel riquadro",
+      len(pt0) == 25 and nc0 == 5 and all(len({p[1] for p in pt0[r:r + 5]}) == 1 for r in range(0, 25, 5))
+      and pt0[4][0] == pt0[5][0] and all(15 <= x <= 385 and 15 <= y <= 385 for x, y in pt0))
+stretto, ncs = AT.griglia((10.0, 10.0, 125.0, 135.0))
+check("T0b piano piccolo (115 × 125 mm): meno punti, mai meno di 3 per riga e di 2 righe", ncs == 3
+      and len(stretto) >= 6 and len(stretto) % 3 == 0, (ncs, len(stretto)))
+
+dritta = Camera3D()
+punti, n_col, foto = giro(dritta, VUOTO)
+trovate = AT.teste(foto, n_col)
+# il centro vero del corpo della testa, a metà altezza, visto dalla camera
+attese = [dritta.vera([[0, 0]]) * 0 + dritta.senza_lente([[x, y + 17.5, 45.0]]) for x, y in punti]
+dist = [math.dist(t, a[0]) for t, a in zip(trovate, attese) if t is not None]
+check("T1 la testa è trovata in tutte e 25 le foto, entro 60 pixel (3 cm) dal centro vero del suo corpo (con il "
+      "braccio che attraversa la foto e si sposta a ogni riga)", all(t is not None for t in trovate)
+      and max(dist) <= 60.0,
+      (sum(t is not None for t in trovate), max(dist) if dist else None))
+es = AT.calibra(punti, foto, n_col, BED, (W, H))
+e0 = errore(es.modello, dritta, TUTTO) if es.ok else np.array([999.0])
+check("T2 modello grossolano pronto: tutti i punti usati, tornano fra loro entro 6 mm", es.ok and es.viste == 25
+      and es.rms_mm <= 6.0, (es.ok, es.motivo, es.viste, es.rms_mm))
+check("T3 è davvero grossolano (sul piano sbaglia da 1 a 8 cm): non va usato da solo per posizionare",
+      10.0 <= float(e0.max()) <= 80.0, (float(e0.mean()), float(e0.max())))
+# l'errore è regolare: la calibrazione vera sta nella famiglia «scala attorno al nadir + spostamento»
+meglio = 999.0
+for k in np.arange(0.0, AT.SCALA_MAX + 1e-9, 0.01):
+    Wk = AT.scala_attorno(es.nadir, k)
+    q = cv2.perspectiveTransform(TUTTO.reshape(-1, 1, 2), np.linalg.inv(Wk)).reshape(-1, 2)  # dove li mette la scala
+    d = es.modello.img_to_bed(dritta.vera(TUTTO))  # dove il modello grossolano vede i punti veri
+    r = cv2.perspectiveTransform(d.reshape(-1, 1, 2), np.linalg.inv(Wk)).reshape(-1, 2) - TUTTO
+    r = r - r.mean(axis=0)
+    meglio = min(meglio, float(np.hypot(*r.T).max()))
+check("T4 l'errore è regolare: tolti uno spostamento e una scala attorno al punto sotto la camera resta al più "
+      "1 cm su tutto il piano", meglio <= 10.0, meglio)
+check("T5 punto sotto la camera stimato entro 6 cm da quello vero (200, 200)", math.dist(es.nadir, (200, 200)) <= 60,
+      es.nadir)
+check("T6 camera dritta: X+ verso destra nella foto, non specchiata", abs(es.gradi) <= 8 and not es.specchiata,
+      (es.gradi, es.specchiata))
+x_ = es.extra()
+check("T7 nel file della calibrazione: metodo «testa», segno «grossolana» con il nadir", x_["method"] == "testa"
+      and len(x_["grossolana"]["nadir"]) == 2 and x_["grossolana"]["scala_max"] == AT.SCALA_MAX)
+
+# ------------------------------------------------------------------ O: camera messa «senza badare»
+for nome, cam, gradi, specchio in (("girata di 90°", Camera3D(gira=90), 90, False),
+                                   ("girata di 180°", Camera3D(gira=180), 180, False),
+                                   ("girata di 270°", Camera3D(gira=270), -90, False),
+                                   ("specchiata", Camera3D(specchia=True), 180, True),
+                                   ("inclinata di 18° e girata di 30°", Camera3D(gira=30, inclina=18, alta=560), 30,
+                                    False)):
+    p_, n_, f_ = giro(cam, VUOTO, seed=40)
+    e_ = AT.calibra(p_, f_, n_, BED, (W, H))
+    err = errore(e_.modello, cam, TUTTO) if e_.ok else np.array([999.0])
+    ang = abs((e_.gradi - gradi + 180) % 360 - 180)
+    check(f"O camera {nome}: modello pronto, verso degli assi riconosciuto, errore da grossolana (≤ 10 cm)",
+          e_.ok and ang <= 14 and e_.specchiata == specchio and float(err.max()) <= 100.0,
+          (e_.ok, e_.motivo, e_.gradi, e_.specchiata, float(err.max())))
+
+# ------------------------------------------------------------------ L: il primo lavoro affina
+lavoro = rett(150, 160, 110, 70) + rett(165, 175, 30, 30) + cerchio(225, 205, 14)
+zona = rete(150, 160, 260, 230, 6)
+
+
+def affina(cam, es_, seed=70, grossolana=True, luce_dopo=1.0, segno=70.0):
+    a = cam.foto((12.0, 12.0), VUOTO, seed=seed)
+    b = cam.foto((12.0, 12.0), incidi(VUOTO, lavoro, segno), seed=seed + 1, luce=luce_dopo)
+    g = es_.extra()["grossolana"] if grossolana else None
+    return AL.misura(a, b, lavoro, BED, es_.modello, teste=[(12.0, 12.0), (12.0, 12.0)], grossolana=g)
+
+
+r1 = affina(dritta, es)
+ev = errore(r1.proposta, dritta, zona) if r1.proposta is not None else np.array([99.0])
+check("L1 camera dritta, primo lavoro dopo la calibrazione grossolana: proposta, errore ≤ 0,6 mm (un pixel e poco "
+      "più) nella zona del lavoro (prima sbagliava di centimetri)", r1.ok and float(ev.max()) <= 0.6 and float(errore(
+          es.modello, dritta, zona).max()) >= 8.0, (r1.ok, r1.motivo, r1.fiducia, float(ev.max()), r1.dati))
+check("L2 …la scala trovata è scritta nei dati, e niente avviso «pezzo spostato» (lo scarto grande qui è atteso)",
+      r1.dati.get("scala") is not None and not any("spostato" in a for a in r1.frasi()), (r1.dati, r1.frasi()))
+inc = Camera3D(gira=30, inclina=18, alta=560)
+p_, n_, f_ = giro(inc, VUOTO, seed=90)
+es_i = AT.calibra(p_, f_, n_, BED, (W, H))
+r2 = affina(inc, es_i, seed=75)
+ev2 = errore(r2.proposta, inc, zona) if r2.proposta is not None else np.array([99.0])
+check("L3 camera inclinata e girata: proposta, errore ≤ 0,6 mm nella zona del lavoro", r2.ok
+      and float(ev2.max()) <= 0.6, (r2.ok, r2.motivo, r2.fiducia, float(ev2.max()), r2.dati))
+lente = Camera3D(k=0.07)
+p_, n_, f_ = giro(lente, VUOTO, seed=110)
+es_l = AT.calibra(p_, f_, n_, BED, (W, H))
+r3 = affina(lente, es_l, seed=80)
+ev3 = errore(r3.proposta, lente, zona) if r3.proposta is not None else np.array([99.0])
+check("L4 camera con la lente (non corretta dalla prima fase): proposta, errore ≤ 1 mm nella zona del lavoro",
+      es_l.ok and r3.ok and float(ev3.max()) <= 1.0, (es_l.ok, es_l.motivo, r3.ok, r3.motivo, float(ev3.max())))
+bassa = Camera3D(alta=430.0, f=760.0)  # testa alta rispetto alla camera: scala del 16 % circa
+p_, n_, f_ = giro(bassa, VUOTO, seed=130, alta=(20.0, 90.0))
+es_b = AT.calibra(p_, f_, n_, BED, (W, H))
+r4 = affina(bassa, es_b, seed=85)
+ev4 = errore(r4.proposta, bassa, zona) if r4.proposta is not None else np.array([99.0])
+check("L5 camera bassa e testa alta (parallasse forte, solo 1,8 pixel per mm): proposta, errore ≤ 1 mm (2 pixel) "
+      "nella zona del lavoro", es_b.ok and r4.ok and float(ev4.max()) <= 1.0,
+      (es_b.ok, r4.ok, r4.motivo, float(ev4.max()), r4.dati.get("scala")))
+grande = rett(60, 70, 290, 250) + rett(90, 100, 60, 40) + cerchio(270, 240, 35) + cerchio(140, 250, 18)
+zona_g = rete(60, 70, 350, 320, 7)
+
+
+def affina_grande(cam, es_, seed):
+    a = cam.foto((12.0, 12.0), VUOTO, seed=seed)
+    b = cam.foto((12.0, 12.0), incidi(VUOTO, grande), seed=seed + 1)
+    return AL.misura(a, b, grande, BED, es_.modello, teste=[(12.0, 12.0), (12.0, 12.0)],
+                     grossolana=es_.extra()["grossolana"])
+
+
+r7 = affina_grande(bassa, es_b, 140)
+ev7 = errore(r7.proposta, bassa, zona_g) if r7.proposta is not None else np.array([99.0])
+check("L7 lavoro grande (290 × 250 mm) con parallasse forte: proposta, errore ≤ 0,6 mm su tutta la zona del lavoro",
+      r7.ok and float(ev7.max()) <= 0.6, (r7.ok, r7.motivo, r7.fiducia, float(ev7.max()), r7.dati.get("scala")))
+r5 = affina(dritta, es, seed=95, grossolana=False)
+ev5 = errore(r5.proposta, dritta, zona) if r5.proposta is not None else np.array([99.0])
+check("L6 la stessa misura senza dire che la partenza è grossolana: o nessuna proposta o una proposta giusta, mai "
+      "una sbagliata con fiducia alta", (not r5.ok) or float(ev5.max()) <= 0.5 or r5.fiducia != "alta",
+      (r5.ok, r5.fiducia, float(ev5.max())))
+
+# ------------------------------------------------------------------ X: si ferma e dice perché
+ferma = [dritta.foto((12.0, 12.0), VUOTO, seed=200 + i) for i in range(25)]
+ex = AT.calibra(punti, ferma, n_col, BED, (W, H))
+check("X1 camera sbagliata (la testa si muove ma la foto non cambia): niente modello, lo dice", not ex.ok
+      and ex.modello is None and "non cambia niente" in ex.motivo, ex.motivo)
+NIDO = piano_vuoto(nido=True)
+sulla_testa = [Camera3D(sopra=p, alta=220.0, f=700.0).foto((-900.0, -900.0), NIDO, seed=300 + i, braccio=False)
+               for i, p in enumerate(punti)]  # la camera viaggia con la testa sopra un piano non uniforme
+ex = AT.calibra(punti, sulla_testa, n_col, BED, (W, H))
+check("X2 camera montata sulla testa (cambia tutta la foto): niente modello, lo dice", not ex.ok
+      and "cambia tutta la foto" in ex.motivo, ex.motivo)
+vicina = Camera3D(alta=240.0, sopra=(120.0, 120.0))  # vede solo un angolo del piano
+p_, n_, f_ = giro(vicina, VUOTO, seed=150)
+ex = AT.calibra(p_, f_, n_, BED, (W, H))
+check("X3 camera troppo vicina (vede solo un angolo del piano): o niente modello con il motivo, o un modello che "
+      "dichiara la zona vista, mai «tutto il piano»", (not ex.ok and ex.motivo) or (ex.ok and ex.modello.valid
+                                                                                   is not None and ex.viste < 25),
+      (ex.ok, ex.motivo, ex.viste))
+con_uno = [f.copy() for f in foto]
+con_uno[7] = dritta.foto(punti[7], VUOTO, seed=8, intruso=(960, 540))
+ex = AT.calibra(punti, con_uno, n_col, BED, (W, H))
+e_x = errore(ex.modello, dritta, TUTTO) if ex.ok else np.array([999.0])
+check("X4 in una foto passa qualcuno davanti alla camera: quel punto si scarta, il modello resta come senza",
+      ex.ok and ex.viste >= es.viste - 2 and abs(float(e_x.max()) - float(e0.max())) <= 6.0,
+      (ex.ok, ex.motivo, ex.viste, float(e_x.max()), float(e0.max())))
+p_, n_, f_ = giro(dritta, NIDO, seed=170, colore=30.0, braccio=False)
+ex = AT.calibra(p_, f_, n_, BED, (W, H))
+e_n = errore(ex.modello, dritta, TUTTO) if ex.ok else np.array([0.0])
+check("X5 testa nera su nido d'ape nero: o niente modello con il consiglio (più luce, foglio chiaro), o un modello "
+      "ancora da grossolana (≤ 10 cm)", (not ex.ok and ("luce" in ex.motivo or "non cambia" in ex.motivo))
+      or (ex.ok and float(e_n.max()) <= 100.0), (ex.ok, ex.motivo, ex.viste, float(e_n.max())))
+ex = AT.calibra(punti[:4], foto[:4], n_col, BED, (W, H))
+check("X6 poche foto: niente modello", not ex.ok and ex.modello is None, ex.motivo)
+ex = AT.calibra(punti, [np.zeros((10, 10, 3), np.uint8)] * 3 + foto[3:], n_col, BED, (W, H))
+check("X7 foto rovinate in mezzo: nessun errore al programma, niente modello o modello con i punti buoni",
+      ex is not None and (not ex.ok or ex.viste >= AT.MIN_PUNTI), (ex.ok, ex.motivo))
+
+# ------------------------------------------------------------------ G: guasti messi apposta
+vere_teste = AT.teste
+
+
+def teste_guaste(foto_, n_col_):  # lo sfondo preso da tutte le foto insieme: il braccio non si toglie più
+    return vere_teste(foto_, len(foto_))
+
+
+AT.teste = teste_guaste
+eg = AT.calibra(punti, foto, n_col, BED, (W, H))
+AT.teste = vere_teste
+tg = teste_guaste(foto, n_col)
+dg = [math.dist(t, a[0]) for t, a in zip(tg, attese) if t is not None]
+check("G1 guasto: sfondo unico per tutte le foto (il braccio resta nella differenza) → T1 lo prende (teste perse o "
+      "lontane più di 25 pixel)", sum(t is not None for t in tg) < 25 or max(dg) > 25.0,
+      (sum(t is not None for t in tg), max(dg) if dg else None, eg.ok))
+vecchio_passo = AL.PASSO_SCALA
+AL.PASSO_SCALA = 9.0  # la scala non si cerca più (si prova solo zero)
+rg = affina_grande(bassa, es_b, 140)
+AL.PASSO_SCALA = vecchio_passo
+evg = errore(rg.proposta, bassa, zona_g) if rg.proposta is not None else np.array([99.0])
+check("G2 guasto: scala non cercata → L7 lo prende (nessuna proposta, o errore oltre 0,6 mm)",
+      (not rg.ok) or float(evg.max()) > 0.6, (rg.ok, float(evg.max()), rg.dati.get("scala")))
+vecchio_max = AL.SPOSTA_GROSSA_MM
+rv = affina_grande(inc, es_i, 160)
+evv = errore(rv.proposta, inc, zona_g) if rv.proposta is not None else np.array([99.0])
+check("L8 camera inclinata e girata, lavoro grande: proposta, errore ≤ 0,6 mm", rv.ok and float(evv.max()) <= 0.6,
+      (rv.ok, rv.motivo, float(evv.max()), rv.dati.get("scala")))
+a_ = bassa.foto((12.0, 12.0), VUOTO, seed=140)
+b_ = bassa.foto((12.0, 12.0), incidi(VUOTO, grande), seed=141)
+rg = AL.misura(a_, b_, grande, BED, es_b.modello, teste=[(12.0, 12.0), (12.0, 12.0)])  # senza dire «grossolana»
+evg = errore(rg.proposta, bassa, zona_g) if rg.proposta is not None else np.array([99.0])
+check("G3 guasto: il primo lavoro dopo la calibrazione grossolana misurato come una camera urtata (senza cercare "
+      "lontano né la scala) → L7 lo prende (nessuna proposta, o errore oltre 0,6 mm)",
+      (not rg.ok) or float(evg.max()) > 0.6, (rg.ok, rg.fiducia, float(evg.max())))
+
+print(f"\n{sum(results)}/{len(results)} controlli OK", flush=True)
+sys.exit(0 if all(results) else 1)

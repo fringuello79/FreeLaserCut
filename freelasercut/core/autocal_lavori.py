@@ -67,6 +67,11 @@ TRAMA = 15.0  # sfondo «mosso»: nella foto di prima i grigi variano più di co
 SCARTO_MIN_MM = 0.3  # se la calibrazione di adesso sposta i segni meno di così (dappertutto), niente da cambiare
 GRANDE_MM = 5.0  # oltre: avviso (un pezzo spostato dopo il lavoro sembra una camera urtata)
 SPOSTA_MAX_MM = 40.0  # camera urtata: si cerca uno spostamento di insieme fino a questi mm
+# calibrazione di partenza «grossolana» (fatta guardando la testa, vedi autocal_testa): il segno può stare lontano
+# anche 8 cm da dove lo mette la calibrazione, e il disegno appare più grande o più piccolo di qualche punto su cento
+SPOSTA_GROSSA_MM = 80.0
+MARGINE_GROSSA_MM = 90.0
+PASSO_SCALA = 0.02
 MOTIVO_COPERTO = ("la testa o il braccio coprono gran parte del disegno: per misurare, a fine lavoro la testa deve "
                   "andare fuori dall'inquadratura (per esempio al parcheggio)")
 PARI = 0.9  # da zero: un secondo aggancio diverso con almeno il 90 % della somiglianza del primo = ambiguo
@@ -396,10 +401,12 @@ def _a3(W):
 
 
 # ------------------------------------------------------------------ la misura
-def misura(prima, dopo, tratti, bed, modello=None, teste=(), spessore_mm=None):
+def misura(prima, dopo, tratti, bed, modello=None, teste=(), spessore_mm=None, grossolana=None):
     """prima, dopo: foto BGR della camera del piano (stessa camera, stessa posizione).
     tratti: (N, 4) tratti accesi in mm del piano (tratti_accesi). bed: (larghezza, profondità) mm.
     modello: calibrazione di adesso (CameraModel) o None. teste: posizioni della testa sul piano (mm) nelle due foto.
+    grossolana: None, oppure {"nadir": (x, y), "scala_max": …} se la calibrazione di adesso è quella grossolana
+    fatta guardando la testa: allora il primo aggancio cerca più lontano e cerca anche la scala attorno al nadir.
     Non scrive niente: ritorna un Esito."""
     es = Esito()
     es.dati = {"spessore_mm": _r(spessore_mm, 2), "risoluzione": None, "data": time.strftime("%Y-%m-%d %H:%M")}
@@ -418,7 +425,9 @@ def misura(prima, dopo, tratti, bed, modello=None, teste=(), spessore_mm=None):
     if int(m.sum()) < MIN_SCURO_PX:
         es.motivo = "nella foto non si vedono abbastanza segni del lavoro"
         return es
-    att, g = maschera_attesa(t)
+    if modello is None:
+        grossolana = None
+    att, g = maschera_attesa(t, griglia=Griglia.attorno(t, margine_mm=MARGINE_GROSSA_MM) if grossolana else None)
     g.mosso = mosso if modello is not None else None  # «da zero» lavora su una foto già raddrizzata: lì non vale
     ys, xs = np.nonzero(att)
     if len(xs) < 20:
@@ -439,7 +448,7 @@ def misura(prima, dopo, tratti, bed, modello=None, teste=(), spessore_mm=None):
                    int(round(TESTA_MM * g.ppm)), 0, -1)
     sdf = _distanza_firmata(att)
     if modello is not None:
-        _posizione(es, m, scuro, chiaro, att, sdf, g, tipo, modello, libera)
+        _posizione(es, m, scuro, chiaro, att, sdf, g, tipo, modello, libera, grossolana)
     else:
         _da_zero(es, m, scuro, chiaro, att, sdf, g, tipo, tuple(bed), (w, h), libera)
     return es
@@ -625,7 +634,7 @@ def _stima_pesata(C, D, Ms, tipo):
     return np.linalg.inv(Sn) @ Tn @ Sn
 
 
-def _posizione(es, m, scuro, chiaro, att, sdf, g, tipo, modello, libera0):
+def _posizione(es, m, scuro, chiaro, att, sdf, g, tipo, modello, libera0, grossolana=None):
     """La camera c'era già: si ritrova dove guarda ora, tenendo la sua lente."""
     es.modo = "posizione"
     es.ppm = _scala_px_mm(modello.bed_to_img, g)
@@ -656,6 +665,25 @@ def _posizione(es, m, scuro, chiaro, att, sdf, g, tipo, modello, libera0):
     Wb = np.eye(3)
     largo = 0.0
     libera = libera0
+    if grossolana:
+        # 0) calibrazione di partenza grossolana: fra le scale possibili attorno al punto sotto la camera si tiene
+        #    quella con cui il disegno, spostato dove serve, cade meglio sui segni
+        from . import autocal_testa as AT
+
+        centro = grossolana.get("nadir") or (g.x0 + g.w / (2 * g.ppm), g.y0 + g.h / (2 * g.ppm))
+        k_max = float(grossolana.get("scala_max") or AT.SCALA_MAX)
+        meglio = (-1.0, 0.0, Wb)
+        mo0 = _modello(sdf, 0.0)
+        for k in np.arange(0.0, k_max + 1e-9, PASSO_SCALA):
+            W0 = AT.scala_attorno(centro, k)
+            r_scuro, m_r, c_r = raddrizza(W0)
+            lib_k = _coperto(libera0, m_r, c_r, g, None)
+            dx, dy, picco = _sposta_grossa(mo0, calmo(W0, r_scuro), lib_k, g, SPOSTA_GROSSA_MM, con_picco=True)
+            if picco > meglio[0]:
+                meglio = (picco, float(k), W0 @ np.array([[1, 0, dx / g.ppm], [0, 1, dy / g.ppm], [0, 0, 1.0]]))
+        Wb = meglio[2]
+        es.dati["scala"] = _r(meglio[1])
+        es.dati["aggancio"] = _r(meglio[0])
     for giro in range(3):
         r_scuro, m_r, c_r = raddrizza(Wb)
         libera = _coperto(libera0, m_r, c_r, g, None if giro == 0 else (sdf + largo * g.ppm) > 0)
@@ -702,7 +730,7 @@ def _posizione(es, m, scuro, chiaro, att, sdf, g, tipo, modello, libera0):
     es.scarto_max = float(np.hypot(*sc.T).max())
     es.prima_mm = float(np.sqrt(np.mean(np.hypot(*sc.T) ** 2)))  # errore della calibrazione di adesso sul lavoro
     _chiudi(es, prop, cc, agg, spi, celle, largo, len(E))
-    if es.ok and es.scarto_max > GRANDE_MM:
+    if es.ok and es.scarto_max > GRANDE_MM and not grossolana:
         es.avvisi.append(("lo scarto è grande ({0:.1f} mm): se il pezzo è stato spostato dopo il lavoro, non usare "
                           "questa calibrazione", es.scarto_max))
     if es.ok and es.scarto_max < SCARTO_MIN_MM:
@@ -812,7 +840,7 @@ def _da_zero(es, m, scuro, chiaro, att, sdf, g, tipo, bed, frame_size, libera):
         es.avvisi.append(("calibrazione buona nella zona del lavoro, solo stimata nel resto del piano",))
 
 
-def _sposta_grossa(mo, foto, libera, g, max_mm=SPOSTA_MAX_MM):
+def _sposta_grossa(mo, foto, libera, g, max_mm=SPOSTA_MAX_MM, con_picco=False):
     """Spostamento di insieme (pixel della griglia) per cui il disegno cade meglio sui segni: correlazione semplice
     dei bordi, su copie ridotte a 1 pixel per mm e sfocate. Regge le parti del disegno che nella foto mancano, e
     con i bordi una zona piena grande non pesa più di una riga lunga quanto il suo contorno."""
@@ -840,6 +868,9 @@ def _sposta_grossa(mo, foto, libera, g, max_mm=SPOSTA_MAX_MM):
     dy, dx = yy[i], xx[j]
     dy = dy - H if dy > H // 2 else dy
     dx = dx - W if dx > W // 2 else dx
+    if con_picco:  # quanto bene cade (0…1): serve a confrontare più tentativi fra loro
+        norma = float(np.linalg.norm(a) * np.linalg.norm(b))
+        return float(dx) / f, float(dy) / f, (float(sub[i, j]) / norma if norma > 0 else 0.0)
     return float(dx) / f, float(dy) / f
 
 
