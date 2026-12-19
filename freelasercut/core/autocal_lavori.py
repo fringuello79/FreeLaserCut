@@ -19,6 +19,10 @@ chiaro scurisce di pochi livelli e si vede a tratti, quindi si cerca anche ciò 
 sottile rispetto allo sfondo vicino. Dove di una riga si vede solo un pezzo dritto, la cella misura lo spostamento
 solo di traverso alla riga (vedi _celle, _stima_pesata).
 
+Sfondo che cambia da solo (vedi cambiato, TRAMA): su un nido d'ape o una lamiera lucida i riflessi cambiano appena
+si sposta il braccio. Dove già la foto di prima ha una trama fitta e contrastata, ciò che cambia senza essere disegno
+non conta contro la misura e non entra nel primo aggancio.
+
 Testa, braccio e ombre (vedi _coperto): in una delle due foto possono coprire parte del disegno. Ciò che si è
 schiarito non è mai una bruciatura (lì c'era la testa o il braccio); una fascia scura larga da parte a parte, o una
 macchia scura larga che non cade sulle parti larghe del disegno, è la testa, il braccio o la loro ombra. Quelle zone
@@ -59,6 +63,7 @@ ATTORNO_MM = 6.0  # margine intorno a ciò che copre (ombra, bordo sfocato)
 POCO_VISIBILE = 0.35  # del disegno si deve vedere almeno questa parte, anche con le zone tutte d'accordo
 COPERTO_MAX = 0.6  # disegno coperto per più di così: non si misura
 CELLA_MM = 25.0  # scarto per zona: celle di questo lato
+TRAMA = 15.0  # sfondo «mosso»: nella foto di prima i grigi variano più di così (scarto tipo) nel giro di 4–5 mm
 SCARTO_MIN_MM = 0.3  # se la calibrazione di adesso sposta i segni meno di così (dappertutto), niente da cambiare
 GRANDE_MM = 5.0  # oltre: avviso (un pezzo spostato dopo il lavoro sembra una camera urtata)
 SPOSTA_MAX_MM = 40.0  # camera urtata: si cerca uno spostamento di insieme fino a questi mm
@@ -124,6 +129,7 @@ class Griglia:
 
     def __init__(self, x0, y0, ppm, w, h):
         self.x0, self.y0, self.ppm, self.w, self.h = float(x0), float(y0), float(ppm), int(w), int(h)
+        self.mosso = None  # maschera in pixel della foto: sfondo che cambia da solo (vedi cambiato), se si conosce
 
     @classmethod
     def attorno(cls, tratti, margine_mm=8.0, ppm=8.0, max_lato=1600):
@@ -261,9 +267,15 @@ def cambiato(prima, dopo):
     scuro = np.clip((np.maximum(d / soglia, fine_ / soglia_fine) - 0.5) / 4.0, 0.0, 1.0).astype(np.float32)
     # ciò che si è schiarito non è mai una bruciatura: è dove testa o braccio stavano in una delle due foto
     chiaro = cv2.morphologyEx((-d > soglia).astype(np.uint8), cv2.MORPH_OPEN, np.ones((2, 2), np.uint8))
+    # Sfondo «mosso»: dove già nella foto di prima c'è una trama fitta e contrastata (nido d'ape, griglie, lamiere
+    # lucide) i riflessi cambiano da soli appena si sposta il braccio o cambia l'esposizione. Lì un cambiamento che
+    # non è disegno non dice niente sul lavoro, e non deve togliere fiducia alla misura.
+    kt = max(5, int(round(0.006 * max(a.shape)))) | 1  # circa 4–5 mm con una camera che guarda tutto il piano
+    media = cv2.blur(a, (kt, kt))
+    mosso = (cv2.blur(a * a, (kt, kt)) - media * media > TRAMA * TRAMA).astype(np.uint8)
     return m, {"soglia": soglia, "rumore": rum, "soglia_fine": float(np.median(soglia_fine)), "luce": gain,
-               "mossa_px": mossa, "scuro_px": int(m.sum()), "chiaro_px": int(chiaro.sum()), "scuro": scuro,
-               "chiaro": chiaro}
+               "mossa_px": mossa, "scuro_px": int(m.sum()), "chiaro_px": int(chiaro.sum()),
+               "scuro_su_mosso_px": int((m & mosso).sum()), "scuro": scuro, "chiaro": chiaro, "mosso": mosso}
 
 
 def _blocchi(x, lato=32):
@@ -397,7 +409,7 @@ def misura(prima, dopo, tratti, bed, modello=None, teste=(), spessore_mm=None):
         return es
     h, w = m.shape
     es.dati["risoluzione"] = [w, h]
-    scuro, chiaro = info.pop("scuro"), info.pop("chiaro")
+    scuro, chiaro, mosso = info.pop("scuro"), info.pop("chiaro"), info.pop("mosso")
     es.dati["foto"] = {k: _r(v) for k, v in info.items()}
     t = np.asarray(tratti, float).reshape(-1, 4)
     if not len(t):
@@ -407,6 +419,7 @@ def misura(prima, dopo, tratti, bed, modello=None, teste=(), spessore_mm=None):
         es.motivo = "nella foto non si vedono abbastanza segni del lavoro"
         return es
     att, g = maschera_attesa(t)
+    g.mosso = mosso if modello is not None else None  # «da zero» lavora su una foto già raddrizzata: lì non vale
     ys, xs = np.nonzero(att)
     if len(xs) < 20:
         es.motivo = "il disegno è troppo piccolo per misurare"
@@ -511,7 +524,11 @@ def _misure(scuro, m, att, sdf, g, libera, bed_to_img, largo_mm):
     vicino_vista = cv2.dilate(m_r.astype(np.uint8), ker) > 0
     vicino_att = cv2.dilate(att_l.astype(np.uint8), ker) > 0
     n_att = int((att_l & lib).sum())
-    n_vista = int((m_r & lib).sum())
+    # ciò che cambia senza essere disegno conta contro, ma non dove lo sfondo cambia da solo (vedi cambiato)
+    vista = m_r & lib
+    if g.mosso is not None:
+        vista &= vicino_att | ~(_rettifica(g.mosso * 255, bed_to_img, g, cv2.INTER_NEAREST) > 0)
+    n_vista = int(vista.sum())
     agg = float((att_l & lib & vicino_vista).sum()) / n_att if n_att else 0.0
     spi = float((m_r & lib & vicino_att).sum()) / n_vista if n_vista else 0.0
     return agg, spi, _celle(_rettifica(scuro, bed_to_img, g), _modello(sdf, largo_mm * g.ppm), g, libera)
@@ -625,6 +642,14 @@ def _posizione(es, m, scuro, chiaro, att, sdf, g, tipo, modello, libera0):
         return (_rettifica(scuro, f, g), _rettifica(m * 255, f, g, cv2.INTER_NEAREST),
                 _rettifica(chiaro * 255, f, g, cv2.INTER_NEAREST))
 
+    def calmo(Wb_, r_scuro_):
+        """Per il primo aggancio: ciò che si è scurito, senza le zone dove lo sfondo cambia da solo (se quel che
+        resta basta: un lavoro fatto tutto su uno sfondo così si aggancia con tutto)."""
+        if g.mosso is None:
+            return r_scuro_
+        c_ = r_scuro_ * (_rettifica(g.mosso * 255, a_foto(Wb_).bed_to_img, g, cv2.INTER_NEAREST) == 0)
+        return c_ if float(c_.sum()) >= 0.3 * float(r_scuro_.sum()) else r_scuro_
+
     # 1) spostamento di insieme (camera urtata anche di molto). Prima si toglie ciò che di sicuro non è il lavoro
     #    (zone schiarite, fasce scure da parte a parte); poi, sapendo dove cade il disegno, anche le macchie scure
     #    larghe che non gli corrispondono (testa, braccio, ombre), e si ricontrolla lo spostamento
@@ -635,7 +660,7 @@ def _posizione(es, m, scuro, chiaro, att, sdf, g, tipo, modello, libera0):
         r_scuro, m_r, c_r = raddrizza(Wb)
         libera = _coperto(libera0, m_r, c_r, g, None if giro == 0 else (sdf + largo * g.ppm) > 0)
         largo = _largo(m_r, att, libera, g)
-        dx, dy = _sposta_grossa(_modello(sdf, largo * g.ppm), r_scuro, libera, g)
+        dx, dy = _sposta_grossa(_modello(sdf, largo * g.ppm), calmo(Wb, r_scuro), libera, g)
         if giro and math.hypot(dx, dy) < 1.0 * g.ppm:
             break
         Wb = Wb @ np.array([[1, 0, dx / g.ppm], [0, 1, dy / g.ppm], [0, 0, 1.0]])

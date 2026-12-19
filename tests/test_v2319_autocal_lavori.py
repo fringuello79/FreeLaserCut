@@ -96,7 +96,7 @@ _fondo = {}
 
 
 def foto_banco(vera, tratti, legno, teste=(), travi=(), luce=(1.0, 0.0), seed=0, visibile=1.0, chiaro_legno=330.0,
-               segno=195.0, rumore=1.5):
+               segno=195.0, rumore=1.5, buco=None, riflessi=0):
     """Foto come quelle di un banco vero: piano scuro a nido d'ape (grigi diversi a quadretti), una tavola di legno
     legno = (x0, y0, x1, y1) mm, più chiara di quanto la camera regge (chiaro_legno oltre 255 = bianco pieno), righe
     incise sottili e deboli (segno) di cui si vede solo una parte (visibile, a tratti), braccio e testa scuri,
@@ -110,11 +110,33 @@ def foto_banco(vera, tratti, legno, teste=(), travi=(), luce=(1.0, 0.0), seed=0,
     mx, my = _mappa[key]
     tw, th = int(BED[0] * TOP), int(BED[1] * TOP)
     if "nido" not in _fondo:
-        q = np.random.default_rng(77).uniform(45, 175, (th // 16 + 1, tw // 16 + 1)).astype(np.float32)
-        _fondo["nido"] = cv2.resize(q, (tw, th), interpolation=cv2.INTER_NEAREST)
+        # nido d'ape come quello vero: fori scuri di passo 5 mm, ognuno di un grigio suo, e pareti chiare fra i fori
+        rn = np.random.default_rng(77)
+        passo = int(5 * TOP)
+        fori = rn.uniform(5, 60, (th // passo + 1, tw // passo + 1)).astype(np.float32)
+        pareti = rn.uniform(110, 210, fori.shape).astype(np.float32)
+        nido = cv2.resize(fori, None, fx=passo, fy=passo, interpolation=cv2.INTER_NEAREST)[:th, :tw]
+        chiare = cv2.resize(pareti, None, fx=passo, fy=passo, interpolation=cv2.INTER_NEAREST)[:th, :tw]
+        jj, ii = np.meshgrid(np.arange(tw), np.arange(th))
+        parete = (jj % passo < 1.2 * TOP) | (ii % passo < 1.2 * TOP)
+        nido = np.where(parete, chiare, nido)
+        _fondo["nido"] = nido
     top = _fondo["nido"].copy()
     x0, y0, x1, y1 = (int(round(v * TOP)) for v in legno)
     top[y0:y1, x0:x1] = chiaro_legno
+    if buco is not None:  # tavola a cornice: dentro si vede il nido d'ape
+        bx0, by0, bx1, by1 = (int(round(v * TOP)) for v in buco)
+        top[by0:by1, bx0:bx1] = _fondo["nido"][by0:by1, bx0:bx1]
+    if riflessi:  # il nido d'ape luccica: macchioline di 1–3 mm, diverse a ogni foto, solo fuori dal legno
+        rr = np.random.default_rng(seed + 5000)
+        fuori = top < 200
+        macchie = top.copy()
+        for _ in range(int(riflessi)):
+            cx, cy = int(rr.uniform(0, tw)), int(rr.uniform(0, th))
+            cv2.circle(macchie, (cx, cy), int(rr.uniform(0.5, 1.5) * TOP),
+                       float(np.clip(top[min(cy, th - 1), min(cx, tw - 1)] + rr.choice([-1, 1]) * rr.uniform(20, 70),
+                                     10, 240)), -1, cv2.LINE_AA)
+        top = np.where(fuori, macchie, top)
     rng = np.random.default_rng(seed + 1000)
     tt = np.asarray(tratti, float).reshape(-1, 4)
     for i in range(0, len(tt), 6):  # a tratti: gruppi di 6 pezzetti si vedono oppure no
@@ -145,6 +167,16 @@ def ellisse(cx, cy, rx, ry, n=120):
     a = np.linspace(0, 2 * math.pi, n + 1)
     p = np.stack([cx + rx * np.cos(a), cy + ry * np.sin(a)], axis=1)
     return [(p[i, 0], p[i, 1], p[i + 1, 0], p[i + 1, 1]) for i in range(n)]
+
+
+def spezza(tratti, passo=3.0):
+    """Gli stessi tratti a pezzetti di circa «passo» mm (una riga lunga si vede a tratti, non tutta o niente)."""
+    out = []
+    for xa, ya, xb, yb in tratti:
+        n = max(1, int(math.ceil(math.hypot(xb - xa, yb - ya) / passo)))
+        out += [(xa + (xb - xa) * i / n, ya + (yb - ya) * i / n, xa + (xb - xa) * (i + 1) / n,
+                 ya + (yb - ya) * (i + 1) / n) for i in range(n)]
+    return out
 
 
 def rett(x, y, w, h):
@@ -481,6 +513,34 @@ righe = [json.loads(r) for r in open(regf, encoding="utf-8")]
 check("F6 registro locale: una riga per misura, con esito e motivo", len(righe) == 2 and righe[0]["ok"]
       and not righe[1]["ok"] and righe[1]["motivo"])
 
+# seconda prova vera (19/12 sera): tavola a cornice attorno al nido d'ape, disegno sparso su due lati (figure a
+# sinistra, rettangolo lungo sul lato vicino); il nido d'ape, che sta in mezzo al disegno, luccica in modo diverso nelle due foto
+CORNICE = (30.0, 60.0, 392.0, 330.0)
+BUCO = (118.0, 105.0, 382.0, 320.0)
+sparso = ellisse(74, 270, 24, 24) + spezza(ellisse(74, 180, 25, 28, n=6) + rett(190, 68, 180, 22))
+zona_s = np.vstack([griglia(50, 155, 98, 292, 5), griglia(193, 70, 368, 88, 5)])
+
+
+def cornice(seme=61, riflessi=800, visibile=0.85):
+    a = foto_banco(mossa, [], CORNICE, [(0.0, 0.0)], [0.0], seed=seme, buco=BUCO, riflessi=riflessi)
+    b = foto_banco(mossa, sparso, CORNICE, [(10.0, 10.0)], [10.0], luce=(0.99, -1.0), seed=seme + 1, buco=BUCO,
+                   riflessi=riflessi, visibile=visibile, segno=150.0)
+    return a, b
+
+
+ca, cb = cornice()
+esc = AL.misura(ca, cb, sparso, BED, vecchia, teste=[(0.0, 0.0), (10.0, 10.0)])
+evc = errore_vero(esc.proposta, mossa, zona_s) if esc.proposta is not None else [99]
+check("R6 disegno sparso attorno al nido d'ape che luccica (seconda prova vera): proposta, errore ≤ 0,4 mm, non "
+      "«alta» perché le righe si vedono a tratti",
+      esc.ok and float(np.max(evc)) <= 0.4 and esc.fiducia == "media",
+      (esc.ok, esc.motivo, esc.fiducia, float(np.max(evc)), esc.agganciati, esc.spiegati, esc.dati))
+ca0, cb0 = cornice(seme=63, riflessi=0)
+esc0 = AL.misura(ca0, cb0, sparso, BED, vecchia, teste=[(0.0, 0.0), (10.0, 10.0)])
+check("R7 …e ciò che cambia lontano dal disegno non sposta la misura: con e senza riflessi lo scarto è lo stesso "
+      "entro 0,2 mm", esc.ok and esc0.ok and math.dist(esc.scarto, esc0.scarto) <= 0.2,
+      (esc.scarto, esc0.scarto, esc0.motivo))
+
 # ------------------------------------------------------------------ 5. guasti messi apposta (le prove li vedono?)
 ver = AL._sposta_grossa
 AL._sposta_grossa = lambda *a, **k: (0.0, 0.0)  # primo aggancio rotto
@@ -525,6 +585,13 @@ AL._rumore_a_blocchi = vero_rumore
 AL._luce = vera_luce
 check("G6 guasto: luce e rumore misurati su tutta la foto (com'era nella prova vera del 19/12) → R1 lo prende "
       "(nessuna proposta)", not es_g6.ok, (es_g6.ok, es_g6.fiducia, es_g6.dati.get("foto")))
+
+AL.TRAMA = 1e6  # nessuno sfondo è «mosso»: i riflessi del nido d'ape contano contro, com'era nella seconda prova vera
+es_g7 = AL.misura(ca, cb, sparso, BED, vecchia, teste=[(0.0, 0.0), (10.0, 10.0)])
+AL.TRAMA = 15.0
+check("G7 guasto: i riflessi del nido d'ape contati come segni non spiegati → R6 lo prende (nessuna proposta)",
+      not es_g7.ok,
+      (es_g7.ok, es_g7.fiducia, es_g7.spiegati))
 
 print(f"\n{sum(results)}/{len(results)} controlli OK", flush=True)
 sys.exit(0 if all(results) else 1)
