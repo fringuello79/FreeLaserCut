@@ -464,6 +464,29 @@ def device_count():
     return len(glob.glob("/dev/video*"))
 
 
+# 0.23.19 (rapporto FLC-20261217-1526-EF6B): la webcam del computer portatile (guarda chi sta davanti allo schermo, non il
+# piano) scelta per la calibrazione del piano. Nomi che i sistemi danno a queste webcam, in varie lingue
+_INTEGRATA = ("integrated", "integrata", "integriert", "intégrée", "integrada", "facetime", "built-in", "builtin",
+              "user facing", "front camera", "ir camera", "встроенн")
+
+
+def sembra_integrata(nome):
+    """Il nome è quello di una webcam integrata nel computer? (solo dal nome: nel dubbio no)"""
+    n = (nome or "").lower()
+    return any(k in n for k in _INTEGRATA)
+
+
+def altra_camera_esterna(indice):
+    """Se la camera «indice» sembra la webcam del computer e il sistema ne vede un'altra che non lo sembra: (indice,
+    nome) di quella; altrimenti None."""
+    if not isinstance(indice, int) or not sembra_integrata(NAMES.get(indice)):
+        return None
+    for i, n in sorted(NAMES.items()):
+        if i != indice and n and not sembra_integrata(n):
+            return i, n
+    return None
+
+
 def preferred_camera(indices):
     """Fra le telecamere trovate, quella del laser: per nome (letta con MSMF) oppure, se il sistema dice che c'è
     una telecamera del Falcon, quella con la sua risoluzione (2592 × 1944)."""

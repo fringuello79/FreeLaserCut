@@ -1118,8 +1118,36 @@ class CameraPanel(QWidget):
             return
         self._start_autocam("photo")
 
+    def _camera_del_piano_ok(self):
+        """0.23.19 (rapporto EF6B): calibrare con la webcam del portatile non può riuscire. Se la camera aperta ha il
+        nome di una webcam integrata e ce n'è un'altra, lo dico prima di muovere la macchina e propongo l'altra."""
+        idx = getattr(self.src, "index", None)
+        altra = camera_mod.altra_camera_esterna(idx)
+        if altra is None:
+            return True
+        box = QMessageBox(QMessageBox.Warning, tr("Calibrazione della camera"),
+                          tr("La camera scelta è «{0}»: dal nome sembra la webcam del computer, che non vede il piano del "
+                             "laser. Con questa la calibrazione non può riuscire.\n\nC'è anche «{1}»: è probabilmente "
+                             "quella del laser.", camera_mod.NAMES.get(idx, ""), altra[1]), parent=self)
+        usa = box.addButton(tr("Usa «{0}»", altra[1]), QMessageBox.AcceptRole)
+        box.addButton(tr("Continua con questa"), QMessageBox.DestructiveRole)
+        annulla = box.addButton(tr("Annulla"), QMessageBox.RejectRole)
+        box.setDefaultButton(usa)
+        box.exec()
+        if box.clickedButton() is usa:
+            i = self.combo.findData(altra[0])
+            if i >= 0:
+                self.combo.setCurrentIndex(i)
+                self._remember_choice(i)
+            self.state.setText(tr("Aperta «{0}»: controlla che si veda il piano, poi rifai la calibrazione.", altra[1]))
+            return False
+        return box.clickedButton() is not annulla
+
     def _start_autocam(self, method):
         from .ui import area_gate
+
+        if not self._camera_del_piano_ok():
+            return
 
         # 0.23.17 (rapporto 9317): con l'area del profilo più grande della macchina la testa va a sbattere
         if not area_gate.check(self, self.win, "calibrazione della camera del piano"):

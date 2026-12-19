@@ -426,7 +426,8 @@ SCHEDE = [
        ["vom handy steuern", "den auftrag auf dem handy sehen", "smartphone app", "fernsteuerung mit dem handy",
         "die kamera auf dem handy sehen", "das handy verbinden", "wie verbinde ich mein handy"]),
     _s("claude", "Eine KI verbinden (Claude)",
-       "Hilfe/Werkzeuge → «Mit Claude verbinden (MCP)»: Installiere die Erweiterung, dann kannst du in einem Chat "
+       "Hilfe/Werkzeuge → «Mit Claude verbinden (MCP)»: Hake «Claude erlauben, FreeLaserCut von diesem PC aus zu "
+       "steuern» an (ab Werk ist es aus), installiere die Erweiterung, dann kannst du in einem Chat "
        "zeichnen und Aufträge vorbereiten lassen, auch auf mehreren Platten, und die Projektnotizen schreiben "
        "lassen. Den Laser startet immer ein Mensch.",
        ["kuenstliche intelligenz", "claude verbinden", "die ki zeichnen lassen", "mcp"]),

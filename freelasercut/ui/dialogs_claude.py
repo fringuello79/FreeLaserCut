@@ -9,7 +9,7 @@ import time
 
 from PySide6.QtCore import Qt
 from PySide6.QtGui import QGuiApplication
-from PySide6.QtWidgets import QDialog, QHBoxLayout, QLabel, QMessageBox, QPlainTextEdit, QPushButton, QVBoxLayout
+from PySide6.QtWidgets import QCheckBox, QDialog, QHBoxLayout, QLabel, QMessageBox, QPlainTextEdit, QPushButton, QVBoxLayout
 
 from . import style
 from freelasercut.i18n import tr  # noqa: E402
@@ -126,8 +126,10 @@ def build_mcpb(out_path):
 
 
 class ClaudeDialog(QDialog):
-    def __init__(self, port, parent=None):
+    def __init__(self, remote, parent=None):
+        """`remote`: il RemoteServer della finestra (0.23.19: prima era la porta)."""
         super().__init__(parent)
+        self.remote = remote
         self.setWindowTitle(tr("Collega a Claude"))
         self.resize(640, 520)
         v = QVBoxLayout(self)
@@ -138,17 +140,28 @@ class ClaudeDialog(QDialog):
             "bordo, tiglio 3 mm»</i>.<br><br>"
             "Il laser non parte mai da solo: quando Claude chiede di avviare compare la solita conferma sullo "
             "schermo e sei tu a premere Avvia.<br><br>"
-            "1. Premi <b>Configura Claude per desktop</b>: aggiungo «freelasercut» alla configurazione dell'app Claude "
+            "1. Spunta <b>Permetti a Claude di comandare FreeLaserCut</b> qui sotto: di serie il collegamento è spento.<br>"
+            "2. Premi <b>Configura Claude per desktop</b>: aggiungo «freelasercut» alla configurazione dell'app Claude "
             "(il file originale viene salvato come copia .bak).<br>"
-            "2. <b>Chiudi e riapri l'app Claude</b> (anche dall'icona vicino all'orologio).<br>"
-            "3. In una chat scrivi cosa vuoi fare in FreeLaserCut. Se FreeLaserCut è chiuso, Claude lo apre."))
+            "3. <b>Chiudi e riapri l'app Claude</b> (anche dall'icona vicino all'orologio).<br>"
+            "4. In una chat scrivi cosa vuoi fare in FreeLaserCut. Se FreeLaserCut è chiuso e il collegamento è acceso, "
+            "Claude lo apre."))
         txt.setWordWrap(True)
         txt.setTextFormat(Qt.RichText)
         v.addWidget(txt)
-        state = QLabel(tr("FreeLaserCut accetta i comandi sulla porta locale {0} (solo da questo PC).", port) if port
-                       else tr("⚠ Il server locale non è partito: riavvia FreeLaserCut."))
-        state.setObjectName("muted")
-        v.addWidget(state)
+        # 0.23.19: il collegamento è spento finché la persona non lo accende qui
+        self.permetti = QCheckBox(tr("Permetti a Claude di comandare FreeLaserCut da questo PC"))
+        self.permetti.setChecked(bool(remote is not None and remote.acceso))
+        self.permetti.setEnabled(remote is not None)
+        self.permetti.setToolTip(tr("Spento: nessun programma può mandare comandi a FreeLaserCut. Acceso: li accetta solo "
+                                    "da questo PC e con la chiave che cambia a ogni avvio."))
+        self.permetti.toggled.connect(self._permetti)
+        v.addWidget(self.permetti)
+        self.state = QLabel()
+        self.state.setObjectName("muted")
+        self.state.setWordWrap(True)
+        v.addWidget(self.state)
+        self._stato()
         self.cfg = QPlainTextEdit(json.dumps({"mcpServers": {"freelasercut": server_entry()}}, indent=2))
         self.cfg.setReadOnly(True)
         self.cfg.setFont(style.mono_font(9))
@@ -185,6 +198,27 @@ class ClaudeDialog(QDialog):
         h.addWidget(b_close)
         v.addLayout(h)
 
+    def _stato(self):
+        r = self.remote
+        if r is None:
+            self.state.setText(tr("⚠ Il server locale non è partito: riavvia FreeLaserCut."))
+        elif r.acceso:
+            self.state.setText(tr("Acceso: FreeLaserCut accetta i comandi sulla porta locale {0} (solo da questo PC).",
+                                  r.port))
+        else:
+            self.state.setText(tr("Spento: Claude non può comandare FreeLaserCut. Accendilo qui sopra quando vuoi usarlo."))
+
+    def _permetti(self, on):
+        win = self.parent()
+        ok = win.imposta_collegamento_claude(on) if hasattr(win, "imposta_collegamento_claude") else False
+        if on and not ok:
+            QMessageBox.warning(self, tr("Collega a Claude"), tr("Non riesco ad aprire la porta locale: riavvia "
+                                                                 "FreeLaserCut e riprova."))
+            self.permetti.blockSignals(True)
+            self.permetti.setChecked(False)
+            self.permetti.blockSignals(False)
+        self._stato()
+
     def _extension(self):
         out = os.path.join(os.path.dirname(ROOT), "FreeLaserCut.mcpb")
         try:
@@ -198,6 +232,7 @@ class ClaudeDialog(QDialog):
         except OSError:
             pass
         QMessageBox.information(self, tr("Estensione per Claude"), tr("Creata: {0}\n\nSe l'app Claude non si apre da sola: Impostazioni → Estensioni → Impostazioni avanzate → Installa estensione, e scegli questo file.", out))
+        self._accendi_se_spento()
 
     def _install(self):
         try:
@@ -207,3 +242,9 @@ class ClaudeDialog(QDialog):
             return
         QMessageBox.information(self, tr("Collega a Claude"), tr("Fatto. Configurazione aggiornata in:\n")
                                 + "\n".join(files) + tr("\n\nOra chiudi del tutto l'app Claude e riaprila."))
+        self._accendi_se_spento()
+
+    def _accendi_se_spento(self):
+        """Chi configura Claude vuole usarlo: se il collegamento è spento, lo si accende (la casella lo mostra)."""
+        if self.remote is not None and not self.remote.acceso and self.permetti.isEnabled():
+            self.permetti.setChecked(True)

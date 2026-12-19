@@ -402,8 +402,9 @@ SCHEDE = [
         "control the laser from the phone with the webcam", "see the camera on my mobile", "connect the phone",
         "how do I connect my phone"]),
     _s("claude", "Connecting an AI (Claude)",
-       "Help/Tools → «Connect to Claude (MCP)…»: install the extension and you can ask in a chat to draw and prepare "
-       "jobs, also on several plates, and to write the project notes. The laser is always started by a person.",
+       "Help/Tools → «Connect to Claude (MCP)…»: tick «Allow Claude to control FreeLaserCut from this PC» (it is off "
+       "by default), install the extension and you can ask in a chat to draw and prepare jobs, also on several "
+       "plates, and to write the project notes. The laser is always started by a person.",
        ["artificial intelligence", "connect claude", "ask the ai to draw", "mcp"]),
     _s("converti", "Convert to path",
        "It turns texts, rectangles, ellipses and parametric shapes into paths you can edit node by node. The "

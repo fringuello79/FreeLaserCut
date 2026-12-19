@@ -147,6 +147,93 @@ def corexy(asse_x, asse_y):
     return out
 
 
+# ------------------------------------------------------------------ 0.23.19: struttura della macchina e decisione
+CINEMATICHE = ("corexy", "cartesiana", "ignota")
+
+
+def cinematica(info_righe=(), modello="", profilo_kin="", corexy_noti=()):
+    """Com'è fatta la macchina. -> "corexy" | "cartesiana" | "ignota".
+    CoreXY se lo dice la scheda (lettera C nel primo campo di [OPT:…], GRBL report.c:385-386 e grblHAL report.c:939;
+    oppure riga [KINEMATICS:CoreXY…] di grblHAL, kinematics/corexy.c:240), se il modello è fra quelli noti, o se l'ha
+    detto la persona. Cartesiana SOLO se l'ha detto la persona: dalla scheda non si può sapere (una cartesiana non
+    scrive niente). Tutto il resto: ignota."""
+    for riga in info_righe or ():
+        s = str(riga).strip()
+        up = s.upper()
+        if up.startswith("[OPT:"):
+            primo = s[5:].split(",", 1)[0].split("+", 1)[0]
+            if "C" in primo:
+                return "corexy"
+        if up.startswith("[KINEMATICS:") and "COREXY" in up.replace(" ", ""):
+            return "corexy"
+    if modello and modello in (corexy_noti or ()):
+        return "corexy"
+    if profilo_kin in ("corexy", "cartesiana"):
+        return profilo_kin
+    return "ignota"
+
+
+def _finale(v):
+    """Un risultato per asse (di valuta o di conferma) è definitivo? (non serve una seconda misura)"""
+    return bool(v) and v.get("esito") in ("giusta", "applica")
+
+
+def decidi(cin, rx=None, ry=None):
+    """Che cosa scrivere, dai risultati finali dei due assi (rx per X, ry per Y; None = asse non misurato).
+    -> {"esito", "passi_nuovi": (x, y) | None, "correzione": (cx, cy) | None}
+      esito: "niente"           (tutto giusto: non si scrive)
+             "applica"          (passi_nuovi da scrivere)
+             "domanda"          (struttura ignota e X, Y discordi: si chiede alla persona com'è fatta)
+             "meccanica"        (CoreXY con X e Y discordi: non sono i passi)
+             "discordi"         (le due prove dello stesso asse non concordano)
+             "conferma"         (un asse chiede una seconda misura prima di decidere)
+             "serve_altro_asse" (CoreXY o ignota con un solo asse misurato)
+             "non_valida"       (dati senza senso)
+    Regole: con CoreXY o struttura ignota $100 e $101 cambiano sempre
+    dello stesso fattore; solo con la cartesiana detta dalla persona gli assi sono indipendenti."""
+    out = {"esito": "non_valida", "passi_nuovi": None, "correzione": None}
+    misurati = [v for v in (rx, ry) if v is not None]
+    if not misurati:
+        return out
+    for v in misurati:
+        e = v.get("esito")
+        if e == "non_valida":
+            return out
+        if e == "discordi":
+            out["esito"] = "discordi"
+            return out
+        if e in ("conferma", "grande"):
+            out["esito"] = "conferma"
+            return out
+        if not _finale(v):
+            return out
+    if cin == "cartesiana":
+        px = rx["passi_nuovi"] if rx else None
+        py = ry["passi_nuovi"] if ry else None
+        cambia = [v for v in misurati if v["esito"] == "applica"]
+        if not cambia:
+            out.update(esito="niente", passi_nuovi=None)
+            return out
+        out.update(esito="applica", passi_nuovi=(px, py),
+                   correzione=(rx["correzione"] if rx and rx["esito"] == "applica" else 0.0,
+                               ry["correzione"] if ry and ry["esito"] == "applica" else 0.0))
+        return out
+    if rx is None or ry is None:
+        out["esito"] = "serve_altro_asse"
+        return out
+    c = corexy(rx, ry)
+    if c["esito"] == "meccanica":
+        out["esito"] = "meccanica" if cin == "corexy" else "domanda"
+        return out
+    if c["esito"] == "giusta":
+        out["esito"] = "niente"
+        return out
+    if c["esito"] != "applica":
+        return out
+    out.update(esito="applica", passi_nuovi=c["passi_nuovi"], correzione=(c["correzione"], c["correzione"]))
+    return out
+
+
 def comando(asse, passi):
     """La riga da mandare alla scheda: "$100=80.159" per X, "$101=…" per Y. None se asse o valore non valgono."""
     n = {"X": 100, "Y": 101}.get(str(asse).upper())

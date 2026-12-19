@@ -143,10 +143,10 @@ chiavi = [n.args[0].value for n in ast.walk(ast.parse(src)) if isinstance(n, ast
           and getattr(n.func, "id", None) == "tr" and n.args and isinstance(n.args[0], ast.Constant)
           and n.args[0].value in corpo]
 mancano = []
-for lg in ("en", "es", "fr", "pt", "de", "pl"):
+for lg in ("en", "es", "fr", "pt", "de", "pl", "ru"):
     cat = json.load(open(os.path.join(ROOT, "freelasercut", "locale", f"{lg}.json"), encoding="utf-8"))
     mancano += [(lg, k[:40]) for k in chiavi if k not in cat]
-check(f"G3 le {len(chiavi)} frasi del promemoria sono tradotte in en, es, fr, pt, de, pl", len(chiavi) >= 10 and not mancano,
+check(f"G3 le {len(chiavi)} frasi del promemoria sono tradotte in en, es, fr, pt, de, pl, ru", len(chiavi) >= 10 and not mancano,
       mancano[:5])
 
 # ====================================================================== G4 procedura invariata

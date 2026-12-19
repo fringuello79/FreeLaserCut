@@ -193,6 +193,14 @@ class MachineProfile:
     cool_auto: bool = True
     cool_air_off: bool = True
     cool_park: bool = False
+    # 0.23.19 («Calibra gli assi», funzione in prova). Valori vuoti di serie: un profilo di prima si carica uguale.
+    # kinematics: struttura detta dalla persona ("" non detta, "cartesiana", "corexy"); axis_cal: l'ultima calibrazione
+    # scritta {"quando", "prima": [x, y], "dopo": [x, y], "correzione": [cx, cy]} (per «Rimetti i valori di prima» e per
+    # accorgersi di una scheda che non la conserva); axis_redo: cose da ricontrollare dopo (camera_piano, camera_testa,
+    # rilevatore, zone, origine, area, scansione). Legati a questa macchina: non vanno nei profili condivisi
+    kinematics: str = ""
+    axis_cal: dict = field(default_factory=dict)
+    axis_redo: list = field(default_factory=list)
 
     def park_point(self, margin=10.0):
         """0.23.11: il punto del piano (mm) del parcheggio dopo l'homing, o None."""

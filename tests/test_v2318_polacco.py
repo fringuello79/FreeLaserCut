@@ -76,7 +76,7 @@ check("P6 il testo è polacco davvero (lettere polacche in almeno metà delle vo
       sum(1 for v in pl.values() if len(v) > 40 and lettere & set(v.lower())) > 0.5 * sum(1 for v in pl.values() if len(v) > 40))
 
 print("N. Nomi corti sotto le icone")
-check("N1 una colonna in più per il polacco, in ogni comando", cmd_labels.LANGS[-1] == "pl"
+check("N1 una colonna in più per il polacco, in ogni comando", "pl" in cmd_labels.LANGS  # 0.23.19: dopo c'è il russo
       and all(len(v) == len(cmd_labels.LANGS) for v in cmd_labels.SHORT.values()))
 corti = cmd_labels.short_names("pl")
 check("N2 nomi corti polacchi: mai vuoti, al massimo 12 lettere", all(0 < len(v) <= 12 for v in corti.values()),
@@ -92,7 +92,7 @@ check("D1 la data in lettere è in polacco, mai «2/12/2026»", "grud" in data.l
 check("D2 in tedesco e in inglese come prima", dialogs_novita.data_in_lettere(datetime.date(2026, 12, 2), "de") == "2. Dezember 2026"
       and dialogs_novita.data_in_lettere(datetime.date(2026, 12, 2), "en") == "2 December 2026")
 src = open(os.path.join(ROOT, "freelasercut", "ui", "dialogs_textpath.py"), encoding="utf-8").read()
-check("D3 in polacco i decimali si scrivono con la virgola", '"de", "pl")' in src)
+check("D3 in polacco i decimali si scrivono con la virgola", '"de", "pl"' in src)  # 0.23.19: dopo c'è il russo
 
 print("F. Guasto messo apposta")
 rotto = dict(pl)

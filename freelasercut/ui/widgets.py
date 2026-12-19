@@ -92,8 +92,21 @@ class NumField(QLineEdit):
 
     def setValue(self, v, emit=False):
         self._value = float(v)
+        # 0.23.19 (rapporto FLC-20261217-1823-1BAA): prima, con il campo ancora a fuoco dopo Invio, il testo restava il
+        # numero scritto mentre il valore era già un altro (ruotato un gruppo, la casella torna a 0): uscendo dal
+        # campo il testo diverso veniva applicato di nuovo e il gruppo girava due volte. Il testo si tiene solo se la
+        # persona lo sta ancora scrivendo
         if not self.hasFocus():
             self._show()
+        elif not self.isModified():
+            # 0.23.19: con il campo a fuoco il testo si tocca solo se cambia davvero, e se era tutto
+            # selezionato (pronto per scriverci sopra) lo resta: un aggiornamento non deve far scrivere in coda
+            nuovo = f"{self._value:.{self.decimals}f}" + self.suffix
+            if nuovo != self.text():
+                tutto = bool(self.text()) and self.selectedText() == self.text()
+                self._show()
+                if tutto:
+                    self.selectAll()
         if emit:
             self.committed.emit(self._value)
 

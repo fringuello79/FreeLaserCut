@@ -52,7 +52,7 @@ AMMESSI = {
     "LICENZE-TERZE-PARTI.md": None,
     os.path.join("freelasercut", "core", "lbrn.py"): {"lightburn": 1},  # elemento radice del formato .lbrn
     os.path.join("freelasercut", "machines.py"): {"cutlabx": 4},  # app del costruttore nelle note Carverall
-    **{os.path.join("freelasercut", "locale", f"{l}.json"): {"cutlabx": 8} for l in ("en", "es", "fr", "pt", "de", "pl")},  # 0.23.18: polacco
+    **{os.path.join("freelasercut", "locale", f"{l}.json"): {"cutlabx": 8} for l in ("en", "es", "fr", "pt", "de", "pl", "ru")},  # 0.23.18: polacco; 0.23.19: russo
     # protocollo delle K40 (M2 Nano): riconoscimento nei commenti
     os.path.join("freelasercut", "k40", "__init__.py"): {"meerk40t": 1},
     os.path.join("freelasercut", "k40", "codici.py"): {"meerk40t": 4},

@@ -526,6 +526,28 @@ def gray_regions(seq):
     return out
 
 
+def gray_regions_vicine(seq):
+    """0.23.19 (rapporto FLC-20261218-2325-3C75): come gray_regions, ma ogni forma si confronta solo con le forme
+    sopra di lei il cui riquadro tocca il suo, invece che con l'unione di tutte quelle sopra (che cresce a ogni forma:
+    con cento nomi trasformati in tracciato erano 12-18 secondi a ogni spostamento). Stessa parte che si vede, stesso
+    ordine. Per ora la usa solo l'anteprima sul piano: il G-code resta su gray_regions, riga per riga come prima."""
+    sopra = []  # [(x0, y0, x1, y1, contorni)] delle forme già viste, cioè più in alto
+    out = []
+    for gray, polys in reversed(seq):
+        region = geom.union_evenodd([p for p in polys if p.closed and len(p.pts) >= 3])
+        if not region:
+            continue
+        xs = [x for p in region for x, _ in p.pts]
+        ys = [y for p in region for _, y in p.pts]
+        x0, y0, x1, y1 = min(xs), min(ys), max(xs), max(ys)
+        vicine = [p for a0, b0, a1, b1, reg in sopra if a0 <= x1 and x0 <= a1 and b0 <= y1 and y0 <= b1 for p in reg]
+        seen = geom.boolean(region, vicine, "difference") if vicine else region
+        sopra.append((x0, y0, x1, y1, region))
+        if seen:
+            out.append((gray, seen))
+    return out
+
+
 def _depths(polys):
     """Profondità di annidamento di ogni contorno chiuso (0 = esterno).
 

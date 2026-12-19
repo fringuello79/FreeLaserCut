@@ -289,9 +289,17 @@ class MainWindow(QMainWindow):
         self.mh_last = None
         QTimer.singleShot(900, self._makerhub_resume)
         try:  # comandi da Claude (MCP): solo da questo PC
-            from ..remote import RemoteServer
+            from .. import remote as _remote
 
-            self.remote = RemoteServer(self)
+            # 0.23.19: spento di serie, si accende da Aiuto → Collega a Claude. Chi l'aveva già usato lo trova acceso
+            # e gli si chiede una volta se tenerlo (non gli si spegne di colpo un collegamento che usa).
+            scelta = _remote.leggi_scelta()
+            da_chiedere = scelta is None and _remote.gia_usato()
+            self.remote = _remote.RemoteServer(self, ascolta=bool(scelta) or da_chiedere)
+            if scelta is None and not da_chiedere:
+                _remote.scrivi_scelta(False)
+            elif da_chiedere:
+                QTimer.singleShot(3000, self._chiedi_collegamento_claude)
         except Exception:  # noqa: BLE001
             self.remote = None
         geom = self.qs.value("win_geom")
@@ -661,6 +669,9 @@ class MainWindow(QMainWindow):
             "scan_offset": A(tr("Correzione della scansione avanti e indietro…"), self.scan_offset_dialog, None, None,
                              tr("Allinea le righe incise andando e tornando: bordi dritti e scritte nitide nei "
                                 "riempimenti e nelle foto")),
+            # 0.23.19: funzione in prova (scrive $100/$101 nella scheda): visibile solo con la password
+            "axis_calib": A(tr("Calibra gli assi…"), lambda *_: self.calibra_assi_dialog(), None, None,
+                            tr("Corregge i passi per millimetro quando i pezzi escono più grandi o più piccoli")),
             "phone": A(tr("Controllo dal telefono…"), self.phone_dialog, None, "smartphone",
                        tr("Dal telefono sulla rete di casa: avanzamento, camera, pausa, stop e foto del test")),
             "board_backup": A(tr("Copie delle impostazioni della scheda…"), self.board_backup_dialog, None, None,
@@ -974,7 +985,7 @@ class MainWindow(QMainWindow):
             (tr("Ore, costi e manutenzione"), ["costs", "hours"]),
             "-",
             (tr("Configurazione della macchina"), ["identify", "serial_speed", "k40_connect", "scan_offset",
-                                                   "autofocus", "board_backup", "profile_export", "profile_import"])])
+                                                   "axis_calib", "autofocus", "board_backup", "profile_export", "profile_import"])])
         self.m_laser_groups = {a.text(): a.menu() for a in self.m_laser.actions() if a.menu() is not None}
         self.m_view = menu(tr("&Visualizza"), ["zoom_in", "zoom_out", "fit", "fit_sel", "-", "filled", "grid", "light_bed",
                                            "snap_grid", "snap_obj", "dither_prev", "show_trail", "-", "guides_show",
@@ -1768,6 +1779,10 @@ class MainWindow(QMainWindow):
         ctl.settings_ready.connect(self._auto_identify)
         ctl.settings_ready.connect(self._check_board_travel)  # 0.21.2
         ctl.settings_ready.connect(self._check_fast_travel)  # 0.23.18
+        # 0.23.19: alla PRIMA lettura di «$$» dopo un collegamento: la scheda ha conservato la calibrazione degli assi?
+        # (non a ogni lettura: durante la scrittura di X e poi di Y la scheda ha per un attimo X nuovo e Y vecchio)
+        ctl.connection_changed.connect(lambda on, *_a: setattr(self, "_axis_cal_visto", False) if on else None)
+        ctl.settings_ready.connect(self._axis_cal_alla_connessione)
         # 0.23.12 (Jens, Ortur R2): rimette $1 com'era se una calibrazione non ci è riuscita da sola
         from .motori_ui import Custode
 
@@ -3514,6 +3529,7 @@ class MainWindow(QMainWindow):
             self.sb_machine.setStyleSheet(f"color:{color if state != 'Disconnesso' else C['muted']}; font-weight:600;")
 
     def on_status(self, st):
+        self._fine_contorno()
         state = st.get("state", "")
         self.set_pill(state)
         m = st.get("MPos", [0, 0, 0])
@@ -4066,6 +4082,7 @@ class MainWindow(QMainWindow):
         self.acts["usb_recorder"].setVisible(admin.unlocked(self.qs))  # 0.23.6: registratore USB, in prova
         self.acts["rilevatore"].setVisible(admin.unlocked(self.qs))  # 0.23.7: rilevatore in testa, in prova
         self.acts["taratura"].setVisible(admin.unlocked(self.qs))  # 0.23.11: Tara il materiale, in prova
+        self.acts["axis_calib"].setVisible(admin.unlocked(self.qs))  # 0.23.19: Calibra gli assi, in prova
         from .. import gdrive
 
         for k in ("drive_open", "drive_save"):  # 0.23.8: Google Drive, in prova; 0.23.11: per tutti con l'app verificata
@@ -5387,6 +5404,8 @@ class MainWindow(QMainWindow):
             self._reread_settings(lambda: self.start_job(job if plate is None else None))
             return
         block, warn = self.preflight(job)
+        if not block and not self._zone_dopo_calibrazione(job):  # 0.23.19
+            return
         if block:
             lost = self._lost_after_reboot()
             if lost and lost in block:
@@ -6249,10 +6268,14 @@ class MainWindow(QMainWindow):
             laser_off = True  # 0.22.6 (K40): la potenza è sulla manopola, un filo di laser non si può chiedere
             self.statusBar().showMessage(tr("Su questa macchina la potenza si regola con la manopola: contorno a laser "
                                             "spento"), 6000)
+        # 0.23.19 (rapporto FLC-20261218-1051-4C49): il Contorno prepara il lavoro e ne mostra l'anteprima arancione;
+        # se prima non c'era, a giro finito si toglie (prima restava fino alla modifica successiva del disegno)
+        pv_prima = self.canvas.has_preview()
         if isinstance(job, gcode.GcodeJob):
             self.show_external_job(job)
         else:
             job = self.build_job()
+        self._pv_del_contorno = not pv_prima and self.canvas.has_preview()
         if job is not None and getattr(job, "refused", ""):
             self.statusBar().showMessage(job.refused, 10000)  # 0.22.6: perché il contorno non parte
         if job is None or job.bounds is None:
@@ -6306,13 +6329,27 @@ class MainWindow(QMainWindow):
             m = (self.ctl.last_status or {}).get("MPos")
             if m and len(m) >= 2:
                 back = (float(m[0]), float(m[1])) if axes == "XY" else (float(m[0]), float(m[2]))
+        self._contorno_partito = True  # 0.23.19: a giro finito (on_status) si toglie l'anteprima accesa qui
         self.ctl.frame_path(mpts, max(self.move.feed.value(), 3000), laser, self.profile.s_max,
                             travel_feed=self.profile.travel_speed(), back=back, axes=axes,  # 0.21.2
                             approach_feed=self.profile.approach_speed())  # 0.23.9
         self.statusBar().showMessage(tr("Contorno con il puntino al %g%%: Stop per interrompere") % laser if laser
                                      else tr("Contorno a laser spento"), 5000)
 
+    def _fine_contorno(self):
+        """0.23.19 (rapporto 4C49): finito il Contorno (anche con Stop), l'anteprima che ha acceso lui si spegne se sta
+        sopra il disegno (lo copre d'arancione e non dice niente di più). Se sta altrove (partenza dalla testa o
+        dall'origine utente, cartellino «qui verrà inciso») resta: mostra dove inciderà (0.23.9, rapporto 750D)."""
+        if not getattr(self, "_contorno_partito", False) or getattr(self.ctl, "_frame_kind", None):
+            return
+        self._contorno_partito = False
+        if (getattr(self, "_pv_del_contorno", False) and not self.canvas.preview_note
+                and not (self.ctl.job_active or self.ctl.checking)):
+            self.canvas.clear_preview()
+        self._pv_del_contorno = False
+
     def preview_job(self, job=None):
+        self._pv_del_contorno = False  # 0.23.19: l'anteprima chiesta dalla persona resta
         job = job if isinstance(job, gcode.GcodeJob) else self.build_job()
         if job is None or not job.lines:
             return
@@ -6753,6 +6790,109 @@ class MainWindow(QMainWindow):
         dlg.show()
         return dlg
 
+    # ================================================================ 0.23.19: Calibra gli assi (in prova)
+    def calibra_assi_dialog(self):
+        """Laser → Configurazione della macchina → Calibra gli assi. Solo con le funzioni in prova sbloccate: la
+        finestra scrive $100/$101 nella scheda. -> la finestra, oppure None."""
+        from .. import admin
+
+        if not admin.unlocked(self.qs):
+            return None
+        if getattr(self, "_ca_dlg", None) is not None:
+            self._ca_dlg.raise_()
+            self._ca_dlg.activateWindow()
+            return self._ca_dlg
+        from .dialogs_calibra_assi import CalibraAssiDialog
+
+        dlg = CalibraAssiDialog(self)
+        dlg.setModal(False)
+        dlg.setAttribute(Qt.WA_DeleteOnClose)
+        dlg.action.connect(lambda kind, job: self._test_job_action(kind, job, "calibra-assi"))
+        dlg.destroyed.connect(lambda *_: setattr(self, "_ca_dlg", None))
+        self._ca_dlg = dlg
+        dlg.show()
+        return dlg
+
+    def calibrazioni_esistenti(self):
+        """Le calibrazioni che dipendono dai passi della macchina e che ci sono su questo PC (per «da ricontrollare»)."""
+        out = set()
+        try:
+            from ..camera import camera_file
+            if os.path.exists(camera_file()):
+                out.add("camera_piano")
+        except Exception:  # noqa: BLE001
+            pass
+        try:
+            from ..head_camera import head_file
+            if os.path.exists(head_file()):
+                out.add("camera_testa")
+        except Exception:  # noqa: BLE001
+            pass
+        return out
+
+    def _axis_cal_alla_connessione(self, settings=None):
+        if getattr(self, "_axis_cal_visto", False):
+            return None
+        self._axis_cal_visto = True
+        return self._check_axis_cal(settings)
+
+    def _check_axis_cal(self, settings=None):
+        """0.23.19: la scheda ha conservato la calibrazione degli assi? -> "persa" | "tenuta" | "altro" |
+        None. Persa: avviso non bloccante. Altri valori ancora: qualcuno li ha cambiati, la memoria si cancella."""
+        cal = getattr(self.profile, "axis_cal", None) or {}
+        if not cal.get("prima") or not cal.get("dopo"):
+            return None
+        s = settings if settings is not None else self.ctl.board_settings
+        try:
+            ora = (float(s[100]), float(s[101]))
+        except (KeyError, TypeError, ValueError):
+            return None
+        toll = 0.0015
+        if all(abs(a - b) <= toll for a, b in zip(ora, cal["dopo"])):
+            return "tenuta"
+        if all(abs(a - b) <= toll for a, b in zip(ora, cal["prima"])):
+            if not self.banner.isVisible():
+                self.show_banner(tr("La scheda non ha conservato la calibrazione degli assi (X è tornato a {0:.3f}).",
+                                    ora[0]), "info", [(tr("Apri Calibra gli assi"), lambda: (self.banner.hide(),
+                                                                                            self.calibra_assi_dialog()))])
+            return "persa"
+        self.profile.axis_cal, self.profile.axis_redo = {}, []
+        if self.ctl.port != SIM_PORT:
+            try:
+                self.profile.save()
+            except OSError:
+                pass
+        return "altro"
+
+    def _zone_dopo_calibrazione(self, job):
+        """0.23.19: zone disegnate prima della calibrazione degli assi: all'avvio di un lavoro lo si dice
+        una volta. -> True per andare avanti."""
+        p = self.profile
+        if "zone" not in (getattr(p, "axis_redo", None) or []) or not getattr(p, "zones", None):
+            return True
+        from .dialogs_calibra_assi import spostamento_mm
+
+        cal = getattr(p, "axis_cal", None) or {}
+        n = spostamento_mm(p, cal.get("correzione") or (0.0, 0.0))
+        box = QMessageBox(QMessageBox.Warning, tr("Zone vietate"), tr(
+            "Le zone vietate sono state disegnate prima della calibrazione degli assi: possono essere spostate fino a "
+            "{0} mm.", f"{n:g}".replace(".", ",")), QMessageBox.NoButton, self)
+        b_zone = box.addButton(tr("Controlla le zone"), QMessageBox.RejectRole)
+        b_ok = box.addButton(tr("Sono giuste, avvia"), QMessageBox.AcceptRole)
+        box.setDefaultButton(b_zone)
+        box.exec()
+        if box.clickedButton() is b_ok:
+            p.axis_redo = [k for k in p.axis_redo if k != "zone"]
+            if self.ctl.port != SIM_PORT:
+                try:
+                    p.save()
+                except OSError:
+                    pass
+            return True
+        if box.clickedButton() is b_zone:
+            self.zones_dialog()
+        return False
+
     HELP_LEVELS = ("principiante", "normale", "esperto")
 
     def help_level(self):
@@ -6947,7 +7087,39 @@ class MainWindow(QMainWindow):
     def claude_dialog(self, *_):
         from .dialogs_claude import ClaudeDialog
 
-        ClaudeDialog(self.remote.port if self.remote else None, self).exec()
+        ClaudeDialog(self.remote, self).exec()
+
+    def imposta_collegamento_claude(self, on):
+        """0.23.19: accende o spegne il collegamento con Claude e ricorda la scelta. -> True se ora è come chiesto."""
+        from .. import remote
+
+        if self.remote is None:
+            return not on
+        remote.scrivi_scelta(on)
+        if on:
+            return self.remote.accendi()
+        self.remote.spegni()
+        return True
+
+    def _chiedi_collegamento_claude(self):
+        """0.23.19: una volta sola, per chi aveva già collegato FreeLaserCut a Claude prima di questa versione."""
+        from .. import remote
+
+        if remote.leggi_scelta() is not None:
+            return
+        box = QMessageBox(QMessageBox.Question, tr("Collegamento con Claude"), tr(
+            "Su questo PC FreeLaserCut era collegato a Claude (MCP). Da questa versione il collegamento è spento "
+            "finché non lo accendi tu, così nessun altro programma può comandare FreeLaserCut senza che tu lo "
+            "sappia.\n\nVuoi tenerlo acceso? Puoi cambiare idea quando vuoi da Aiuto → Collega a Claude (MCP)."),
+            QMessageBox.NoButton, self)
+        tieni = box.addButton(tr("Tienilo acceso"), QMessageBox.AcceptRole)
+        box.addButton(tr("Spegnilo"), QMessageBox.RejectRole)
+        box.setDefaultButton(tieni)
+        box.exec()
+        scelto = box.clickedButton()
+        if scelto is None:  # finestra chiusa senza scegliere: resta com'era e lo si richiede al prossimo avvio
+            return
+        self.imposta_collegamento_claude(scelto is tieni)
 
     @staticmethod
     def _real_screen():

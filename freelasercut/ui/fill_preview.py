@@ -78,7 +78,7 @@ def regions(entries, layers):
 
 def tones(entries, layers):
     """0.20.7: livelli Riempimento con «Potenza dal grigio delle forme»: la parte che si vede di ogni forma con il suo
-    grigio, come la incide il G-code (gcode.gray_regions). -> [(grigio 0-255, QPainterPath)], da disegnare sopra le
+    grigio, come la incide il G-code (gcode.gray_regions; qui la sua versione veloce, stessa zona). -> [(grigio 0-255, QPainterPath)], da disegnare sopra le
     zone del livello. Le forme senza grigio sono nere (potenza massima)."""
     by_layer = {}
     for leaf, mapped in entries:
@@ -92,7 +92,7 @@ def tones(entries, layers):
     for seq in by_layer.values():
         if not any(g is not None for g, _ in seq):
             continue  # nessuna forma con un grigio: il livello si incide come sempre
-        for gray, polys in gcode.gray_regions(seq):
+        for gray, polys in gcode.gray_regions_vicine(seq):  # 0.23.19 (rapporto 3C75): prima gray_regions
             out.append((0 if gray is None else gray, _poly_path(polys, Qt.WindingFill)))
     return out
 

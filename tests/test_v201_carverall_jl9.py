@@ -102,7 +102,8 @@ else:
              "Laservii M1s 12W", "Laservii M1s 24W",  # 0.23.16
              "Elegoo Phecda 10W", "Elegoo Phecda 20W", "AlgoLaser DIY KIT 5W", "AlgoLaser DIY KIT 10W", "BlazeX M3",
              "iKier K1 Pro Max 48W", "Atomstack A12 Pro 12W",  # 0.23.17
-             "LUNYEE 4040 (5,5W / 10W)"}  # 0.23.18
+             "LUNYEE 4040 (5,5W / 10W)",  # 0.23.18
+             "Atomstack Swift Mini 3,5W", "iKier K1 Pro 24W", "Acmer P1 S Pro 6W"}  # 0.23.19
     # valori cambiati apposta dopo la 0.20.1: qui si confrontano con quelli di allora
     CHANGED = {"Sculpfun S30 / S30 Pro / S30 Pro Max": 25000}  # 0.23.7: velocità di fabbrica della scheda, 6000
     cat_now = [c[:5] + (CHANGED.get(c[0], c[5]),) for c in machines.CATALOG if c[0] not in LATER]

@@ -1,7 +1,7 @@
 # Prove automatiche di FreeLaserCut, per area
 
 Generato da `tests/run_tests.py` (non modificare a mano): ogni suite sta nell'area della sua descrizione.
-Suite: 596. Lancio completo: `python tests/run_tests.py`; una sola: `python tests/<file> [banco]`.
+Suite: 604. Lancio completo: `python tests/run_tests.py`; una sola: `python tests/<file> [banco]`.
 
 ## Wi-Fi, rete e telefono (33)
 
@@ -192,7 +192,7 @@ Suite: 596. Lancio completo: `python tests/run_tests.py`; una sola: `python test
 - `test_v2318_riesame_f.py`: 0.23.18 (riesame della F, punti 5–9 e 11): foto a mosaico, partenza della calibrazione completa e parcheggio salvato restano nella zona sicura delle calibrazioni (numeri del riesame: A1 Pro a 300 × 300, Ray5 Mini con 4 mm in più), con un profilo giusto niente cambia; allarme 1 mentre si incide un disco o seguito dal riavvio della scheda: esce la spiegazione dell'area; messaggio senza «dischi» nelle procedure che non incidono; guasti messi apposta
 - `test_v2317_lucio_schede.py`: 0.23.17: sei schede nuove di Lucio (doppio clic sulla foto, centine della Scultura 3D, K40 con le linee veloci, macro su un altro computer, costi dal disegno e monetina, calibrazione contro il finecorsa) nelle tre lingue; guasto messo apposta
 
-## Lavoro e G-code (102)
+## Lavoro e G-code (104)
 
 - `test_gcode.py`: Generatore G-code (eseguito sul simulatore)
 - `test_controller.py`: Controller: verifica, errori, override, ripresa, fire
@@ -294,10 +294,12 @@ Suite: 596. Lancio completo: `python tests/run_tests.py`; una sola: `python test
 - `test_v2318_rapporti_1612_sera.py` (Banco): 0.23.18 (rapporti B945 e 2B0F del 16/12): il comando Contorno di menu, scorciatoia e barra personalizzata fa come il pulsante del pannello Laser (con il puntino se è scelto), K40 sempre a laser spento; «Separa» su un contorno con i pezzi dentro dice di usare Scomponi, gli altri casi come prima; guasti messi apposta (Banco)
 - `test_v2318_riavvio_homing.py`: 0.23.18 (rapporto 7DE2, Falcon A1): dopo un riavvio non chiesto della scheda Contorno e Avvio dalle coordinate della macchina chiedono l'homing (pulsante «Homing»); Stop, homing, collegamento nuovo, profilo senza homing e partenza dalla testa invariati; guasti voluti
 - `test_v2318_riavvio_homing.py` (Banco): 0.23.18 (rapporto 7DE2, Falcon A1): dopo un riavvio non chiesto della scheda Contorno e Avvio dalle coordinate della macchina chiedono l'homing (pulsante «Homing»); Stop, homing, collegamento nuovo, profilo senza homing e partenza dalla testa invariati; guasti voluti (Banco)
+- `test_v2319_rapporti.py`: 0.23.19: rapporti 17-18/12: angolo di un gruppo applicato due volte uscendo dal campo (1BAA), anteprima del Contorno che restava accesa (4C49), calibrazione con la webcam del portatile (EF6B); guasti messi apposta
+- `test_v2319_lotto_1912.py`: 0.23.19: lotto 19/12: anteprima dei toni di grigio veloce con cento nomi in tracciato (3C75), iKier K1 Pro 24W e Acmer P1 S Pro 6W nel catalogo
 - `test_v2318_nodi_barra.py`: 0.23.18 (Ale, 16/12): barretta dei comandi dei nodi sul pulsante Nodi (compare al passaggio, puntina, comandi grigi con il perché, blocco durante l'incisione nel Banco); comandi nuovi «Togli le maniglie», «Maniglie simmetriche», «Rendi curvo il tratto»; comandi dei tratti fra i nodi selezionati; «Nodo ad angolo» su un nodo morbido ora resta; un Annulla per comando, forme invariate al micron; guasti messi apposta
 - `test_v2318_nodi_barra.py` (Banco): 0.23.18 (Ale, 16/12): barretta dei comandi dei nodi sul pulsante Nodi (compare al passaggio, puntina, comandi grigi con il perché, blocco durante l'incisione nel Banco); comandi nuovi «Togli le maniglie», «Maniglie simmetriche», «Rendi curvo il tratto»; comandi dei tratti fra i nodi selezionati; «Nodo ad angolo» su un nodo morbido ora resta; un Annulla per comando, forme invariate al micron; guasti messi apposta (Banco)
 
-## Macchina, connessione e profili (128)
+## Macchina, connessione e profili (132)
 
 - `test_v104.py`: Rapporto per l'assistenza, registro della comunicazione, installatore
 - `test_v122.py`: Assi invertibili, velocità in mm/s, MKS DLC32
@@ -426,6 +428,10 @@ Suite: 596. Lancio completo: `python tests/run_tests.py`; una sola: `python test
 - `test_v2318_miei_siti.py`: 0.23.18 «I miei siti» (proposta di universalecinema-boop): solo https, voci e file controllati, sorveglianza dei download a tempo (file nuovi, completi, importabili), fascia «Importa» senza importazioni da sole, allarme non coperto, menu e «Cerca un comando», niente nel rapporto; guasti messi apposta
 - `test_v2318_miei_siti.py` (Banco): 0.23.18 «I miei siti» (proposta di universalecinema-boop): solo https, voci e file controllati, sorveglianza dei download a tempo (file nuovi, completi, importabili), fascia «Importa» senza importazioni da sole, allarme non coperto, menu e «Cerca un comando», niente nel rapporto; guasti messi apposta (Banco)
 - `test_v2318_polacco.py`: 0.23.18: polacco (traduzione di pawliklk-cmyk): catalogo con le stesse voci delle altre lingue, segnaposto e tag HTML uguali all'originale, nomi corti sotto le icone, data in lettere, virgola decimale, «Unisci nodi» e «Collega nodi» con nomi diversi; guasto messo apposta
+- `test_v2319_russo.py`: 0.23.19: russo (traduzione di Halantar-git): catalogo con le stesse voci delle altre lingue, segnaposto, tag e a capo uguali all'originale, comandi diversi con nomi diversi, pulsanti citati nei testi con lo stesso nome, nomi corti sotto le icone, data in lettere, virgola decimale; due guasti messi apposta
+- `test_v2319_catalogo_swift_mini.py`: 0.23.19: Atomstack Swift Mini nel catalogo e riconosciuta dalla scheda vera (734A)
+- `test_v2319_calibra_assi.py`: 0.23.19: Calibra gli assi (in prova): lavoro dei segni, misura sul simulatore con la meccanica vera, scrittura di $100/$101 con rilettura e homing, ritorno ai valori di prima, struttura CoreXY, guasti
+- `test_v2319_calibra_assi.py` (Banco): 0.23.19: Calibra gli assi nell'interfaccia Banco
 - `test_v2319_novita_evidenza.py`: 0.23.19 la funzione principale della versione in evidenza («★» nel CHANGELOG): lettore, riga della finestra Novità (stella, grassetto, cornice, già aperta), titolo tradotto, note della finestra di aggiornamento; scheda di Lucio «Autocalibrazione» in tre lingue; guasti voluti
 
 ## Disegno e modifica (45)
@@ -476,7 +482,7 @@ Suite: 596. Lancio completo: `python tests/run_tests.py`; una sola: `python test
 - `test_v2314_forbici_veloci.py` (Banco): Forbici svelte, nell'interfaccia Banco
 - `test_v2315_linea_guide_bordi.py` (Banco): Guida e bordi dello strumento Linea, nell'interfaccia Banco
 
-## Interfaccia (124)
+## Interfaccia (125)
 
 - `test_v06.py`: Lingue: inglese, italiano, spagnolo, francese, portoghese, tedesco
 - `test_v07.py`: Interfaccia Banco: ricerca comandi, strati, percorso, menu radiale, cabina, Officina
@@ -600,10 +606,11 @@ Suite: 596. Lancio completo: `python tests/run_tests.py`; una sola: `python test
 - `test_v2317_riga_avvio.py` (classica): 0.23.17, K1 (rapporto 9A10): riga «finestra aperta con» subito prima di win.show(): interfaccia usata davvero (anche il ripiego della guardia), schermi con misure e scala, Officina sul secondo monitor, pannelli ripristinati o no, Qt e piattaforma; niente dati personali; guasto messo apposta
 - `test_v2317_riga_avvio.py` (Banco): Riga d'avvio, con il Banco
 - `test_v2318_banco_scala.py` (Banco): La scala del Banco, avviando la prova come Banco (senza gli avvii veri)
+- `test_v2319_rapporti.py` (Banco): 0.23.19: rapporti 17-18/12 nell'interfaccia Banco
 - `test_v2317_area_riesame.py` (Banco): F dopo il riesame, nell'interfaccia Banco
 - `test_v2319_autocal_finestra.py` (Banco): 0.23.19 Autocalibrazione nel programma vero, nell'interfaccia Banco
 
-## Avvio, installazione, aggiornamenti e assistenza (17)
+## Avvio, installazione, aggiornamenti e assistenza (18)
 
 - `test_v104_aggiorna.py`: Aggiornamento dal programma: Release di GitHub, SHA-256, installatore /AGGIORNA
 - `test_v178.py`: Ricevitore dei rapporti attivo: pulsante Invia
@@ -622,6 +629,7 @@ Suite: 596. Lancio completo: `python tests/run_tests.py`; una sola: `python test
 - `test_v2311_avvio_cartella.py`: Doppio clic su un progetto (segnalazione del 3/12): Python non carica più moduli dalla cartella del progetto (serial.py, numpy.py… accanto al file), difesa in __main__ e -P in tutti gli avvii di Windows e dello Store, avvio vero da una cartella trappola, cartella «freelasercut» finta, associazione dei vecchi .fbrn, guasti voluti
 - `test_v2312_impostazioni.py`: Impostazioni rovinate che bloccavano l'avvio (riesame, N3): letture con tipo e limiti in un punto solo, le cinque chiavi che fermavano la finestra, giro di tutte le chiavi con valori rovinati, «Avvia con le impostazioni predefinite» con quelle di prima messe da parte, guasti voluti
 - `test_v2312_mcp_avvio.py`: Server MCP avviato da una cartella con moduli finti (N8): pulizia dei percorsi come all'avvio del programma, «-P» nel comando di «Collega Claude», guasti voluti
+- `test_v2319_mcp_spento.py`: 0.23.19: avvio senza il collegamento con Claude (MCP), spento di serie: si accende da «Collega a Claude», chi l'usava già lo trova acceso e gli si chiede una volta, il server MCP non riapre FreeLaserCut se è spento
 
 ## Altro (6)
 

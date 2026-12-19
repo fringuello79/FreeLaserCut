@@ -796,7 +796,8 @@ SCHEDE = [{'id': 'livello_spento',
               'vedere la camera dal cellulare']},
  {'id': 'claude',
   'titolo': "Collegare un'IA (Claude)",
-  'risposta': "Aiuto/Strumenti → «Collega a Claude (MCP)…»: installa l'estensione e potrai chiedere in chat di "
+  'risposta': "Aiuto/Strumenti → «Collega a Claude (MCP)…»: spunta «Permetti a Claude di comandare "
+              "FreeLaserCut da questo PC» (di serie è spento), installa l'estensione e potrai chiedere in chat di "
               'disegnare e preparare lavori, anche su più piani di lavoro, e di scrivere le note del progetto. Il '
               'laser lo avvia sempre una persona.',
   'refs': ['H:claude'],
