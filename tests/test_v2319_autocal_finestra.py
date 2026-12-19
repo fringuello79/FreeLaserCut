@@ -1,12 +1,13 @@
 # FreeLaserCut — © 2026 fringuello79 — GPL-3.0-or-later
-"""Versione 0.23.19: calibrazione della camera del piano dai lavori fatti, nel programma vero (funzione in prova).
+"""Versione 0.23.19: Autocalibrazione della telecamera dall'alto dai lavori fatti, nel programma vero (per tutti,
+spenta di serie, si accende dalla sua finestra).
 
 Simulatore della scheda e camera virtuale che inquadra il piano e vede i segni che il simulatore brucia. La
 calibrazione salvata è quella giusta spostata di qualche pixel (camera urtata dopo la calibrazione).
 Casi: A lavoro vero finito bene → finestra con lo scarto e la proposta, più precisa di quella salvata, file della
 calibrazione intatto finché non si preme; B «Usa questa» e «Riprendi la calibrazione di prima» (avanti e indietro);
-C registro locale e foto dell'ultima misura; D G-code identico con la funzione accesa e spenta; E funzioni in prova
-bloccate: niente foto e voce nascosta; F lavoro fermato: niente misura; H foto «dopo» solo a macchina ferma e avviso
+C registro locale e foto dell'ultima misura; D G-code identico con la funzione accesa e spenta; E spunta tolta:
+niente foto né misura, voce sempre nel menu; K finestra (spunta, telecamera mai calibrata, «va già bene»); F lavoro fermato: niente misura; H foto «dopo» solo a macchina ferma e avviso
 all'avvio; I braccio dell'asse X sopra il disegno nella foto di prima; X guasti voluti (un errore della misura non
 ferma il lavoro).
 Uso: python tests/test_v2319_autocal_finestra.py [classica|banco]
@@ -138,10 +139,23 @@ originale = open(camera_file(), "rb").read()
 check("0c camera del piano con la calibrazione «urtata» caricata", w.camera.model is not None
       and np.allclose(w.camera.model.H, urtata.H))
 
-admin.set_unlocked(w.qs, True)
+admin.set_unlocked(w.qs, False)
 w._apply_admin()
-check("0d funzioni in prova sbloccate: «Calibrazione dai lavori…» nel menu Laser → Telecamere",
-      w.acts["autocal"].isVisible() and w.acts["autocal"] in w.m_laser_groups[main_window.tr("Telecamere")].actions())
+gruppo = w.m_laser_groups[main_window.tr("Telecamere")].actions()
+check("0d «Autocalibrazione…» c'è per tutti (funzioni in prova bloccate), prima voce di Laser → Telecamere",
+      w.acts["autocal"].isVisible() and gruppo and gruppo[0] is w.acts["autocal"]
+      and w.acts["autocal"].text() == main_window.tr("Autocalibrazione…"), [a.text() for a in gruppo])
+check("0e spenta di serie", not autocal_ui.accesa(w))
+d0 = w.autocal_dialog()
+check("K1 dal menu si apre la sua finestra: in cima la spunta «Attiva l'autocalibrazione», non spuntata, poi la "
+      "spiegazione; «Usa questa» spento, niente da riprendere",
+      d0 is not None and d0.isVisible() and d0.chk.text() == main_window.tr("Attiva l'autocalibrazione")
+      and not d0.chk.isChecked() and d0.layout().itemAt(0).widget() is d0.chk and not d0.b_usa.isEnabled()
+      and not d0.b_prima.isEnabled() and not d0.b_calibra.isVisible())
+d0.chk.setChecked(True)
+check("K2 la spunta accende la funzione (ricordata)", autocal_ui.accesa(w)
+      and w.qs.value(autocal_ui.CHIAVE_ACCESA) in (True, "true"))
+d0.close()
 
 from PySide6.QtGui import QTransform  # noqa: E402
 
@@ -154,13 +168,10 @@ w.laser.verify_first.setChecked(False)
 w.laser.start_from.setCurrentIndex(w.laser.start_from.findData("absolute"))  # il lavoro dove sta nel disegno
 
 # ------------------------------------------------------------------ D: G-code identico accesa / spenta
-w.qs.setValue(autocal_ui.CHIAVE_ACCESA, True)
 righe_on = list(w.build_job().lines)
-admin.set_unlocked(w.qs, False)
-w._apply_admin()
+w.qs.setValue(autocal_ui.CHIAVE_ACCESA, False)
 righe_off = list(w.build_job().lines)
-admin.set_unlocked(w.qs, True)
-w._apply_admin()
+w.qs.setValue(autocal_ui.CHIAVE_ACCESA, True)
 check("D1 il lavoro (G-code) è identico con la funzione accesa e spenta", righe_on == righe_off and len(righe_on) > 10)
 
 fin = []
@@ -262,15 +273,14 @@ spin(1.0)  # l'homing deve prima partire: «homed» è ancora vero da prima
 until(lambda: ctl.homed and ctl.last_status.get("state") == "Idle" and not ctl.job_active, 30)
 spin(0.5)
 
-# ------------------------------------------------------------------ E: funzioni in prova bloccate
-admin.set_unlocked(w.qs, False)
-w._apply_admin()
+# ------------------------------------------------------------------ E: spunta tolta
+w.qs.setValue(autocal_ui.CHIAVE_ACCESA, False)
 fin.clear()
 inviate.clear()
 w.start_job()
 spin(0.3)
-check("E1 funzioni in prova bloccate: nessuna foto all'avvio e voce del menu nascosta",
-      w._autocal is None and not w.acts["autocal"].isVisible() and w.autocal_dialog() is None)
+check("E1 spunta tolta: nessuna foto all'avvio, la voce del menu resta", w._autocal is None
+      and w.acts["autocal"].isVisible())
 until(lambda: bool(fin), 120)
 spin(ASPETTA)
 check("E2 …e a fine lavoro nessuna misura", fin and fin[-1][0] and w._autocal_dlg is None, (fin, w._autocal_dlg))
@@ -280,9 +290,34 @@ check("A3 lavoro mandato e comandi fuori dal lavoro identici con la funzione acc
       "movimento o accensione in più", lavoro_on == lavoro_off and len(lavoro_on) > 10 and inviate_on == inviate_off,
       (len(lavoro_on), len(lavoro_off), inviate_on, inviate_off))
 
+# ------------------------------------------------------------------ K: telecamera mai calibrata, «va già bene»
+modello_vero = w.camera.model
+w.camera.model = None
+motivo_k = autocal_ui._prepara(w, list(w.job.lines) if getattr(w, "job", None) is not None else [])
+dk = w.autocal_dialog()
+check("K3 telecamera dall'alto mai calibrata: il lavoro non viene misurato e la finestra dice di calibrarla prima, "
+      "con il pulsante per farlo", motivo_k == "la telecamera dall'alto non è ancora calibrata"
+      and dk.b_calibra.isVisible() and main_window.tr("Prima calibra la telecamera dall'alto una volta")
+      in dk.testo.text(), (motivo_k, dk.testo.text()[:200]))
+dk.close()
+w.camera.model = modello_vero
+debole = AL.Esito()
+debole.scarto, debole.scarto_max, debole.fiducia = (0.05, 0.2), 2.0, "bassa"
+debole.motivo = "il disegno non si sovrappone bene a ciò che vede la camera (pezzo mosso, testa davanti o segni poco " \
+                "visibili?)"
+dk = autocal_ui.mostra(w, debole, {})
+check("K4 scarto medio 0,2 mm con una misura poco sicura: dice che la calibrazione va già bene, non «non si "
+      "sovrappone»", main_window.tr("La calibrazione di adesso va già bene su questo lavoro") in dk.testo.text()
+      and main_window.tr("Nessuna proposta") not in dk.testo.text() and not dk.b_usa.isEnabled(), dk.testo.text())
+debole.scarto = (1.5, -2.0)
+dk = autocal_ui.mostra(w, debole, {})
+check("K5 …con uno scarto di 2,5 mm invece niente «va già bene»", main_window.tr("Nessuna proposta") in dk.testo.text()
+      and main_window.tr("La calibrazione di adesso va già bene su questo lavoro") not in dk.testo.text())
+dk.close()
+w._autocal_dlg = None
+
 # ------------------------------------------------------------------ X: guasti voluti
-admin.set_unlocked(w.qs, True)
-w._apply_admin()
+w.qs.setValue(autocal_ui.CHIAVE_ACCESA, True)
 vero = AL.tratti_accesi
 AL.tratti_accesi = lambda *a, **k: (_ for _ in ()).throw(RuntimeError("guasto voluto"))
 fin.clear()

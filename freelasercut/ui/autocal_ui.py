@@ -1,6 +1,7 @@
 # FreeLaserCut — © 2026 fringuello79 — GPL-3.0-or-later
-"""Calibrazione della camera del piano dai lavori fatti (funzione in prova, visibile solo con le funzioni in prova
-sbloccate). I conti stanno in core/autocal_lavori.py.
+"""Autocalibrazione: la telecamera dall'alto si ricalibra dai lavori fatti (0.23.19, per tutti, spenta di serie;
+si accende dalla finestra Laser → Telecamere → Autocalibrazione…). I conti stanno in core/autocal_lavori.py.
+Corregge una calibrazione che c'è già: senza calibrazione della telecamera dall'alto non misura.
 
 Avvio del lavoro: una foto della camera del piano («prima») e i tratti accesi del lavoro, in mm del piano.
 Fine del lavoro (solo se finito bene): dopo un attimo una seconda foto («dopo»), la misura in sottofondo, poi una
@@ -11,6 +12,7 @@ Invarianti: il G-code e l'invio sono identici con la funzione accesa o spenta; n
 più; qualunque errore qui dentro non ferma né rallenta il lavoro (tutto in try/except, misura in un filo a parte).
 """
 import json
+import math
 import os
 import threading
 import time
@@ -20,7 +22,7 @@ import numpy as np
 from PySide6.QtCore import Qt, QTimer
 from PySide6.QtGui import QImage, QPixmap
 from PySide6.QtWidgets import (
-    QCheckBox, QDialog, QDoubleSpinBox, QHBoxLayout, QLabel, QMessageBox, QPushButton, QVBoxLayout,
+    QCheckBox, QDialog, QDoubleSpinBox, QFrame, QHBoxLayout, QLabel, QMessageBox, QPushButton, QVBoxLayout,
 )
 
 from ..core import autocal_lavori as AL
@@ -41,11 +43,9 @@ def _config():
 
 
 def accesa(win):
-    """In prova: solo con le funzioni in prova sbloccate e la spunta «Misura a fine lavoro» (accesa di serie)."""
-    from .. import admin
-
+    """Solo con la spunta «Attiva l'autocalibrazione» della sua finestra (spenta di serie)."""
     try:
-        return admin.unlocked(win.qs) and win.qs.value(CHIAVE_ACCESA, True) in (True, "true")
+        return win.qs.value(CHIAVE_ACCESA, False) in (True, "true")
     except Exception:  # noqa: BLE001
         return False
 
@@ -74,9 +74,9 @@ def inizio(win, lines):
             return
         motivo = _prepara(win, lines)
         if motivo:
-            testo = tr("Calibrazione dai lavori: questo lavoro non viene misurato ({0})", tr(motivo))
+            testo = tr("Autocalibrazione: questo lavoro non viene misurato ({0})", tr(motivo))
         else:
-            testo = tr("Calibrazione dai lavori: foto di prima fatta, a fine lavoro misuro la camera")
+            testo = tr("Autocalibrazione: foto di prima fatta, a fine lavoro misuro la camera")
         win._autocal_nota = testo
         # un attimo dopo, perché all'avvio la barra in basso mostra già altri messaggi
         QTimer.singleShot(1500, lambda: win.statusBar().showMessage(testo, 10000))
@@ -96,6 +96,8 @@ def _prepara(win, lines):
     cam, src = _sorgente(win)
     if src is None:
         return "la camera del piano è spenta"
+    if getattr(cam, "model", None) is None:
+        return "la telecamera dall'alto non è ancora calibrata"
     frame = src.get(after=0, timeout=1.0)
     if frame is None:
         return "la camera del piano non manda immagini"
@@ -147,7 +149,7 @@ def _aspetta_ferma(win, stato):
         elif ora - t0 > FERMA_MAX_S:
             timer.stop()
             timer.deleteLater()
-            win.statusBar().showMessage(tr("Calibrazione dai lavori: la macchina non si è fermata, niente misura"),
+            win.statusBar().showMessage(tr("Autocalibrazione: la macchina non si è fermata, niente misura"),
                                         8000)
 
     timer.timeout.connect(guarda)
@@ -182,7 +184,7 @@ def _dopo(win, stato):
 
     th = threading.Thread(target=lavora, daemon=True)
     th.start()
-    win.statusBar().showMessage(tr("Calibrazione dai lavori: misuro lo scarto della camera…"), 8000)
+    win.statusBar().showMessage(tr("Autocalibrazione: misuro lo scarto della camera…"), 8000)
     timer = QTimer(win)
 
     def guarda():
@@ -225,7 +227,8 @@ def _frasi_della_misura():
                "fuori dall'inquadratura (per esempio al parcheggio)"),
             tr("la testa o il braccio coprono circa il {0} % del disegno: misurato sul resto"),
             tr("non è un lavoro intero preparato dal disegno"), tr("lavoro con il rotativo"),
-            tr("la camera del piano è spenta"), tr("la camera del piano non manda immagini"))
+            tr("la camera del piano è spenta"), tr("la camera del piano non manda immagini"),
+            tr("la telecamera dall'alto non è ancora calibrata"))
 
 
 def _vuoto(motivo):
@@ -275,13 +278,48 @@ def _mm(v):
     return "{0:+.1f}".format(float(v))
 
 
+GIA_BENE_MM = 0.5  # scarto medio sotto cui la calibrazione di adesso va già bene, anche con una misura poco sicura
+
+
 class AutoCalDialog(QDialog):
+    """Una finestra sola: spunta per attivarla, come funziona, esito dell'ultimo lavoro, «Usa questa» e «Torna alla
+    calibrazione precedente»."""
+
     def __init__(self, win, es, stato):
         super().__init__(win)
         self.win, self.es, self.stato = win, es, stato
-        self.setWindowTitle(tr("Calibrazione dai lavori (in prova)"))
-        self.setMinimumWidth(560)
+        self.setWindowTitle(tr("Autocalibrazione"))
+        self.setMinimumWidth(580)
         lay = QVBoxLayout(self)
+        # 1) la spunta, ben visibile
+        self.chk = QCheckBox(tr("Attiva l'autocalibrazione"))
+        self.chk.setObjectName("autocal_attiva")
+        self.chk.setStyleSheet("QCheckBox { font-size: 15px; font-weight: 600; padding: 6px 2px; }"
+                               "QCheckBox::indicator { width: 22px; height: 22px; }")
+        self.chk.setChecked(accesa(win))
+        self.chk.setToolTip(tr("Foto prima e dopo ogni lavoro, nessun movimento in più"))
+        self.chk.toggled.connect(self._attiva)
+        lay.addWidget(self.chk)
+        # 2) come funziona, in breve
+        spiega = QLabel("<br>".join([
+            tr("A fine lavoro FreeLaserCut confronta l'incisione vista dalla telecamera con il disegno e, se non "
+               "coincidono, prepara una calibrazione corretta. Non muove la testa e non cambia il lavoro: la nuova "
+               "calibrazione entra solo se premi «Usa questa»."),
+            "• " + tr("Serve una telecamera dall'alto, fissa, che guarda il piano, già calibrata una volta."),
+            "• " + tr("Buona luce, uguale prima e dopo; a fine lavoro la testa non deve coprire il disegno."),
+            "• " + tr("Nei primi lavori usa materiale chiaro (legno chiaro, cartone): le incisioni si vedono meglio."),
+        ]))
+        spiega.setWordWrap(True)
+        spiega.setTextFormat(Qt.RichText)
+        spiega.setStyleSheet("color: %s;" % C["muted"])
+        lay.addWidget(spiega)
+        self.b_calibra = QPushButton(tr("Calibrazione delle telecamere…"))
+        self.b_calibra.clicked.connect(lambda: self.win.camera_calibration())
+        lay.addWidget(self.b_calibra, 0, Qt.AlignLeft)
+        linea = QFrame()
+        linea.setFrameShape(QFrame.HLine)
+        lay.addWidget(linea)
+        # 3) l'ultimo lavoro
         self.testo = QLabel()
         self.testo.setWordWrap(True)
         self.testo.setTextFormat(Qt.RichText)
@@ -301,17 +339,15 @@ class AutoCalDialog(QDialog):
         self.spessore.valueChanged.connect(lambda v: win.qs.setValue(CHIAVE_SPESSORE, float(v)))
         riga.addWidget(self.spessore)
         riga.addStretch(1)
-        self.chk = QCheckBox(tr("Misura a fine lavoro"))
-        self.chk.setChecked(accesa(win))
-        self.chk.setToolTip(tr("Con la camera del piano accesa: foto prima e dopo ogni lavoro, nessun movimento in più"))
-        self.chk.toggled.connect(lambda on: win.qs.setValue(CHIAVE_ACCESA, bool(on)))
-        riga.addWidget(self.chk)
         lay.addLayout(riga)
         bot = QHBoxLayout()
         self.b_usa = QPushButton(tr("Usa questa"))
+        self.b_usa.setObjectName("primary")
         self.b_usa.setToolTip(tr("La calibrazione proposta prende il posto di quella di adesso, che resta da parte"))
         self.b_usa.clicked.connect(self.usa)
-        self.b_prima = QPushButton(tr("Riprendi la calibrazione di prima"))
+        self.b_prima = QPushButton(tr("Torna alla calibrazione precedente"))
+        self.b_prima.setToolTip(tr("Se l'ultima non è andata bene: rimette quella di prima (un altro clic torna a "
+                                   "questa)"))
         self.b_prima.clicked.connect(self.riprendi)
         chiudi = QPushButton(tr("Chiudi"))
         chiudi.clicked.connect(self.close)
@@ -322,21 +358,29 @@ class AutoCalDialog(QDialog):
         lay.addLayout(bot)
         self.aggiorna()
 
+    def _attiva(self, on):
+        self.win.qs.setValue(CHIAVE_ACCESA, bool(on))
+        self.aggiorna()
+
     # ------------------------------------------------------------------ contenuto
     def aggiorna(self):
         from ..camera import camera_file
 
         es = self.es
+        cam = getattr(self.win, "camera", None)
+        calibrata = getattr(cam, "model", None) is not None
+        self.b_calibra.setVisible(not calibrata)
         righe = []
+        if not calibrata:
+            righe.append("<b>" + tr("Prima calibra la telecamera dall'alto una volta") + "</b>: " + tr(
+                "l'autocalibrazione corregge una calibrazione che c'è già."))
         if es is None:
-            righe.append(tr("Nessuna misura ancora. Con la camera del piano accesa, a fine lavoro FreeLaserCut "
-                            "confronta la foto di prima con quella di dopo e il disegno, misura lo scarto e prepara "
-                            "una calibrazione da provare. Non muove la testa e non cambia il lavoro."))
-            righe.append(tr("Per una misura buona: testa fuori dall'inquadratura (o lontana dal pezzo), camera e pezzo "
-                            "fermi, luce uguale prima e dopo."))
+            if self.chk.isChecked():
+                righe.append(tr("Nessuna misura ancora: fai un lavoro con la telecamera accesa."))
             if getattr(self.win, "_autocal_nota", ""):
                 righe.append(tr("Ultimo lavoro:") + " " + self.win._autocal_nota)
         else:
+            righe.append("<b>" + tr("Ultimo lavoro") + "</b>")
             if es.scarto is not None:
                 righe.append(tr("Scarto della calibrazione di adesso su questo lavoro: X {0} mm, Y {1} mm (al massimo "
                                 "{2:.1f} mm).", _mm(es.scarto[0]), _mm(es.scarto[1]), es.scarto_max or 0.0))
@@ -347,15 +391,19 @@ class AutoCalDialog(QDialog):
                     righe.append(tr("Misurata nella zona X {0:.0f}–{1:.0f} mm, Y {2:.0f}–{3:.0f} mm: lì è affidabile, "
                                     "altrove è stimata.", es.zona[0], es.zona[0] + es.zona[2], es.zona[1],
                                     es.zona[1] + es.zona[3]))
+            elif es.scarto is not None and math.hypot(*es.scarto) < GIA_BENE_MM:
+                # anche con poca fiducia nella proposta: misura e calibrazione di adesso dicono la stessa cosa
+                righe.append("<b>" + tr("La calibrazione di adesso va già bene su questo lavoro") + "</b> — " + tr(
+                    "niente da cambiare."))
             else:
                 righe.append("<b>" + tr("Nessuna proposta") + "</b>: " + tr(es.motivo))
             for t in es.avvisi:
                 righe.append("⚠ " + tr(t[0], *t[1:]))
         if AL.c_e_prima(camera_file()):
             righe.append("<span style='color:%s'>%s</span>" % (C["muted"], tr(
-                "La calibrazione di prima è da parte: «Riprendi la calibrazione di prima» la rimette (e un secondo "
-                "clic torna a questa).")))
+                "La calibrazione precedente è da parte: «Torna alla calibrazione precedente» la rimette.")))
         self.testo.setText("<br><br>".join(righe))
+        self.testo.setVisible(bool(righe))
         self.b_usa.setEnabled(bool(es is not None and es.ok and es.proposta is not None
                                    and not getattr(self, "usata", False)))
         self.b_prima.setEnabled(AL.c_e_prima(camera_file()))
@@ -414,10 +462,10 @@ class AutoCalDialog(QDialog):
         try:
             AL.sostituisci(camera_file(), es.proposta, extra)
         except (OSError, ValueError) as exc:
-            QMessageBox.warning(self, tr("Calibrazione dai lavori"), tr("Non riesco a salvare: {0}", exc))
+            QMessageBox.warning(self, tr("Autocalibrazione"), tr("Non riesco a salvare: {0}", exc))
             return
         ricarica(self.win)
-        self.win.statusBar().showMessage(tr("Calibrazione dai lavori in uso. Quella di prima è da parte."), 8000)
+        self.win.statusBar().showMessage(tr("Autocalibrazione in uso. Quella precedente è da parte."), 8000)
         self.usata = True
         self.aggiorna()
 
@@ -427,12 +475,12 @@ class AutoCalDialog(QDialog):
         try:
             fatto = AL.riprendi(camera_file())
         except (OSError, ValueError) as exc:
-            QMessageBox.warning(self, tr("Calibrazione dai lavori"), tr("Non riesco: {0}", exc))
+            QMessageBox.warning(self, tr("Autocalibrazione"), tr("Non riesco: {0}", exc))
             return
         if fatto:
             ricarica(self.win)
-            self.win.statusBar().showMessage(tr("Rimessa la calibrazione di prima (un altro clic torna indietro)."),
-                                             8000)
+            self.win.statusBar().showMessage(tr("Rimessa la calibrazione precedente (un altro clic torna "
+                                                "indietro)."), 8000)
         self.aggiorna()
 
 

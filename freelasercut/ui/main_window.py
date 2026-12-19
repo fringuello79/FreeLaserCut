@@ -682,10 +682,10 @@ class MainWindow(QMainWindow):
             "camera_calib": A(tr("Calibrazione delle telecamere…"), lambda *_: self.camera_calibration(), None, None,
                               tr("Le due telecamere in una finestra sola, ognuna con i suoi passi: prima quella della "
                                  "testa, poi quella che guarda il piano dall'alto")),
-            # 0.23.19 (in prova): la camera del piano si ricalibra confrontando il lavoro fatto con il disegno
-            "autocal": A(tr("Calibrazione dai lavori…"), lambda *_: self.autocal_dialog(), None, None,
-                         tr("A fine lavoro la camera del piano confronta l'incisione con il disegno, misura lo scarto "
-                            "e propone una calibrazione (la sostituisci solo tu)")),
+            # 0.23.19 (Ale): la telecamera dall'alto si ricalibra confrontando il lavoro fatto con il disegno
+            "autocal": A(tr("Autocalibrazione…"), lambda *_: self.autocal_dialog(), None, None,
+                         tr("A fine lavoro la telecamera dall'alto confronta l'incisione con il disegno e propone "
+                            "una calibrazione corretta (la sostituisci solo tu)")),
             # 0.23.9 (Ale, 30/11): aree del piano dove la testa non deve passare (un perno alto che tiene il pezzo)
             "zones": A(tr("Zone vietate alla testa…"), lambda *_: self.zones_dialog(), None, None,
                        tr("Aree del piano dove la testa non passa: a laser spento ci gira intorno, a laser acceso il "
@@ -969,7 +969,7 @@ class MainWindow(QMainWindow):
                                "materials_import"]),
             (tr("Livelli"), ["layers_as_default", "layers_factory"]),
             (tr("Sicurezza"), ["fire_guard", "zones", "cool"]),
-            (tr("Telecamere"), ["head_cam", "camera_calib", "autocal"]),
+            (tr("Telecamere"), ["autocal", "head_cam", "camera_calib"]),
             "rotary", "phone",
             (tr("Ore, costi e manutenzione"), ["costs", "hours"]),
             "-",
@@ -4066,7 +4066,6 @@ class MainWindow(QMainWindow):
         self.acts["usb_recorder"].setVisible(admin.unlocked(self.qs))  # 0.23.6: registratore USB, in prova
         self.acts["rilevatore"].setVisible(admin.unlocked(self.qs))  # 0.23.7: rilevatore in testa, in prova
         self.acts["taratura"].setVisible(admin.unlocked(self.qs))  # 0.23.11: Tara il materiale, in prova
-        self.acts["autocal"].setVisible(admin.unlocked(self.qs))  # 0.23.19: calibrazione dai lavori, in prova
         from .. import gdrive
 
         for k in ("drive_open", "drive_save"):  # 0.23.8: Google Drive, in prova; 0.23.11: per tutti con l'app verificata
@@ -5509,7 +5508,7 @@ class MainWindow(QMainWindow):
         self.canvas.set_job_overlay(True)  # 0.20.7: si parte dal piano che si sta guardando
         self.laser.start_progress("job")
         self._cool_setup()  # 0.23.16: pause di raffreddamento di questa macchina, per questo lavoro
-        from . import autocal_ui  # 0.23.19 (in prova): foto «prima» per la calibrazione dai lavori; non tocca l'invio
+        from . import autocal_ui  # 0.23.19: foto «prima» per l'Autocalibrazione (se attiva); non tocca l'invio
 
         autocal_ui.inizio(self, lines)
         self.ctl.stream_job(lines)
@@ -5948,7 +5947,7 @@ class MainWindow(QMainWindow):
         self.plate_bar.refresh()
         self._update_job_overlay()  # 0.20.7: lavoro finito, anteprima e scia di nuovo come prima
         self._job_save_end(ok)  # 0.21.0
-        from . import autocal_ui  # 0.23.19 (in prova): a lavoro finito bene, foto «dopo» e misura in sottofondo
+        from . import autocal_ui  # 0.23.19: Autocalibrazione, a lavoro finito bene foto «dopo» e misura in sottofondo
 
         autocal_ui.fine(self, ok)
         if getattr(self, "_g55_stop", False) and not ok:
@@ -6654,12 +6653,9 @@ class MainWindow(QMainWindow):
         self.statusBar().showMessage(msg, 10000)
 
     def autocal_dialog(self, *_):
-        """Laser → Telecamere → Calibrazione dai lavori (0.23.19, solo con le funzioni in prova sbloccate)."""
-        from .. import admin
+        """Laser → Telecamere → Autocalibrazione (0.23.19): spunta, spiegazione, ultimo lavoro, torna indietro."""
         from . import autocal_ui
 
-        if not admin.unlocked(self.qs):
-            return None
         return autocal_ui.mostra(self)
 
     def taratura_dialog(self, *_):
