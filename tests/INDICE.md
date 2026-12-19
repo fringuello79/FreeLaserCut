@@ -1,7 +1,7 @@
 # Prove automatiche di FreeLaserCut, per area
 
 Generato da `tests/run_tests.py` (non modificare a mano): ogni suite sta nell'area della sua descrizione.
-Suite: 595. Lancio completo: `python tests/run_tests.py`; una sola: `python tests/<file> [banco]`.
+Suite: 596. Lancio completo: `python tests/run_tests.py`; una sola: `python tests/<file> [banco]`.
 
 ## Wi-Fi, rete e telefono (33)
 
@@ -297,7 +297,7 @@ Suite: 595. Lancio completo: `python tests/run_tests.py`; una sola: `python test
 - `test_v2318_nodi_barra.py`: 0.23.18 (Ale, 16/12): barretta dei comandi dei nodi sul pulsante Nodi (compare al passaggio, puntina, comandi grigi con il perché, blocco durante l'incisione nel Banco); comandi nuovi «Togli le maniglie», «Maniglie simmetriche», «Rendi curvo il tratto»; comandi dei tratti fra i nodi selezionati; «Nodo ad angolo» su un nodo morbido ora resta; un Annulla per comando, forme invariate al micron; guasti messi apposta
 - `test_v2318_nodi_barra.py` (Banco): 0.23.18 (Ale, 16/12): barretta dei comandi dei nodi sul pulsante Nodi (compare al passaggio, puntina, comandi grigi con il perché, blocco durante l'incisione nel Banco); comandi nuovi «Togli le maniglie», «Maniglie simmetriche», «Rendi curvo il tratto»; comandi dei tratti fra i nodi selezionati; «Nodo ad angolo» su un nodo morbido ora resta; un Annulla per comando, forme invariate al micron; guasti messi apposta (Banco)
 
-## Macchina, connessione e profili (127)
+## Macchina, connessione e profili (128)
 
 - `test_v104.py`: Rapporto per l'assistenza, registro della comunicazione, installatore
 - `test_v122.py`: Assi invertibili, velocità in mm/s, MKS DLC32
@@ -426,6 +426,7 @@ Suite: 595. Lancio completo: `python tests/run_tests.py`; una sola: `python test
 - `test_v2318_miei_siti.py`: 0.23.18 «I miei siti» (proposta di universalecinema-boop): solo https, voci e file controllati, sorveglianza dei download a tempo (file nuovi, completi, importabili), fascia «Importa» senza importazioni da sole, allarme non coperto, menu e «Cerca un comando», niente nel rapporto; guasti messi apposta
 - `test_v2318_miei_siti.py` (Banco): 0.23.18 «I miei siti» (proposta di universalecinema-boop): solo https, voci e file controllati, sorveglianza dei download a tempo (file nuovi, completi, importabili), fascia «Importa» senza importazioni da sole, allarme non coperto, menu e «Cerca un comando», niente nel rapporto; guasti messi apposta (Banco)
 - `test_v2318_polacco.py`: 0.23.18: polacco (traduzione di pawliklk-cmyk): catalogo con le stesse voci delle altre lingue, segnaposto e tag HTML uguali all'originale, nomi corti sotto le icone, data in lettere, virgola decimale, «Unisci nodi» e «Collega nodi» con nomi diversi; guasto messo apposta
+- `test_v2319_novita_evidenza.py`: 0.23.19 la funzione principale della versione in evidenza («★» nel CHANGELOG): lettore, riga della finestra Novità (stella, grassetto, cornice, già aperta), titolo tradotto, note della finestra di aggiornamento; scheda di Lucio «Autocalibrazione» in tre lingue; guasti voluti
 
 ## Disegno e modifica (45)
 

@@ -1489,4 +1489,22 @@ SCHEDE += [
   'risposta': "After homing, the arrows don't take the head past the edges of the profile's bed: near an edge the step gets shorter and the head stops half a millimetre away; if it is already there nothing moves and a line under the arrows says so. If the machine's bed is larger, fix the area in the Machine tab. If the board restarts by itself, when starting from machine coordinates Frame and Start ask you to home again.",
   'refs': ['H:home'],
   'domande': ['the arrow does not go further', 'already at the edge', 'the head does not reach the edge with the arrows', 'step shortened', 'after the restart it asks me to home']},
+ {'id': 'autocalibrazione',
+  'titolo': 'Auto-calibration: the overhead camera recalibrates itself from your jobs',
+  'risposta': 'Laser → Cameras → «Auto-calibration…»: tick «Turn on auto-calibration». From then on, at the end of a '
+              'job FreeLaserCut compares the engraving seen by the camera with the design and, if they do not match, '
+              'proposes a corrected calibration: it is used only if you press «Use this one», and «Go back to the '
+              'previous calibration» restores the earlier one. You need a fixed overhead camera already calibrated once '
+              '(Laser → Cameras → «Camera calibration…»), good light and the head not covering the design at the end of '
+              'the job. For the first jobs use a light material: the engraving shows up better. It does not move the '
+              'head and does not change the job.',
+  'refs': ['A:autocal', 'A:camera_calib'],
+  'domande': ['auto calibration',
+              'autocalibration',
+              'how do I turn on auto-calibration',
+              'the camera calibrates itself',
+              'calibrate the camera from my jobs',
+              'the design does not match the camera photo',
+              'go back to the previous camera calibration',
+              'automatic camera calibration']}
 ]

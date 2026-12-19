@@ -1550,4 +1550,22 @@ SCHEDE += [
   'risposta': "Nach dem Homing fahren die Pfeile den Kopf nicht über die Ränder der Arbeitsfläche des Profils: In Randnähe wird der Schritt kürzer und der Kopf hält einen halben Millimeter davor; ist er schon dort, fährt nichts und eine Zeile unter den Pfeilen sagt es. Ist die Arbeitsfläche der Maschine größer, korrigiere die Fläche im Reiter Maschine. Startet die Steuerung von selbst neu, verlangen Rahmen und Start beim Start an den Maschinenkoordinaten ein neues Homing.",
   'refs': ['H:home'],
   'domande': ['der pfeil fährt nicht weiter', 'schon am rand', 'der kopf erreicht den rand mit den pfeilen nicht', 'schritt gekürzt', 'nach dem neustart verlangt es homing']},
+ {'id': 'autocalibrazione',
+  'titolo': 'Autokalibrierung: Die Kamera von oben kalibriert sich mit deinen Aufträgen neu',
+  'risposta': 'Laser → Kameras → «Autokalibrierung…»: Setze das Häkchen «Autokalibrierung einschalten». Ab dann '
+              'vergleicht FreeLaserCut am Ende eines Auftrags die von der Kamera gesehene Gravur mit der Zeichnung und '
+              'schlägt, wenn sie nicht übereinstimmen, eine korrigierte Kalibrierung vor: Sie gilt erst, wenn du «Diese '
+              'verwenden» drückst, und «Zur vorherigen Kalibrierung zurück» stellt die alte wieder her. Nötig sind eine '
+              'feste Kamera von oben, die schon einmal kalibriert wurde (Laser → Kameras → «Kamerakalibrierung…»), '
+              'gutes Licht und ein Kopf, der am Ende des Auftrags die Zeichnung nicht verdeckt. Nimm für die ersten '
+              'Aufträge helles Material: Die Gravur ist besser zu sehen. Der Kopf wird nicht bewegt und der Auftrag '
+              'nicht verändert.',
+  'refs': ['A:autocal', 'A:camera_calib'],
+  'domande': ['autokalibrierung',
+              'wie schalte ich die autokalibrierung ein',
+              'die kamera kalibriert sich selbst',
+              'kamera mit den aufträgen kalibrieren',
+              'die zeichnung passt nicht zum kamerabild',
+              'zur vorherigen kamerakalibrierung zurück',
+              'automatische kamerakalibrierung']}
 ]

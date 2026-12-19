@@ -74,7 +74,7 @@ class _Riga(QFrame):
         self.voce = voce
         self.aperta = False
         self.dettaglio = None
-        self.setObjectName("novitaRiga")
+        self.setObjectName("novitaEvidenza" if voce.evidenza else "novitaRiga")
         self.setFocusPolicy(Qt.StrongFocus)
         self.setCursor(Qt.PointingHandCursor)
         v = QVBoxLayout(self)
@@ -86,6 +86,12 @@ class _Riga(QFrame):
         self.freccia.setObjectName("muted")
         self.freccia.setFixedWidth(12)
         riga.addWidget(self.freccia, 0, Qt.AlignTop)
+        if voce.evidenza:  # 0.23.19: la funzione principale della versione, con una stella (non solo un colore)
+            stella = QLabel(novita.STELLA)
+            stella.setObjectName("novitaStella")
+            stella.setToolTip(tr("La novità principale di questa versione"))
+            stella.setAccessibleName(tr("La novità principale di questa versione"))
+            riga.addWidget(stella, 0, Qt.AlignTop)
         if voce.sicurezza:  # un segno, oltre alla parola «Sicurezza:» nel titolo: non solo un colore
             seg = QLabel()
             seg.setObjectName("novitaSicurezza")
@@ -96,6 +102,8 @@ class _Riga(QFrame):
         self.titolo = novita.titolo_in(voce, lingua)
         self.credito = credito(voce)
         html = _html(self.titolo)
+        if voce.evidenza:
+            html = f"<b>{html}</b>"
         if self.credito:
             html += f' <small style="color:{C["muted"]};">· {_html(self.credito)}</small>'
         self.testo = QLabel(html)
@@ -105,6 +113,8 @@ class _Riga(QFrame):
         riga.addWidget(self.testo, 1)
         v.addLayout(riga)
         self._nome()
+        if voce.evidenza:  # la spiegazione si vede subito
+            self.apri(True)
 
     def _nome(self):
         stato = tr("spiegazione aperta") if self.aperta else tr("spiegazione chiusa")
@@ -144,6 +154,16 @@ class _Riga(QFrame):
         super().keyPressEvent(e)
 
 
+def _velo(colore, alfa=0.12):
+    """Il colore «#rrggbb» appena accennato (va bene sul tema chiaro e su quello scuro)."""
+    c = str(colore).lstrip("#")
+    try:
+        r, g, b = int(c[0:2], 16), int(c[2:4], 16), int(c[4:6], 16)
+    except (ValueError, IndexError):
+        return "transparent"
+    return f"rgba({r}, {g}, {b}, {alfa})"
+
+
 def _html(s):
     return str(s).replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
 
@@ -168,6 +188,11 @@ class NovitaDialog(QDialog):
             f"QFrame#novitaRiga {{ border: 1px solid transparent; border-radius: 6px; }} "
             f"QFrame#novitaRiga:hover {{ background: {C['panel']}; }} "
             f"QFrame#novitaRiga:focus {{ border: 1px solid {C['accent']}; }} "
+            f"QFrame#novitaEvidenza {{ border: 1px solid {C['accent']}; border-left: 4px solid {C['accent']}; "
+            f"border-radius: 6px; background: {_velo(C['accent'])}; }} "
+            f"QFrame#novitaEvidenza:focus {{ border: 2px solid {C['accent_hi']}; border-left: 4px solid "
+            f"{C['accent']}; }} "
+            f"QLabel#novitaStella {{ color: {C['accent']}; font-weight: 700; }} "
             f"QLabel#novitaVersione {{ font-weight: 700; }} "
             f"QLabel#novitaNuova {{ color: {C['accent']}; font-weight: 600; }}"))
         v = QVBoxLayout(self)

@@ -2112,4 +2112,23 @@ SCHEDE += [
   'risposta': "Dopo l'homing le frecce non portano la testa oltre i bordi del piano del profilo: vicino a un bordo il passo si accorcia e la testa si ferma a mezzo millimetro; se è già lì non parte niente e sotto le frecce compare «Già al bordo». Se il piano della macchina è più grande, correggi l'area nella scheda Macchina. Se la scheda si riavvia da sola, con la partenza dalle coordinate della macchina Contorno e Avvio chiedono di rifare l'homing.",
   'refs': ['H:home'],
   'domande': ['la freccia non va più avanti', 'già al bordo', 'la testa non arriva al bordo con le frecce', 'passo accorciato', 'dopo il riavvio mi chiede di fare l homing', 'la scheda si è riavviata da sola e chiede l homing']},
+ {'id': 'autocalibrazione',
+  'titolo': "Autocalibrazione: la telecamera dall'alto si ricalibra con i lavori",
+  'risposta': "Laser → Telecamere → «Autocalibrazione…»: metti la spunta «Attiva l'autocalibrazione». Da allora, a fine "
+              "lavoro FreeLaserCut confronta l'incisione vista dalla telecamera con il disegno e, se non coincidono, "
+              'propone una calibrazione corretta: entra solo se premi «Usa questa», e «Torna alla calibrazione '
+              "precedente» rimette quella di prima. Serve una telecamera dall'alto fissa, già calibrata una volta "
+              '(Laser → Telecamere → «Calibrazione delle telecamere…»), buona luce e la testa che a fine lavoro non '
+              'copre il disegno. Nei primi lavori usa un materiale chiaro: le incisioni si vedono meglio. Non muove la '
+              'testa e non cambia il lavoro.',
+  'refs': ['A:autocal', 'A:camera_calib'],
+  'domande': ['autocalibrazione',
+              "come attivo l'autocalibrazione",
+              'la camera si calibra da sola',
+              'calibrare la camera con i lavori fatti',
+              'il disegno non coincide con la foto della camera',
+              "l'anteprima della camera è spostata rispetto all'incisione",
+              'tornare alla calibrazione precedente della camera',
+              'la calibrazione automatica della camera ha sbagliato',
+              'calibrazione automatica della telecamera']}
 ]
