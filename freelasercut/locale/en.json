@@ -6333,5 +6333,6 @@
  "Calibrazione affinata con questo lavoro": "Calibration refined with this job",
  "Calcolo la calibrazione…": "Computing the calibration…",
  "Guardo la testa: punto {0} di {1}": "Watching the head: point {0} of {1}",
- "Telecamera mai calibrata? «Calibra adesso»: la testa gira sul piano a laser spento, la telecamera la segue e ne esce una prima calibrazione approssimata, che il primo lavoro corregge da solo.": "Camera never calibrated? «Calibrate now»: the head travels over the bed with the laser off, the camera follows it and you get a first, approximate calibration, which the first job corrects automatically."
+ "Telecamera mai calibrata? «Calibra adesso»: la testa gira sul piano a laser spento, la telecamera la segue e ne esce una prima calibrazione approssimata, che il primo lavoro corregge da solo.": "Camera never calibrated? «Calibrate now»: the head travels over the bed with the laser off, the camera follows it and you get a first, approximate calibration, which the first job corrects automatically.",
+ "Ho preso nota del bordo toccato ({0}): da ora i movimenti automatici ne restano più lontani.": "I've noted the edge that was hit ({0}): from now on automatic moves stay farther from it."
 }

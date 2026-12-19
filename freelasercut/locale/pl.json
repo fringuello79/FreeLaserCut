@@ -6333,5 +6333,6 @@
   "Calibrazione affinata con questo lavoro": "Kalibracja dopracowana tym zadaniem",
   "Calcolo la calibrazione…": "Obliczam kalibrację…",
   "Guardo la testa: punto {0} di {1}": "Obserwuję głowicę: punkt {0} z {1}",
-  "Telecamera mai calibrata? «Calibra adesso»: la testa gira sul piano a laser spento, la telecamera la segue e ne esce una prima calibrazione approssimata, che il primo lavoro corregge da solo.": "Kamera nigdy nie była kalibrowana? «Skalibruj teraz»: głowica przechodzi po stole przy wyłączonym laserze, kamera ją śledzi i powstaje pierwsza, przybliżona kalibracja, którą pierwsze zadanie poprawia samo."
+  "Telecamera mai calibrata? «Calibra adesso»: la testa gira sul piano a laser spento, la telecamera la segue e ne esce una prima calibrazione approssimata, che il primo lavoro corregge da solo.": "Kamera nigdy nie była kalibrowana? «Skalibruj teraz»: głowica przechodzi po stole przy wyłączonym laserze, kamera ją śledzi i powstaje pierwsza, przybliżona kalibracja, którą pierwsze zadanie poprawia samo.",
+  "Ho preso nota del bordo toccato ({0}): da ora i movimenti automatici ne restano più lontani.": "Zanotowałem dotkniętą krawędź ({0}): od teraz ruchy automatyczne trzymają się od niej dalej."
 }

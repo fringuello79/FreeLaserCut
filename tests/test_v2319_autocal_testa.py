@@ -339,5 +339,29 @@ check("G3 guasto: il primo lavoro dopo la calibrazione grossolana misurato come 
       "lontano né la scala) → L7 lo prende (nessuna proposta, o errore oltre 0,6 mm)",
       (not rg.ok) or float(evg.max()) > 0.6, (rg.ok, rg.fiducia, float(evg.max())))
 
+
+# ------------------------------------------------------------------ B: bordi toccati (finecorsa nel giro)
+from types import SimpleNamespace  # noqa: E402
+
+from freelasercut import head_camera as hc  # noqa: E402
+
+pb = SimpleNamespace(bed_x=400.0, bed_y=300.0, bordi_toccati={})
+check("B1 testa che va a sinistra e tocca a x=14: lato sinistro", hc.impara_bordo(pb, (14.0, 150.0), (-80.0, 0.0)) == "x0"
+      and pb.bordi_toccati == {"x0": 14.0}, pb.bordi_toccati)
+check("B2 testa che va indietro (y cresce) e tocca a y=290: lato dietro",
+      hc.impara_bordo(pb, (200.0, 290.0), (0.0, 50.0)) == "y1" and pb.bordi_toccati.get("y1") == 290.0, pb.bordi_toccati)
+check("B3 un secondo tocco meno dentro non allarga il bordo già imparato",
+      hc.impara_bordo(pb, (9.0, 150.0), (-30.0, 0.0)) == "x0" and pb.bordi_toccati["x0"] == 14.0, pb.bordi_toccati)
+check("B4 tocco a metà piano (posizione persa, non corsa): niente annotato",
+      hc.impara_bordo(pb, (200.0, 150.0), (-30.0, 0.0)) == "" and pb.bordi_toccati["x0"] == 14.0, pb.bordi_toccati)
+check("B5 senza verso (primo spostamento): il bordo più vicino",
+      hc.impara_bordo(SimpleNamespace(bed_x=400.0, bed_y=300.0, bordi_toccati={}), (395.0, 150.0), (0, 0)) == "x1")
+check("B6 dati sbagliati: niente, senza errori", hc.impara_bordo(pb, ("a", None), (1, 0)) == ""
+      and hc.impara_bordo(pb, (float("nan"), 3.0), (1, 0)) == "")
+bx = hc.bordi_imparati(pb, (0.0, 0.0, 400.0, 300.0))
+check("B7 la zona dei movimenti automatici esclude i bordi toccati (+3 mm)", bx == (17.0, 0.0, 400.0, 287.0), bx)
+check("B8 bordi che lascerebbero zero spazio: si torna al piano intero",
+      hc.bordi_imparati(SimpleNamespace(bordi_toccati={"x0": 300.0, "x1": 100.0}), (0.0, 0.0, 400.0, 300.0))
+      == (0.0, 0.0, 400.0, 300.0))
 print(f"\n{sum(results)}/{len(results)} controlli OK", flush=True)
 sys.exit(0 if all(results) else 1)

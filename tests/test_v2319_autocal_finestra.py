@@ -503,6 +503,63 @@ if dc is not None:
     spin(0.2)
     dc.close()
 check("C9 …e di nuovo quella affinata", json.load(open(camera_file(), encoding="utf-8")).get("method") == "dai lavori")
+
+# ------------------------------------------------------------------ C10–C12: finecorsa toccato nel giro (prova sul B1)
+# La corsa vera a destra finisce 40 mm prima del bordo del piano del profilo: lì scatta il finecorsa (allarme 1), con
+# la testa ferma sul finecorsa come su una macchina vera
+LIMITE = bed[0] - 40.0
+vero_muovi = ctl.sim._move_to
+
+
+def muovi_corto(target, feed, gen):
+    s0 = list(ctl.sim.pos)
+    bx0 = w.profile.to_bed(s0[0], s0[1])[0]
+    bx1 = w.profile.to_bed(target[0], target[1])[0]
+    if bx1 > LIMITE + 1e-6:
+        t = 0.0 if bx0 >= LIMITE else (LIMITE - bx0) / (bx1 - bx0)
+        ctl.sim.pos[0] = s0[0] + t * (target[0] - s0[0])
+        ctl.sim.pos[1] = s0[1] + t * (target[1] - s0[1])
+        ctl.sim.state = "Alarm"
+        ctl.sim._emit("ALARM:1\r\n[MSG:Reset to continue]\r\n")
+        return None
+    return vero_muovi(target, feed, gen)
+
+
+w.profile.bordi_toccati = {}
+QMessageBox.question = staticmethod(lambda *a, **k: QMessageBox.Yes)
+ctl.sim._move_to = muovi_corto
+dl = w.autocal_dialog()
+dl.calibra_adesso()
+until(lambda: getattr(dl, "_giro", None) is None, 300)
+ctl.sim._move_to = vero_muovi
+x0_imp = (w.profile.bordi_toccati or {}).get("x1")
+check("C10 finecorsa toccato a destra durante il giro: si ferma, dice il bordo e che ne ha preso nota, e il "
+      "profilo ricorda il bordo vero (± 2 mm)", "Ho preso nota del bordo" in dl.giro.text() and "destro" in dl.giro.text()
+      and x0_imp is not None and abs(float(x0_imp) - LIMITE) <= 2.0, (dl.giro.text()[:300], w.profile.bordi_toccati))
+from freelasercut import profile as profile_mod  # noqa: E402
+
+try:
+    riletto = profile_mod.MachineProfile.load(w.profile.path()).bordi_toccati
+except Exception as exc:  # noqa: BLE001
+    riletto = repr(exc)
+check("C11 …il bordo è salvato nel profilo su disco", isinstance(riletto, dict) and "x1" in riletto, riletto)
+ctl.home()
+spin(1.0)
+until(lambda: ctl.homed and ctl.last_status.get("state") == "Idle", 30)
+giro_punti.clear()
+AT.griglia = lambda box, *a, **k: (lambda r: (giro_punti.extend(r[0]), r)[1])(vera_griglia(box, *a, **k))
+ctl.sim._move_to = muovi_corto  # il finecorsa è ancora lì: il giro nuovo non deve toccarlo
+dl.calibra_adesso()
+until(lambda: getattr(dl, "_giro", None) is None, 300)
+ctl.sim._move_to = vero_muovi
+AT.griglia = vera_griglia
+check("C12 …rifatto il giro, la testa resta lontana da quel bordo e la calibrazione riesce",
+      "Prima calibrazione fatta" in dl.giro.text() and giro_punti
+      and max(x for x, _ in giro_punti) <= LIMITE - 30.0, (dl.giro.text()[:200], max(x for x, _ in giro_punti)
+                                                           if giro_punti else None))
+dl.close()
+QMessageBox.question = staticmethod(lambda *a, **k: QMessageBox.No)
+w.profile.bordi_toccati = {}
 admin.set_unlocked(w.qs, False)
 w._apply_admin()
 

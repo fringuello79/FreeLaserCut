@@ -1296,6 +1296,7 @@ class AutoCam(QObject):
     def start(self):
         self._reboots0 = getattr(self.ctl, "reboots", 0)
         self._t_start = time.time()  # 0.23.17: un allarme 1 di prima della calibrazione non è colpa sua
+        self._homed0 = bool(getattr(self.ctl, "homed", False))  # 0.23.19: bordi imparati solo con lo zero vero
         from . import motori_fermi
 
         # 0.23.12 (Jens, Ortur R2): un solo meccanismo per tutte le procedure che parcheggiano e fotografano.
@@ -1380,6 +1381,15 @@ class AutoCam(QObject):
         if self._cancel.is_set():
             raise CalibrationCancelled()
         code, when = getattr(self.ctl, "_last_alarm", (0, 0.0)) or (0, 0.0)
+        if self.ctl.last_status.get("state") == "Alarm" and when < getattr(self, "_t_start", 0.0):
+            # 0.23.19 (prova sul B1): lo stato «Alarm» può arrivare un attimo prima della riga «ALARM:1». Si aspetta
+            # un momento la riga, così il messaggio dice la causa vera
+            fine = time.time() + 1.0
+            while time.time() < fine:
+                code, when = getattr(self.ctl, "_last_alarm", (0, 0.0)) or (0, 0.0)
+                if when >= getattr(self, "_t_start", 0.0):
+                    break
+                time.sleep(0.05)
         finecorsa = code == 1 and when >= getattr(self, "_t_start", 0.0)  # allarme 1 nato in questa procedura
         riavviata = getattr(self.ctl, "reboots", 0) != self._reboots0
         # 0.23.18 (riesame della F, problema 7): alcune schede dopo l'allarme 1 ripartono da sole. Prima usciva
@@ -1391,17 +1401,23 @@ class AutoCam(QObject):
         if finecorsa and (riavviata or self.ctl.last_status.get("state") == "Alarm"):
             # 0.23.17 (Stefano Modena, Falcon A1 Pro, rapporto 9317): finecorsa toccato durante la calibrazione
             tx, ty = self.profile.travel()
+            lato = self._impara_bordo()
+            # 0.23.19 (prova sul B1): il bordo toccato resta annotato nel profilo e i giri automatici successivi ne
+            # stanno lontani; lo si dice in coda alla spiegazione di sempre
+            nota = (" " + tr("Ho preso nota del bordo toccato ({0}): da ora i movimenti automatici ne restano più "
+                             "lontani.", tr({"x0": "sinistro", "x1": "destro", "y0": "davanti",
+                                             "y1": "dietro"}.get(lato, lato)))) if lato else ""
             if not self.incide or getattr(self, "method", "") == "photo":
                 # 0.23.18 (problema 11): «Controlla», allineamento e foto a mosaico non incidono dischi
                 raise RuntimeError(tr(
                     "la testa ha toccato un finecorsa (allarme 1). Di solito vuol dire che l'area di lavoro del profilo "
                     "({0:g} × {1:g} mm) è più grande della corsa vera della macchina. Controlla l'area nella scheda "
-                    "Macchina, poi sblocca, fai l'homing e riprova", tx, ty))
+                    "Macchina, poi sblocca, fai l'homing e riprova", tx, ty) + nota)
             raise RuntimeError(tr(
                 "la testa ha toccato un finecorsa (allarme 1). Di solito vuol dire che l'area di lavoro del profilo "
                 "({0:g} × {1:g} mm) è più grande della corsa vera della macchina. Controlla l'area nella scheda "
                 "Macchina, poi sblocca, fai l'homing e rifai la calibrazione da capo: i dischi incisi finora non "
-                "valgono", tx, ty))
+                "valgono", tx, ty) + nota)
         if self.ctl.last_status.get("state") == "Alarm":
             raise RuntimeError(tr("la macchina è in allarme: sblocca o fai l'homing e riprova"))
 
@@ -1555,7 +1571,36 @@ class AutoCam(QObject):
         for line in (f"M3 S{s:.0f}", "G91 G1 X0.3 F30", "G1 Y0.3", "G1 X-0.3", "G1 Y-0.3", "G90 M5 S0"):
             self.ctl.send_line(line)
 
+    def _impara_bordo(self):
+        """0.23.19: dopo un finecorsa in un movimento automatico annota nel profilo il bordo toccato (una volta sola
+        per procedura). Ritorna il lato o ""."""
+        if getattr(self, "_bordo_fatto", False):
+            return ""
+        self._bordo_fatto = True
+        if not getattr(self, "_homed0", False) or getattr(self, "_meta", None) is None:
+            return ""
+        from . import head_camera as hc
+
+        da, verso = self._meta
+        mp = self.ctl.last_status.get("MPos")
+        try:
+            dove = self.profile.to_bed(float(mp[0]), float(mp[1])) if mp else None
+        except (TypeError, ValueError, IndexError):
+            dove = None
+        if dove is None:
+            return ""
+        lato = hc.impara_bordo(self.profile, dove, verso)
+        if lato:
+            try:
+                self.profile.save()
+            except OSError:
+                pass
+        return lato
+
     def _goto_bed(self, x, y):
+        da = getattr(self, "_meta", None)
+        prima = da[0] if da else None
+        self._meta = ((x, y), (x - prima[0], y - prima[1]) if prima else (0.0, 0.0))  # 0.23.19: dove e in che verso
         mx, my = self.profile.to_machine(x, y)
         self.ctl.goto_machine(mx, my, getattr(self, "feed", 6000))
 

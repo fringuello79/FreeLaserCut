@@ -6333,5 +6333,6 @@
  "Calibrazione affinata con questo lavoro": "Étalonnage affiné avec ce travail",
  "Calcolo la calibrazione…": "Calcul de l'étalonnage…",
  "Guardo la testa: punto {0} di {1}": "J'observe la tête : point {0} sur {1}",
- "Telecamera mai calibrata? «Calibra adesso»: la testa gira sul piano a laser spento, la telecamera la segue e ne esce una prima calibrazione approssimata, che il primo lavoro corregge da solo.": "Caméra jamais étalonnée ? « Étalonner maintenant » : la tête parcourt le plateau laser éteint, la caméra la suit et il en sort un premier étalonnage approximatif, que le premier travail corrige tout seul."
+ "Telecamera mai calibrata? «Calibra adesso»: la testa gira sul piano a laser spento, la telecamera la segue e ne esce una prima calibrazione approssimata, che il primo lavoro corregge da solo.": "Caméra jamais étalonnée ? « Étalonner maintenant » : la tête parcourt le plateau laser éteint, la caméra la suit et il en sort un premier étalonnage approximatif, que le premier travail corrige tout seul.",
+ "Ho preso nota del bordo toccato ({0}): da ora i movimenti automatici ne restano più lontani.": "J'ai noté le bord touché ({0}) : désormais les déplacements automatiques en restent plus loin."
 }

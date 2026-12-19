@@ -1372,6 +1372,7 @@ def safe_box(profile, ctl=None):
             box = tuple(float(v) for v in profile.reach_box(lim, getattr(ctl, "negative_space", None)))
         except (AttributeError, TypeError, ValueError):
             pass
+    box = bordi_imparati(profile, box)
     m = safe_margin(profile)
     # 0.23.17 (rapporto 9317): se l'area del profilo supera quella di targa (fino a 5 mm passa senza domande) la testa
     # resta dentro la targa. Da tutti e due i lati: con il piano ruotato o capovolto il lato in più può essere l'altro
@@ -1379,6 +1380,70 @@ def safe_box(profile, ctl=None):
     if profile.rot() % 2 if hasattr(profile, "rot") else False:
         ox, oy = oy, ox
     return (box[0] + m + ox, box[1] + m + oy, box[2] - m - ox, box[3] - m - oy)
+
+
+BORDO_IN_PIU = 3.0  # mm oltre il punto in cui la testa ha toccato il finecorsa
+BORDO_MAX = 0.25  # un bordo imparato non toglie mai più di 1/4 del piano su un asse (posizione persa, non corsa vera)
+
+
+def bordi_imparati(profile, box):
+    """0.23.19: restringe box (x0, y0, x1, y1) con i bordi dove la testa ha già toccato un finecorsa."""
+    b = getattr(profile, "bordi_toccati", None) or {}
+    x0, y0, x1, y1 = box
+    try:
+        if "x0" in b:
+            x0 = max(x0, float(b["x0"]) + BORDO_IN_PIU)
+        if "y0" in b:
+            y0 = max(y0, float(b["y0"]) + BORDO_IN_PIU)
+        if "x1" in b:
+            x1 = min(x1, float(b["x1"]) - BORDO_IN_PIU)
+        if "y1" in b:
+            y1 = min(y1, float(b["y1"]) - BORDO_IN_PIU)
+    except (TypeError, ValueError):
+        return box
+    if x1 - x0 < 1.0 or y1 - y0 < 1.0:
+        return box
+    return (x0, y0, x1, y1)
+
+
+def impara_bordo(profile, dove, verso):
+    """0.23.19: la testa ha toccato un finecorsa nel punto `dove` (piano, come si vede) andando nel verso `verso`
+    (dx, dy). Annota il lato toccato nel profilo. Ritorna il lato ("x0", "y0", "x1", "y1") o "" se non si capisce
+    o se il punto è così dentro il piano che la posizione era sbagliata, non la corsa."""
+    try:
+        x, y = float(dove[0]), float(dove[1])
+        dx, dy = float(verso[0]), float(verso[1])
+    except (TypeError, ValueError, IndexError):
+        return ""
+    if not (math.isfinite(x) and math.isfinite(y)):
+        return ""
+    bx, by = float(profile.bed_x), float(profile.bed_y)
+    if bx <= 0 or by <= 0:
+        return ""
+    # l'asse che si muoveva di più verso il suo bordo; da fermi, quello più vicino al suo bordo
+    cand = []
+    for lato, pos, d, lung in (("x", x, dx, bx), ("y", y, dy, by)):
+        if abs(d) > 1e-6:
+            cand.append((abs(d) / lung, lato + ("1" if d > 0 else "0"), pos, lung))
+    if not cand:
+        for lato, pos, lung in (("x", x, bx), ("y", y, by)):
+            vicino0 = pos <= lung - pos
+            cand.append((1.0 - min(pos, lung - pos) / lung, lato + ("0" if vicino0 else "1"), pos, lung))
+    cand.sort(reverse=True)
+    _, lato, pos, lung = cand[0]
+    tolto = pos if lato.endswith("0") else lung - pos
+    if tolto < 0 or tolto > BORDO_MAX * lung:
+        return ""
+    b = dict(getattr(profile, "bordi_toccati", None) or {})
+    vecchio = b.get(lato)
+    try:
+        if vecchio is not None:
+            pos = max(pos, float(vecchio)) if lato.endswith("0") else min(pos, float(vecchio))
+    except (TypeError, ValueError):
+        pass
+    b[lato] = round(pos, 2)
+    profile.bordi_toccati = b
+    return lato
 
 
 def in_safe(profile, x, y, ctl=None, shrink=0.0):

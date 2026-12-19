@@ -113,6 +113,9 @@ class MachineProfile:
     # quella scelta (prima ogni lettura di «$$» la riportava a quella della scheda, anche a calibrazione partita).
     # 0 = quell'asse la scheda non l'aveva ancora detto: vale il primo valore che dirà. [] = nessuna scelta
     area_board_ignored: list = field(default_factory=list)
+    # 0.23.19: bordi del piano (come si vede) dove la testa ha toccato un finecorsa in un giro automatico:
+    # {"x0": mm, "y0": mm, "x1": mm, "y1": mm}, solo i lati toccati. I movimenti automatici restano più in qua
+    bordi_toccati: dict = field(default_factory=dict)
     # scansione avanti e indietro: [[velocità mm/min, sfasamento mm fra righe di andata e ritorno], ...]
     scan_offsets: list = field(default_factory=list)
     # la scheda non conosce G55 (es. firmware Acmer): il sistema «assoluto» si fa in G54 togliendo il suo offset

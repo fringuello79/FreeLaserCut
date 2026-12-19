@@ -6333,5 +6333,6 @@
  "Calibrazione affinata con questo lavoro": "Калибровка уточнена по этой работе",
  "Calcolo la calibrazione…": "Вычисляю калибровку…",
  "Guardo la testa: punto {0} di {1}": "Слежу за головой: точка {0} из {1}",
- "Telecamera mai calibrata? «Calibra adesso»: la testa gira sul piano a laser spento, la telecamera la segue e ne esce una prima calibrazione approssimata, che il primo lavoro corregge da solo.": "Камера ещё ни разу не калибровалась? «Откалибровать сейчас»: голова проходит по столу с выключенным лазером, камера следит за ней, и получается первая приблизительная калибровка, которую первая работа уточняет сама."
+ "Telecamera mai calibrata? «Calibra adesso»: la testa gira sul piano a laser spento, la telecamera la segue e ne esce una prima calibrazione approssimata, che il primo lavoro corregge da solo.": "Камера ещё ни разу не калибровалась? «Откалибровать сейчас»: голова проходит по столу с выключенным лазером, камера следит за ней, и получается первая приблизительная калибровка, которую первая работа уточняет сама.",
+ "Ho preso nota del bordo toccato ({0}): da ora i movimenti automatici ne restano più lontani.": "Я запомнил задетый край ({0}): теперь автоматические перемещения держатся от него дальше."
 }
