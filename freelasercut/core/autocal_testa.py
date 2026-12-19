@@ -34,6 +34,7 @@ AREA_MAX = 0.25  # della foto: più grande di così è cambiato altro (luce, qua
 RANSAC_PX = 0.03  # della diagonale della foto: quanto un punto può stare lontano dalla prospettiva comune (la testa vista
 #                   da sopra non è un punto del piano: qualche centimetro di scarto è normale)
 RMS_MAX_MM = 25.0  # oltre, i punti non tornano fra loro: niente modello
+MARGINE_BORDI = 30.0  # mm in più dentro la zona sicura: la testa non va mai vicino ai bordi del piano
 SCALA_MAX = 0.30  # la scala in più che il primo lavoro cerca (testa alta fino a un quarto circa della camera)
 CAMBIA_TUTTO = 0.06  # parte della foto che cambia dentro una riga: con la camera fissa è la sola testa (meno dell'1 %)
 

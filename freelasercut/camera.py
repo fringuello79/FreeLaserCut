@@ -1571,7 +1571,11 @@ class AutoCam(QObject):
         self.incide = False  # un finecorsa toccato qui non riguarda dischi incisi
         self._safe_off()
         x0, y0, x1, y1 = hc.safe_box(self.profile, self.ctl)
-        punti, n_col = AT.griglia((x0, y0, x1, y1))
+        # dentro la zona sicura, ancora più lontano dai bordi: molte macchine hanno una corsa vera un po' più corta
+        # del piano del profilo, e qui la testa va dappertutto (prova sul B1 del 19/12: finecorsa toccato vicino al
+        # bordo con il solo margine della zona sicura)
+        m = min(AT.MARGINE_BORDI, (x1 - x0) / 4.0, (y1 - y0) / 4.0)
+        punti, n_col = AT.griglia((x0 + m, y0 + m, x1 - m, y1 - m))
         foto = []
         for i, (x, y) in enumerate(punti):
             self._check()

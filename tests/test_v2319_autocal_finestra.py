@@ -447,6 +447,11 @@ check("C1 macchina senza finecorsa: prima di muovere dice in parole semplici di 
       and getattr(d, "_giro", None) is None, domande[-1:] if domande else None)
 QMessageBox.question = staticmethod(lambda _p, _t, testo, *a, **k: (domande.append(testo), QMessageBox.Yes)[1])
 inviate.clear()
+from freelasercut.core import autocal_testa as AT  # noqa: E402
+
+giro_punti = []
+vera_griglia = AT.griglia
+AT.griglia = lambda box, *a, **k: (lambda r: (giro_punti.extend(r[0]), r)[1])(vera_griglia(box, *a, **k))
 d.calibra_adesso()
 partito = getattr(d, "_giro", None) is not None
 until(lambda: getattr(d, "_giro", None) is None, 300)
@@ -459,6 +464,10 @@ check("C2 «Calibra adesso»: il giro parte e finisce, nel file la calibrazione 
       and w.camera.model is not None, (partito, d.giro.text()[:200], sorted(salvata)[:12]))
 check("C3 laser mai acceso durante il giro (nessun M3/M4, nessuna potenza): solo spostamenti",
       not accese and sum(l.startswith("$J=") for l in inviate) >= 20, (accese[:5], len(inviate)))
+AT.griglia = vera_griglia
+vicino = min([min(x, y, bed[0] - x, bed[1] - y) for x, y in giro_punti] or [0.0])
+check("C3b la testa non va mai a meno di 30 mm dai bordi del piano (sul B1 vero, con il solo margine della zona "
+      "sicura, ha toccato un finecorsa)", giro_punti and vicino >= 30.0 - 1e-6, (len(giro_punti), vicino))
 e_g = np.hypot(*(w.camera.model.img_to_bed(cam_c.true_img(griglia)) - griglia).T) if w.camera.model else [999]
 check("C4 la calibrazione grossolana sbaglia di centimetri, non di più (≤ 10 cm)", float(np.max(e_g)) <= 100.0,
       float(np.max(e_g)))
