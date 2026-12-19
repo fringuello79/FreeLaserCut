@@ -1,5 +1,19 @@
 # Novità di FreeLaserCut
 
+## 0.23.19 — 19/12/2026
+- **★ Autocalibrazione della telecamera dall'alto.** Se hai una telecamera fissa che guarda il piano dall'alto, FreeLaserCut ora la tiene allineata da solo usando i lavori che fai: a fine lavoro confronta l'incisione vista dalla camera con il disegno e, se non coincidono, prepara la calibrazione corretta. Si accende in *Laser → Telecamere → Autocalibrazione…* con la spunta **«Attiva l'autocalibrazione»**. Serve una telecamera già calibrata una volta e una buona luce; nei primi lavori meglio un materiale chiaro, su cui le incisioni si vedono bene. La correzione entra solo se premi **«Usa questa»**, e **«Torna alla calibrazione precedente»** rimette quella di prima. Non muove la testa e non cambia il lavoro.
+- **FreeLaserCut parla russo.** (traduzione di Halantar-git) *Impostazioni → Lingua* → Русский. Lucio, per ora, risponde in inglese.
+- **Collegamento con Claude spento finché non lo accendi tu.** In *Aiuto → Collega a Claude (MCP)* c'è la casella «Permetti a Claude di comandare FreeLaserCut da questo PC»: di serie è spenta e nessuna porta resta aperta. Chi usava già il collegamento trova una domanda, una volta sola.
+- **Rotazione di un gruppo: l'angolo non si applica più due volte.** (rapporto di un utente) Dopo Invio, trascinando o uscendo dal campo l'angolo scritto non viene aggiunto di nuovo. Vale per tutti i campi numerici della barra in alto.
+- **Dopo il Contorno il disegno torna dei suoi colori.** (rapporto di un utente) L'anteprima arancione accesa dal Contorno sparisce quando il giro finisce.
+- **Calibrazione del piano: avviso sulla webcam del portatile.** (rapporto di Nicoletta) Se la camera scelta sembra quella integrata del portatile e ce n'è un'altra, FreeLaserCut chiede quale usare.
+- **Disegni con tanti testi e toni di grigio più svelti.** (rapporto di un utente) Con un centinaio di nomi trasformati in tracciato e la potenza dal grigio, spostare o ruotare non blocca più il programma per 15–20 secondi.
+- **Catalogo: tre laser nuovi.** Atomstack Swift Mini 3,5 W, iKier K1 Pro 24 W e Acmer P1 S Pro 6 W, chiesti con «Il tuo laser non c'è?».
+- **Lucio: risposte nuove.** L'Autocalibrazione e il collegamento con Claude.
+- **Per i tester: Calibra gli assi.** Con le funzioni in prova sbloccate, in *Laser → Configurazione della macchina*: incide alcune righe, tu le misuri e FreeLaserCut corregge i passi per mm di X e Y; «Rimetti i valori di prima» torna indietro.
+- **Correzioni minori di stabilità.**
+- **Grazie** a Halantar-git, ora nei ringraziamenti.
+
 ## 0.23.18 — 17/12/2026
 - **Sicurezza: dopo l'homing le frecce non portano la testa oltre i bordi.** (rapporto di Roberto C., Falcon A1) Con la testa vicina a un bordo, il passo della freccia si accorcia e la testa si ferma a mezzo millimetro dal bordo; se è già lì non parte niente e sotto le frecce lo dice. Vale per le frecce sullo schermo e sulla tastiera, per Stampa e taglia e per il telefono. Senza homing le frecce fanno come prima, perché non si sa dove sia la testa.
 - **Sicurezza: dopo un riavvio da sola della scheda si rifà l'homing.** (rapporto di Roberto C.) Se la scheda si riavvia senza che tu l'abbia chiesto, con la partenza dalle coordinate della macchina Contorno e Avvio non partono finché non rifai l'homing: la finestra ha il pulsante «Homing». Dopo uno Stop si riparte come prima.

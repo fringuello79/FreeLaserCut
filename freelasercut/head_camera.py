@@ -1,7 +1,7 @@
 # FreeLaserCut — © 2026 fringuello79 — GPL-3.0-or-later
 """0.20.0: camera della testa — una telecamera fissata alla testa del laser che guarda il piano dall'alto.
 
-Un solo modello, usato da tutti i comandi (vedi freeburn/aggiornamento-0.20.0.md):
+Un solo modello, usato da tutti i comandi (vedi documento di progetto):
 
     P = L + O + M · (p − c)
 

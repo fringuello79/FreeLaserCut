@@ -1,7 +1,7 @@
 # FreeLaserCut — © 2026 fringuello79 — GPL-3.0-or-later
 """Versione 0.23.11 (funzione in prova): «Taratura in un colpo», il calcolo (core/taratura.py).
 
-Progetto: freeburn/proposta-taratura-in-un-colpo.md (v3). Le foto sono sintetiche (tests/sintetica_taratura.py): il
+Progetto: documento interno (v3). Le foto sono sintetiche (tests/sintetica_taratura.py): il
 materiale ha una risposta NOTA alla potenza, quindi il punto giusto si sa senza passare dall'analisi.
 A. tessera: misura delle celle dai pixel per mm della camera, posti e ordine mescolati, cella zero e ripetuta;
 B. G-code: lo stesso generatore dei lavori veri, con le impostazioni del livello: cambia solo la potenza;

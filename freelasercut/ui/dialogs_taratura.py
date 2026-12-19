@@ -2,7 +2,7 @@
 """0.23.11 (funzione in prova): «Tara il materiale…» — una finestra con i quattro modi di tarare.
 
 In un colpo (camera) · Con il telefono · A occhio · Dalla tabella. I tre ultimi aprono le finestre di sempre; «In un
-colpo» è nuovo (core/taratura.py, progetto in freeburn/proposta-taratura-in-un-colpo.md): una tessera piccola incisa
+colpo» è nuovo (core/taratura.py, documento di progetto): una tessera piccola incisa
 sul pezzo, con le impostazioni del livello scelto, letta dalla camera del piano prima e dopo ogni giro.
 
 Sicurezza: ogni giro è un lavoro normale (verifica, zone vietate, guardia antincendio, Pausa/Stop) che parte solo con

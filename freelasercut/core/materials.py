@@ -334,7 +334,7 @@ def apply_to_layer(m: Material, cs):
 
 # ===================================================================== 0.23.18: esporta e importa la libreria
 # Richiesta di un utente: ritrovare le proprie voci dopo una formattazione del PC. Progetto approvato da Ale il
-# 15/12/2026 (freeburn/coda-0.23.18-materiali-esporta.md). Il formato di materials.json NON cambia: questo è un file di
+# 15/12/2026 (documento di progetto). Il formato di materials.json NON cambia: questo è un file di
 # scambio a parte, con tipo e versione, che contiene solo le voci dell'utente (mai le tabelle dei produttori) e, se
 # chiesto, i materiali imparati (curve). Niente va alla macchina; nessun nome di file finisce nei rapporti.
 LIB_EXT = ".flcmateriali"

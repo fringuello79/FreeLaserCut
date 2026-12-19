@@ -1,7 +1,7 @@
 # FreeLaserCut — © 2026 fringuello79 — GPL-3.0-or-later
 """0.20.0: camera della testa (telecamera fissata alla testa del laser).
 
-Il dato: P = L + O + M · (p − c) (vedi freeburn/aggiornamento-0.20.0.md). Matrice dei casi:
+Il dato: P = L + O + M · (p − c) (vedi documento di progetto). Matrice dei casi:
 1. modello: conti diretti e inversi con scala, rotazione 0/37/90/180°, specchio; file vecchio, rovinato, assente;
 2. immagini: puntino nuovo, centro della macchia, inseguimento, angolo della tavola (anche ruotata) e caso senza angolo;
 3. tavola: angolo del lato A→B e appoggio della selezione (rotazione e posizione numeriche, un solo Annulla);

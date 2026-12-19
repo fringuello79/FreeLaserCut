@@ -1,5 +1,5 @@
 # FreeLaserCut — © 2026 fringuello79 — GPL-3.0-or-later
-"""0.20.6: modifiche promesse agli utenti nelle risposte ai rapporti del 18/11/2026 (freeburn/promesse-utenti-2026-11-18.md).
+"""0.20.6: modifiche promesse agli utenti nelle risposte ai rapporti del 18/11/2026 (documento di progetto).
 
 I  FLC-20261118-1022-7487: il punto di riferimento della barra numerica resta l'ultimo scelto anche dopo il riavvio
    (valore rovinato → centro);

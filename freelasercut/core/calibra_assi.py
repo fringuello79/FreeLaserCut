@@ -1,7 +1,7 @@
 # FreeLaserCut — © 2026 fringuello79 — GPL-3.0-or-later
 """0.23.18 — «Calibra gli assi»: i conti, senza interfaccia e senza scrivere niente nella scheda.
 
-Progetto: freeburn/proposta-menu-e-calibra-assi.md (parte 1) con le correzioni di
+Progetto: documento interno (parte 1) con le correzioni di
 pareri/2026-12-12-riesame-calibra-assi.md. La finestra guidata (ancora da fare, sotto la password delle funzioni in
 prova: scrive $100/$101) userà solo queste funzioni per decidere che cosa proporre.
 

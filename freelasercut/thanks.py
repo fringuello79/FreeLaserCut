@@ -59,6 +59,7 @@ NAMES = (
     "pawliklk-cmyk",  # 0.23.18: traduzione polacca (PR #43, Ale 17/12)
     "Michele D.",  # 0.23.18: libreria dei materiali (Ale, 17/12); non è Michele S., Michele V. né MicheleM
     "Matteo C.",  # 0.23.18: rapporti sul Falcon A1 (Ale, 17/12)
+    "Halantar-git",  # 0.23.19: traduzione russa (PR #45)
     # mdani76 (Ale, 17/12) è Mauro Dani, già nell'elenco come maurodani76: non si ripete
 )
 # 0.22.2 (Ale, 22/11): i co-sviluppatori. L'UNICO posto in cui stanno; li mostrano Aiuto → Informazioni, la targa dei

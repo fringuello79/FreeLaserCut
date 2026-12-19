@@ -1,6 +1,6 @@
 # FreeLaserCut — © 2026 fringuello79 — GPL-3.0-or-later
 """0.21.2: joystick fisico (Logitech G13 di Ale, pad, joystick USB). Una prova per ogni riga della valutazione di
-sicurezza (`freeburn/coda-0.21.2.md`, voce 1) e per le decisioni di Ale del 21/11 (solo dopo l'homing, da riaccendere a
+sicurezza (documento di progetto, voce 1) e per le decisioni di Ale del 21/11 (solo dopo l'homing, da riaccendere a
 ogni avvio, pulsanti senza laser, al massimo la «Velocità jog» e mai oltre 6000 mm/min).
 
 Controller finto (`gamepad.FakeBackend`) sul simulatore: il G13 vero si prova sul PC del laser.

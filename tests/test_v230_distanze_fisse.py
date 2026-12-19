@@ -1,7 +1,7 @@
 # FreeLaserCut — © 2026 fringuello79 — GPL-3.0-or-later
 """Versione 0.23.0: distanze fisse fra due oggetti, che restano mentre si modificano le forme (Ale, 25/11/2026).
 
-Progetto in freeburn/coda-0.23.0.md. Parte 1: calcolo e documento (core/ties.py, Shape.ties, Editor). Casi della
+Progetto in un documento interno. Parte 1: calcolo e documento (core/ties.py, Shape.ties, Editor). Casi della
 matrice: X, Y e punto-punto con il riferimento spostato, ridimensionato, ruotato, cambiato nei nodi; catene; giri,
 secondo legame sullo stesso asse e forma bloccata rifiutati; chi segue non si trascina lungo l'asse legato; nuovo
 valore; un solo passo di Annulla; eliminazione e Annulla; copie senza legami; salva e riapri; file vecchi e rovinati;
