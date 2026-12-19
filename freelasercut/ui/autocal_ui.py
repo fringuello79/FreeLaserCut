@@ -29,6 +29,7 @@ from PySide6.QtWidgets import (
 )
 
 from ..core import autocal_lavori as AL
+from .. import fontscale
 from ..theme import C
 from freelasercut.i18n import tr  # noqa: E402
 
@@ -352,8 +353,8 @@ class AutoCalDialog(QDialog):
         # 1) la spunta, ben visibile
         self.chk = QCheckBox(tr("Attiva l'autocalibrazione"))
         self.chk.setObjectName("autocal_attiva")
-        self.chk.setStyleSheet("QCheckBox { font-size: 15px; font-weight: 600; padding: 6px 2px; }"
-                               "QCheckBox::indicator { width: 22px; height: 22px; }")
+        self.chk.setStyleSheet(fontscale.css("QCheckBox { font-size: 15px; font-weight: 600; padding: 6px 2px; }"
+                                             "QCheckBox::indicator { width: 22px; height: 22px; }"))
         self.chk.setChecked(accesa(win))
         self.chk.setToolTip(tr("Foto prima e dopo ogni lavoro, nessun movimento in più"))
         self.chk.toggled.connect(self._attiva)

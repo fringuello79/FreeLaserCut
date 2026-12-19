@@ -22,6 +22,7 @@ TMP = tempfile.mkdtemp()
 for _k in ("APPDATA", "XDG_CONFIG_HOME"):
     os.environ[_k] = TMP
 os.environ["HOME"] = TMP  # niente configurazioni vere di Claude Code di chi fa girare la prova
+os.environ["USERPROFILE"] = TMP  # su Windows «~» è questa
 os.environ["FLC_SETTINGS_INI"] = os.path.join(TMP, "prova.ini")
 os.environ["FLC_LANG"] = "it"
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))

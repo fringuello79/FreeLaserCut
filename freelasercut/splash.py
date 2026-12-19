@@ -54,7 +54,8 @@ SIDE = 22.0  # margine ai lati
 BAND_TOP = 249.0  # da qui in giù c'è la fascia in basso: la trama (alone compreso) si ferma prima
 TOP0 = 9.0  # la prima riga
 LEADING = 1.12  # altezza di una riga = grandezza del carattere × questo
-ROWS = 12  # 0.20.7 (Ale, 19/11): nomi più piccoli e più fitti, come una trama (prima 9 righe da 15-30 pixel)
+ROWS = 13  # 0.20.7 (Ale, 19/11): nomi più piccoli e più fitti, come una trama (prima 9 righe da 15-30 pixel)
+# 0.23.19: 13 righe (erano 12): con 52 nomi le 12 righe non bastavano più con i caratteri di Windows
 # Le grandezze delle righe (pixel del carattere): irregolari e alternate, una grande dopo una piccola. Quanti nomi
 # mettere in ogni riga e con che grandezza lo decide thanks.plan_rows a ogni avvio, perché dipende dall'elenco e dal
 # carattere del sistema: ogni riga ha almeno due nomi (va sempre da un bordo all'altro), i nomi restano nell'ordine
@@ -83,7 +84,7 @@ GLOW = (255, 138, 61)  # alone arancio del testo caldo e del puntino
 TRAIL = 140.0  # quanti pixel dietro al puntino restano caldi
 DOT = 6.0
 ROW_S = 1.6  # una riga si scopre da sinistra a destra in questo tempo
-STAGGER_S = 0.115  # ogni riga parte dopo la precedente (12 righe: tutto in circa 3 secondi, come prima)
+STAGGER_S = 0.115  # ogni riga parte dopo la precedente (12–13 righe: tutto in circa 3 secondi, come prima)
 COOL_S = 0.12  # il caldo in fondo alla riga si spegne in questo tempo
 ENGRAVE_S = ROW_S + STAGGER_S * (ROWS - 1) + COOL_S  # tutta l'incisione: circa 3,1 secondi
 MIN_SHOW_S = 4.0  # sui PC veloci la schermata resta almeno così (Ale: 3 s dal 16/11, 4 s dal 24/11 per lo scorrimento)
