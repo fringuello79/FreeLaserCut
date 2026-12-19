@@ -363,5 +363,60 @@ check("B7 la zona dei movimenti automatici esclude i bordi toccati (+3 mm)", bx 
 check("B8 bordi che lascerebbero zero spazio: si torna al piano intero",
       hc.bordi_imparati(SimpleNamespace(bordi_toccati={"x0": 300.0, "x1": 100.0}), (0.0, 0.0, 400.0, 300.0))
       == (0.0, 0.0, 400.0, 300.0))
+# ------------------------------------------------------------------ E: camera fissa vicina, esposizione automatica (B1, 19/12)
+# Sul B1 di Ale la camera fissa veniva presa per una camera sulla testa: la camera regola da sola la luce quando la
+# testa scura si sposta, e il vecchio controllo (fatto per primo, 6 % di pixel cambiati) bloccava tutto.
+
+
+def quota_vecchia(foto_, n_col_):  # il controllo della 0.23.19 prima della correzione, per mostrare il caso
+    q = []
+    for r in range(0, len(foto_), n_col_):
+        rg = [AT._grigio(f) for f in foto_[r:r + n_col_]]
+        sf = np.median(np.stack(rg), axis=0)
+        q += [float((np.abs(g - sf) > AT.PICCO_MIN).mean()) for g in rg]
+    return float(np.median(q))
+
+
+def giro_b1(cam, piano, luce=0.0, vibra=0.0, seed=7, lampo=None):
+    pts_, n_ = AT.griglia((15.0, 15.0, 385.0, 385.0))
+    rng = np.random.default_rng(seed)
+    out = []
+    for k_, p_ in enumerate(pts_):
+        f = cam.foto(p_, piano, seed=seed * 100 + k_, luce=float(rng.uniform(1 - luce, 1 + luce)))
+        if vibra:
+            M = np.float32([[1, 0, rng.uniform(-vibra, vibra)], [0, 1, rng.uniform(-vibra, vibra)]])
+            f = cv2.warpAffine(f, M, (f.shape[1], f.shape[0]), borderMode=cv2.BORDER_REPLICATE)
+        if lampo is not None and k_ == lampo:
+            f = np.clip(f.astype(np.float32) * 1.8, 0, 255).astype(np.uint8)
+        out.append(f)
+    return pts_, n_, out
+
+
+b1 = Camera3D(alta=350.0)
+pts_e, n_e, f_e = giro_b1(b1, VUOTO)
+e_base = AT.calibra(pts_e, f_e, n_e, BED, (W, H))
+err_base = errore(e_base.modello, b1, TUTTO) if e_base.ok else np.array([999.0])
+pts_e, n_e, f_ev = giro_b1(b1, VUOTO, luce=0.2, vibra=1.0)
+e_v = AT.calibra(pts_e, f_ev, n_e, BED, (W, H))
+err_v = errore(e_v.modello, b1, TUTTO) if e_v.ok else np.array([999.0])
+check("E1 il caso del B1 si riproduce: con luce ±20 % e un pixel di vibrazione il vecchio controllo superava il 6 %",
+      quota_vecchia(f_ev, n_e) > 0.06, quota_vecchia(f_ev, n_e))
+check("E2 stesso giro con la correzione: calibrazione fatta, non «cambia tutta la foto»",
+      e_v.ok and "cambia tutta" not in e_v.motivo and e_v.viste >= AT.MIN_PUNTI, (e_v.ok, e_v.motivo, e_v.viste))
+check("E3 la luce che cambia non peggiora il modello: scarto massimo entro 10 mm da quello senza",
+      abs(float(err_v.max()) - float(err_base.max())) <= 10.0, (float(err_v.max()), float(err_base.max())))
+check("E4 la parte di foto che cambia è misurata, sotto la soglia, e finisce nell'esito",
+      e_v.cambia is not None and 0.0 < e_v.cambia < AT.CAMBIA_TUTTO, e_v.cambia)
+pts_e, n_e, f_el = giro_b1(b1, VUOTO, luce=0.1, lampo=12)
+e_l = AT.calibra(pts_e, f_el, n_e, BED, (W, H))
+check("E5 guasto: una foto con un lampo (luce ×1,8): calibrazione fatta lo stesso", e_l.ok and e_l.viste >= AT.MIN_PUNTI,
+      (e_l.ok, e_l.motivo, e_l.viste))
+ferma_v = [np.clip(f.astype(np.float32) * (0.8 + 0.4 * ((i * 7) % 5) / 4), 0, 255).astype(np.uint8)
+           for i, f in enumerate([dritta.foto((12.0, 12.0), VUOTO, seed=600 + i) for i in range(25)])]
+ex = AT.calibra(punti, ferma_v, n_col, BED, (W, H))
+check("E6 guasto: camera sbagliata con la luce che cambia: niente modello, e non dice «camera sulla testa»",
+      not ex.ok and ex.modello is None and "cambia tutta" not in ex.motivo, ex.motivo)
+check("E7 la camera sulla testa resta riconosciuta (X2) anche con la soglia nuova",
+      AT.quota_cambia(sulla_testa, n_col) > AT.CAMBIA_TUTTO, AT.quota_cambia(sulla_testa, n_col))
 print(f"\n{sum(results)}/{len(results)} controlli OK", flush=True)
 sys.exit(0 if all(results) else 1)

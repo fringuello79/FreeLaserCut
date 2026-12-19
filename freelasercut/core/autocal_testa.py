@@ -36,7 +36,11 @@ RANSAC_PX = 0.03  # della diagonale della foto: quanto un punto può stare lonta
 RMS_MAX_MM = 25.0  # oltre, i punti non tornano fra loro: niente modello
 MARGINE_BORDI = 30.0  # mm in più dentro la zona sicura: la testa non va mai vicino ai bordi del piano
 SCALA_MAX = 0.30  # la scala in più che il primo lavoro cerca (testa alta fino a un quarto circa della camera)
-CAMBIA_TUTTO = 0.06  # parte della foto che cambia dentro una riga: con la camera fissa è la sola testa (meno dell'1 %)
+CAMBIA_TUTTO = 0.05  # parte della foto che cambia dentro una riga (misura di quota_cambia) oltre la quale, SE la testa
+# non dà una calibrazione, si dice che la camera non è fissa. Prima (0,06 su una misura più sensibile) il controllo veniva
+# per primo e bloccava tutto: prova sul B1 del 19/12, camera fissa vicina, presa per una camera sulla testa. Ora una
+# camera in cui la testa si ritrova bene e i punti tornano è fissa, comunque cambi il resto della foto
+LATO_CONFRONTO = 480  # px: tutto_cambia() guarda le foto rimpicciolite (meno rumore, meno effetto della messa a fuoco)
 
 
 class Esito:
@@ -56,6 +60,7 @@ class Esito:
         self.zona = None  # (x, y, w, h) mm: parte del piano dove la testa è stata vista
         self.nadir = None  # (x, y) mm: punto del piano sotto la camera (stima)
         self.avvisi = []  # [(testo, *valori)]
+        self.cambia = None  # parte della foto che cambia dentro le righe (0–1): per il registro
 
     def extra(self):
         """Quello che si scrive nel file della calibrazione accanto al modello."""
@@ -83,11 +88,22 @@ def _grigio(f):
     return g.astype(np.float32)
 
 
+def _pareggia(riga):
+    """Stessa luminosità per tutte le foto di una riga: la camera regola da sola l'esposizione quando la testa scura
+    entra o esce da una zona chiara. Ogni foto si moltiplica perché la sua mediana sia quella della riga (la testa è
+    una parte piccola della foto e non sposta la mediana)."""
+    med = [float(np.median(g[::4, ::4])) for g in riga]
+    ref = float(np.median(med))
+    if ref <= 1.0:
+        return riga
+    return [g * (ref / m) if m > 1.0 and 0.5 <= ref / m <= 2.0 else g for g, m in zip(riga, med)]
+
+
 def teste(foto, n_col):
     """Dove sta la testa in ogni foto: [(u, v) | None]. foto: nell'ordine di griglia(), n_col per riga."""
     out = []
     for r in range(0, len(foto), n_col):
-        riga = [_grigio(f) for f in foto[r:r + n_col]]
+        riga = _pareggia([_grigio(f) for f in foto[r:r + n_col]])
         if len(riga) < 3:
             out += [None] * len(riga)
             continue
@@ -114,17 +130,35 @@ def teste(foto, n_col):
     return out
 
 
-def tutto_cambia(foto, n_col):
-    """La camera è montata sulla testa (o il piano si muove al posto del braccio)? Vero se, dentro le righe, a
-    cambiare è più di metà della foto."""
+def _piccola(g):
+    h, w = g.shape
+    if w > LATO_CONFRONTO:
+        g = cv2.resize(g, (LATO_CONFRONTO, max(1, round(h * LATO_CONFRONTO / w))), interpolation=cv2.INTER_AREA)
+    return cv2.GaussianBlur(g, (0, 0), 1.0)
+
+
+def quota_cambia(foto, n_col):
+    """Parte della foto che cambia dentro le righe (mediana delle foto), da 0 a 1. Foto pareggiate nella luce; un
+    pixel conta come cambiato solo se esce da quello che lo sfondo ha intorno (3×3): una camera che vibra di un
+    pixel o la messa a fuoco che respira non fanno cambiare i bordi."""
     quote = []
+    k = np.ones((3, 3), np.uint8)
     for r in range(0, len(foto), n_col):
-        riga = [_grigio(f) for f in foto[r:r + n_col]]
+        riga = _pareggia([_piccola(_grigio(f)) for f in foto[r:r + n_col]])
         if len(riga) < 3:
             continue
-        sfondo = np.median(np.stack(riga), axis=0)
-        quote += [float((np.abs(g - sfondo) > PICCO_MIN).mean()) for g in riga]
-    return bool(quote) and float(np.median(quote)) > CAMBIA_TUTTO
+        sfondo = np.median(np.stack(riga), axis=0).astype(np.float32)
+        alto, basso = cv2.dilate(sfondo, k), cv2.erode(sfondo, k)
+        for g in riga:
+            d = np.maximum(np.maximum(g - alto, basso - g), 0.0)
+            quote.append(float((d > PICCO_MIN).mean()))
+    return float(np.median(quote)) if quote else 0.0
+
+
+def tutto_cambia(foto, n_col):
+    """La camera è montata sulla testa (o il piano si muove al posto del braccio)? Vero se, dentro le righe, a
+    cambiare è più di CAMBIA_TUTTO della foto. calibra() lo usa solo per spiegare un giro non riuscito."""
+    return quota_cambia(foto, n_col) > CAMBIA_TUTTO
 
 
 def nadir(modello):
@@ -152,10 +186,16 @@ def _calibra(es, punti, foto, n_col, bed, frame_size):
     if len(punti) != len(foto) or len(punti) < 2 * 3:
         es.motivo = "foto insufficienti"
         return es
-    if tutto_cambia(foto, n_col):
+    es.cambia = quota_cambia(foto, n_col)
+    _dalla_testa(es, punti, foto, n_col, bed, frame_size)
+    if not es.ok and es.cambia > CAMBIA_TUTTO:
         es.motivo = ("muovendo la testa cambia tutta la foto: questa telecamera sembra montata sulla testa, oppure è "
                      "il piano a muoversi. Serve una telecamera fissa che guarda il piano dall'alto")
-        return es
+        es.valori = ()
+    return es
+
+
+def _dalla_testa(es, punti, foto, n_col, bed, frame_size):
     es.teste = teste(foto, n_col)
     coppie = [(p, t) for p, t in zip(punti, es.teste) if t is not None]
     if not coppie:

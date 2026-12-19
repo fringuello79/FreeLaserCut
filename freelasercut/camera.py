@@ -1636,6 +1636,9 @@ class AutoCam(QObject):
         es = AT.calibra(punti, foto, n_col, (float(self.profile.bed_x), float(self.profile.bed_y)), size)
         self.esito_testa = es
         self.used_method = "testa"
+        if es.cambia is not None:  # solo numeri, nel registro della comunicazione (per i rapporti)
+            self._note(f"autocalibrazione, giro della testa: cambia il {es.cambia * 100:.1f} % della foto, testa vista "
+                       f"in {es.viste} punti su {es.totale}" + ("" if es.ok else " — non riuscita"))
         if not es.ok:
             return None, tr(es.motivo, *es.valori)
         return es.modello, ""
