@@ -6159,5 +6159,15 @@
  "lo scarto è grande ({0:.1f} mm): se il pezzo è stato spostato dopo il lavoro, non usare questa calibrazione": "die Abweichung ist groß ({0:.1f} mm): wenn das Werkstück nach dem Auftrag bewegt wurde, diese Kalibrierung nicht verwenden",
  "una parte del disegno non si vede nella foto (circa il {0} %): testa davanti, pezzo non inciso o fuori dall'inquadratura?": "ein Teil der Zeichnung ist auf dem Foto nicht zu sehen (etwa {0} %): Kopf im Weg, Werkstück nicht graviert oder außerhalb des Bildes?",
  "la camera non ha mandato la foto di dopo": "die Kamera hat das Foto nachher nicht geschickt",
- "errore nella misura": "Fehler bei der Messung"
+ "errore nella misura": "Fehler bei der Messung",
+ "Calibrazione dai lavori: questo lavoro non viene misurato ({0})": "Kalibrierung aus den Aufträgen: dieser Auftrag wird nicht gemessen ({0})",
+ "Calibrazione dai lavori: foto di prima fatta, a fine lavoro misuro la camera": "Kalibrierung aus den Aufträgen: Foto vorher aufgenommen, am Ende des Auftrags wird die Kamera gemessen",
+ "Calibrazione dai lavori: la macchina non si è fermata, niente misura": "Kalibrierung aus den Aufträgen: die Maschine ist nicht zum Stillstand gekommen, keine Messung",
+ "la testa o il braccio coprono gran parte del disegno: per misurare, a fine lavoro la testa deve andare fuori dall'inquadratura (per esempio al parcheggio)": "Kopf oder Brücke verdecken einen großen Teil der Zeichnung: zum Messen muss der Kopf am Ende des Auftrags aus dem Bild fahren (zum Beispiel in die Parkposition)",
+ "la testa o il braccio coprono circa il {0} % del disegno: misurato sul resto": "Kopf oder Brücke verdecken etwa {0} % der Zeichnung: am Rest gemessen",
+ "non è un lavoro intero preparato dal disegno": "kein vollständiger, aus der Zeichnung vorbereiteter Auftrag",
+ "lavoro con il rotativo": "Auftrag mit dem Rotationsaufsatz",
+ "la camera del piano è spenta": "die Arbeitsflächenkamera ist aus",
+ "la camera del piano non manda immagini": "die Arbeitsflächenkamera liefert keine Bilder",
+ "Ultimo lavoro:": "Letzter Auftrag:"
 }

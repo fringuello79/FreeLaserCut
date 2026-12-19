@@ -6,7 +6,8 @@ calibrazione salvata è quella giusta spostata di qualche pixel (camera urtata d
 Casi: A lavoro vero finito bene → finestra con lo scarto e la proposta, più precisa di quella salvata, file della
 calibrazione intatto finché non si preme; B «Usa questa» e «Riprendi la calibrazione di prima» (avanti e indietro);
 C registro locale e foto dell'ultima misura; D G-code identico con la funzione accesa e spenta; E funzioni in prova
-bloccate: niente foto e voce nascosta; F lavoro fermato: niente misura; X guasti voluti (un errore della misura non
+bloccate: niente foto e voce nascosta; F lavoro fermato: niente misura; H foto «dopo» solo a macchina ferma e avviso
+all'avvio; I braccio dell'asse X sopra il disegno nella foto di prima; X guasti voluti (un errore della misura non
 ferma il lavoro).
 Uso: python tests/test_v2319_autocal_finestra.py [classica|banco]
 """
@@ -102,12 +103,37 @@ urtata = CC.CameraModel(T @ giusta.H, giusta.coef, giusta.order, giusta.center, 
                         k=giusta.k)
 urtata.save(camera_file(), {"camera_index": SIM_CAMERA, "method": "punti a mano"})
 autocal_ui.ricarica(w)
-w.camera.search(manual=True) if hasattr(w.camera, "search") else None
-until(lambda: w.camera.combo.findData(SIM_CAMERA) >= 0, 10)
-w.camera.combo.setCurrentIndex(w.camera.combo.findData(SIM_CAMERA))
-until(lambda: w.camera.src is not None and w.camera.src.get(after=0, timeout=0.2) is not None, 10)
-cam = w.camera.src
-spin(0.5)
+scatti = []  # stato della scheda e posizione a ogni foto chiesta «da adesso in poi» (le foto di dopo)
+get_vero = SimCamera.get
+
+
+def get_spia(self, after=0.0, timeout=4.0):
+    if after > 0:
+        scatti.append((ctl.last_status.get("state"), tuple(ctl.last_status.get("MPos") or ())[:2], ctl.job_active))
+    return get_vero(self, after=after, timeout=timeout)
+
+
+SimCamera.get = get_spia
+
+
+def camera_nuova(braccio=False):
+    """La camera virtuale scelta dal pannello come la sceglie la persona, con il cartone pulito (il pannello la
+    riapre a ogni scelta). braccio: disegna anche il braccio dell'asse X all'altezza della testa."""
+    until(lambda: not getattr(w.camera, "_searching", False), 60)
+    ctl.sim.burn_marks.clear()
+    w.camera.combo.setCurrentIndex(0)
+    spin(0.3)
+    until(lambda: w.camera.combo.findData(SIM_CAMERA) >= 0, 10)
+    w.camera.combo.setCurrentIndex(w.camera.combo.findData(SIM_CAMERA))
+    until(lambda: w.camera.src is not None and w.camera.src.get(after=0, timeout=0.2) is not None, 10)
+    w.camera.src.gantry = bool(braccio)
+    spin(0.8)
+    return w.camera.src
+
+
+w.camera.search(manual=True)
+cam = camera_nuova()
+ASPETTA = (autocal_ui.ATTESA_MS + autocal_ui.FERMA_MS) / 1000 + 2.0
 originale = open(camera_file(), "rb").read()
 check("0c camera del piano con la calibrazione «urtata» caricata", w.camera.model is not None
       and np.allclose(w.camera.model.H, urtata.H))
@@ -144,10 +170,13 @@ ctl.line_sent.connect(lambda l: inviate.append(l))
 
 # ------------------------------------------------------------------ A: lavoro vero finito bene
 inviate.clear()
+scatti.clear()
 w.start_job()
 check("A1 all'avvio c'è la foto «prima» e ci sono i tratti del lavoro sul piano",
       until(lambda: getattr(w, "_autocal", None) is not None or bool(fin), 5) and w._autocal is not None
       and w._autocal["prima"].shape == (vera.H, vera.W, 3) and len(w._autocal["tratti"]) > 4)
+check("A1b la barra in basso dice che questo lavoro verrà misurato", "foto di prima fatta" in getattr(
+    w, "_autocal_nota", ""), getattr(w, "_autocal_nota", None))
 until(lambda: bool(fin), 120)
 check("A2 il lavoro finisce bene", fin and fin[-1][0], fin)
 inviate_on = [l for l in inviate if l.startswith(("G", "M", "S"))]
@@ -156,6 +185,10 @@ check("A4 a lavoro finito la finestra si apre da sola con la misura", until(
     lambda: getattr(w, "_autocal_dlg", None) is not None and w._autocal_dlg.isVisible(), 60))
 dlg = w._autocal_dlg
 es = dlg.es
+spin(0.5)
+check("H1 la foto di dopo è stata chiesta a scheda a riposo, lavoro chiuso e testa ferma dov'è adesso",
+      len(scatti) >= 1 and scatti[-1][0] == "Idle" and not scatti[-1][2]
+      and scatti[-1][1] == tuple(ctl.last_status.get("MPos") or ())[:2], (scatti, ctl.last_status))
 check("A5 proposta pronta, modo «posizione», «Usa questa» acceso",
       es is not None and es.ok and es.modo == "posizione" and dlg.b_usa.isEnabled(),
       None if es is None else (es.ok, es.motivo, es.fiducia, es.dopo_mm, es.frasi()))
@@ -221,7 +254,7 @@ w.start_job()
 until(lambda: ctl.job_active and ctl.job_acked > 5, 20)
 ctl.stop_job()
 until(lambda: bool(fin), 30)
-spin(autocal_ui.ATTESA_MS / 1000 + 1.5)
+spin(ASPETTA)
 check("F1 lavoro fermato con Stop: niente misura e niente finestra", fin and not fin[-1][0]
       and w._autocal_dlg is None and len(open(reg, encoding="utf-8").readlines()) == 1, fin)
 ctl.home()
@@ -237,8 +270,8 @@ spin(0.3)
 check("E1 funzioni in prova bloccate: nessuna foto all'avvio e voce del menu nascosta",
       w._autocal is None and not w.acts["autocal"].isVisible() and w.autocal_dialog() is None)
 until(lambda: bool(fin), 120)
-spin(autocal_ui.ATTESA_MS / 1000 + 1.0)
-check("E2 …e a fine lavoro nessuna misura", fin and fin[-1][0] and w._autocal_dlg is None)
+spin(ASPETTA)
+check("E2 …e a fine lavoro nessuna misura", fin and fin[-1][0] and w._autocal_dlg is None, (fin, w._autocal_dlg))
 inviate_off = [l for l in inviate if l.startswith(("G", "M", "S"))]
 lavoro_off = list(ctl.job_lines or [])
 check("A3 lavoro mandato e comandi fuori dal lavoro identici con la funzione accesa (A) e spenta (E): nessun "
@@ -261,14 +294,99 @@ fin.clear()
 w._autocal_dlg = None
 w.start_job()
 until(lambda: bool(fin), 120)
-until(lambda: w._autocal_dlg is not None, autocal_ui.ATTESA_MS / 1000 + 10)
+until(lambda: w._autocal_dlg is not None, ASPETTA + 10)
 AL.misura = vera_misura
 check("X2 guasto nella misura: il lavoro finisce bene e la finestra dice che non c'è proposta",
       fin and fin[-1][0] and w._autocal_dlg is not None and not w._autocal_dlg.b_usa.isEnabled()
       and "Nessuna proposta" in w._autocal_dlg.testo.text())
 w._autocal_dlg.close()
 
-cam.close()
+# ------------------------------------------------------------------ H: si aspetta la macchina ferma (scheda finta)
+from types import SimpleNamespace  # noqa: E402
+
+from PySide6.QtCore import QObject  # noqa: E402
+
+
+class FintaFinestra(QObject):
+    def __init__(self):
+        super().__init__()
+        self.ctl = SimpleNamespace(last_status={"state": "Run", "MPos": [50.0, 50.0, 0.0]})
+
+    def statusBar(self):
+        return w.statusBar()
+
+
+def prova_attesa():
+    """La scheda finta: in corsa, poi a riposo ma con la testa che ancora si sposta (ritorno all'origine a scatti),
+    poi ferma da 0,9 s in poi. Ritorna dopo quanti secondi parte la foto di dopo (None = mai)."""
+    ff = FintaFinestra()
+    chiamata = []
+    vero_dopo = autocal_ui._dopo
+    autocal_ui._dopo = lambda win, stato: chiamata.append(time.monotonic())
+    t0 = time.monotonic()
+    autocal_ui._aspetta_ferma(ff, {})
+    while time.monotonic() - t0 < 6.0 and not chiamata:
+        dt = time.monotonic() - t0
+        if dt < 0.4:
+            ff.ctl.last_status = {"state": "Run", "MPos": [50.0, 50.0, 0.0]}
+        elif dt < 0.9:
+            ff.ctl.last_status = {"state": "Idle", "MPos": [50.0 - 80.0 * dt, 50.0, 0.0]}
+        else:
+            ff.ctl.last_status = {"state": "Idle", "MPos": [0.0, 0.0, 0.0]}
+        spin(0.02)
+    autocal_ui._dopo = vero_dopo
+    return (chiamata[0] - t0) if chiamata else None
+
+
+dopo_s = prova_attesa()
+minimo = 0.9 + (autocal_ui.FERMA_MS + autocal_ui.ATTESA_MS) / 1000.0
+check("H2 la foto di dopo parte solo quando la testa è ferma da un secondo (non appena la scheda dice «a riposo»)",
+      dopo_s is not None and minimo - 0.25 <= dopo_s <= minimo + 1.0, (dopo_s, minimo))
+ferma_vera = autocal_ui.FERMA_MS
+autocal_ui.FERMA_MS = 0
+presto_s = prova_attesa()
+autocal_ui.FERMA_MS = ferma_vera
+check("H3 guasto voluto: senza l'attesa della testa ferma la foto partirebbe prima (H2 lo vede)",
+      presto_s is not None and presto_s < minimo - 0.25, (presto_s, minimo))
+
+# ------------------------------------------------------------------ I: braccio sopra il disegno nella foto di prima
+if not np.allclose(w.camera.model.H, urtata.H):  # si riparte dalla calibrazione urtata
+    AL.riprendi(camera_file())
+    autocal_ui.ricarica(w)
+ctl.jog_to(200.0, 150.0)  # la testa sopra il pezzo: il braccio (visto più in su) copre la parte alta del disegno
+until(lambda: ctl.last_status.get("state") == "Idle"
+      and abs((ctl.last_status.get("MPos") or [0, 0])[1] - 150.0) < 0.5, 30)
+cam_i = camera_nuova(braccio=True)
+fin.clear()
+w._autocal_dlg = None
+w.start_job()
+until(lambda: bool(fin), 120)
+until(lambda: w._autocal_dlg is not None, ASPETTA + 30)
+es_i = w._autocal_dlg.es if w._autocal_dlg is not None else None
+e_i = errore(es_i.proposta) if es_i is not None and es_i.proposta is not None else np.array([99.0])
+check("I1 braccio e testa sopra il disegno nella foto di prima (poi la testa torna all'origine): calibrazione di "
+      "partenza quella urtata, proposta con errore ≤ 0,5 mm, e dice quanta parte era coperta",
+      np.allclose(w.camera.model.H, urtata.H) and es_i is not None and es_i.ok and float(e_i.max()) <= 0.5
+      and (es_i.dati.get("coperto") or 0) > 0.05 and any("coprono" in a for a in es_i.frasi()),
+      None if es_i is None else (es_i.ok, es_i.motivo, float(e_i.max()), es_i.dati.get("coperto"), es_i.frasi()))
+check("I2 durante la prova la camera aveva davvero il braccio", w.camera.src is cam_i and cam_i.gantry)
+if w._autocal_dlg is not None:
+    w._autocal_dlg.close()
+
+# ------------------------------------------------------------------ N: camera spenta, lo dice all'avvio
+w.camera.combo.setCurrentIndex(0)
+spin(0.5)
+fin.clear()
+w._autocal_dlg = None
+w._autocal_nota = ""
+w.start_job()
+spin(0.3)
+check("N1 camera del piano spenta: la barra in basso dice che il lavoro non viene misurato e perché",
+      w._autocal is None and "non viene misurato" in w._autocal_nota and "spenta" in w._autocal_nota, w._autocal_nota)
+until(lambda: bool(fin), 120)
+spin(ASPETTA)
+check("N2 …il lavoro finisce bene e non si apre niente", fin and fin[-1][0] and w._autocal_dlg is None)
+
 ctl.disconnect_port()
 spin(0.3)
 print(f"\n{sum(results)}/{len(results)} controlli OK", flush=True)

@@ -6159,5 +6159,15 @@
  "lo scarto è grande ({0:.1f} mm): se il pezzo è stato spostato dopo il lavoro, non usare questa calibrazione": "смещение большое ({0:.1f} мм): если заготовку сдвигали после работы, не используйте эту калибровку",
  "una parte del disegno non si vede nella foto (circa il {0} %): testa davanti, pezzo non inciso o fuori dall'inquadratura?": "часть рисунка не видна на снимке (около {0} %): мешает голова, заготовка не програвирована или вне кадра?",
  "la camera non ha mandato la foto di dopo": "камера не прислала снимок «после»",
- "errore nella misura": "ошибка измерения"
+ "errore nella misura": "ошибка измерения",
+ "Calibrazione dai lavori: questo lavoro non viene misurato ({0})": "Калибровка по работам: эта работа не измеряется ({0})",
+ "Calibrazione dai lavori: foto di prima fatta, a fine lavoro misuro la camera": "Калибровка по работам: снимок «до» сделан, в конце работы измерю камеру",
+ "Calibrazione dai lavori: la macchina non si è fermata, niente misura": "Калибровка по работам: станок не остановился, измерения нет",
+ "la testa o il braccio coprono gran parte del disegno: per misurare, a fine lavoro la testa deve andare fuori dall'inquadratura (per esempio al parcheggio)": "голова или портал закрывают большую часть рисунка: для измерения в конце работы голова должна уйти из кадра (например, на парковку)",
+ "la testa o il braccio coprono circa il {0} % del disegno: misurato sul resto": "голова или портал закрывают около {0} % рисунка: измерено по остальному",
+ "non è un lavoro intero preparato dal disegno": "это не целая работа, подготовленная из рисунка",
+ "lavoro con il rotativo": "работа с поворотным устройством",
+ "la camera del piano è spenta": "камера стола выключена",
+ "la camera del piano non manda immagini": "камера стола не передаёт изображение",
+ "Ultimo lavoro:": "Последняя работа:"
 }

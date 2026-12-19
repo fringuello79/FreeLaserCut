@@ -27,7 +27,9 @@ from ..core import autocal_lavori as AL
 from ..theme import C
 from freelasercut.i18n import tr  # noqa: E402
 
-ATTESA_MS = 1500  # dopo la fine del lavoro, prima della foto «dopo» (la testa si ferma, la camera si aggiorna)
+ATTESA_MS = 1500  # a macchina ferma, prima della foto «dopo» (il fumo si dirada, la camera si aggiorna)
+FERMA_MS = 1000  # la testa deve restare nello stesso punto per questo tempo, con la scheda a riposo
+FERMA_MAX_S = 180.0  # oltre, niente misura (la testa non è mai tornata ferma)
 CHIAVE_ACCESA = "autocal_lavori_on"
 CHIAVE_SPESSORE = "autocal_spessore"
 
@@ -64,44 +66,92 @@ def _testa(win):
 
 
 def inizio(win, lines):
-    """Chiamata appena prima dell'invio: foto «prima» e tratti del lavoro. Non fa niente se la funzione è spenta,
-    se non c'è la camera del piano o se il lavoro non è quello preparato dal disegno (prove, ripartenze, rotativo)."""
+    """Chiamata appena prima dell'invio: foto «prima» e tratti del lavoro. Se la funzione è accesa dice nella barra
+    in basso se questo lavoro verrà misurato, o perché no. Non tocca l'invio."""
     win._autocal = None
     try:
         if not accesa(win):
             return
-        job = getattr(win, "job", None)
-        pv = getattr(win, "job_preview", None)
-        righe = getattr(job, "lines", None)
-        if job is None or pv is None or righe is None or (righe is not lines and list(righe) != list(lines)):
-            return  # non è il lavoro preparato dal disegno (prova, ripartenza da una riga, G-code esterno)
-        if getattr(job, "rotary_k", 1.0) != 1.0:
-            return
-        cam, src = _sorgente(win)
-        if src is None:
-            return
-        frame = src.get(after=0, timeout=1.0)
-        if frame is None:
-            return
-        ox, oy = win._preview_offset(job)
-        tratti = AL.tratti_accesi(pv.segs, ox, oy)
-        if not len(tratti):
-            return
-        win._autocal = {"prima": frame.copy(), "tratti": tratti, "teste": [_testa(win)], "t": time.time()}
+        motivo = _prepara(win, lines)
+        if motivo:
+            testo = tr("Calibrazione dai lavori: questo lavoro non viene misurato ({0})", tr(motivo))
+        else:
+            testo = tr("Calibrazione dai lavori: foto di prima fatta, a fine lavoro misuro la camera")
+        win._autocal_nota = testo
+        # un attimo dopo, perché all'avvio la barra in basso mostra già altri messaggi
+        QTimer.singleShot(1500, lambda: win.statusBar().showMessage(testo, 10000))
     except Exception:  # noqa: BLE001 — la misura non deve mai disturbare il lavoro
         win._autocal = None
 
 
+def _prepara(win, lines):
+    """Foto «prima» e tratti in win._autocal. Ritorna "" se è andata, altrimenti perché no (frase da tradurre)."""
+    job = getattr(win, "job", None)
+    pv = getattr(win, "job_preview", None)
+    righe = getattr(job, "lines", None)
+    if job is None or pv is None or righe is None or (righe is not lines and list(righe) != list(lines)):
+        return "non è un lavoro intero preparato dal disegno"  # prova, ripartenza da una riga, G-code esterno
+    if getattr(job, "rotary_k", 1.0) != 1.0:
+        return "lavoro con il rotativo"
+    cam, src = _sorgente(win)
+    if src is None:
+        return "la camera del piano è spenta"
+    frame = src.get(after=0, timeout=1.0)
+    if frame is None:
+        return "la camera del piano non manda immagini"
+    ox, oy = win._preview_offset(job)
+    tratti = AL.tratti_accesi(pv.segs, ox, oy)
+    if not len(tratti):
+        return "nel lavoro non ci sono tratti col laser acceso"
+    win._autocal = {"prima": frame.copy(), "tratti": tratti, "teste": [_testa(win)], "t": time.time()}
+    return ""
+
+
 def fine(win, ok):
-    """Chiamata alla fine del lavoro. Solo se finito bene: foto «dopo» fra un attimo, poi la misura in sottofondo."""
+    """Chiamata alla fine del lavoro. Solo se finito bene: si aspetta che la macchina sia davvero ferma (le ultime
+    righe e il ritorno all'origine o al parcheggio sono ancora in corso), poi foto «dopo» e misura in sottofondo."""
     stato = getattr(win, "_autocal", None)
     win._autocal = None
     if not ok or not stato:
         return
     try:
-        QTimer.singleShot(ATTESA_MS, lambda: _dopo(win, stato))
+        _aspetta_ferma(win, stato)
     except Exception:  # noqa: BLE001
         pass
+
+
+def _posizione_scheda(win):
+    """(a riposo?, posizione) dallo stato della scheda; posizione None se non si sa."""
+    st = getattr(win.ctl, "last_status", None) or {}
+    pos = st.get("MPos") or st.get("WPos")
+    return st.get("state") == "Idle", None if not pos else tuple(round(float(v), 2) for v in pos[:2])
+
+
+def _aspetta_ferma(win, stato):
+    t0 = time.monotonic()
+    visto = {"pos": None, "da": t0}
+    timer = QTimer(win)
+
+    def guarda():
+        try:
+            riposo, pos = _posizione_scheda(win)
+        except Exception:  # noqa: BLE001
+            riposo, pos = False, None
+        ora = time.monotonic()
+        if not riposo or pos != visto["pos"]:
+            visto["pos"], visto["da"] = pos, ora
+        if riposo and (ora - visto["da"]) * 1000.0 >= FERMA_MS:
+            timer.stop()
+            timer.deleteLater()
+            QTimer.singleShot(ATTESA_MS, lambda: _dopo(win, stato))
+        elif ora - t0 > FERMA_MAX_S:
+            timer.stop()
+            timer.deleteLater()
+            win.statusBar().showMessage(tr("Calibrazione dai lavori: la macchina non si è fermata, niente misura"),
+                                        8000)
+
+    timer.timeout.connect(guarda)
+    timer.start(200)
 
 
 def _dopo(win, stato):
@@ -170,7 +220,12 @@ def _frasi_della_misura():
                "calibrazione"),
             tr("una parte del disegno non si vede nella foto (circa il {0} %): testa davanti, pezzo non inciso o fuori "
                "dall'inquadratura?"),
-            tr("la camera non ha mandato la foto di dopo"), tr("errore nella misura"))
+            tr("la camera non ha mandato la foto di dopo"), tr("errore nella misura"),
+            tr("la testa o il braccio coprono gran parte del disegno: per misurare, a fine lavoro la testa deve andare "
+               "fuori dall'inquadratura (per esempio al parcheggio)"),
+            tr("la testa o il braccio coprono circa il {0} % del disegno: misurato sul resto"),
+            tr("non è un lavoro intero preparato dal disegno"), tr("lavoro con il rotativo"),
+            tr("la camera del piano è spenta"), tr("la camera del piano non manda immagini"))
 
 
 def _vuoto(motivo):
@@ -279,6 +334,8 @@ class AutoCalDialog(QDialog):
                             "una calibrazione da provare. Non muove la testa e non cambia il lavoro."))
             righe.append(tr("Per una misura buona: testa fuori dall'inquadratura (o lontana dal pezzo), camera e pezzo "
                             "fermi, luce uguale prima e dopo."))
+            if getattr(self.win, "_autocal_nota", ""):
+                righe.append(tr("Ultimo lavoro:") + " " + self.win._autocal_nota)
         else:
             if es.scarto is not None:
                 righe.append(tr("Scarto della calibrazione di adesso su questo lavoro: X {0} mm, Y {1} mm (al massimo "

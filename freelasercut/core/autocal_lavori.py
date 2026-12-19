@@ -13,6 +13,11 @@ Come si sovrappone: si confrontano le zone bruciate (non punti), sulla foto radd
 Il segno visto è di solito più largo del disegno (bruciatura, sfocatura): l'allargamento si misura e si mette nel
 disegno, così non sposta la sovrapposizione.
 
+Testa, braccio e ombre (vedi _coperto): in una delle due foto possono coprire parte del disegno. Ciò che si è
+schiarito non è mai una bruciatura (lì c'era la testa o il braccio); una fascia scura larga da parte a parte, o una
+macchia scura larga che non cade sulle parti larghe del disegno, è la testa, il braccio o la loro ombra. Quelle zone
+non si confrontano; si dice quanta parte del disegno coprivano e oltre il 60 % non si propone niente.
+
 Due modi:
 - «posizione»: c'è già una calibrazione di questa camera. Lente e correzione restano quelle (sono della camera e
   non cambiano se la camera si sposta); si ritrova solo dove guarda la camera. Un lavoro piccolo basta a rimettere
@@ -39,12 +44,18 @@ from .. import camera_calib as CC
 MIN_SCURO_PX = 60  # pixel scuriti: sotto, non c'è abbastanza da misurare
 LUCE_MAX = 0.25  # luminosità di insieme cambiata di più del 25 %: foto non confrontabili
 MOSSA_PX = 1.5  # spostamento di insieme fra prima e dopo: camera o pezzo mossi
-TESTA_MM = 45.0  # raggio della zona coperta dalla testa intorno al punto del laser (vista dall'alto, la testa
-# sta più in alto del piano e appare spostata: il raggio la copre quasi sempre)
+TESTA_MM = 30.0  # raggio della zona tolta comunque intorno al punto del laser, nelle due foto (il resto della
+# testa, il braccio e le ombre si riconoscono dalla foto: vedi _coperto)
+SPESSO_MM = 4.0  # una macchia scura più larga di così che non corrisponde al disegno è testa, braccio o ombra
+SPESSO_CHIARO_MM = 3.0  # una zona schiarita più larga di così: lì prima c'era la testa o il braccio
+ATTORNO_MM = 6.0  # margine intorno a ciò che copre (ombra, bordo sfocato)
+COPERTO_MAX = 0.6  # disegno coperto per più di così: non si misura
 CELLA_MM = 25.0  # scarto per zona: celle di questo lato
 SCARTO_MIN_MM = 0.3  # se la calibrazione di adesso sposta i segni meno di così (dappertutto), niente da cambiare
 GRANDE_MM = 5.0  # oltre: avviso (un pezzo spostato dopo il lavoro sembra una camera urtata)
 SPOSTA_MAX_MM = 40.0  # camera urtata: si cerca uno spostamento di insieme fino a questi mm
+MOTIVO_COPERTO = ("la testa o il braccio coprono gran parte del disegno: per misurare, a fine lavoro la testa deve "
+                  "andare fuori dall'inquadratura (per esempio al parcheggio)")
 PARI = 0.9  # da zero: un secondo aggancio diverso con almeno il 90 % della somiglianza del primo = ambiguo
 
 
@@ -192,7 +203,7 @@ def _grigio(f):
 
 def cambiato(prima, dopo):
     """(maschera di ciò che si è scurito, info) oppure (None, motivo). info["scuro"]: quanto si è scurito ogni pixel
-    (0…1). La luce generale si pareggia; uno spostamento di tutta la foto (camera o pezzo mossi) ferma la misura."""
+    (0…1), info["chiaro"]: maschera di ciò che si è schiarito. La luce generale si pareggia; uno spostamento di tutta la foto (camera o pezzo mossi) ferma la misura."""
     if prima is None or dopo is None:
         return None, "manca la foto di prima o di dopo"
     if np.asarray(prima).shape != np.asarray(dopo).shape:
@@ -218,14 +229,17 @@ def cambiato(prima, dopo):
     rum = 1.4826 * float(np.median(np.abs(d - np.median(d)))) + 1e-3
     soglia = max(10.0, 5.0 * rum)
     m = (d > soglia).astype(np.uint8)
-    m = cv2.morphologyEx(m, cv2.MORPH_OPEN, np.ones((2, 2), np.uint8))
+    # il rumore dà pixel isolati: si tolgono i gruppetti piccoli. Niente «apertura»: una riga sottile vista dalla
+    # camera è larga anche un pixel solo e sparirebbe a tratti
     n, lab, st, _ = cv2.connectedComponentsWithStats(m, 8)
     keep = np.zeros(n, np.uint8)
-    keep[1:] = st[1:, cv2.CC_STAT_AREA] >= 4
+    keep[1:] = st[1:, cv2.CC_STAT_AREA] >= 6
     m = keep[lab]
     scuro = np.clip((d - 0.5 * soglia) / (4.0 * soglia), 0.0, 1.0).astype(np.float32)
+    # ciò che si è schiarito non è mai una bruciatura: è dove testa o braccio stavano in una delle due foto
+    chiaro = cv2.morphologyEx((-d > soglia).astype(np.uint8), cv2.MORPH_OPEN, np.ones((2, 2), np.uint8))
     return m, {"soglia": soglia, "rumore": rum, "luce": gain, "mossa_px": mossa, "scuro_px": int(m.sum()),
-               "chiaro_px": int(((b - a) > soglia).sum()), "scuro": scuro}
+               "chiaro_px": int(chiaro.sum()), "scuro": scuro, "chiaro": chiaro}
 
 
 # ------------------------------------------------------------------ trasformazioni
@@ -316,7 +330,7 @@ def misura(prima, dopo, tratti, bed, modello=None, teste=(), spessore_mm=None):
         return es
     h, w = m.shape
     es.dati["risoluzione"] = [w, h]
-    scuro = info.pop("scuro")
+    scuro, chiaro = info.pop("scuro"), info.pop("chiaro")
     es.dati["foto"] = {k: _r(v) for k, v in info.items()}
     t = np.asarray(tratti, float).reshape(-1, 4)
     if not len(t):
@@ -345,10 +359,50 @@ def misura(prima, dopo, tratti, bed, modello=None, teste=(), spessore_mm=None):
                    int(round(TESTA_MM * g.ppm)), 0, -1)
     sdf = _distanza_firmata(att)
     if modello is not None:
-        _posizione(es, m, scuro, att, sdf, g, tipo, modello, libera)
+        _posizione(es, m, scuro, chiaro, att, sdf, g, tipo, modello, libera)
     else:
-        _da_zero(es, m, scuro, att, sdf, g, tipo, tuple(bed), (w, h), libera)
+        _da_zero(es, m, scuro, chiaro, att, sdf, g, tipo, tuple(bed), (w, h), libera)
     return es
+
+
+def _disco(mm, g):
+    d = max(3, int(round(mm * g.ppm))) | 1
+    return cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (d, d))
+
+
+def _coperto(libera0, scuro_r, chiaro_r, g, att_largo=None):
+    """Dove testa, braccio o la loro ombra coprono il piano in una delle due foto: lì non si confronta.
+    libera0: maschera di partenza sulla griglia (255 = si può confrontare; già senza i cerchi della testa).
+    scuro_r, chiaro_r: ciò che si è scurito / schiarito, raddrizzato sulla griglia (0/1).
+    att_largo: il disegno come lo vede la camera, sulla stessa griglia (None finché non si sa dove cade).
+    Regole: (1) una zona schiarita larga non è una bruciatura; (2) una fascia scura larga che attraversa tutta la
+    griglia non è il lavoro (il lavoro sta dentro, con il margine); (3) una macchia scura larga che per più di metà
+    non cade sulle parti larghe del disegno non è il lavoro. Ritorna la maschera nuova (255 = si può confrontare)."""
+    occ = cv2.morphologyEx((chiaro_r > 0).astype(np.uint8), cv2.MORPH_OPEN, _disco(SPESSO_CHIARO_MM, g))
+    sp = cv2.morphologyEx((scuro_r > 0).astype(np.uint8), cv2.MORPH_OPEN, _disco(SPESSO_MM, g))
+    n, lab, st, _ = cv2.connectedComponentsWithStats(sp, 8)
+    att_sp = None
+    if att_largo is not None:
+        att_sp = cv2.dilate(cv2.morphologyEx((att_largo > 0).astype(np.uint8), cv2.MORPH_OPEN,
+                                             _disco(0.75 * SPESSO_MM, g)), _disco(2 * ATTORNO_MM, g))
+    for k in range(1, n):
+        x, y, w, h = (int(v) for v in st[k, :4])
+        fascia = (x <= 1 and x + w >= g.w - 1) or (y <= 1 and y + h >= g.h - 1)
+        if not fascia and att_sp is None:
+            continue
+        comp = lab == k
+        if fascia or float(att_sp[comp].mean()) < 0.5:
+            occ[comp] = 1
+    if occ.any():
+        occ = cv2.dilate(occ, _disco(2 * ATTORNO_MM, g))
+    lib = libera0.copy()
+    lib[occ > 0] = 0
+    return lib
+
+
+def _quanto_coperto(att, libera):
+    tot = int((att > 0).sum())
+    return 1.0 - float(((att > 0) & (libera > 0)).sum()) / tot if tot else 0.0
 
 
 def _rettifica(img, model_bed_to_img, g, interp=cv2.INTER_LINEAR, passo=4):
@@ -434,7 +488,7 @@ def _rms(celle):
     return float(np.sqrt(np.mean([c[2] ** 2 + c[3] ** 2 for c in celle]))) if celle else None
 
 
-def _posizione(es, m, scuro, att, sdf, g, tipo, modello, libera):
+def _posizione(es, m, scuro, chiaro, att, sdf, g, tipo, modello, libera0):
     """La camera c'era già: si ritrova dove guarda ora, tenendo la sua lente."""
     es.modo = "posizione"
     es.ppm = _scala_px_mm(modello.bed_to_img, g)
@@ -446,13 +500,32 @@ def _posizione(es, m, scuro, att, sdf, g, tipo, modello, libera):
         p_.valid = modello.valid
         return p_
 
-    # 1) spostamento di insieme (camera urtata anche di molto), sul disegno visto con la calibrazione di adesso
-    r_scuro = _rettifica(scuro, modello.bed_to_img, g)
-    m_r = _rettifica(m * 255, modello.bed_to_img, g, cv2.INTER_NEAREST)
+    def raddrizza(Wb_):
+        f = a_foto(Wb_).bed_to_img
+        return (_rettifica(scuro, f, g), _rettifica(m * 255, f, g, cv2.INTER_NEAREST),
+                _rettifica(chiaro * 255, f, g, cv2.INTER_NEAREST))
+
+    # 1) spostamento di insieme (camera urtata anche di molto). Prima si toglie ciò che di sicuro non è il lavoro
+    #    (zone schiarite, fasce scure da parte a parte); poi, sapendo dove cade il disegno, anche le macchie scure
+    #    larghe che non gli corrispondono (testa, braccio, ombre), e si ricontrolla lo spostamento
+    Wb = np.eye(3)
+    largo = 0.0
+    libera = libera0
+    for giro in range(3):
+        r_scuro, m_r, c_r = raddrizza(Wb)
+        libera = _coperto(libera0, m_r, c_r, g, None if giro == 0 else (sdf + largo * g.ppm) > 0)
+        largo = _largo(m_r, att, libera, g)
+        dx, dy = _sposta_grossa(_modello(sdf, largo * g.ppm), r_scuro, libera, g)
+        if giro and math.hypot(dx, dy) < 1.0 * g.ppm:
+            break
+        Wb = Wb @ np.array([[1, 0, dx / g.ppm], [0, 1, dy / g.ppm], [0, 0, 1.0]])
+    r_scuro, m_r, c_r = raddrizza(Wb)
+    libera = _coperto(libera0, m_r, c_r, g, (sdf + largo * g.ppm) > 0)
     largo = _largo(m_r, att, libera, g)
-    dx, dy = _sposta_grossa(_modello(sdf, largo * g.ppm), r_scuro, libera, g)
-    Wb = np.array([[1, 0, dx / g.ppm], [0, 1, dy / g.ppm], [0, 0, 1.0]])
-    largo = _largo(_rettifica(m * 255, a_foto(Wb).bed_to_img, g, cv2.INTER_NEAREST), att, libera, g)
+    es.dati["coperto"] = _r(_quanto_coperto(att, libera))
+    if es.dati["coperto"] > COPERTO_MAX:
+        es.motivo = MOTIVO_COPERTO
+        return
     # 2) zona per zona, ogni cella da sola; la correzione si stima con lo stesso peso per ogni cella
     Wb, agg, spi, celle = _affina(Wb, a_foto, scuro, m, att, sdf, g, libera, largo, tipo, giri=6)
     # 3) rifinitura d'insieme (prospettiva compresa), tenuta solo se le celle dicono che va meglio
@@ -491,7 +564,7 @@ def _posizione(es, m, scuro, att, sdf, g, tipo, modello, libera):
         es.proposta = None
 
 
-def _da_zero(es, m, scuro, att, sdf, g, tipo, bed, frame_size, libera):
+def _da_zero(es, m, scuro, chiaro, att, sdf, g, tipo, bed, frame_size, libera):
     """Nessuna calibrazione: si prova a sovrapporre il disegno nelle 8 posizioni possibili del suo riquadro."""
     es.modo = "da zero"
     ys, xs = np.nonzero(att)
@@ -506,6 +579,13 @@ def _da_zero(es, m, scuro, att, sdf, g, tipo, bed, frame_size, libera):
     if n > 2:  # la testa (scura) può comparire come una macchia grossa: si prova anche senza la più grande
         grossa = 1 + int(np.argmax(st[1:, cv2.CC_STAT_AREA]))
         insiemi.append(np.where(lab == grossa, 0, m).astype(np.uint8))
+    # …e senza tutto ciò che è «largo» (testa, braccio, ombre; se il lavoro è fatto di righe resta intero)
+    dd = max(5, int(round(0.006 * math.hypot(*m.shape)))) | 1
+    disco = cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (dd, dd))
+    spesse = cv2.dilate(cv2.morphologyEx(m, cv2.MORPH_OPEN, disco), cv2.getStructuringElement(
+        cv2.MORPH_ELLIPSE, (2 * dd + 1, 2 * dd + 1)))
+    if spesse.any():
+        insiemi.append(np.where(spesse > 0, 0, m).astype(np.uint8))
     # le 8 posizioni si provano su una griglia ridotta (2 pixel per mm): costa poco e basta per scegliere
     gc, f = _griglia_ridotta(g, 2.0)
     att_c = (cv2.resize(att, (gc.w, gc.h), interpolation=cv2.INTER_AREA) > 64).astype(np.uint8) * 255
@@ -560,7 +640,17 @@ def _da_zero(es, m, scuro, att, sdf, g, tipo, bed, frame_size, libera):
         return _a_foto0(W_ @ np.linalg.inv(g.S()), g, bed, frame_size)
 
     prop = a_foto(W)
+    # ora che si sa dove cade il disegno: via ciò che copre il piano (si guarda la foto intera, non l'insieme scelto)
+    m_r = _rettifica(m * 255, prop.bed_to_img, g, cv2.INTER_NEAREST)
+    c_r = _rettifica(chiaro * 255, prop.bed_to_img, g, cv2.INTER_NEAREST)
     largo = _largo(_rettifica(mm * 255, prop.bed_to_img, g, cv2.INTER_NEAREST), att, libera, g)
+    libera = _coperto(libera, m_r, c_r, g, (sdf + largo * g.ppm) > 0)
+    es.dati["coperto"] = _r(_quanto_coperto(att, libera))
+    if es.dati["coperto"] > COPERTO_MAX:
+        es.motivo = MOTIVO_COPERTO
+        return
+    mm, foto = m, scuro  # da qui la maschera dice che cosa non conta: si torna alla foto intera
+    largo = _largo(m_r, att, libera, g)
     r2 = _ecc_raddrizzato(_modello(sdf, largo * g.ppm), foto, W, tipo if tipo != "sposta" else "simile", libera, g,
                           bed, frame_size, livelli=(2.0, 1.0))
     if r2 is not None:
@@ -719,6 +809,9 @@ def _chiudi(es, prop, cc, agg, spi, celle, largo, n):
         return
     es.proposta = prop
     es.ok = True
+    if (es.dati.get("coperto") or 0.0) > 0.05:
+        es.avvisi.append(("la testa o il braccio coprono circa il {0} % del disegno: misurato sul resto",
+                          round(100 * es.dati["coperto"])))
     if agg < 0.85:
         es.avvisi.append(("una parte del disegno non si vede nella foto (circa il {0} %): testa davanti, pezzo non "
                           "inciso o fuori dall'inquadratura?", round(100 * (1 - agg))))

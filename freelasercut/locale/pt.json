@@ -6159,5 +6159,15 @@
  "lo scarto è grande ({0:.1f} mm): se il pezzo è stato spostato dopo il lavoro, non usare questa calibrazione": "o desvio é grande ({0:.1f} mm): se a peça foi mexida depois do trabalho, não uses esta calibração",
  "una parte del disegno non si vede nella foto (circa il {0} %): testa davanti, pezzo non inciso o fuori dall'inquadratura?": "uma parte do desenho não se vê na foto (cerca de {0} %): cabeça à frente, peça não gravada ou fora do enquadramento?",
  "la camera non ha mandato la foto di dopo": "a câmara não enviou a foto de depois",
- "errore nella misura": "erro na medição"
+ "errore nella misura": "erro na medição",
+ "Calibrazione dai lavori: questo lavoro non viene misurato ({0})": "Calibração a partir dos trabalhos: este trabalho não é medido ({0})",
+ "Calibrazione dai lavori: foto di prima fatta, a fine lavoro misuro la camera": "Calibração a partir dos trabalhos: foto de antes tirada, no fim do trabalho meço a câmara",
+ "Calibrazione dai lavori: la macchina non si è fermata, niente misura": "Calibração a partir dos trabalhos: a máquina não parou, sem medição",
+ "la testa o il braccio coprono gran parte del disegno: per misurare, a fine lavoro la testa deve andare fuori dall'inquadratura (per esempio al parcheggio)": "a cabeça ou o pórtico tapam grande parte do desenho: para medir, no fim do trabalho a cabeça tem de sair do enquadramento (por exemplo para o estacionamento)",
+ "la testa o il braccio coprono circa il {0} % del disegno: misurato sul resto": "a cabeça ou o pórtico tapam cerca de {0} % do desenho: medido no resto",
+ "non è un lavoro intero preparato dal disegno": "não é um trabalho inteiro preparado a partir do desenho",
+ "lavoro con il rotativo": "trabalho com o rotativo",
+ "la camera del piano è spenta": "a câmara da mesa está desligada",
+ "la camera del piano non manda immagini": "a câmara da mesa não envia imagens",
+ "Ultimo lavoro:": "Último trabalho:"
 }

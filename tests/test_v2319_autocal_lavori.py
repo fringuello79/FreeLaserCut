@@ -56,8 +56,10 @@ def camera_vera(k=0.08, sposta=(0.0, 0.0), gira_gradi=0.0):
 _mappa = {}
 
 
-def foto(vera, tratti, teste=(), luce=1.0, rumore=2.0, seed=0, larghezza=0.25):
-    """Foto della camera vera: cartone con venature, segni bruciati, testa scura dove si trova."""
+def foto(vera, tratti, teste=(), luce=1.0, rumore=2.0, seed=0, larghezza=0.25, travi=()):
+    """Foto della camera vera: cartone con venature, segni bruciati, testa scura dove si trova.
+    travi: [(y, colore BGR)] braccio dell'asse X che attraversa tutto il piano all'altezza y (largo 24 mm, visto
+    spostato di 10 mm perché sta più in alto del piano), con la sua ombra accanto."""
     key = id(vera)
     if key not in _mappa:
         jj, ii = np.meshgrid(np.arange(W, dtype=float), np.arange(H, dtype=float))
@@ -74,6 +76,14 @@ def foto(vera, tratti, teste=(), luce=1.0, rumore=2.0, seed=0, larghezza=0.25):
         cv2.line(top, (int(round(x0 * TOP * 16)), int(round(y0 * TOP * 16))),
                  (int(round(x1 * TOP * 16)), int(round(y1 * TOP * 16))), (40, 60, 85), sp, cv2.LINE_AA, 4)
     img = cv2.remap(top, mx, my, cv2.INTER_LINEAR, borderMode=cv2.BORDER_CONSTANT, borderValue=(30, 30, 30))
+    for ty, col in travi:
+        y0, y1 = ty + 10 - 12, ty + 10 + 12
+        ombra = np.array([[-30, y0 - 9], [BED[0] + 30, y0 - 9], [BED[0] + 30, y0], [-30, y0]], float)
+        strato = img.copy()
+        cv2.fillConvexPoly(strato, np.round(vera.bed_to_img(ombra)).astype(np.int32), (0, 0, 0), cv2.LINE_AA)
+        img = cv2.addWeighted(img, 0.7, strato, 0.3, 0)
+        quad = np.array([[-30, y0], [BED[0] + 30, y0], [BED[0] + 30, y1], [-30, y1]], float)
+        cv2.fillConvexPoly(img, np.round(vera.bed_to_img(quad)).astype(np.int32), col, cv2.LINE_AA)
     for (hx, hy) in teste:  # la testa vista dall'alto: un blocco scuro di 40 × 50 mm
         quad = np.array([[hx - 20, hy - 15], [hx + 20, hy - 15], [hx + 20, hy + 35], [hx - 20, hy + 35]], float)
         cv2.fillConvexPoly(img, np.round(vera.bed_to_img(quad)).astype(np.int32), (25, 25, 28), cv2.LINE_AA)
@@ -245,6 +255,53 @@ riga = [(100, 200, 300, 200)]
 es10 = AL.misura(foto(vera, [], seed=21), foto(vera, riga, seed=22), riga, BED, None)
 check("Z6 da zero, una riga sola: nessuna proposta", not es10.ok, es10.motivo)
 
+# ------------------------------------------------------------------ 2b. braccio e testa davanti al disegno
+NERO, ARGENTO = (38, 36, 34), (236, 236, 238)
+
+
+def braccio(col, y_prima, y_dopo, testa_dopo, seme, disegno=None, cam=None):
+    d = lav if disegno is None else disegno
+    c = urtata if cam is None else cam
+    a = foto(c, [], [(30.0, y_prima)], seed=seme, travi=[(y_prima, col)])
+    b = foto(c, d, [testa_dopo], seed=seme + 1, travi=[(y_dopo, col)])
+    return AL.misura(a, b, d, BED, vecchia if cam is None else None, teste=[(30.0, y_prima), testa_dopo]), (a, b)
+
+
+esb, (ab_a, ab_b) = braccio(NERO, 40.0, 180.0, (200.0, 180.0), 31)
+evb = errore_vero(esb.proposta, urtata, zona) if esb.proposta is not None else [99]
+check("B1 braccio nero e testa sopra il disegno nella foto di dopo (prima erano fuori): proposta, errore ≤ 0,3 mm, "
+      "e dice quanta parte era coperta", esb.ok and float(np.max(evb)) <= 0.3 and 0.05 < esb.dati["coperto"] < 0.6
+      and any("coprono" in a for a in esb.frasi()),
+      (esb.ok, esb.motivo, float(np.max(evb)), esb.dati.get("coperto"), esb.frasi()))
+check("B1b …e la parte coperta non viene contata come «disegno che non si vede»",
+      not any("non si vede" in a for a in esb.frasi()), esb.frasi())
+esb2, _ = braccio(ARGENTO, 170.0, 20.0, (20.0, 20.0), 33)
+evb2 = errore_vero(esb2.proposta, urtata, zona) if esb2.proposta is not None else [99]
+check("B2 braccio chiaro (argento) sopra il disegno nella foto di prima, tornato all'origine in quella di dopo: "
+      "proposta, errore ≤ 0,3 mm, parte coperta detta", esb2.ok and float(np.max(evb2)) <= 0.3
+      and 0.05 < esb2.dati["coperto"] < 0.6,
+      (esb2.ok, esb2.motivo, float(np.max(evb2)), esb2.dati.get("coperto"), esb2.frasi()))
+esb2b, _ = braccio(ARGENTO, 150.0, 200.0, (240.0, 200.0), 43)
+evb2b = errore_vero(esb2b.proposta, urtata, zona) if esb2b.proposta is not None else [0.0]
+check("B2b braccio chiaro sopra il disegno sia prima sia dopo, in due punti (due terzi coperti): o nessuna "
+      "proposta con il motivo, o una proposta giusta", ((not esb2b.ok) and "coprono" in esb2b.motivo)
+      or float(np.max(evb2b)) <= 0.3, (esb2b.ok, esb2b.motivo, float(np.max(evb2b)), esb2b.dati.get("coperto")))
+esb3, _ = braccio(NERO, 40.0, 222.0, (150.0, 222.0), 35)
+evb3 = errore_vero(esb3.proposta, urtata, zona) if esb3.proposta is not None else [99]
+check("B3 braccio proprio sopra il lato lungo del rettangolo (bordo parallelo al disegno): proposta, errore ≤ 0,3 mm",
+      esb3.ok and float(np.max(evb3)) <= 0.3, (esb3.ok, esb3.motivo, float(np.max(evb3)), esb3.dati.get("coperto")))
+esb4, _ = braccio(NERO, 40.0, 197.0, (207.0, 197.0), 37, disegno=pic)
+check("B4 lavoro piccolo tutto sotto il braccio: nessuna proposta, e dice di mandare la testa fuori",
+      not esb4.ok and ("coprono" in esb4.motivo or "non si vedono" in esb4.motivo), (esb4.ok, esb4.motivo))
+esb5, _ = braccio(NERO, 40.0, 200.0, (150.0, 200.0), 39, disegno=F, cam=vera)
+evb5 = errore_vero(esb5.proposta, vera, griglia(110, 100, 280, 260)) if esb5.proposta is not None else [0.0]
+check("B5 da zero con il braccio sopra il disegno: o nessuna proposta, o una proposta giusta (≤ 0,6 mm)",
+      (not esb5.ok) or float(np.max(evb5)) <= 0.6, (esb5.ok, esb5.motivo, float(np.max(evb5))))
+esb6, _ = braccio(NERO, 300.0, 300.0, (200.0, 300.0), 41)
+check("B6 braccio fermo fuori dal disegno (stesso posto prima e dopo): niente coperto, proposta come senza braccio",
+      esb6.ok and esb6.dati["coperto"] <= 0.05 and float(np.max(errore_vero(esb6.proposta, urtata, zona))) <= 0.3,
+      (esb6.ok, esb6.motivo, esb6.dati.get("coperto")))
+
 # ------------------------------------------------------------------ 3. foto che non vanno
 es = AL.misura(prima, prima.copy(), lav, BED, vecchia)
 check("X1 nessun segno (dopo = prima): nessuna proposta, nessuno scarto inventato",
@@ -345,6 +402,15 @@ es_g = AL.misura(prima, dopo, piu, BED, vecchia, teste=teste)
 AL._chiudi = vecchio_chiudi
 check("G3 guasto: fiducia che non guarda la sovrapposizione → la prova X7b lo prende (direbbe «alta»)",
       es_g.fiducia == "alta", es_g.fiducia)
+
+vero_coperto = AL._coperto
+AL._coperto = lambda libera0, scuro_r, chiaro_r, g, att_largo=None: libera0  # non riconosce testa e braccio
+es_g4 = AL.misura(ab_a, ab_b, lav, BED, vecchia, teste=[(30.0, 40.0), (200.0, 180.0)])
+AL._coperto = vero_coperto
+ev_g4 = errore_vero(es_g4.proposta, urtata, zona) if es_g4.proposta is not None else [99.0]
+check("G4 guasto: braccio e testa non riconosciuti → B1 lo prende (niente proposta, errore oltre 0,3 mm o parte "
+      "coperta non detta)", (not es_g4.ok) or float(np.max(ev_g4)) > 0.3
+      or not any("coprono" in a for a in es_g4.frasi()), (es_g4.ok, float(np.max(ev_g4)), es_g4.frasi()))
 
 print(f"\n{sum(results)}/{len(results)} controlli OK", flush=True)
 sys.exit(0 if all(results) else 1)

@@ -6159,5 +6159,15 @@
   "lo scarto è grande ({0:.1f} mm): se il pezzo è stato spostato dopo il lavoro, non usare questa calibrazione": "przesunięcie jest duże ({0:.1f} mm): jeśli element został przesunięty po zadaniu, nie używaj tej kalibracji",
   "una parte del disegno non si vede nella foto (circa il {0} %): testa davanti, pezzo non inciso o fuori dall'inquadratura?": "części projektu nie widać na zdjęciu (około {0} %): głowica zasłania, element niewygrawerowany lub poza kadrem?",
   "la camera non ha mandato la foto di dopo": "kamera nie przesłała zdjęcia po",
-  "errore nella misura": "błąd pomiaru"
+  "errore nella misura": "błąd pomiaru",
+  "Calibrazione dai lavori: questo lavoro non viene misurato ({0})": "Kalibracja z zadań: to zadanie nie jest mierzone ({0})",
+  "Calibrazione dai lavori: foto di prima fatta, a fine lavoro misuro la camera": "Kalibracja z zadań: zdjęcie sprzed wykonane, po zakończeniu zadania zmierzę kamerę",
+  "Calibrazione dai lavori: la macchina non si è fermata, niente misura": "Kalibracja z zadań: maszyna się nie zatrzymała, brak pomiaru",
+  "la testa o il braccio coprono gran parte del disegno: per misurare, a fine lavoro la testa deve andare fuori dall'inquadratura (per esempio al parcheggio)": "głowica lub belka zasłaniają większość projektu: aby zmierzyć, po zakończeniu zadania głowica musi wyjechać poza kadr (na przykład na pozycję parkowania)",
+  "la testa o il braccio coprono circa il {0} % del disegno: misurato sul resto": "głowica lub belka zasłaniają około {0} % projektu: zmierzono na reszcie",
+  "non è un lavoro intero preparato dal disegno": "to nie jest całe zadanie przygotowane z projektu",
+  "lavoro con il rotativo": "zadanie z osią obrotową",
+  "la camera del piano è spenta": "kamera stołu jest wyłączona",
+  "la camera del piano non manda immagini": "kamera stołu nie przesyła obrazu",
+  "Ultimo lavoro:": "Ostatnie zadanie:"
 }

@@ -6159,5 +6159,15 @@
  "lo scarto è grande ({0:.1f} mm): se il pezzo è stato spostato dopo il lavoro, non usare questa calibrazione": "the offset is large ({0:.1f} mm): if the piece was moved after the job, do not use this calibration",
  "una parte del disegno non si vede nella foto (circa il {0} %): testa davanti, pezzo non inciso o fuori dall'inquadratura?": "part of the design cannot be seen in the photo (about {0} %): head in the way, piece not engraved or out of frame?",
  "la camera non ha mandato la foto di dopo": "the camera did not send the photo after",
- "errore nella misura": "error in the measurement"
+ "errore nella misura": "error in the measurement",
+ "Calibrazione dai lavori: questo lavoro non viene misurato ({0})": "Calibration from jobs: this job is not measured ({0})",
+ "Calibrazione dai lavori: foto di prima fatta, a fine lavoro misuro la camera": "Calibration from jobs: photo before taken, the camera is measured at the end of the job",
+ "Calibrazione dai lavori: la macchina non si è fermata, niente misura": "Calibration from jobs: the machine did not stop, no measurement",
+ "la testa o il braccio coprono gran parte del disegno: per misurare, a fine lavoro la testa deve andare fuori dall'inquadratura (per esempio al parcheggio)": "the head or the gantry cover most of the design: to measure, at the end of the job the head must move out of the frame (for example to the parking position)",
+ "la testa o il braccio coprono circa il {0} % del disegno: misurato sul resto": "the head or the gantry cover about {0} % of the design: measured on the rest",
+ "non è un lavoro intero preparato dal disegno": "it is not a whole job prepared from the design",
+ "lavoro con il rotativo": "job with the rotary",
+ "la camera del piano è spenta": "the bed camera is off",
+ "la camera del piano non manda immagini": "the bed camera is not sending images",
+ "Ultimo lavoro:": "Last job:"
 }

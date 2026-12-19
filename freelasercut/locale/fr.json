@@ -6159,5 +6159,15 @@
  "lo scarto è grande ({0:.1f} mm): se il pezzo è stato spostato dopo il lavoro, non usare questa calibrazione": "le décalage est important ({0:.1f} mm) : si la pièce a été déplacée après le travail, n'utilise pas cet étalonnage",
  "una parte del disegno non si vede nella foto (circa il {0} %): testa davanti, pezzo non inciso o fuori dall'inquadratura?": "une partie du dessin n'est pas visible sur la photo (environ {0} %) : tête devant, pièce non gravée ou hors champ ?",
  "la camera non ha mandato la foto di dopo": "la caméra n'a pas envoyé la photo d'après",
- "errore nella misura": "erreur dans la mesure"
+ "errore nella misura": "erreur dans la mesure",
+ "Calibrazione dai lavori: questo lavoro non viene misurato ({0})": "Étalonnage à partir des travaux : ce travail n'est pas mesuré ({0})",
+ "Calibrazione dai lavori: foto di prima fatta, a fine lavoro misuro la camera": "Étalonnage à partir des travaux : photo d'avant prise, la caméra est mesurée à la fin du travail",
+ "Calibrazione dai lavori: la macchina non si è fermata, niente misura": "Étalonnage à partir des travaux : la machine ne s'est pas arrêtée, pas de mesure",
+ "la testa o il braccio coprono gran parte del disegno: per misurare, a fine lavoro la testa deve andare fuori dall'inquadratura (per esempio al parcheggio)": "la tête ou le portique couvrent une grande partie du dessin : pour mesurer, à la fin du travail la tête doit sortir du champ (par exemple à la position de parking)",
+ "la testa o il braccio coprono circa il {0} % del disegno: misurato sul resto": "la tête ou le portique couvrent environ {0} % du dessin : mesuré sur le reste",
+ "non è un lavoro intero preparato dal disegno": "ce n'est pas un travail complet préparé à partir du dessin",
+ "lavoro con il rotativo": "travail avec le rotatif",
+ "la camera del piano è spenta": "la caméra du plateau est éteinte",
+ "la camera del piano non manda immagini": "la caméra du plateau n'envoie pas d'images",
+ "Ultimo lavoro:": "Dernier travail :"
 }
