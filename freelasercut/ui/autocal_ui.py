@@ -243,8 +243,7 @@ def _dopo(win, stato):
         if es is None:
             return
         _salva_ultima(win, stato, es)
-        if grossolana and es.ok and es.proposta is not None and es.fiducia in ("alta", "media"):
-            # primo lavoro dopo la calibrazione grossolana: la correzione entra da sola (decisione del 19/12)
+        if entra_da_sola(es, grossolana):
             try:
                 _usa(win, es, spessore, "da sola")
                 es.da_sola = True
@@ -254,6 +253,21 @@ def _dopo(win, stato):
 
     timer.timeout.connect(guarda)
     timer.start(200)
+
+
+def entra_da_sola(es, grossolana=False):
+    """La correzione misurata entra senza «Usa questa»? Prima solo dopo la calibrazione grossolana (19/12), dal 20/12
+    sempre con fiducia media o alta, perché cambia solo la zona del lavoro e non tocca quella già precisa (reticolato).
+    Non entra da sola quando una zona già precisa risulta spostata di molto (telecamera o pezzo mossi): lì decide la
+    persona, con l'avviso. Per la stessa ragione non entra da sola uno scarto grande (oltre AL.GRANDE_MM): un pezzo
+    spostato dopo il lavoro sembra una telecamera urtata."""
+    if es is None or not es.ok or es.proposta is None or es.fiducia not in ("alta", "media"):
+        return False
+    if grossolana:
+        return True
+    if (getattr(es, "scarto_max", None) or 0.0) > AL.GRANDE_MM:
+        return False
+    return (es.dati or {}).get("reticolo") != "conflitto"
 
 
 def _frasi_della_misura():
@@ -295,6 +309,8 @@ def _frasi_della_misura():
                "piano a muoversi. Serve una telecamera fissa che guarda il piano dall'alto"),
             tr("muovendo la testa nella foto non cambia niente: la telecamera scelta non guarda il piano (è quella "
                "giusta?) oppure la testa non si distingue dallo sfondo"),
+            tr("in questa zona la calibrazione era già precisa e ora risulta spostata di {0:.1f} mm: la telecamera o il "
+               "pezzo si sono mossi? Se è stata la telecamera, usa questa calibrazione: vale per tutto il piano"),
             tr("durante il giro la macchina ha perso la posizione: tornata nello stesso punto, la testa è circa {0} mm "
                "più in là. Qualcosa la trattiene (un cavo che si tende, un oggetto) oppure l'area della macchina è "
                "più piccola di quella del profilo. Rifai l'homing prima di lavorare, poi riprova"))
@@ -392,8 +408,8 @@ class AutoCalDialog(QDialog):
         # 2) come funziona, in breve
         spiega = QLabel("<br>".join([
             tr("A fine lavoro FreeLaserCut confronta l'incisione vista dalla telecamera con il disegno e, se non "
-               "coincidono, prepara una calibrazione corretta. Non muove la testa e non cambia il lavoro: la nuova "
-               "calibrazione entra solo se premi «Usa questa»."),
+               "coincidono, corregge la calibrazione nella zona del lavoro, senza toccare il resto del piano. Non "
+               "muove la testa e non cambia il lavoro; «Torna alla calibrazione precedente» rimette quella di prima."),
             "• " + tr("Serve una telecamera dall'alto, fissa, che guarda il piano, già calibrata una volta."),
             "• " + tr("Buona luce, uguale prima e dopo; a fine lavoro la testa non deve coprire il disegno."),
             "• " + tr("Nei primi lavori usa materiale chiaro (legno chiaro, cartone): le incisioni si vedono meglio."),
@@ -514,10 +530,14 @@ class AutoCalDialog(QDialog):
                 righe.append(tr("Scarto della calibrazione di adesso su questo lavoro: X {0} mm, Y {1} mm (al massimo "
                                 "{2:.1f} mm).", _mm(es.scarto[0]), _mm(es.scarto[1]), es.scarto_max or 0.0))
             if getattr(es, "da_sola", False):
-                righe.append("<b>" + tr("Calibrazione affinata con questo lavoro") + "</b> — " + tr(
-                    "la prima calibrazione era approssimata: l'ho corretta da sola. Se qualcosa non torna, «Torna "
-                    "alla calibrazione precedente».") + " " + tr("Errore che resta sul lavoro: {0:.2f} mm.",
-                                                                 es.dopo_mm or 0.0))
+                if es.dati.get("reticolo") == "aggiornato":
+                    spiega = tr("corretta la zona di questo lavoro; il resto del piano non è stato toccato. Se "
+                                "qualcosa non torna, «Torna alla calibrazione precedente».")
+                else:
+                    spiega = tr("la prima calibrazione era approssimata: l'ho corretta da sola. Se qualcosa non torna, "
+                                "«Torna alla calibrazione precedente».")
+                righe.append("<b>" + tr("Calibrazione affinata con questo lavoro") + "</b> — " + spiega + " " + tr(
+                    "Errore che resta sul lavoro: {0:.2f} mm.", es.dopo_mm or 0.0))
             elif es.ok:
                 righe.append("<b>" + tr("Calibrazione proposta pronta") + "</b> — " + tr(
                     "errore che resta sul lavoro: {0:.2f} mm; fiducia: {1}.", es.dopo_mm or 0.0, tr(es.fiducia)))
@@ -673,7 +693,9 @@ class AutoCalDialog(QDialog):
         avvisi = "".join("<br>⚠ " + tr(t[0], *t[1:]) for t in es.avvisi)
         self.giro.setText("<b>" + tr("Prima calibrazione fatta.") + "</b> " + tr(
             "È approssimata: può sbagliare di qualche centimetro. Si sistema da sola già dal primo lavoro: usa un "
-            "materiale chiaro, su cui le incisioni si vedono bene.") + avvisi + coda)
+            "materiale chiaro, su cui le incisioni si vedono bene.") + " " + tr(
+            "Per il primo lavoro meglio un disegno grande, che copra buona parte del piano: così la correzione vale "
+            "per tutto il piano.") + avvisi + coda)
         self.aggiorna()
 
     def _disegna(self):

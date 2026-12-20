@@ -6358,5 +6358,9 @@
   "in uso": "w użyciu",
   "Calibrazioni salvate": "Zapisane kalibracje",
   "Le ultime calibrazioni usate con questa telecamera, la più recente in cima. Scegline una e premi «Usa quella scelta»: quella di adesso resta da parte.": "Ostatnie kalibracje używane z tą kamerą, najnowsza na górze. Wybierz jedną i naciśnij „Użyj wybranej”: bieżąca zostanie odłożona.",
-  "Usa quella scelta": "Użyj wybranej"
+  "Usa quella scelta": "Użyj wybranej",
+  "A fine lavoro FreeLaserCut confronta l'incisione vista dalla telecamera con il disegno e, se non coincidono, corregge la calibrazione nella zona del lavoro, senza toccare il resto del piano. Non muove la testa e non cambia il lavoro; «Torna alla calibrazione precedente» rimette quella di prima.": "Po zakończeniu zadania FreeLaserCut porównuje grawer widziany przez kamerę z projektem i, jeśli się nie zgadzają, poprawia kalibrację w obszarze zadania, nie zmieniając reszty stołu. Nie porusza głowicą i nie zmienia zadania; „Wróć do poprzedniej kalibracji” przywraca poprzednią.",
+  "corretta la zona di questo lavoro; il resto del piano non è stato toccato. Se qualcosa non torna, «Torna alla calibrazione precedente».": "poprawiono obszar tego zadania; reszta stołu nie została zmieniona. Jeśli coś się nie zgadza: „Wróć do poprzedniej kalibracji”.",
+  "Per il primo lavoro meglio un disegno grande, che copra buona parte del piano: così la correzione vale per tutto il piano.": "Do pierwszego zadania lepiej użyć dużego projektu, który pokryje sporą część stołu: wtedy korekta obejmie cały stół.",
+  "in questa zona la calibrazione era già precisa e ora risulta spostata di {0:.1f} mm: la telecamera o il pezzo si sono mossi? Se è stata la telecamera, usa questa calibrazione: vale per tutto il piano": "w tym obszarze kalibracja była już dokładna, a teraz wydaje się przesunięta o {0:.1f} mm: czy poruszyła się kamera lub element? Jeśli kamera, użyj tej kalibracji: obejmuje cały stół"
 }

@@ -6358,5 +6358,9 @@
  "in uso": "in use",
  "Calibrazioni salvate": "Saved calibrations",
  "Le ultime calibrazioni usate con questa telecamera, la più recente in cima. Scegline una e premi «Usa quella scelta»: quella di adesso resta da parte.": "The latest calibrations used with this camera, newest first. Pick one and press “Use the chosen one”: the current one is set aside.",
- "Usa quella scelta": "Use the chosen one"
+ "Usa quella scelta": "Use the chosen one",
+ "A fine lavoro FreeLaserCut confronta l'incisione vista dalla telecamera con il disegno e, se non coincidono, corregge la calibrazione nella zona del lavoro, senza toccare il resto del piano. Non muove la testa e non cambia il lavoro; «Torna alla calibrazione precedente» rimette quella di prima.": "At the end of a job FreeLaserCut compares the engraving seen by the camera with the design and, if they don't match, corrects the calibration in the area of the job, without touching the rest of the bed. It doesn't move the head and doesn't change the job; “Go back to the previous calibration” restores the previous one.",
+ "corretta la zona di questo lavoro; il resto del piano non è stato toccato. Se qualcosa non torna, «Torna alla calibrazione precedente».": "the area of this job has been corrected; the rest of the bed was not touched. If something looks wrong, “Go back to the previous calibration”.",
+ "Per il primo lavoro meglio un disegno grande, che copra buona parte del piano: così la correzione vale per tutto il piano.": "For the first job, a large design covering much of the bed works best: that way the correction applies to the whole bed.",
+ "in questa zona la calibrazione era già precisa e ora risulta spostata di {0:.1f} mm: la telecamera o il pezzo si sono mossi? Se è stata la telecamera, usa questa calibrazione: vale per tutto il piano": "in this area the calibration was already accurate and now appears shifted by {0:.1f} mm: did the camera or the piece move? If it was the camera, use this calibration: it applies to the whole bed"
 }

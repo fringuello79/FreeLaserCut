@@ -6358,5 +6358,9 @@
  "in uso": "in Verwendung",
  "Calibrazioni salvate": "Gespeicherte Kalibrierungen",
  "Le ultime calibrazioni usate con questa telecamera, la più recente in cima. Scegline una e premi «Usa quella scelta»: quella di adesso resta da parte.": "Die zuletzt mit dieser Kamera verwendeten Kalibrierungen, die neueste zuerst. Wähle eine aus und drücke „Gewählte verwenden“: Die aktuelle wird zurückgelegt.",
- "Usa quella scelta": "Gewählte verwenden"
+ "Usa quella scelta": "Gewählte verwenden",
+ "A fine lavoro FreeLaserCut confronta l'incisione vista dalla telecamera con il disegno e, se non coincidono, corregge la calibrazione nella zona del lavoro, senza toccare il resto del piano. Non muove la testa e non cambia il lavoro; «Torna alla calibrazione precedente» rimette quella di prima.": "Am Ende eines Auftrags vergleicht FreeLaserCut die von der Kamera gesehene Gravur mit der Zeichnung und korrigiert, wenn sie nicht übereinstimmen, die Kalibrierung im Bereich des Auftrags, ohne den Rest der Arbeitsfläche zu verändern. Der Kopf wird nicht bewegt und der Auftrag nicht geändert; „Zur vorherigen Kalibrierung zurück“ stellt die vorherige wieder her.",
+ "corretta la zona di questo lavoro; il resto del piano non è stato toccato. Se qualcosa non torna, «Torna alla calibrazione precedente».": "der Bereich dieses Auftrags wurde korrigiert, der Rest der Arbeitsfläche nicht verändert. Wenn etwas nicht stimmt: „Zur vorherigen Kalibrierung zurück“.",
+ "Per il primo lavoro meglio un disegno grande, che copra buona parte del piano: così la correzione vale per tutto il piano.": "Für den ersten Auftrag besser eine große Zeichnung, die einen guten Teil der Arbeitsfläche abdeckt: So gilt die Korrektur für die ganze Fläche.",
+ "in questa zona la calibrazione era già precisa e ora risulta spostata di {0:.1f} mm: la telecamera o il pezzo si sono mossi? Se è stata la telecamera, usa questa calibrazione: vale per tutto il piano": "in diesem Bereich war die Kalibrierung bereits genau und erscheint jetzt um {0:.1f} mm verschoben: Hat sich die Kamera oder das Werkstück bewegt? Wenn es die Kamera war, verwende diese Kalibrierung: Sie gilt für die ganze Fläche"
 }

@@ -202,5 +202,29 @@ check("X3 dodici lavori di fila in zone diverse: modello sempre invertibile (and
                                                             - TUTTI).max() <= 1e-3
       and float(np.abs(catena.campo["d"]).max()) < 5.0, np.abs(catena.campo["d"]).max())
 
+# ------------------------------------------------------------------ E: quando la correzione entra da sola
+from types import SimpleNamespace  # noqa: E402
+
+from freelasercut.ui.autocal_ui import entra_da_sola  # noqa: E402
+
+
+def esito(ok=True, fiducia="media", reticolo="aggiornato", proposta=True, scarto_max=1.0):
+    return SimpleNamespace(ok=ok, fiducia=fiducia, proposta=object() if proposta else None,
+                           dati={"reticolo": reticolo}, scarto_max=scarto_max)
+
+
+check("E1 fiducia media o alta, zona aggiornata: entra da sola (Ale, 20/12: «devono entrare e definire di volta in "
+      "volta l'immagine»)", entra_da_sola(esito()) and entra_da_sola(esito(fiducia="alta"))
+      and entra_da_sola(esito(reticolo="nuovo")))
+check("E2 fiducia bassa, misura non riuscita o nessuna proposta: non entra",
+      not entra_da_sola(esito(fiducia="bassa")) and not entra_da_sola(esito(ok=False))
+      and not entra_da_sola(esito(proposta=False)) and not entra_da_sola(None))
+check("E3 zona già precisa spostata di molto (telecamera o pezzo mossi): non entra da sola, decide la persona; dopo "
+      "la calibrazione grossolana del giro invece sì", not entra_da_sola(esito(reticolo="conflitto"))
+      and entra_da_sola(esito(reticolo="conflitto"), grossolana=True))
+
+check("E4 scarto grande (oltre 5 mm, pezzo forse spostato dopo il lavoro): non entra da sola; dopo il giro sì",
+      not entra_da_sola(esito(scarto_max=9.5)) and entra_da_sola(esito(scarto_max=9.5), grossolana=True))
+
 print(f"\n{sum(results)}/{len(results)} controlli OK", flush=True)
 sys.exit(0 if all(results) else 1)

@@ -6358,5 +6358,9 @@
  "in uso": "используется",
  "Calibrazioni salvate": "Сохранённые калибровки",
  "Le ultime calibrazioni usate con questa telecamera, la più recente in cima. Scegline una e premi «Usa quella scelta»: quella di adesso resta da parte.": "Последние калибровки, использованные с этой камерой, новые сверху. Выберите одну и нажмите «Использовать выбранную»: текущая будет отложена.",
- "Usa quella scelta": "Использовать выбранную"
+ "Usa quella scelta": "Использовать выбранную",
+ "A fine lavoro FreeLaserCut confronta l'incisione vista dalla telecamera con il disegno e, se non coincidono, corregge la calibrazione nella zona del lavoro, senza toccare il resto del piano. Non muove la testa e non cambia il lavoro; «Torna alla calibrazione precedente» rimette quella di prima.": "В конце работы FreeLaserCut сравнивает гравировку, которую видит камера, с рисунком и, если они не совпадают, исправляет калибровку в области работы, не трогая остальную часть стола. Голова не двигается, работа не меняется; «Вернуться к прежней калибровке» возвращает предыдущую.",
+ "corretta la zona di questo lavoro; il resto del piano non è stato toccato. Se qualcosa non torna, «Torna alla calibrazione precedente».": "исправлена область этой работы; остальная часть стола не затронута. Если что-то не так — «Вернуться к прежней калибровке».",
+ "Per il primo lavoro meglio un disegno grande, che copra buona parte del piano: così la correzione vale per tutto il piano.": "Для первой работы лучше взять большой рисунок, покрывающий значительную часть стола: тогда исправление будет действовать на весь стол.",
+ "in questa zona la calibrazione era già precisa e ora risulta spostata di {0:.1f} mm: la telecamera o il pezzo si sono mossi? Se è stata la telecamera, usa questa calibrazione: vale per tutto il piano": "в этой области калибровка уже была точной, а теперь смещена на {0:.1f} мм: сдвинулась камера или заготовка? Если камера — используйте эту калибровку: она действует на весь стол"
 }

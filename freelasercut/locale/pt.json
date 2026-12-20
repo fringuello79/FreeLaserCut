@@ -6358,5 +6358,9 @@
  "in uso": "em uso",
  "Calibrazioni salvate": "Calibrações guardadas",
  "Le ultime calibrazioni usate con questa telecamera, la più recente in cima. Scegline una e premi «Usa quella scelta»: quella di adesso resta da parte.": "As últimas calibrações usadas com esta câmara, a mais recente em cima. Escolhe uma e carrega em «Usar a escolhida»: a atual fica guardada.",
- "Usa quella scelta": "Usar a escolhida"
+ "Usa quella scelta": "Usar a escolhida",
+ "A fine lavoro FreeLaserCut confronta l'incisione vista dalla telecamera con il disegno e, se non coincidono, corregge la calibrazione nella zona del lavoro, senza toccare il resto del piano. Non muove la testa e non cambia il lavoro; «Torna alla calibrazione precedente» rimette quella di prima.": "No fim de um trabalho, o FreeLaserCut compara a gravação vista pela câmara com o desenho e, se não coincidirem, corrige a calibração na zona do trabalho, sem mexer no resto da mesa. Não move a cabeça nem altera o trabalho; «Voltar à calibração anterior» repõe a anterior.",
+ "corretta la zona di questo lavoro; il resto del piano non è stato toccato. Se qualcosa non torna, «Torna alla calibrazione precedente».": "corrigida a zona deste trabalho; o resto da mesa não foi alterado. Se algo não bater certo, «Voltar à calibração anterior».",
+ "Per il primo lavoro meglio un disegno grande, che copra buona parte del piano: così la correzione vale per tutto il piano.": "Para o primeiro trabalho, é melhor um desenho grande, que cubra boa parte da mesa: assim a correção vale para toda a mesa.",
+ "in questa zona la calibrazione era già precisa e ora risulta spostata di {0:.1f} mm: la telecamera o il pezzo si sono mossi? Se è stata la telecamera, usa questa calibrazione: vale per tutto il piano": "nesta zona a calibração já era precisa e agora aparece deslocada {0:.1f} mm: a câmara ou a peça mexeram-se? Se foi a câmara, usa esta calibração: vale para toda a mesa"
 }

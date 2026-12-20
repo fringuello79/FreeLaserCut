@@ -6358,5 +6358,9 @@
  "in uso": "en uso",
  "Calibrazioni salvate": "Calibraciones guardadas",
  "Le ultime calibrazioni usate con questa telecamera, la più recente in cima. Scegline una e premi «Usa quella scelta»: quella di adesso resta da parte.": "Las últimas calibraciones usadas con esta cámara, la más reciente arriba. Elige una y pulsa «Usar la elegida»: la actual queda guardada.",
- "Usa quella scelta": "Usar la elegida"
+ "Usa quella scelta": "Usar la elegida",
+ "A fine lavoro FreeLaserCut confronta l'incisione vista dalla telecamera con il disegno e, se non coincidono, corregge la calibrazione nella zona del lavoro, senza toccare il resto del piano. Non muove la testa e non cambia il lavoro; «Torna alla calibrazione precedente» rimette quella di prima.": "Al terminar un trabajo, FreeLaserCut compara el grabado que ve la cámara con el diseño y, si no coinciden, corrige la calibración en la zona del trabajo, sin tocar el resto de la cama. No mueve el cabezal ni cambia el trabajo; «Volver a la calibración anterior» vuelve a poner la de antes.",
+ "corretta la zona di questo lavoro; il resto del piano non è stato toccato. Se qualcosa non torna, «Torna alla calibrazione precedente».": "corregida la zona de este trabajo; el resto de la cama no se ha tocado. Si algo no cuadra, «Volver a la calibración anterior».",
+ "Per il primo lavoro meglio un disegno grande, che copra buona parte del piano: così la correzione vale per tutto il piano.": "Para el primer trabajo, mejor un diseño grande que cubra buena parte de la cama: así la corrección vale para toda la cama.",
+ "in questa zona la calibrazione era già precisa e ora risulta spostata di {0:.1f} mm: la telecamera o il pezzo si sono mossi? Se è stata la telecamera, usa questa calibrazione: vale per tutto il piano": "en esta zona la calibración ya era precisa y ahora aparece desplazada {0:.1f} mm: ¿se ha movido la cámara o la pieza? Si ha sido la cámara, usa esta calibración: vale para toda la cama"
 }
