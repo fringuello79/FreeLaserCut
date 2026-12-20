@@ -1632,16 +1632,55 @@ class AutoCam(QObject):
         self._goto_bed(*punti[0])  # la testa torna dove ha cominciato (vicino allo 0)
         self._wait_idle()
         self.progress.emit(len(punti), len(punti) + 1, tr("Calcolo la calibrazione…"))
+        ritorno = None
+        try:  # la foto del ritorno serve solo a chi studia il giro: se manca non cambia niente
+            ritorno = cc._avg(self.cam.frames(3, after=time.time() + 0.3))
+        except Exception:  # noqa: BLE001
+            pass
         size = tuple(foto[0].shape[1::-1])
         es = AT.calibra(punti, foto, n_col, (float(self.profile.bed_x), float(self.profile.bed_y)), size)
         self.esito_testa = es
         self.used_method = "testa"
+        self._salva_giro(punti, foto, ritorno, n_col, es)
         if es.cambia is not None:  # solo numeri, nel registro della comunicazione (per i rapporti)
             self._note(f"autocalibrazione, giro della testa: cambia il {es.cambia * 100:.1f} % della foto, testa vista "
                        f"in {es.viste} punti su {es.totale}" + ("" if es.ok else " — non riuscita"))
         if not es.ok:
             return None, tr(es.motivo, *es.valori)
         return es.modello, ""
+
+    def _salva_giro(self, punti, foto, ritorno, n_col, es):
+        """Le foto dell'ultimo giro della testa e i suoi numeri, solo su questo PC (cartella «autocal_testa_ultimo»
+        accanto alle impostazioni): servono a capire un giro non riuscito. Un errore qui non ferma niente."""
+        try:
+            import json
+
+            cart = os.path.join(config_dir(), "autocal_testa_ultimo")
+            os.makedirs(cart, exist_ok=True)
+            nomi = []
+            for i, f in enumerate(list(foto) + ([ritorno] if ritorno is not None else [])):
+                nome = "ritorno.jpg" if i >= len(foto) else f"foto_{i:02d}.jpg"
+                cv2.imwrite(os.path.join(cart, nome), np.clip(np.asarray(f), 0, 255).astype(np.uint8),
+                            [cv2.IMWRITE_JPEG_QUALITY, 95])
+                nomi.append(nome)
+            dati = {
+                "quando": time.strftime("%Y-%m-%d %H:%M:%S"),
+                "piano": [float(self.profile.bed_x), float(self.profile.bed_y)],
+                "colonne": int(n_col),
+                "punti": [[round(float(x), 2), round(float(y), 2)] for x, y in punti],
+                "foto": nomi,
+                "riuscito": bool(es.ok),
+                "viste": int(es.viste),
+                "totale": int(es.totale),
+                "cambia": None if es.cambia is None else round(float(es.cambia), 4),
+                "teste": [None if t is None else [round(float(t[0]), 1), round(float(t[1]), 1)] for t in es.teste],
+                "gradi": round(float(es.gradi), 1),
+                "specchiata": bool(es.specchiata),
+            }
+            with open(os.path.join(cart, "giro.json"), "w", encoding="utf-8") as fh:
+                json.dump(dati, fh, ensure_ascii=False, indent=1)
+        except Exception:  # noqa: BLE001
+            pass
 
     def _sicuro(self, x, y):
         """Il punto più vicino a (x, y) dentro la zona sicura delle calibrazioni (head_camera.safe_box: margine dai

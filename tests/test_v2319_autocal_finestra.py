@@ -41,6 +41,7 @@ def check(name, cond, info=""):
     print(("  OK  " if cond else "  KO  ") + f"[{UI}] " + name, info if not cond else "", flush=True)
 
 
+import cv2  # noqa: E402
 import numpy as np  # noqa: E402
 from PySide6.QtWidgets import QApplication, QMessageBox  # noqa: E402
 
@@ -474,6 +475,19 @@ check("C4 la calibrazione grossolana sbaglia di centimetri, non di più (≤ 10 
 check("C5 la spunta si è accesa da sola e la finestra dice «approssimata, si sistema dal primo lavoro»",
       autocal_ui.accesa(w) and d.chk.isChecked() and "Prima calibrazione fatta" in d.giro.text()
       and "primo lavoro" in d.giro.text() and "approssimata" in d.testo.text(), (d.giro.text(), d.testo.text()))
+cart_giro = os.path.join(config_dir(), "autocal_testa_ultimo")
+try:
+    giro_json = json.load(open(os.path.join(cart_giro, "giro.json"), encoding="utf-8"))
+except Exception as exc:  # noqa: BLE001
+    giro_json = {"errore": repr(exc)}
+foto_giro = giro_json.get("foto") or []
+check("C5b le foto del giro restano su questo PC: una per punto più quella del ritorno, tutte leggibili, e i numeri "
+      "del giro (punti, testa vista, riuscito)", len(foto_giro) == len(giro_json.get("punti") or []) + 1
+      and foto_giro[-1] == "ritorno.jpg" and len(foto_giro) >= 7
+      and all(cv2.imread(os.path.join(cart_giro, n)) is not None for n in foto_giro)
+      and giro_json.get("riuscito") is True and giro_json.get("viste", 0) >= 8
+      and len(giro_json.get("teste") or []) == len(giro_json["punti"]), {k: v for k, v in giro_json.items()
+                                                                          if k not in ("punti", "teste")})
 d.close()
 fin.clear()
 w._autocal_dlg = None
@@ -549,14 +563,29 @@ until(lambda: ctl.homed and ctl.last_status.get("state") == "Idle", 30)
 giro_punti.clear()
 AT.griglia = lambda box, *a, **k: (lambda r: (giro_punti.extend(r[0]), r)[1])(vera_griglia(box, *a, **k))
 ctl.sim._move_to = muovi_corto  # il finecorsa è ancora lì: il giro nuovo non deve toccarlo
+vero_imwrite = cv2.imwrite
+scritture = []
+
+
+def imwrite_rotto(nome, *a, **k):  # guasto: il disco non accetta le foto del giro
+    if "autocal_testa_ultimo" in str(nome):
+        scritture.append(nome)
+        raise OSError("disco pieno")
+    return vero_imwrite(nome, *a, **k)
+
+
+cv2.imwrite = imwrite_rotto
 dl.calibra_adesso()
 until(lambda: getattr(dl, "_giro", None) is None, 300)
+cv2.imwrite = vero_imwrite
 ctl.sim._move_to = vero_muovi
 AT.griglia = vera_griglia
 check("C12 …rifatto il giro, la testa resta lontana da quel bordo e la calibrazione riesce",
       "Prima calibrazione fatta" in dl.giro.text() and giro_punti
       and max(x for x, _ in giro_punti) <= LIMITE - 30.0, (dl.giro.text()[:200], max(x for x, _ in giro_punti)
                                                            if giro_punti else None))
+check("C12b …anche se le foto del giro non si possono salvare (guasto messo apposta): il giro non se ne accorge",
+      len(scritture) >= 1 and "Prima calibrazione fatta" in dl.giro.text(), (len(scritture), dl.giro.text()[:120]))
 dl.close()
 QMessageBox.question = staticmethod(lambda *a, **k: QMessageBox.No)
 w.profile.bordi_toccati = {}
