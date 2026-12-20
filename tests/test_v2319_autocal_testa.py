@@ -498,9 +498,9 @@ f_cavi = giro_cavi(4000)
 prima_c = con_cavi(dritta, punti[kc], VUOTO, 4500)
 ep = AT.controlla_ritorno(AT.calibra(punti, f_cavi, n_col, BED, (W, H)), f_cavi, n_col, kc, prima_c,
                           con_cavi(dritta, punti[kc], VUOTO, 4600))
-check("P1 testa tornata nello stesso punto (cavi messi diversamente nelle due foto): scarto sotto la soglia, la "
-      "calibrazione resta", ep.ok and ep.modello is not None and ep.persa_mm is not None
-      and ep.persa_mm <= 0.6 * AT.PERSA_MM, (ep.ok, ep.persa_mm))
+check("P1 testa tornata nello stesso punto (cavi messi diversamente nelle due foto): nessun allarme, la calibrazione "
+      "resta (scarto sotto la soglia, oppure «non si può dire»)", ep.ok and ep.modello is not None
+      and (ep.persa_mm is None or ep.persa_mm <= 0.6 * AT.PERSA_MM), (ep.ok, ep.persa_mm))
 # giro in cui dalla seconda riga la testa vera è 15 mm più a sinistra di dove crede la scheda
 f_persa = [con_cavi(dritta, (p_[0] - (15.0 if i >= n_col else 0.0), p_[1]), VUOTO, 5000 + i)
            for i, p_ in enumerate(punti)]
@@ -520,5 +520,60 @@ eg = AT.controlla_ritorno(AT.calibra(punti, f_persa, n_col, BED, (W, H)), f_pers
 AT.PERSA_MM = vera_soglia
 check("P4 guasto: senza il controllo lo stesso giro darebbe una calibrazione «riuscita» con i punti spostati",
       eg.ok and eg.modello is not None, (eg.ok, eg.motivo))
+
+# ------------------------------------------------------------------ Q: i cavi sopra la testa non sono uno spostamento
+# B1 del 20/12 sera: tre giri di fila scartati con «la testa è circa 18 mm più in là», ma la testa era tornata
+# dov'era (4 mm misurati sulle parti rigide): fra le due foto la guaina nera e un cavo si erano messi in modo diverso
+# sopra la testa, e la sagoma cambiava baricentro. Foto finte fatte come quelle: testa con disegno (viti, scritte),
+# cavi spessi che le passano sopra in modo diverso a ogni foto
+_rq = np.random.default_rng(77)
+_DISEGNO = cv2.GaussianBlur((_rq.random((150, 190)) * 255).astype(np.float32), (0, 0), 2.5)
+_DISEGNO = np.clip(40 + (_DISEGNO - _DISEGNO.mean()) * 6.0 + 60, 0, 255).astype(np.uint8)
+
+
+def foto_q(x, y, seme, cavi=True):
+    """Foto 1280 × 720: cartone chiaro, testa con disegno con l'angolo in (x, y), cavi neri spessi messi a caso."""
+    r = np.random.default_rng(seme)
+    f = np.full((720, 1280), 185, np.uint8)
+    f[y:y + 150, x:x + 190] = _DISEGNO
+    if cavi:
+        for _ in range(2):
+            pts = np.array([[x + r.integers(-120, 60), y + r.integers(-40, 190)],
+                            [x + r.integers(20, 170), y + r.integers(-60, 60)],
+                            [x + r.integers(60, 260), y + r.integers(40, 210)],
+                            [x + r.integers(150, 330), y + r.integers(120, 260)]], np.int32)
+            cv2.polylines(f, [pts], False, 15, int(r.integers(14, 22)), cv2.LINE_AA)
+    f = np.clip(f.astype(np.float32) + r.normal(0, 2.0, f.shape), 0, 255).astype(np.uint8)
+    return cv2.cvtColor(f, cv2.COLOR_GRAY2BGR)
+
+
+riga_q = [foto_q(120 + 210 * i, 280, 900 + i) for i in range(5)]
+prima_q = foto_q(540, 280, 950)
+
+
+def rig_q(dx, dy, seme):
+    r_ = AT._rigido(riga_q, 5, 2, prima_q, foto_q(540 + dx, 280 + dy, seme))
+    return None if r_ is None else r_[0]
+
+
+fermi = [rig_q(0, 0, 960 + i) for i in range(6)]
+check("Q1 testa ferma, cavi messi in sei modi diversi sopra: le parti rigide dicono «ferma» (entro 1,5 px) tutte e "
+      "sei le volte", all(v is not None and math.hypot(*v) <= 1.5 for v in fermi), fermi)
+mossi = [(d_, rig_q(d_[0], d_[1], 970 + i)) for i, d_ in enumerate([(24, 0), (-30, 8), (0, -20), (40, 12)])]
+check("Q2 testa spostata di quantità note (fino a 42 px), con i cavi sopra: spostamento misurato entro 1,5 px",
+      all(v is not None and math.hypot(v[0] - d_[0], v[1] - d_[1]) <= 1.5 for d_, v in mossi), mossi)
+lontano = rig_q(200, 0, 980)
+check("Q3 testa finita molto più in là della zona di ricerca: «non si può dire» (decide la sagoma, che su distanze "
+      "così non si confonde con i cavi)", lontano is None, lontano)
+sagome = []
+for i in range(6):
+    con = list(riga_q)
+    con[2] = prima_q
+    t0 = AT.teste(con, 5)[2]
+    con[2] = foto_q(540, 280, 960 + i)
+    t1 = AT.teste(con, 5)[2]
+    sagome.append(None if t0 is None or t1 is None else math.dist(t0, t1))
+check("Q4 guasto: la stessa testa ferma misurata con la sola sagoma (come prima) si «sposta» di molti pixel per i "
+      "cavi: è il falso allarme del B1", any(v is not None and v > 8.0 for v in sagome), sagome)
 print(f"\n{sum(results)}/{len(results)} controlli OK", flush=True)
 sys.exit(0 if all(results) else 1)

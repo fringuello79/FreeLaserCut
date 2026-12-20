@@ -44,6 +44,14 @@ MARGINE_BORDI = 40.0  # mm in più dentro la zona sicura: la testa non va mai vi
 PERSA_MM = 8.0  # se a fine giro la testa non ritorna dov'era all'inizio entro questa distanza, la macchina ha perso
 #                 la posizione durante il giro (B1 del 20/12: 15 mm in X a ogni giro, lavoro dopo inciso fuori posto e
 #                 testa contro il finecorsa): niente calibrazione. Due giri uguali danno la testa entro 6 mm
+PERSA_GROSSA_MM = 30.0  # senza parti rigide ritrovate ci si fida della sagoma solo oltre questa distanza (i cavi, da
+#                         soli, la spostano anche di 2 cm: B1 del 20/12, tre falsi allarmi di fila)
+RIGIDO_LATO = 960  # px: larghezza a cui si confrontano le due foto del punto di controllo
+RIGIDO_PEZZO = 24  # px: lato dei pezzetti della testa che si ricercano nell'altra foto
+RIGIDO_CERCA = 0.06  # parte della larghezza entro cui si cerca ogni pezzetto
+RIGIDO_MIN = 12  # pezzetti ritrovati che servono per fidarsi
+CORPO_SIMILE = 0.6  # somiglianza minima del corpo intero ritrovato nell'altra foto (teste lisce)
+RIGIDO_UGUALI = 0.3  # parte dei pezzetti ritrovati che deve dare lo stesso spostamento (entro 3 px)
 SCALA_MAX = 0.30  # la scala in più che il primo lavoro cerca (testa alta fino a un quarto circa della camera)
 CAMBIA_TUTTO = 0.05  # parte della foto che cambia dentro una riga (misura di quota_cambia) oltre la quale, SE la testa
 # non dà una calibrazione, si dice che la camera non è fissa. Prima (0,06 su una misura più sensibile) il controllo veniva
@@ -214,9 +222,96 @@ def centrale(punti):
     return int(np.argmin(np.hypot(*(P - c).T)))
 
 
+def _corpo_intero(a8, b8, m, cerca):
+    """Il corpo della testa ricercato tutto insieme nell'altra foto (per le teste lisce, senza particolari: lì i
+    pezzetti non si ritrovano, ma la forma intera sì). (dx, dy) oppure None se la somiglianza è poca."""
+    hp, wp = a8.shape
+    ys, xs = np.nonzero(m)
+    bordo = 6
+    x0, x1 = max(0, int(xs.min()) - bordo), min(wp, int(xs.max()) + 1 + bordo)
+    y0, y1 = max(0, int(ys.min()) - bordo), min(hp, int(ys.max()) + 1 + bordo)
+    t = a8[y0:y1, x0:x1]
+    if t.shape[0] < 8 or t.shape[1] < 8 or float(t.std()) < 5.0:
+        return None
+    ya, xa = max(0, y0 - cerca), max(0, x0 - cerca)
+    z = b8[ya:min(hp, y1 + cerca), xa:min(wp, x1 + cerca)]
+    if z.shape[0] <= t.shape[0] or z.shape[1] <= t.shape[1]:
+        return None
+    _a, v, _b, pos = cv2.minMaxLoc(cv2.matchTemplate(z, t, cv2.TM_CCOEFF_NORMED))
+    if v < CORPO_SIMILE:
+        return None
+    return float(pos[0] + xa - x0), float(pos[1] + ya - y0)
+
+
+def _rigido(foto, n_col, k, prima, dopo):
+    """Di quanto si sono spostate le parti rigide della testa fra le due foto del punto di controllo: ((dx, dy),
+    (u, v) della testa in «prima»), in pixel della foto intera. None se non si può dire.
+
+    La sagoma della testa non basta: i cavi che le passano sopra si mettono in modo diverso a ogni arrivo e ne
+    spostano il baricentro di centimetri. Qui si prendono tanti pezzetti del corpo della testa nella foto di prima e
+    si ricercano uno a uno nella foto di dopo: quelli rigidi (viti, scritte, spigoli) si ritrovano tutti con lo stesso
+    spostamento, i cavi no."""
+    r0 = k - k % n_col
+    riga = list(foto[r0:r0 + n_col])
+    if len(riga) < 3:
+        return None
+    riga[k - r0] = prima
+    grigi = [_grigio(f) for f in riga] + [_grigio(dopo)]
+    h, w = grigi[0].shape
+    fatt = max(1.0, w / float(RIGIDO_LATO))
+    if fatt > 1.0:
+        grigi = [cv2.resize(g, (RIGIDO_LATO, max(1, round(h / fatt))), interpolation=cv2.INTER_AREA) for g in grigi]
+    grigi = [cv2.GaussianBlur(g, (0, 0), 1.0) for g in grigi]
+    g1 = grigi.pop()
+    sfondo = np.median(np.stack(grigi), axis=0)
+    g0 = grigi[k - r0]
+    hp, wp = g0.shape
+    c = _corpo(np.abs(_retta(g0, sfondo) - sfondo), wp)
+    if c is None:
+        return None
+    m, _st, centro = c
+    a8, b8 = np.clip(g0, 0, 255).astype(np.uint8), np.clip(g1, 0, 255).astype(np.uint8)
+    lato, cerca = RIGIDO_PEZZO, max(8, int(round(RIGIDO_CERCA * wp)))
+    ys, xs = np.nonzero(m)
+    trovati = []
+    for y in range(int(ys.min()), int(ys.max()) - lato + 1, lato // 3):
+        for x in range(int(xs.min()), int(xs.max()) - lato + 1, lato // 3):
+            if not m[y + lato // 2, x + lato // 2]:
+                continue
+            t = a8[y:y + lato, x:x + lato]
+            if float(t.std()) < 10.0:
+                continue  # pezzetto liscio: si ritroverebbe dappertutto
+            ya, xa = max(0, y - cerca), max(0, x - cerca)
+            z = b8[ya:min(hp, y + lato + cerca), xa:min(wp, x + lato + cerca)]
+            if z.shape[0] <= lato or z.shape[1] <= lato:
+                continue
+            _a, v, _b, pos = cv2.minMaxLoc(cv2.matchTemplate(z, t, cv2.TM_CCOEFF_NORMED))
+            if v >= 0.8:
+                trovati.append((pos[0] + xa - x, pos[1] + ya - y))
+    intera = _corpo_intero(a8, b8, m, cerca)
+    if len(trovati) < RIGIDO_MIN:
+        return None if intera is None else ((intera[0] * fatt, intera[1] * fatt), (centro[0] * fatt, centro[1] * fatt))
+    # il gruppo più numeroso di pezzetti con lo stesso spostamento (entro 3 px): quelli finiti sui cavi vanno ognuno
+    # per conto suo e non fanno gruppo
+    t = np.array(trovati, np.float64)
+    dist = np.hypot(t[:, None, 0] - t[None, :, 0], t[:, None, 1] - t[None, :, 1]) <= 3.0
+    quanti = dist.sum(axis=1)
+    j = int(np.argmax(quanti))
+    vicini = dist[j]
+    if int(quanti[j]) < max(RIGIDO_MIN, RIGIDO_UGUALI * len(t)):
+        return None if intera is None else ((intera[0] * fatt, intera[1] * fatt), (centro[0] * fatt, centro[1] * fatt))
+    d = t[vicini].mean(axis=0)
+    if intera is not None and math.hypot(d[0] - intera[0], d[1] - intera[1]) > 4.0:
+        return None  # le due misure, fatte in modo diverso, non dicono la stessa cosa: non si decide
+    return (float(d[0] * fatt), float(d[1] * fatt)), (float(centro[0] * fatt), float(centro[1] * fatt))
+
+
 def persa(foto, n_col, k, prima, dopo, modello):
     """Di quanti mm la testa, rimandata nel punto k dopo il giro (foto «dopo»), sta lontana da dove era nello stesso
-    punto prima del giro (foto «prima»). None se non si può dire (testa non vista, nessun modello)."""
+    punto prima del giro (foto «prima»). None se non si può dire (testa non vista, nessun modello).
+
+    Si misura sulle parti rigide della testa (_rigido). Se non si ritrovano (testa liscia, spostamento più grande
+    della zona di ricerca) resta la sagoma, ma creduta solo per le distanze grosse."""
     if prima is None or dopo is None or modello is None:
         return None
 
@@ -226,12 +321,18 @@ def persa(foto, n_col, k, prima, dopo, modello):
         return teste(con, n_col)[k]
 
     try:
+        rig = _rigido(foto, n_col, k, prima, dopo)
+        if rig is not None:
+            (dx, dy), (u, v) = rig
+            b = modello.img_to_bed(np.array([[u, v], [u + dx, v + dy]], np.float64))
+            d = float(math.hypot(*(b[1] - b[0])))
+            return d if math.isfinite(d) else None
         t0, t1 = una(prima), una(dopo)
         if t0 is None or t1 is None:
             return None
         b = modello.img_to_bed(np.array([t0, t1], np.float64))
         d = float(math.hypot(*(b[1] - b[0])))
-        return d if math.isfinite(d) else None
+        return d if math.isfinite(d) and d > PERSA_GROSSA_MM else None
     except Exception:  # noqa: BLE001
         return None
 
