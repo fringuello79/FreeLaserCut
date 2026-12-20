@@ -1621,35 +1621,48 @@ class AutoCam(QObject):
         # bordo con il solo margine della zona sicura)
         m = min(AT.MARGINE_BORDI, (x1 - x0) / 4.0, (y1 - y0) / 4.0)
         punti, n_col = AT.griglia((x0 + m, y0 + m, x1 - m, y1 - m))
+        # Prima e dopo il giro la testa va nel punto di mezzo e si fotografa: se alla fine non è dove era all'inizio,
+        # durante il giro la macchina ha perso la posizione (B1 del 20/12: 15 mm in X a ogni giro, senza allarmi) e
+        # i punti non valgono
+        k = AT.centrale(punti)
+        n_passi = len(punti) + 3
+
+        def scatta(x, y):
+            self._goto_bed(x, y)
+            self._wait_idle()
+            return cc._avg(self.cam.frames(3, after=time.time() + 0.3))
+
+        self._check()
+        self.progress.emit(0, n_passi, tr("Guardo la testa: punto di partenza"))
+        ancora0 = scatta(*punti[k])
         foto = []
         for i, (x, y) in enumerate(punti):
             self._check()
-            self.progress.emit(i, len(punti) + 1, tr("Guardo la testa: punto {0} di {1}", i + 1, len(punti)))
-            self._goto_bed(x, y)
-            self._wait_idle()
-            foto.append(cc._avg(self.cam.frames(3, after=time.time() + 0.3)))
+            self.progress.emit(i + 1, n_passi, tr("Guardo la testa: punto {0} di {1}", i + 1, len(punti)))
+            foto.append(scatta(x, y))
+        self._check()
+        self.progress.emit(len(punti) + 1, n_passi, tr("Controllo che la testa sia tornata dov'era…"))
+        ancora1 = scatta(*punti[k])
         self._check()
         self._goto_bed(*punti[0])  # la testa torna dove ha cominciato (vicino allo 0)
         self._wait_idle()
-        self.progress.emit(len(punti), len(punti) + 1, tr("Calcolo la calibrazione…"))
-        ritorno = None
-        try:  # la foto del ritorno serve solo a chi studia il giro: se manca non cambia niente
-            ritorno = cc._avg(self.cam.frames(3, after=time.time() + 0.3))
-        except Exception:  # noqa: BLE001
-            pass
+        self.progress.emit(len(punti) + 2, n_passi, tr("Calcolo la calibrazione…"))
         size = tuple(foto[0].shape[1::-1])
         es = AT.calibra(punti, foto, n_col, (float(self.profile.bed_x), float(self.profile.bed_y)), size)
+        AT.controlla_ritorno(es, foto, n_col, k, ancora0, ancora1)
         self.esito_testa = es
         self.used_method = "testa"
-        self._salva_giro(punti, foto, ritorno, n_col, es)
+        self._salva_giro(punti, foto, {"ancora_prima.jpg": ancora0, "ancora_dopo.jpg": ancora1}, n_col, es, k)
         if es.cambia is not None:  # solo numeri, nel registro della comunicazione (per i rapporti)
             self._note(f"autocalibrazione, giro della testa: cambia il {es.cambia * 100:.1f} % della foto, testa vista "
-                       f"in {es.viste} punti su {es.totale}" + ("" if es.ok else " — non riuscita"))
+                       f"in {es.viste} punti su {es.totale}"
+                       + ("" if es.persa_mm is None else f", ritorno a {es.persa_mm:.1f} mm")
+                       + ("" if es.ok else " — non riuscita"))
         if not es.ok:
             return None, tr(es.motivo, *es.valori)
         return es.modello, ""
 
-    def _salva_giro(self, punti, foto, ritorno, n_col, es):
+    def _salva_giro(self, punti, foto, altre, n_col, es, k=None):
         """Le foto dell'ultimo giro della testa e i suoi numeri, solo su questo PC (cartella «autocal_testa_ultimo»
         accanto alle impostazioni): servono a capire un giro non riuscito. Un errore qui non ferma niente."""
         try:
@@ -1658,8 +1671,9 @@ class AutoCam(QObject):
             cart = os.path.join(config_dir(), "autocal_testa_ultimo")
             os.makedirs(cart, exist_ok=True)
             nomi = []
-            for i, f in enumerate(list(foto) + ([ritorno] if ritorno is not None else [])):
-                nome = "ritorno.jpg" if i >= len(foto) else f"foto_{i:02d}.jpg"
+            da_salvare = [(f"foto_{i:02d}.jpg", f) for i, f in enumerate(foto)]
+            da_salvare += [(n, f) for n, f in (altre or {}).items() if f is not None]
+            for nome, f in da_salvare:
                 cv2.imwrite(os.path.join(cart, nome), np.clip(np.asarray(f), 0, 255).astype(np.uint8),
                             [cv2.IMWRITE_JPEG_QUALITY, 95])
                 nomi.append(nome)
@@ -1673,6 +1687,8 @@ class AutoCam(QObject):
                 "viste": int(es.viste),
                 "totale": int(es.totale),
                 "cambia": None if es.cambia is None else round(float(es.cambia), 4),
+                "punto_di_controllo": None if k is None else int(k),
+                "ritorno_mm": None if es.persa_mm is None else round(float(es.persa_mm), 1),
                 "teste": [None if t is None else [round(float(t[0]), 1), round(float(t[1]), 1)] for t in es.teste],
                 "gradi": round(float(es.gradi), 1),
                 "specchiata": bool(es.specchiata),

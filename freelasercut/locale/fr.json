@@ -6334,5 +6334,14 @@
  "Calcolo la calibrazione…": "Calcul de l'étalonnage…",
  "Guardo la testa: punto {0} di {1}": "J'observe la tête : point {0} sur {1}",
  "Telecamera mai calibrata? «Calibra adesso»: la testa gira sul piano a laser spento, la telecamera la segue e ne esce una prima calibrazione approssimata, che il primo lavoro corregge da solo.": "Caméra jamais étalonnée ? « Étalonner maintenant » : la tête parcourt le plateau laser éteint, la caméra la suit et il en sort un premier étalonnage approximatif, que le premier travail corrige tout seul.",
- "Ho preso nota del bordo toccato ({0}): da ora i movimenti automatici ne restano più lontani.": "J'ai noté le bord touché ({0}) : désormais les déplacements automatiques en restent plus loin."
+ "Ho preso nota del bordo toccato ({0}): da ora i movimenti automatici ne restano più lontani.": "J'ai noté le bord touché ({0}) : désormais les déplacements automatiques en restent plus loin.",
+ "Guardo la testa: punto di partenza": "J'observe la tête : point de départ",
+ "Controllo che la testa sia tornata dov'era…": "Je vérifie que la tête est revenue où elle était…",
+ "La testa si muoverà su tutto il piano a laser spento, per un paio di minuti, e la telecamera la seguirà. Togli dal piano gli oggetti alti, controlla che i cavi della testa siano liberi e non passare davanti alla telecamera.": "La tête va se déplacer sur tout le plateau, laser éteint, pendant une ou deux minutes, et la caméra la suivra. Retire du plateau les objets hauts, vérifie que les câbles de la tête sont libres et ne passe pas devant la caméra.",
+ "Alla fine la macchina rifà l'homing da sola.": "À la fin, la machine refait le homing toute seule.",
+ "Va bene?": "D'accord ?",
+ "Rifaccio l'homing: aspetta che la testa si fermi.": "Je refais le homing : attends que la tête s'arrête.",
+ "Autocalibrazione: non toccare il pezzo e non passare davanti alla telecamera, fotografo il lavoro…": "Auto-étalonnage : ne touche pas la pièce et ne passe pas devant la caméra, je photographie le travail…",
+ "Autocalibrazione: foto fatta, ora puoi togliere il pezzo. Misuro lo scarto della camera…": "Auto-étalonnage : photo prise, tu peux retirer la pièce. Je mesure l'écart de la caméra…",
+ "durante il giro la macchina ha perso la posizione: tornata nello stesso punto, la testa è circa {0} mm più in là. Qualcosa la trattiene (un cavo che si tende, un oggetto) oppure l'area della macchina è più piccola di quella del profilo. Rifai l'homing prima di lavorare, poi riprova": "pendant le parcours la machine a perdu sa position : revenue au même point, la tête est décalée d'environ {0} mm. Quelque chose la retient (un câble qui se tend, un objet) ou la zone de la machine est plus petite que celle du profil. Refais le homing avant de travailler, puis réessaie"
 }

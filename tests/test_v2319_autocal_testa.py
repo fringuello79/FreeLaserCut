@@ -487,5 +487,38 @@ d_g = fra_due(ga.modello, gb.modello) if ga.ok and gb.ok else np.array([999.0])
 check("V3 guasto: senza togliere le parti sottili i due giri non sono più d'accordo (almeno il doppio di V1)",
       float(d_g.max()) >= 2.0 * float(d_ab.max()) and float(d_g.max()) > 10.0,
       (float(d_g.mean()), float(d_g.max()), float(d_ab.mean()), float(d_ab.max())))
+
+# ------------------------------------------------------------------ P: la testa è tornata dov'era? (B1 del 20/12)
+# Sul B1 vero l'asse X perdeva 15 mm a ogni giro, senza allarmi: il lavoro dopo era inciso fuori posto e la testa
+# finiva contro il finecorsa. Il giro fotografa la testa nel punto di mezzo prima e dopo
+kc = AT.centrale(punti)
+check("P0 il punto di controllo è quello di mezzo della griglia", punti[kc] == punti[len(punti) // 2]
+      or math.dist(punti[kc], (200.0, 200.0)) <= 1.0, punti[kc])
+f_cavi = giro_cavi(4000)
+prima_c = con_cavi(dritta, punti[kc], VUOTO, 4500)
+ep = AT.controlla_ritorno(AT.calibra(punti, f_cavi, n_col, BED, (W, H)), f_cavi, n_col, kc, prima_c,
+                          con_cavi(dritta, punti[kc], VUOTO, 4600))
+check("P1 testa tornata nello stesso punto (cavi messi diversamente nelle due foto): scarto sotto la soglia, la "
+      "calibrazione resta", ep.ok and ep.modello is not None and ep.persa_mm is not None
+      and ep.persa_mm <= 0.6 * AT.PERSA_MM, (ep.ok, ep.persa_mm))
+# giro in cui dalla seconda riga la testa vera è 15 mm più a sinistra di dove crede la scheda
+f_persa = [con_cavi(dritta, (p_[0] - (15.0 if i >= n_col else 0.0), p_[1]), VUOTO, 5000 + i)
+           for i, p_ in enumerate(punti)]
+dopo_persa = con_cavi(dritta, (punti[kc][0] - 15.0, punti[kc][1]), VUOTO, 5600)
+el = AT.controlla_ritorno(AT.calibra(punti, f_persa, n_col, BED, (W, H)), f_persa, n_col, kc, prima_c, dopo_persa)
+check("P2 guasto: 15 mm persi in X durante il giro: misurati (15 ± 5 mm), niente modello, il motivo lo dice con i "
+      "millimetri", not el.ok and el.modello is None and el.persa_mm is not None and abs(el.persa_mm - 15.0) <= 5.0
+      and "perso la posizione" in el.motivo and el.valori == (int(round(el.persa_mm)),),
+      (el.ok, el.persa_mm, el.motivo[:60], el.valori))
+fuori_f = dritta.foto((-900.0, punti[kc][1]), VUOTO, seed=5700)  # stessa riga, testa fuori dalla foto
+en = AT.controlla_ritorno(AT.calibra(punti, f_cavi, n_col, BED, (W, H)), f_cavi, n_col, kc, fuori_f, fuori_f)
+check("P3 testa non vista nelle foto di controllo: non si può dire, la calibrazione resta e non esce un falso allarme",
+      en.ok and en.persa_mm is None, (en.ok, en.persa_mm))
+vera_soglia = AT.PERSA_MM
+AT.PERSA_MM = 1e9  # guasto: controllo spento
+eg = AT.controlla_ritorno(AT.calibra(punti, f_persa, n_col, BED, (W, H)), f_persa, n_col, kc, prima_c, dopo_persa)
+AT.PERSA_MM = vera_soglia
+check("P4 guasto: senza il controllo lo stesso giro darebbe una calibrazione «riuscita» con i punti spostati",
+      eg.ok and eg.modello is not None, (eg.ok, eg.motivo))
 print(f"\n{sum(results)}/{len(results)} controlli OK", flush=True)
 sys.exit(0 if all(results) else 1)

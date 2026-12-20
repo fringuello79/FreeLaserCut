@@ -6334,5 +6334,14 @@
  "Calcolo la calibrazione…": "Вычисляю калибровку…",
  "Guardo la testa: punto {0} di {1}": "Слежу за головой: точка {0} из {1}",
  "Telecamera mai calibrata? «Calibra adesso»: la testa gira sul piano a laser spento, la telecamera la segue e ne esce una prima calibrazione approssimata, che il primo lavoro corregge da solo.": "Камера ещё ни разу не калибровалась? «Откалибровать сейчас»: голова проходит по столу с выключенным лазером, камера следит за ней, и получается первая приблизительная калибровка, которую первая работа уточняет сама.",
- "Ho preso nota del bordo toccato ({0}): da ora i movimenti automatici ne restano più lontani.": "Я запомнил задетый край ({0}): теперь автоматические перемещения держатся от него дальше."
+ "Ho preso nota del bordo toccato ({0}): da ora i movimenti automatici ne restano più lontani.": "Я запомнил задетый край ({0}): теперь автоматические перемещения держатся от него дальше.",
+ "Guardo la testa: punto di partenza": "Слежу за головой: начальная точка",
+ "Controllo che la testa sia tornata dov'era…": "Проверяю, что голова вернулась на прежнее место…",
+ "La testa si muoverà su tutto il piano a laser spento, per un paio di minuti, e la telecamera la seguirà. Togli dal piano gli oggetti alti, controlla che i cavi della testa siano liberi e non passare davanti alla telecamera.": "Голова будет перемещаться по всему столу с выключенным лазером пару минут, а камера будет следить за ней. Уберите со стола высокие предметы, проверьте, что кабели головы свободны, и не проходите перед камерой.",
+ "Alla fine la macchina rifà l'homing da sola.": "В конце станок сам снова выполнит хоминг.",
+ "Va bene?": "Хорошо?",
+ "Rifaccio l'homing: aspetta che la testa si fermi.": "Снова выполняю хоминг: дождитесь остановки головы.",
+ "Autocalibrazione: non toccare il pezzo e non passare davanti alla telecamera, fotografo il lavoro…": "Автокалибровка: не трогайте заготовку и не проходите перед камерой, фотографирую работу…",
+ "Autocalibrazione: foto fatta, ora puoi togliere il pezzo. Misuro lo scarto della camera…": "Автокалибровка: снимок сделан, заготовку можно убрать. Измеряю отклонение камеры…",
+ "durante il giro la macchina ha perso la posizione: tornata nello stesso punto, la testa è circa {0} mm più in là. Qualcosa la trattiene (un cavo che si tende, un oggetto) oppure l'area della macchina è più piccola di quella del profilo. Rifai l'homing prima di lavorare, poi riprova": "во время обхода станок потерял положение: вернувшись в ту же точку, голова оказалась примерно на {0} мм в стороне. Её что-то удерживает (натянувшийся кабель, предмет) или рабочая область станка меньше, чем в профиле. Выполните хоминг перед работой и попробуйте снова"
 }

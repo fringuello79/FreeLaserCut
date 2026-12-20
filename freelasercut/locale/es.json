@@ -6334,5 +6334,14 @@
  "Calcolo la calibrazione…": "Calculando la calibración…",
  "Guardo la testa: punto {0} di {1}": "Observando el cabezal: punto {0} de {1}",
  "Telecamera mai calibrata? «Calibra adesso»: la testa gira sul piano a laser spento, la telecamera la segue e ne esce una prima calibrazione approssimata, che il primo lavoro corregge da solo.": "¿Cámara nunca calibrada? «Calibrar ahora»: el cabezal recorre la mesa con el láser apagado, la cámara lo sigue y sale una primera calibración aproximada, que el primer trabajo corrige solo.",
- "Ho preso nota del bordo toccato ({0}): da ora i movimenti automatici ne restano più lontani.": "He anotado el borde tocado ({0}): a partir de ahora los movimientos automáticos se mantienen más lejos de él."
+ "Ho preso nota del bordo toccato ({0}): da ora i movimenti automatici ne restano più lontani.": "He anotado el borde tocado ({0}): a partir de ahora los movimientos automáticos se mantienen más lejos de él.",
+ "Guardo la testa: punto di partenza": "Observando el cabezal: punto de partida",
+ "Controllo che la testa sia tornata dov'era…": "Compruebo que el cabezal ha vuelto a donde estaba…",
+ "La testa si muoverà su tutto il piano a laser spento, per un paio di minuti, e la telecamera la seguirà. Togli dal piano gli oggetti alti, controlla che i cavi della testa siano liberi e non passare davanti alla telecamera.": "El cabezal se moverá por toda la cama con el láser apagado, durante un par de minutos, y la cámara lo seguirá. Quita de la cama los objetos altos, comprueba que los cables del cabezal estén libres y no pases por delante de la cámara.",
+ "Alla fine la macchina rifà l'homing da sola.": "Al terminar, la máquina vuelve a hacer el homing sola.",
+ "Va bene?": "¿De acuerdo?",
+ "Rifaccio l'homing: aspetta che la testa si fermi.": "Vuelvo a hacer el homing: espera a que el cabezal se detenga.",
+ "Autocalibrazione: non toccare il pezzo e non passare davanti alla telecamera, fotografo il lavoro…": "Autocalibración: no toques la pieza ni pases por delante de la cámara, estoy fotografiando el trabajo…",
+ "Autocalibrazione: foto fatta, ora puoi togliere il pezzo. Misuro lo scarto della camera…": "Autocalibración: foto hecha, ya puedes quitar la pieza. Mido el desfase de la cámara…",
+ "durante il giro la macchina ha perso la posizione: tornata nello stesso punto, la testa è circa {0} mm più in là. Qualcosa la trattiene (un cavo che si tende, un oggetto) oppure l'area della macchina è più piccola di quella del profilo. Rifai l'homing prima di lavorare, poi riprova": "durante el recorrido la máquina ha perdido la posición: al volver al mismo punto, el cabezal está unos {0} mm más allá. Algo lo retiene (un cable que se tensa, un objeto) o el área de la máquina es menor que la del perfil. Haz el homing antes de trabajar y vuelve a intentarlo"
 }

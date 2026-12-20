@@ -6334,5 +6334,14 @@
  "Calcolo la calibrazione…": "Berechne die Kalibrierung…",
  "Guardo la testa: punto {0} di {1}": "Beobachte den Kopf: Punkt {0} von {1}",
  "Telecamera mai calibrata? «Calibra adesso»: la testa gira sul piano a laser spento, la telecamera la segue e ne esce una prima calibrazione approssimata, che il primo lavoro corregge da solo.": "Kamera noch nie kalibriert? «Jetzt kalibrieren»: Der Kopf fährt bei ausgeschaltetem Laser über die Fläche, die Kamera folgt ihm, und es entsteht eine erste, ungefähre Kalibrierung, die der erste Auftrag von selbst korrigiert.",
- "Ho preso nota del bordo toccato ({0}): da ora i movimenti automatici ne restano più lontani.": "Ich habe die berührte Kante notiert ({0}): Automatische Bewegungen bleiben ab jetzt weiter davon entfernt."
+ "Ho preso nota del bordo toccato ({0}): da ora i movimenti automatici ne restano più lontani.": "Ich habe die berührte Kante notiert ({0}): Automatische Bewegungen bleiben ab jetzt weiter davon entfernt.",
+ "Guardo la testa: punto di partenza": "Beobachte den Kopf: Startpunkt",
+ "Controllo che la testa sia tornata dov'era…": "Prüfe, ob der Kopf an seine Stelle zurückgekehrt ist…",
+ "La testa si muoverà su tutto il piano a laser spento, per un paio di minuti, e la telecamera la seguirà. Togli dal piano gli oggetti alti, controlla che i cavi della testa siano liberi e non passare davanti alla telecamera.": "Der Kopf fährt bei ausgeschaltetem Laser ein paar Minuten lang über die ganze Arbeitsfläche, und die Kamera folgt ihm. Nimm hohe Gegenstände von der Fläche, prüfe, ob die Kabel des Kopfes frei sind, und geh nicht vor der Kamera vorbei.",
+ "Alla fine la macchina rifà l'homing da sola.": "Am Ende führt die Maschine von selbst erneut die Referenzfahrt aus.",
+ "Va bene?": "In Ordnung?",
+ "Rifaccio l'homing: aspetta che la testa si fermi.": "Erneute Referenzfahrt: Warte, bis der Kopf stillsteht.",
+ "Autocalibrazione: non toccare il pezzo e non passare davanti alla telecamera, fotografo il lavoro…": "Autokalibrierung: Werkstück nicht berühren und nicht vor der Kamera vorbeigehen, ich fotografiere den Auftrag…",
+ "Autocalibrazione: foto fatta, ora puoi togliere il pezzo. Misuro lo scarto della camera…": "Autokalibrierung: Foto gemacht, du kannst das Werkstück jetzt wegnehmen. Ich messe die Abweichung der Kamera…",
+ "durante il giro la macchina ha perso la posizione: tornata nello stesso punto, la testa è circa {0} mm più in là. Qualcosa la trattiene (un cavo che si tende, un oggetto) oppure l'area della macchina è più piccola di quella del profilo. Rifai l'homing prima di lavorare, poi riprova": "während der Fahrt hat die Maschine ihre Position verloren: Am selben Punkt steht der Kopf etwa {0} mm daneben. Etwas hält ihn fest (ein Kabel, das sich spannt, ein Gegenstand) oder der Bereich der Maschine ist kleiner als der des Profils. Führe vor dem Arbeiten die Referenzfahrt aus und versuche es erneut"
 }

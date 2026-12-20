@@ -6334,5 +6334,14 @@
   "Calcolo la calibrazione…": "Obliczam kalibrację…",
   "Guardo la testa: punto {0} di {1}": "Obserwuję głowicę: punkt {0} z {1}",
   "Telecamera mai calibrata? «Calibra adesso»: la testa gira sul piano a laser spento, la telecamera la segue e ne esce una prima calibrazione approssimata, che il primo lavoro corregge da solo.": "Kamera nigdy nie była kalibrowana? «Skalibruj teraz»: głowica przechodzi po stole przy wyłączonym laserze, kamera ją śledzi i powstaje pierwsza, przybliżona kalibracja, którą pierwsze zadanie poprawia samo.",
-  "Ho preso nota del bordo toccato ({0}): da ora i movimenti automatici ne restano più lontani.": "Zanotowałem dotkniętą krawędź ({0}): od teraz ruchy automatyczne trzymają się od niej dalej."
+  "Ho preso nota del bordo toccato ({0}): da ora i movimenti automatici ne restano più lontani.": "Zanotowałem dotkniętą krawędź ({0}): od teraz ruchy automatyczne trzymają się od niej dalej.",
+  "Guardo la testa: punto di partenza": "Obserwuję głowicę: punkt początkowy",
+  "Controllo che la testa sia tornata dov'era…": "Sprawdzam, czy głowica wróciła na swoje miejsce…",
+  "La testa si muoverà su tutto il piano a laser spento, per un paio di minuti, e la telecamera la seguirà. Togli dal piano gli oggetti alti, controlla che i cavi della testa siano liberi e non passare davanti alla telecamera.": "Głowica będzie się poruszać po całym stole przy wyłączonym laserze przez parę minut, a kamera będzie ją śledzić. Zdejmij ze stołu wysokie przedmioty, sprawdź, czy przewody głowicy są swobodne, i nie przechodź przed kamerą.",
+  "Alla fine la macchina rifà l'homing da sola.": "Na koniec maszyna sama ponownie wykona bazowanie.",
+  "Va bene?": "Zgoda?",
+  "Rifaccio l'homing: aspetta che la testa si fermi.": "Ponowne bazowanie: poczekaj, aż głowica się zatrzyma.",
+  "Autocalibrazione: non toccare il pezzo e non passare davanti alla telecamera, fotografo il lavoro…": "Autokalibracja: nie dotykaj elementu i nie przechodź przed kamerą, fotografuję zadanie…",
+  "Autocalibrazione: foto fatta, ora puoi togliere il pezzo. Misuro lo scarto della camera…": "Autokalibracja: zdjęcie zrobione, możesz już zdjąć element. Mierzę odchyłkę kamery…",
+  "durante il giro la macchina ha perso la posizione: tornata nello stesso punto, la testa è circa {0} mm più in là. Qualcosa la trattiene (un cavo che si tende, un oggetto) oppure l'area della macchina è più piccola di quella del profilo. Rifai l'homing prima di lavorare, poi riprova": "podczas objazdu maszyna zgubiła pozycję: po powrocie w ten sam punkt głowica jest około {0} mm dalej. Coś ją przytrzymuje (napinający się przewód, przedmiot) albo obszar maszyny jest mniejszy niż w profilu. Wykonaj bazowanie przed pracą i spróbuj ponownie"
 }

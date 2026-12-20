@@ -40,7 +40,10 @@ AREA_MAX = 0.25  # della foto: più grande di così è cambiato altro (luce, qua
 RANSAC_PX = 0.03  # della diagonale della foto: quanto un punto può stare lontano dalla prospettiva comune (la testa vista
 #                   da sopra non è un punto del piano: qualche centimetro di scarto è normale)
 RMS_MAX_MM = 25.0  # oltre, i punti non tornano fra loro: niente modello
-MARGINE_BORDI = 30.0  # mm in più dentro la zona sicura: la testa non va mai vicino ai bordi del piano
+MARGINE_BORDI = 40.0  # mm in più dentro la zona sicura: la testa non va mai vicino ai bordi del piano
+PERSA_MM = 8.0  # se a fine giro la testa non ritorna dov'era all'inizio entro questa distanza, la macchina ha perso
+#                 la posizione durante il giro (B1 del 20/12: 15 mm in X a ogni giro, lavoro dopo inciso fuori posto e
+#                 testa contro il finecorsa): niente calibrazione. Due giri uguali danno la testa entro 6 mm
 SCALA_MAX = 0.30  # la scala in più che il primo lavoro cerca (testa alta fino a un quarto circa della camera)
 CAMBIA_TUTTO = 0.05  # parte della foto che cambia dentro una riga (misura di quota_cambia) oltre la quale, SE la testa
 # non dà una calibrazione, si dice che la camera non è fissa. Prima (0,06 su una misura più sensibile) il controllo veniva
@@ -67,6 +70,7 @@ class Esito:
         self.nadir = None  # (x, y) mm: punto del piano sotto la camera (stima)
         self.avvisi = []  # [(testo, *valori)]
         self.cambia = None  # parte della foto che cambia dentro le righe (0–1): per il registro
+        self.persa_mm = None  # a fine giro, quanto la testa è lontana da dove era all'inizio nello stesso punto
 
     def extra(self):
         """Quello che si scrive nel file della calibrazione accanto al modello."""
@@ -201,6 +205,48 @@ def teste(foto, n_col):
         else:
             out.append(t["p"])
     return out
+
+
+def centrale(punti):
+    """Indice del punto della griglia più vicino al suo centro: lì la testa si guarda prima e dopo il giro."""
+    P = np.asarray(punti, float)
+    c = (P.min(axis=0) + P.max(axis=0)) / 2.0
+    return int(np.argmin(np.hypot(*(P - c).T)))
+
+
+def persa(foto, n_col, k, prima, dopo, modello):
+    """Di quanti mm la testa, rimandata nel punto k dopo il giro (foto «dopo»), sta lontana da dove era nello stesso
+    punto prima del giro (foto «prima»). None se non si può dire (testa non vista, nessun modello)."""
+    if prima is None or dopo is None or modello is None:
+        return None
+
+    def una(f):
+        con = list(foto)
+        con[k] = f
+        return teste(con, n_col)[k]
+
+    try:
+        t0, t1 = una(prima), una(dopo)
+        if t0 is None or t1 is None:
+            return None
+        b = modello.img_to_bed(np.array([t0, t1], np.float64))
+        d = float(math.hypot(*(b[1] - b[0])))
+        return d if math.isfinite(d) else None
+    except Exception:  # noqa: BLE001
+        return None
+
+
+def controlla_ritorno(es, foto, n_col, k, prima, dopo):
+    """Dopo calibra(): se la testa non è tornata dov'era, la posizione della macchina si è persa durante il giro e i
+    punti non valgono. Toglie il modello e dice perché. Ritorna es."""
+    es.persa_mm = persa(foto, n_col, k, prima, dopo, es.modello) if es.ok else None
+    if es.persa_mm is not None and es.persa_mm > PERSA_MM:
+        es.ok, es.modello = False, None
+        es.motivo = ("durante il giro la macchina ha perso la posizione: tornata nello stesso punto, la testa è circa "
+                     "{0} mm più in là. Qualcosa la trattiene (un cavo che si tende, un oggetto) oppure l'area della "
+                     "macchina è più piccola di quella del profilo. Rifai l'homing prima di lavorare, poi riprova")
+        es.valori = (int(round(es.persa_mm)),)
+    return es
 
 
 def _piccola(g):

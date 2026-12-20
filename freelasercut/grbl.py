@@ -1240,6 +1240,7 @@ class GrblController(QObject):
         self.job_clock = JobClock(len(clean))
         self._job_raw_index = raw_index
         self._job_active = True
+        self._job_t0 = time.time()  # 0.23.19: un allarme arrivato da qui in poi è quello che ha fermato il lavoro
         self.job_lines = orig
         self._job_sent = clean
         self._job_origin = origin
@@ -2652,7 +2653,10 @@ class GrblController(QObject):
                 # riavvio a metà lavoro (calo di tensione, watchdog): il lavoro è perso, non «ancora in corso»
                 self._job_active = False
                 code, t = self._last_alarm
-                if code and time.time() - t < 3.0:  # la scheda si è riavviata da sola dopo un allarme: dico quale
+                # la scheda si è riavviata da sola dopo un allarme: dico quale. Vale l'allarme arrivato durante questo
+                # lavoro anche se il riavvio viene dopo più di tre secondi (B1 del 20/12: finecorsa toccato sul
+                # ritorno a fine lavoro, la scheda si è riavviata più tardi e usciva solo «si è riavviata»)
+                if code and (time.time() - t < 3.0 or t >= getattr(self, "_job_t0", float("inf"))):
                     self.job_finished.emit(False, tr("Lavoro interrotto dall'allarme {0}: {1}", code,
                                                      getattr(self, "_last_alarm_txt", None)
                                                      or ALARMS.get(code, "Allarme sconosciuto")))

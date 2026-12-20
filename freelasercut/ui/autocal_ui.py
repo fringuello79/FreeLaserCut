@@ -135,7 +135,24 @@ def fine(win, ok):
     if not ok or not stato:
         return
     try:
+        _avviso_foto(win, True)
         _aspetta_ferma(win, stato)
+    except Exception:  # noqa: BLE001
+        pass
+
+
+def _testo_avviso_foto():
+    return tr("Autocalibrazione: non toccare il pezzo e non passare davanti alla telecamera, fotografo il lavoro…")
+
+
+def _avviso_foto(win, mostra):
+    """L'avviso in alto fra la fine del lavoro e la foto «dopo»: chi toglie il pezzo in quei secondi rovina la
+    misura. Si toglie solo se è ancora il nostro (un allarme arrivato nel frattempo resta)."""
+    try:
+        if mostra:
+            win.show_banner(_testo_avviso_foto(), "info")
+        elif win.banner.isVisible() and win.banner_text.text() == _testo_avviso_foto():
+            win.banner.hide()
     except Exception:  # noqa: BLE001
         pass
 
@@ -167,6 +184,7 @@ def _aspetta_ferma(win, stato):
         elif ora - t0 > FERMA_MAX_S:
             timer.stop()
             timer.deleteLater()
+            _avviso_foto(win, False)
             win.statusBar().showMessage(tr("Autocalibrazione: la macchina non si è fermata, niente misura"),
                                         8000)
 
@@ -178,6 +196,7 @@ def _dopo(win, stato):
     try:
         cam, src = _sorgente(win)
         if src is None:
+            _avviso_foto(win, False)
             return
         stato["teste"].append(_testa(win))
         modello = cam.model
@@ -185,6 +204,7 @@ def _dopo(win, stato):
         bed = (float(win.profile.bed_x), float(win.profile.bed_y))
         spessore = float(win.qs.value(CHIAVE_SPESSORE, 3.0) or 0.0)
     except Exception:  # noqa: BLE001
+        _avviso_foto(win, False)
         return
     risultato = {}
 
@@ -204,10 +224,16 @@ def _dopo(win, stato):
 
     th = threading.Thread(target=lavora, daemon=True)
     th.start()
-    win.statusBar().showMessage(tr("Autocalibrazione: misuro lo scarto della camera…"), 8000)
     timer = QTimer(win)
+    detto = {"foto": False}
 
     def guarda():
+        if not detto["foto"] and ("dopo" in stato or not th.is_alive()):
+            # foto fatta: da qui il pezzo si può togliere, la misura continua da sola
+            detto["foto"] = True
+            _avviso_foto(win, False)
+            win.statusBar().showMessage(tr("Autocalibrazione: foto fatta, ora puoi togliere il pezzo. Misuro lo "
+                                           "scarto della camera…"), 10000)
         if th.is_alive():
             return
         timer.stop()
@@ -267,7 +293,10 @@ def _frasi_della_misura():
             tr("muovendo la testa cambia tutta la foto: questa telecamera sembra montata sulla testa, oppure è il "
                "piano a muoversi. Serve una telecamera fissa che guarda il piano dall'alto"),
             tr("muovendo la testa nella foto non cambia niente: la telecamera scelta non guarda il piano (è quella "
-               "giusta?) oppure la testa non si distingue dallo sfondo"))
+               "giusta?) oppure la testa non si distingue dallo sfondo"),
+            tr("durante il giro la macchina ha perso la posizione: tornata nello stesso punto, la testa è circa {0} mm "
+               "più in là. Qualcosa la trattiene (un cavo che si tende, un oggetto) oppure l'area della macchina è "
+               "più piccola di quella del profilo. Rifai l'homing prima di lavorare, poi riprova"))
 
 
 def _vuoto(motivo):
@@ -559,9 +588,16 @@ class AutoCalDialog(QDialog):
                         "Va bene?"))
             feed = 2500
         else:
-            testo = tr("La testa si muoverà su tutto il piano a laser spento, per circa un minuto, e la telecamera la "
-                       "seguirà. Togli dal piano gli oggetti alti e non passare davanti alla telecamera.\n\nVa bene?")
-            feed = 6000
+            testo = (tr("La testa si muoverà su tutto il piano a laser spento, per un paio di minuti, e la "
+                        "telecamera la seguirà. Togli dal piano gli oggetti alti, controlla che i cavi della testa "
+                        "siano liberi e non passare davanti alla telecamera.") + "\n\n" +
+                     tr("Alla fine la macchina rifà l'homing da sola.") + "\n\n" + tr("Va bene?"))
+            # la velocità dei movimenti a vuoto del profilo, mai di più: è quella con cui la macchina lavora sempre
+            # (B1 del 20/12: a 6000 mm/min, il doppio della sua, perdeva 15 mm in X a ogni giro)
+            try:
+                feed = int(min(6000.0, max(1500.0, float(getattr(prof, "travel_feed", 0) or 6000.0))))
+            except (TypeError, ValueError):
+                feed = 3000
         if QMessageBox.question(self, tr("Autocalibrazione"), testo) != QMessageBox.Yes:
             return
         ac = camera_mod.AutoCam(ctl, cam.src, prof, method="testa")
@@ -589,8 +625,19 @@ class AutoCalDialog(QDialog):
         ac, self._giro = getattr(self, "_giro", None), None
         self.b_ferma.hide()
         es = getattr(ac, "esito_testa", None)
+        # a giro arrivato in fondo, comunque sia andato, la macchina rifà l'homing: se durante il giro ha perso la
+        # posizione, il lavoro dopo non parte da una posizione sbagliata (B1 del 20/12: inciso 15 mm più in là e
+        # testa contro il finecorsa)
+        coda = ""
+        try:
+            prof, ctl = self.win.profile, self.win.ctl
+            if es is not None and prof.homing and ctl.connected and ctl.last_status.get("state") != "Alarm":
+                self.win.home_user()
+                coda = "<br>" + tr("Rifaccio l'homing: aspetta che la testa si fermi.")
+        except Exception:  # noqa: BLE001
+            pass
         if modello is None or es is None or not es.ok:
-            self.giro.setText("<b>" + tr("Calibrazione non riuscita") + "</b>: " + (msg or tr("annullata")))
+            self.giro.setText("<b>" + tr("Calibrazione non riuscita") + "</b>: " + (msg or tr("annullata")) + coda)
             self.aggiorna()
             return
         cam = self.win.camera
@@ -609,7 +656,7 @@ class AutoCalDialog(QDialog):
         avvisi = "".join("<br>⚠ " + tr(t[0], *t[1:]) for t in es.avvisi)
         self.giro.setText("<b>" + tr("Prima calibrazione fatta.") + "</b> " + tr(
             "È approssimata: può sbagliare di qualche centimetro. Si sistema da sola già dal primo lavoro: usa un "
-            "materiale chiaro, su cui le incisioni si vedono bene.") + avvisi)
+            "materiale chiaro, su cui le incisioni si vedono bene.") + avvisi + coda)
         self.aggiorna()
 
     def _disegna(self):

@@ -6334,5 +6334,14 @@
  "Calcolo la calibrazione…": "Computing the calibration…",
  "Guardo la testa: punto {0} di {1}": "Watching the head: point {0} of {1}",
  "Telecamera mai calibrata? «Calibra adesso»: la testa gira sul piano a laser spento, la telecamera la segue e ne esce una prima calibrazione approssimata, che il primo lavoro corregge da solo.": "Camera never calibrated? «Calibrate now»: the head travels over the bed with the laser off, the camera follows it and you get a first, approximate calibration, which the first job corrects automatically.",
- "Ho preso nota del bordo toccato ({0}): da ora i movimenti automatici ne restano più lontani.": "I've noted the edge that was hit ({0}): from now on automatic moves stay farther from it."
+ "Ho preso nota del bordo toccato ({0}): da ora i movimenti automatici ne restano più lontani.": "I've noted the edge that was hit ({0}): from now on automatic moves stay farther from it.",
+ "Guardo la testa: punto di partenza": "Watching the head: starting point",
+ "Controllo che la testa sia tornata dov'era…": "Checking that the head came back to where it was…",
+ "La testa si muoverà su tutto il piano a laser spento, per un paio di minuti, e la telecamera la seguirà. Togli dal piano gli oggetti alti, controlla che i cavi della testa siano liberi e non passare davanti alla telecamera.": "The head will move over the whole bed with the laser off, for a couple of minutes, and the camera will follow it. Remove tall objects from the bed, check that the head's cables are free, and do not walk in front of the camera.",
+ "Alla fine la macchina rifà l'homing da sola.": "At the end the machine homes again by itself.",
+ "Va bene?": "Is that OK?",
+ "Rifaccio l'homing: aspetta che la testa si fermi.": "Homing again: wait for the head to stop.",
+ "Autocalibrazione: non toccare il pezzo e non passare davanti alla telecamera, fotografo il lavoro…": "Auto-calibration: do not touch the piece and do not walk in front of the camera, taking a photo of the job…",
+ "Autocalibrazione: foto fatta, ora puoi togliere il pezzo. Misuro lo scarto della camera…": "Auto-calibration: photo taken, you can remove the piece now. Measuring the camera offset…",
+ "durante il giro la macchina ha perso la posizione: tornata nello stesso punto, la testa è circa {0} mm più in là. Qualcosa la trattiene (un cavo che si tende, un oggetto) oppure l'area della macchina è più piccola di quella del profilo. Rifai l'homing prima di lavorare, poi riprova": "during the tour the machine lost its position: sent back to the same point, the head is about {0} mm off. Something is holding it (a cable pulling tight, an object) or the machine's area is smaller than the profile's. Home again before working, then try again"
 }

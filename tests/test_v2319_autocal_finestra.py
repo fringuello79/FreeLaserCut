@@ -467,10 +467,15 @@ check("C2 «Calibra adesso»: il giro parte e finisce, nel file la calibrazione 
       and w.camera.model is not None, (partito, d.giro.text()[:200], sorted(salvata)[:12]))
 check("C3 laser mai acceso durante il giro (nessun M3/M4, nessuna potenza): solo spostamenti",
       not accese and sum(l.startswith("$J=") for l in inviate) >= 20, (accese[:5], len(inviate)))
+spin(1.0)
+until(lambda: ctl.homed and ctl.last_status.get("state") == "Idle", 40)
+check("C3c a giro finito la macchina rifà l'homing da sola (B1 del 20/12: dopo il giro la posizione poteva non "
+      "essere più giusta) e la finestra lo dice", any(l.strip() == "$H" for l in inviate)
+      and "homing" in d.giro.text().lower(), ([l for l in inviate if l.startswith("$H")], d.giro.text()[-120:]))
 AT.griglia = vera_griglia
 vicino = min([min(x, y, bed[0] - x, bed[1] - y) for x, y in giro_punti] or [0.0])
-check("C3b la testa non va mai a meno di 30 mm dai bordi del piano (sul B1 vero, con il solo margine della zona "
-      "sicura, ha toccato un finecorsa)", giro_punti and vicino >= 30.0 - 1e-6, (len(giro_punti), vicino))
+check("C3b la testa non va mai a meno di 40 mm dai bordi del piano (sul B1 vero, con il solo margine della zona "
+      "sicura, ha toccato un finecorsa)", giro_punti and vicino >= AT.MARGINE_BORDI - 1e-6, (len(giro_punti), vicino))
 e_g = np.hypot(*(w.camera.model.img_to_bed(cam_c.true_img(griglia)) - griglia).T) if w.camera.model else [999]
 check("C4 la calibrazione grossolana sbaglia di centimetri, non di più (≤ 10 cm)", float(np.max(e_g)) <= 100.0,
       float(np.max(e_g)))
@@ -487,9 +492,11 @@ try:
 except Exception as exc:  # noqa: BLE001
     giro_json = {"errore": repr(exc)}
 foto_giro = giro_json.get("foto") or []
-check("C5b le foto del giro restano su questo PC: una per punto più quella del ritorno, tutte leggibili, e i numeri "
-      "del giro (punti, testa vista, riuscito)", len(foto_giro) == len(giro_json.get("punti") or []) + 1
-      and foto_giro[-1] == "ritorno.jpg" and len(foto_giro) >= 7
+check("C5b le foto del giro restano su questo PC: una per punto più le due del punto di controllo (prima e dopo "
+      "il giro), tutte leggibili, e i numeri del giro (punti, testa vista, riuscito, ritorno entro 3 mm)",
+      len(foto_giro) == len(giro_json.get("punti") or []) + 2
+      and foto_giro[-2:] == ["ancora_prima.jpg", "ancora_dopo.jpg"] and len(foto_giro) >= 8
+      and giro_json.get("ritorno_mm") is not None and giro_json["ritorno_mm"] <= 3.0
       and all(cv2.imread(os.path.join(cart_giro, n)) is not None for n in foto_giro)
       and giro_json.get("riuscito") is True and giro_json.get("viste", 0) >= 8
       and len(giro_json.get("teste") or []) == len(giro_json["punti"]), {k: v for k, v in giro_json.items()
@@ -497,9 +504,18 @@ check("C5b le foto del giro restano su questo PC: una per punto più quella del 
 d.close()
 fin.clear()
 w._autocal_dlg = None
+avvisi_foto = []
+banner_vero = w.show_banner
+w.show_banner = lambda testo, *a, **k: (avvisi_foto.append(testo), banner_vero(testo, *a, **k))[1]
 w.start_job()
 until(lambda: bool(fin), 120)
 until(lambda: w._autocal_dlg is not None, ASPETTA + 30)
+w.show_banner = banner_vero
+check("C6z finito il lavoro compare l'avviso «non toccare il pezzo… fotografo il lavoro», e a foto fatta sparisce "
+      "(resta solo finché serve: poi il pezzo si può togliere)",
+      avvisi_foto.count(autocal_ui._testo_avviso_foto()) == 1
+      and not (w.banner.isVisible() and w.banner_text.text() == autocal_ui._testo_avviso_foto()),
+      (avvisi_foto, w.banner.isVisible()))
 dc = w._autocal_dlg
 es_c = dc.es if dc is not None else None
 salvata2 = json.load(open(camera_file(), encoding="utf-8")) if os.path.exists(camera_file()) else {}
@@ -525,9 +541,9 @@ if dc is not None:
 check("C9 …e di nuovo quella affinata", json.load(open(camera_file(), encoding="utf-8")).get("method") == "dai lavori")
 
 # ------------------------------------------------------------------ C10–C12: finecorsa toccato nel giro (prova sul B1)
-# La corsa vera a destra finisce 40 mm prima del bordo del piano del profilo: lì scatta il finecorsa (allarme 1), con
+# La corsa vera a destra finisce 60 mm prima del bordo del piano del profilo: lì scatta il finecorsa (allarme 1), con
 # la testa ferma sul finecorsa come su una macchina vera
-LIMITE = bed[0] - 40.0
+LIMITE = bed[0] - 60.0  # dentro il margine del giro (40 mm): il finecorsa vero arriva prima del bordo del profilo
 vero_muovi = ctl.sim._move_to
 
 
@@ -588,11 +604,46 @@ ctl.sim._move_to = vero_muovi
 AT.griglia = vera_griglia
 check("C12 …rifatto il giro, la testa resta lontana da quel bordo e la calibrazione riesce",
       "Prima calibrazione fatta" in dl.giro.text() and giro_punti
-      and max(x for x, _ in giro_punti) <= LIMITE - 30.0, (dl.giro.text()[:200], max(x for x, _ in giro_punti)
+      and max(x for x, _ in giro_punti) <= LIMITE - AT.MARGINE_BORDI + 1e-6, (dl.giro.text()[:200], max(x for x, _ in giro_punti)
                                                            if giro_punti else None))
 check("C12b …anche se le foto del giro non si possono salvare (guasto messo apposta): il giro non se ne accorge",
       len(scritture) >= 1 and "Prima calibrazione fatta" in dl.giro.text(), (len(scritture), dl.giro.text()[:120]))
 dl.close()
+spin(1.0)
+until(lambda: ctl.homed and ctl.last_status.get("state") == "Idle", 40)
+
+# ------------------------------------------------------------------ D: la macchina perde la posizione durante il giro
+# B1 del 20/12: a ogni giro l'asse X perdeva 15 mm senza nessun allarme (testa trattenuta tutta a destra). La scheda
+# continua a dire la posizione comandata, la testa vera è 15 mm più a sinistra
+perso = {"mm": 0.0}
+vero_to_bed = ctl.sim.to_bed
+x_max_giro = max(x for x, _ in giro_punti)
+
+
+def to_bed_che_perde(mx, my):
+    x, y = vero_to_bed(mx, my)
+    if x >= x_max_giro - 1.0:
+        perso["mm"] = 15.0  # arrivata tutta a destra: da qui in poi la testa vera è indietro di 15 mm
+    return x - perso["mm"], y
+
+
+prima_del_guasto = open(camera_file(), "rb").read()
+ctl.sim.to_bed = to_bed_che_perde
+inviate.clear()
+dp = w.autocal_dialog()
+dp.calibra_adesso()
+until(lambda: getattr(dp, "_giro", None) is None, 300)
+ctl.sim.to_bed = vero_to_bed
+spin(1.0)
+until(lambda: ctl.homed and ctl.last_status.get("state") == "Idle", 40)
+check("D1 guasto: l'asse X perde 15 mm durante il giro, senza allarmi: niente calibrazione, la finestra dice che la "
+      "macchina ha perso la posizione e di quanto (15 ± 6 mm)", "ha perso la posizione" in dp.giro.text()
+      and "Prima calibrazione fatta" not in dp.giro.text()
+      and any(str(n) + " mm" in dp.giro.text() for n in range(9, 22)), dp.giro.text()[:260])
+check("D2 …la calibrazione di prima resta com'era nel file", open(camera_file(), "rb").read() == prima_del_guasto)
+check("D3 …e la macchina rifà l'homing da sola, così il lavoro dopo non parte da una posizione sbagliata",
+      any(l.strip() == "$H" for l in inviate) and ctl.homed, [l for l in inviate if l.startswith("$H")])
+dp.close()
 QMessageBox.question = staticmethod(lambda *a, **k: QMessageBox.No)
 w.profile.bordi_toccati = {}
 admin.set_unlocked(w.qs, False)
