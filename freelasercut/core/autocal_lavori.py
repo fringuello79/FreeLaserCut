@@ -634,6 +634,18 @@ def _stima_pesata(C, D, Ms, tipo):
     return np.linalg.inv(Sn) @ Tn @ Sn
 
 
+class _Spostato:
+    """La calibrazione «modello» guardata attraverso una trasformazione del piano W: bed_to_img(b) =
+    modello.bed_to_img(W·b). Serve a provare una correzione senza toccare il modello (che può avere il reticolato)."""
+
+    def __init__(self, modello, W):
+        self.modello, self.W = modello, np.asarray(W, float)
+        self.valid, self.bed, self.frame_size = modello.valid, modello.bed, modello.frame_size
+
+    def bed_to_img(self, P):
+        return self.modello.bed_to_img(_applica(self.W, np.atleast_2d(np.asarray(P, float))))
+
+
 def _posizione(es, m, scuro, chiaro, att, sdf, g, tipo, modello, libera0, grossolana=None):
     """La camera c'era già: si ritrova dove guarda ora, tenendo la sua lente."""
     es.modo = "posizione"
@@ -641,6 +653,8 @@ def _posizione(es, m, scuro, chiaro, att, sdf, g, tipo, modello, libera0, grosso
     S, Si = g.S(), np.linalg.inv(g.S())
 
     def a_foto(Wb_):
+        if modello.campo is not None:
+            return _Spostato(modello, Wb_)  # con il reticolato: la calibrazione di adesso, guardata in Wb·b
         p_ = CC.CameraModel(modello.H @ Wb_, modello.coef, modello.order, modello.center, modello.scale, modello.bed,
                             modello.frame_size, k=modello.k)
         p_.valid = modello.valid
@@ -714,7 +728,22 @@ def _posizione(es, m, scuro, chiaro, att, sdf, g, tipo, modello, libera0, grosso
     if not celle:
         es.motivo = "il disegno non si sovrappone a ciò che vede la camera"
         return
-    prop = a_foto(Wb)
+    # la proposta: la misura vale nella sua zona; lontano non tocca ciò che è già preciso (autocal_reticolo)
+    from . import autocal_reticolo as AR
+
+    # la zona del lavoro: i punti del disegno che la telecamera ha potuto vedere (non coperti da testa o braccio)
+    Ez = _bordo_bed(att, g)
+    if len(Ez):
+        ij = np.clip(np.round((Ez - [g.x0, g.y0]) * g.ppm).astype(int), 0, [g.w - 1, g.h - 1])
+        Ez = Ez[libera[ij[:, 1], ij[:, 0]] > 0]
+    if len(Ez) < 3:
+        Ez = np.array([(c[0], c[1]) for c in celle], float)
+    Ez = Ez[::max(1, len(Ez) // 400)]
+    prop, ret = AR.proposta(modello, Wb, Ez, _rms(celle), fresca=bool(grossolana), n_celle=len(celle))
+    es.dati["reticolo"], es.dati["freno"] = ret["reticolo"], ret["freno"]
+    es.dati["nodi_cambiati"] = ret["nodi_cambiati"]
+    if ret["conflitto_mm"] is not None:
+        es.dati["conflitto_mm"] = _r(ret["conflitto_mm"])
     es.dati["cc"] = _r(cc)
     # con la calibrazione di adesso, in ogni cella: quello che resta con la proposta più quanto le due differiscono
     # scarto zona per zona con la calibrazione di adesso: quanto le due calibrazioni differiscono lì, più quello
@@ -733,6 +762,10 @@ def _posizione(es, m, scuro, chiaro, att, sdf, g, tipo, modello, libera0, grosso
     if es.ok and es.scarto_max > GRANDE_MM and not grossolana:
         es.avvisi.append(("lo scarto è grande ({0:.1f} mm): se il pezzo è stato spostato dopo il lavoro, non usare "
                           "questa calibrazione", es.scarto_max))
+    if es.ok and ret["conflitto_mm"] is not None:
+        es.avvisi.append(("in questa zona la calibrazione era già precisa e ora risulta spostata di {0:.1f} mm: la "
+                          "telecamera o il pezzo si sono mossi? Se è stata la telecamera, usa questa calibrazione: "
+                          "vale per tutto il piano", ret["conflitto_mm"]))
     if es.ok and es.scarto_max < SCARTO_MIN_MM:
         es.ok = False
         es.motivo = "la calibrazione di adesso va già bene su questo lavoro: niente da cambiare"
