@@ -29,6 +29,12 @@ from .. import camera_calib as CC
 MIN_PUNTI = 8  # coppie buone per fidarsi della prospettiva (ne bastano 4, ma una testa trovata male capita)
 PICCO_MIN = 18.0  # livelli: differenza minima dallo sfondo della riga perché sia la testa
 SOGLIA_REL = 0.5  # la testa è dove la differenza supera questa parte del picco
+SOGLIA_TESTA = 30.0  # livelli: sopra questa differenza dallo sfondo della riga è testa (o un suo cavo) di sicuro
+LATO_TESTA = 640  # px: la testa si cerca nelle foto rimpicciolite a questa larghezza
+SOTTILE = 0.03  # della larghezza della foto: le parti più sottili di così (cavi) non fanno parte del corpo della testa
+AREA_REL_MIN = 0.25  # una macchia più piccola di questa parte della macchia tipica del giro non è la testa
+BORDO_MIN = 0.8  # una testa che tocca il bordo della foto si usa se il cerchio più grande che ci sta dentro è almeno
+#                  così rispetto alle teste intere (cioè se ne manca poco)
 AREA_MIN = 0.0004  # della foto: più piccola di così non è la testa
 AREA_MAX = 0.25  # della foto: più grande di così è cambiato altro (luce, qualcuno davanti)
 RANSAC_PX = 0.03  # della diagonale della foto: quanto un punto può stare lontano dalla prospettiva comune (la testa vista
@@ -99,34 +105,101 @@ def _pareggia(riga):
     return [g * (ref / m) if m > 1.0 and 0.5 <= ref / m <= 2.0 else g for g, m in zip(riga, med)]
 
 
+def _retta(g, sfondo):
+    """g portata alla luminosità di sfondo con una retta (guadagno e scostamento) stimata sui punti che mostrano la
+    stessa cosa: la camera cambia l'esposizione da sola e non in modo proporzionale (prova sul B1 del 20/12: con il solo
+    rapporto delle mediane restava una differenza su tutta la scena). Tre giri: ogni volta senza i punti che cambiano."""
+    p, m = g[::3, ::3].ravel(), sfondo[::3, ::3].ravel()
+    ok = (p > 8.0) & (p < 245.0) & (m < 245.0)
+    a, b = 1.0, 0.0
+    for _ in range(3):
+        if int(ok.sum()) < 50:
+            return g
+        a, b = np.polyfit(p[ok], m[ok], 1)
+        if not (0.4 <= a <= 2.5):
+            return g
+        r = np.abs(a * p + b - m)
+        ok = (p > 8.0) & (p < 245.0) & (m < 245.0) & (r < max(6.0, 2.5 * float(np.median(r[ok]))))
+    return a * g + b
+
+
+def _corpo(d, lato):
+    """La macchia più grande di ciò che differisce dallo sfondo, senza le parti sottili (cavi, bordi). Ritorna
+    (maschera, (x, y, w, h, area)) oppure None."""
+    picco = float(d.max())
+    if picco < PICCO_MIN:
+        return None  # niente di diverso: la testa è fuori dall'inquadratura
+    m = (d >= min(SOGLIA_TESTA, max(PICCO_MIN, SOGLIA_REL * picco))).astype(np.uint8)
+    # i buchi dentro la macchia (una ventola che somiglia allo sfondo) si riempiono: cambiano da una foto all'altra
+    bordi, _ = cv2.findContours(m, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_SIMPLE)
+    m = np.zeros_like(m)
+    cv2.drawContours(m, bordi, -1, 1, -1)
+    k = max(3, int(round(SOTTILE * lato)) | 1)
+    while k >= 3:
+        aperta = cv2.morphologyEx(m, cv2.MORPH_OPEN, cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (k, k)))
+        if aperta.any():
+            m = aperta
+            break
+        k = (k // 2) | 1 if k > 3 else 0  # testa più piccola dei cavi che si volevano togliere: si toglie di meno
+    n, lab, st, _cen = cv2.connectedComponentsWithStats(m, 8)
+    if n <= 1:
+        return None
+    j = 1 + int(np.argmax(st[1:, cv2.CC_STAT_AREA]))
+    return lab == j, tuple(int(v) for v in st[j]), (float(_cen[j][0]), float(_cen[j][1]))
+
+
 def teste(foto, n_col):
-    """Dove sta la testa in ogni foto: [(u, v) | None]. foto: nell'ordine di griglia(), n_col per riga."""
-    out = []
+    """Dove sta la testa in ogni foto: [(u, v) | None]. foto: nell'ordine di griglia(), n_col per riga.
+
+    La testa è il corpo compatto che si sposta dentro la riga (lo sfondo è la mediana della riga: barra e piano non si
+    vedono più). I cavi che le stanno attaccati cambiano forma da un punto all'altro: si tolgono come parti sottili, e
+    il punto è il baricentro del corpo che resta, con i buchi riempiti. Così lo stesso giro rifatto dà gli stessi
+    punti (B1 del 20/12, due giri di fila: calibrazioni diverse fra loro di 21 mm in media prima, di 5 mm così)."""
+    trovate = []
     for r in range(0, len(foto), n_col):
-        riga = _pareggia([_grigio(f) for f in foto[r:r + n_col]])
-        if len(riga) < 3:
-            out += [None] * len(riga)
+        grigi = [_grigio(f) for f in foto[r:r + n_col]]
+        if len(grigi) < 3:
+            trovate += [None] * len(grigi)
             continue
+        h, w = grigi[0].shape
+        fatt = max(1.0, w / float(LATO_TESTA))
+        if fatt > 1.0:
+            grigi = [cv2.resize(g, (LATO_TESTA, max(1, round(h / fatt))), interpolation=cv2.INTER_AREA) for g in grigi]
+        riga = [cv2.GaussianBlur(g, (0, 0), 1.0) for g in grigi]
         sfondo = np.median(np.stack(riga), axis=0)
-        h, w = sfondo.shape
+        hp, wp = sfondo.shape
         for g in riga:
-            d = cv2.GaussianBlur(np.abs(g - sfondo), (0, 0), 3)
-            picco = float(d.max())
-            if picco < PICCO_MIN:
-                out.append(None)  # niente di diverso: la testa è fuori dall'inquadratura
+            c = _corpo(np.abs(_retta(g, sfondo) - sfondo), wp)
+            if c is None:
+                trovate.append(None)
                 continue
-            m = (d >= max(SOGLIA_REL * picco, 0.6 * PICCO_MIN)).astype(np.uint8)
-            n, lab, st, cen = cv2.connectedComponentsWithStats(m, 8)
-            if n <= 1:
-                out.append(None)
+            m, (x0, y0, w0, h0, area), centro = c
+            if area < AREA_MIN * wp * hp or area > AREA_MAX * wp * hp:
+                trovate.append(None)  # un riflesso, oppure è cambiata mezza immagine
                 continue
-            k = 1 + int(np.argmax(st[1:, cv2.CC_STAT_AREA]))
-            x0, y0, w0, h0, area = (int(v) for v in st[k])
-            bordo = x0 <= 2 or y0 <= 2 or x0 + w0 >= w - 3 or y0 + h0 >= h - 3
-            if bordo or area < AREA_MIN * w * h or area > AREA_MAX * w * h:
-                out.append(None)  # a metà fuori dalla foto, un riflesso, oppure è cambiata mezza immagine
-                continue
-            out.append((float(cen[k][0]), float(cen[k][1])))
+            # distanza dal bordo della macchia; il bordo della foto conta come bordo (cornice di zeri)
+            dt = cv2.distanceTransform(cv2.copyMakeBorder(m.astype(np.uint8), 1, 1, 1, 1, cv2.BORDER_CONSTANT), cv2.DIST_L2,
+                                       5)[1:-1, 1:-1]
+            raggio = float(dt.max())
+            tocca = x0 <= 1 or y0 <= 1 or x0 + w0 >= wp - 1 or y0 + h0 >= hp - 1
+            trovate.append({"p": (centro[0] * fatt, centro[1] * fatt), "area": float(area), "raggio": raggio,
+                            "tocca": bool(tocca)})
+    # confronto fra le foto: una macchia molto più piccola delle altre è un pezzo di barra o un cavo; una testa che
+    # tocca il bordo della foto si usa solo se ne manca poco
+    buone = [t for t in trovate if t is not None]
+    if not buone:
+        return [None] * len(trovate)
+    area_med = float(np.median([t["area"] for t in buone]))
+    intere = [t["raggio"] for t in buone if not t["tocca"] and t["area"] >= AREA_REL_MIN * area_med]
+    raggio_med = float(np.median(intere)) if intere else 0.0
+    out = []
+    for t in trovate:
+        if t is None or t["area"] < AREA_REL_MIN * area_med:
+            out.append(None)
+        elif t["tocca"] and (raggio_med <= 0.0 or t["raggio"] < BORDO_MIN * raggio_med):
+            out.append(None)  # a metà fuori dalla foto
+        else:
+            out.append(t["p"])
     return out
 
 
@@ -219,6 +292,20 @@ def _dalla_testa(es, punti, foto, n_col, bed, frame_size):
         es.motivo = ("i punti in cui si vede la testa non tornano fra loro: la luce è cambiata o qualcosa si è mosso "
                      "davanti alla telecamera. Riprova senza passare davanti")
         return es
+    # dal sorteggio di RANSAC all'insieme più grande di punti che tornano: si ricalcola con tutti i buoni e si
+    # riammette chi sta dentro la tolleranza, finché l'insieme non cambia. Così due giri uguali danno gli stessi punti
+    # (B1 del 20/12: il sorteggio ne scartava alcuni a caso e le due calibrazioni uscivano diverse di centimetri)
+    tol = RANSAC_PX * math.hypot(w, h)
+    for _ in range(5):
+        H, _ = cv2.findHomography(B[buoni].reshape(-1, 1, 2), I[buoni].reshape(-1, 1, 2), 0)
+        if H is None or abs(np.linalg.det(H)) < 1e-12:
+            es.motivo = "i punti in cui si vede la testa non tornano fra loro"
+            return es
+        scarto_px = np.hypot(*(cv2.perspectiveTransform(B.reshape(-1, 1, 2), H).reshape(-1, 2) - I).T)
+        nuovi = scarto_px <= tol
+        if int(nuovi.sum()) < MIN_PUNTI or bool(np.all(nuovi == buoni)):
+            break
+        buoni = nuovi
     B, I = B[buoni], I[buoni]
     H, _ = cv2.findHomography(B.reshape(-1, 1, 2), I.reshape(-1, 1, 2), 0)
     if H is None or abs(np.linalg.det(H)) < 1e-12:

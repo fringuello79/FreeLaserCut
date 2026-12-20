@@ -435,5 +435,57 @@ check("E6 guasto: camera sbagliata con la luce che cambia: niente modello, e non
       not ex.ok and ex.modello is None and "cambia tutta" not in ex.motivo, ex.motivo)
 check("E7 la camera sulla testa resta riconosciuta (X2) anche con la soglia nuova",
       AT.quota_cambia(sulla_testa, n_col) > AT.CAMBIA_TUTTO, AT.quota_cambia(sulla_testa, n_col))
+
+# ------------------------------------------------------------------ V: cavi attaccati alla testa (B1 del 20/12)
+# Sul B1 vero la macchia «testa» comprendeva la guaina nera e il cavo bianco, che cambiano forma a ogni punto: due giri
+# di fila davano calibrazioni diverse di 21 mm in media (fino a 62). Qui: stessa camera, due giri con cavi diversi
+
+
+def con_cavi(cam, p, piano, seme, luce=1.0):
+    img = cam.foto(p, piano, seed=seme, luce=luce)[:, :, 0].copy()
+    rng = np.random.default_rng(1000 + seme)
+    u0 = cam.senza_lente([[p[0], p[1] + 18.0, 75.0]])[0]
+    # cavo bianco dalla testa a un punto fisso del telaio, con la pancia che cambia
+    fisso = np.array([W * 0.96, H * 0.55])
+    mezzo = (u0 + fisso) / 2 + rng.uniform(-160, 160, 2)
+    t = np.linspace(0, 1, 40)[:, None]
+    curva = (1 - t) ** 2 * u0 + 2 * (1 - t) * t * mezzo + t ** 2 * fisso
+    cv2.polylines(img, [np.round(curva).astype(np.int32)], False, 240, 12, cv2.LINE_AA)
+    # guaina nera: un'ansa che esce dalla testa in una direzione a caso
+    ang = rng.uniform(0, 2 * math.pi)
+    lung = rng.uniform(120, 260)
+    fuori = u0 + lung * np.array([math.cos(ang), math.sin(ang)])
+    lato = u0 + 0.6 * lung * np.array([math.cos(ang + 0.9), math.sin(ang + 0.9)])
+    ansa = (1 - t) ** 2 * u0 + 2 * (1 - t) * t * fuori + t ** 2 * lato
+    cv2.polylines(img, [np.round(ansa).astype(np.int32)], False, 22, 26, cv2.LINE_AA)
+    return cv2.merge([img, img, img])
+
+
+def giro_cavi(seme):
+    return [con_cavi(dritta, p_, VUOTO, seme + i) for i, p_ in enumerate(punti)]
+
+
+def fra_due(m1, m2):
+    px = dritta.vera(TUTTO)
+    return np.hypot(*(m1.img_to_bed(px) - m2.img_to_bed(px)).T)
+
+
+ca, cb = AT.calibra(punti, giro_cavi(2000), n_col, BED, (W, H)), AT.calibra(punti, giro_cavi(3000), n_col, BED, (W, H))
+d_ab = fra_due(ca.modello, cb.modello) if ca.ok and cb.ok else np.array([999.0])
+e_ca = errore(ca.modello, dritta, TUTTO) if ca.ok else np.array([999.0])
+check("V1 testa con guaina e cavo che cambiano forma: due giri di fila danno la stessa calibrazione (media ≤ 4 mm, "
+      "massimo ≤ 10 mm su tutto il piano) e la testa si vede in quasi tutti i punti", ca.ok and cb.ok
+      and float(d_ab.mean()) <= 4.0 and float(d_ab.max()) <= 10.0 and min(ca.viste, cb.viste) >= 20,
+      (ca.ok, cb.ok, float(d_ab.mean()), float(d_ab.max()), ca.viste, cb.viste))
+check("V2 …e i cavi non la peggiorano rispetto alla testa nuda (errore massimo entro 15 mm da quello senza cavi)",
+      abs(float(e_ca.max()) - float(e0.max())) <= 15.0, (float(e_ca.max()), float(e0.max())))
+vero_sottile = AT.SOTTILE
+AT.SOTTILE = 0.0  # guasto: i cavi restano nella macchia
+ga, gb = AT.calibra(punti, giro_cavi(2000), n_col, BED, (W, H)), AT.calibra(punti, giro_cavi(3000), n_col, BED, (W, H))
+AT.SOTTILE = vero_sottile
+d_g = fra_due(ga.modello, gb.modello) if ga.ok and gb.ok else np.array([999.0])
+check("V3 guasto: senza togliere le parti sottili i due giri non sono più d'accordo (almeno il doppio di V1)",
+      float(d_g.max()) >= 2.0 * float(d_ab.max()) and float(d_g.max()) > 10.0,
+      (float(d_g.mean()), float(d_g.max()), float(d_ab.mean()), float(d_ab.max())))
 print(f"\n{sum(results)}/{len(results)} controlli OK", flush=True)
 sys.exit(0 if all(results) else 1)
