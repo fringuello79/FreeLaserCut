@@ -602,6 +602,9 @@ class SimSerial:
         "grbl_esp32": "[VER:1.3a.20210424:Grbl_ESP32]\r\n[OPT:PHS,15,128]\r\n[MSG:Using machine:ESP32 board]\r\n",
         "fluidnc": "[VER:3.7 FluidNC v3.7.8:]\r\n[OPT:PH,15,128]\r\n",
         "numeric": "[VER:1.1h.20190825:]\r\n[OPT:V,15,128]\r\n[MSG:WiFi board]\r\n",
+        # 0.23.19: come il Mecpow X5 del rapporto FLC-20261220-1539-AFAA (MKS DLC32 V4.00: niente «[ESP100]», rete in $53/$54)
+        "mks4": "[V4.00(8M.H35.20231018)]\r\n[VER:1.1h.2023101801:]\r\n[OPT:VMPH,63,256]\r\n"
+                "[MSG:Using machine:MKS DLC32]\r\n",
         "locked": "[VER:1.1f.20230414:]\r\n[OPT:VL,15,254]\r\n[MSG:FW:TOUCH V2|MB:ESP32-S3]\r\n",
         "none": "[VER:1.1h.20190830:]\r\n[OPT:V,15,128]\r\n",
         # 0.19.1: come il Mecpow vero del rapporto FLC-20261112-2153 (interruttore «$wifi», niente $50…$54)
@@ -628,6 +631,8 @@ class SimSerial:
         "mks" con silent=True (0.20.5): come le MKS DLC32 vere dei rapporti del 16/11/2026: al riavvio provano la rete di
         casa senza scrivere niente; se non la trovano riaccendono subito la loro rete e «[ESP110]» resta STA.
         Con keeps_mode=False la modalità torna AP a ogni riavvio (una scheda che non tiene la rete di casa).
+        "mks4" (0.23.19): il Mecpow X5 del rapporto AFAA. «[ESP100]», «[ESP101]» error:3, rete in $53/$54, «[ESP110]»
+        dice la modalità e «[ESP110]STA» risponde ok senza cambiarla; la cambia «$50=STA» (o «$50=AP»). Parte in AP.
         "ray5" (0.23.6): la Longer Ray5 Mini del rapporto 0A95. Tiene accese insieme la sua rete (192.168.0.1) e la rete
         di casa; «[ESP100]», «[ESP101]», «[ESP110]STA» ok, «$53=…» e «$54=…» rifiutati; «[ESP111]» dice sempre
         192.168.0.1; all'avvio «Local access point … 192.168.0.1», «HTTP Started», «TELNET Started 8847», «Client
@@ -641,6 +646,8 @@ class SimSerial:
             w.update(mode="AP", ip="192.168.4.1", ap="MECPOW_SIM")
         if kind == "ray5":
             w.update(mode="STA", ip="0.0.0.0", ap="LongerLaser_4F08", telnet=8847)
+        if kind == "mks4":
+            w.update(mode="AP", ip="192.168.4.1", ap="Mecpow_27810")
         w.update(kw)
         return self._wifi_resume(w, boot=False)
 
@@ -841,7 +848,7 @@ class SimSerial:
         m = re.match(r"^\[ESP(\d+)\](.*)$", s, re.I)
         if m:
             num, arg = m.group(1), m.group(2)
-            if kind not in ("lgt", "mks", "grbl_esp32", "thmg", "ray5"):
+            if kind not in ("lgt", "mks", "grbl_esp32", "thmg", "ray5", "mks4"):
                 return rej()
             if num == "110":
                 if not arg:
@@ -850,14 +857,14 @@ class SimSerial:
                     return ok()
                 if arg.upper() not in ("STA", "AP", "OFF", "BT"):
                     return rej(2)
-                if not w["switch50"]:  # sul B1 vero risponde ok ma non cambia niente: decide «$50»
+                if not w["switch50"] and kind != "mks4":  # sul B1 vero risponde ok ma non cambia niente: decide «$50»
                     w["mode"] = arg.upper()
                 return ok()
             if num == "111":
                 self._emit(("192.168.0.1" if kind == "ray5" else w["ip"]) + "\r\n")
                 return ok()
             if num in ("100", "101"):
-                if kind == "lgt":
+                if kind in ("lgt", "mks4"):
                     return rej()  # sul B1 vero «[ESP100]» risponde error:3
                 if not arg:
                     if kind == "thmg" and num == "100":  # sul Mecpow «[ESP100]» da solo dice la rete salvata
@@ -874,7 +881,13 @@ class SimSerial:
         m = re.match(r"^\$(5[0-4])=(.*)$", s)
         if m and kind == "ray5":
             return rej(3)  # sul vero «error: Invalid $ statement»
-        if m and kind in ("lgt", "mks", "numeric"):
+        if m and kind == "mks4" and m.group(1) == "50":
+            v = m.group(2).strip().upper()
+            if v not in ("STA", "AP"):
+                return rej(2)
+            w["mode"] = v
+            return ok()
+        if m and kind in ("lgt", "mks", "numeric", "mks4"):
             n, v = int(m.group(1)), m.group(2)
             self.settings[n] = v
             if n == 53:
