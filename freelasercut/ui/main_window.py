@@ -4980,6 +4980,15 @@ class MainWindow(QMainWindow):
                                 name=self.editor.doc.name, rotary=self.rotary_settings())
         return opts
 
+    def _niente_selezionato(self):
+        """«Solo gli oggetti selezionati» acceso e niente selezionato: non c'è niente da fare."""
+        only = getattr(self.laser, "only_sel", None)
+        return bool(only is not None and only.isChecked() and not self.editor.selection)
+
+    def _testo_niente_selezionato(self):
+        return tr("Niente di selezionato: seleziona gli oggetti da incidere oppure togli la spunta «Solo gli oggetti "
+                  "selezionati».")
+
     def _finish_mode(self):
         """Che cosa fa la testa a fine lavoro: "park" (0.23.18) se è spuntato «va al parcheggio» e il profilo ha un
         parcheggio; altrimenti come sempre: "origin" o "stay"."""
@@ -5395,6 +5404,10 @@ class MainWindow(QMainWindow):
             self._job_is_external = False
         # il piano che verrà inciso (un G-code esterno o una prova non vengono da un piano)
         plate = None if isinstance(job, gcode.GcodeJob) else self.editor.doc.plate.uid
+        if plate is not None and self._niente_selezionato():
+            # 0.23.19 (Daniel): prima l'avviso parlava di livelli senza uscita, che non era il motivo
+            QMessageBox.warning(self, tr("Non posso avviare il lavoro"), self._testo_niente_selezionato())
+            return
         job = job if isinstance(job, gcode.GcodeJob) else self.build_job()
         if job is None:
             return
@@ -6271,6 +6284,10 @@ class MainWindow(QMainWindow):
         # 0.23.19 (rapporto FLC-20261218-1051-4C49): il Contorno prepara il lavoro e ne mostra l'anteprima arancione;
         # se prima non c'era, a giro finito si toglie (prima restava fino alla modifica successiva del disegno)
         pv_prima = self.canvas.has_preview()
+        if not isinstance(job, gcode.GcodeJob) and self._niente_selezionato():
+            # 0.23.19 (Daniel): prima il Contorno non faceva niente e non diceva niente
+            self.statusBar().showMessage(self._testo_niente_selezionato(), 10000)
+            return
         if isinstance(job, gcode.GcodeJob):
             self.show_external_job(job)
         else:

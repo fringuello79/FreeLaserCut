@@ -113,20 +113,35 @@ class ShapeItem(QGraphicsItem):
         self._bounds = QRectF()
         self._leaves = None
         self._rects = None
+        self._firma = None  # 0.23.19: foglie, livelli, grigi e trasformazioni dell'ultima volta
+        self.geom_rev = 0  # 0.23.19: cresce solo quando cambia davvero il disegno della forma (vedi refresh)
         self.points = 0
         # 0.20.4: Qt non chiama più paint() forma per forma: disegna tutto WorldItem (dall'immagine pronta del
         # piano, oppure chiamando paint_shape). Con migliaia di forme anche solo il giro delle chiamate pesava
         self.setFlag(QGraphicsItem.ItemHasNoContents, True)
         self.refresh()
 
+    def _firma_foglie(self):
+        return tuple((id(leaf), leaf.layer, bool(leaf.hidden), getattr(leaf, "gray", None),
+                      tuple(geom.transform_to_list(tf))) for leaf, tf in self.fb_shape.leaves())
+
     def refresh(self):
-        self.prepareGeometryChange()
-        self._path = self.fb_shape.path()
-        self._bounds = self._path.boundingRect().adjusted(-1, -1, 1, 1)
-        self._leaves = None  # i percorsi si ricalcolano al prossimo disegno
-        self._rects = None
-        self.points = self._path.elementCount()
-        self.canvas.content_ver += 1  # l'immagine pronta del piano non vale più
+        """0.23.19 (rapporti di Evoluzione2, 1B3F e «etichetta 10»): una modifica che non cambia la forma (la velocità
+        o la potenza di un livello, un'altra forma spostata) non butta più via i suoi percorsi già pronti e non fa
+        rifare la zona riempita: geom_rev cresce solo se cambiano il tracciato, le foglie, i loro livelli o i grigi."""
+        nuovo = self.fb_shape.path()
+        firma = self._firma_foglie()
+        uguale = self._path is not None and firma == self._firma and nuovo == self._path
+        if not uguale:
+            self.prepareGeometryChange()
+            self._path = nuovo
+            self._firma = firma
+            self._bounds = self._path.boundingRect().adjusted(-1, -1, 1, 1)
+            self._leaves = None  # i percorsi si ricalcolano al prossimo disegno
+            self._rects = None
+            self.points = self._path.elementCount()
+            self.geom_rev += 1
+        self.canvas.content_ver += 1  # l'immagine pronta del piano non vale più (colori e livelli possono cambiare)
         self.update()
 
     def _leaf_paths(self):
@@ -214,13 +229,23 @@ class FillItem(QGraphicsItem):
         self.setFlag(QGraphicsItem.ItemHasNoContents, True)  # la disegna WorldItem, come le forme
 
     def rebuild(self):
+        # 0.23.19: la chiave contiene anche il disegno delle forme, quindi qui basta ridisegnare: ensure() rifà la
+        # zona solo se qualcosa da cui dipende è cambiato davvero
+        self.update()
+
+    def forza(self):
+        """Rifà la zona riempita al prossimo disegno, qualunque cosa dica la chiave."""
         self._key = None
         self.update()
 
     def _layers_key(self):
+        """Da che cosa dipende la zona riempita: vista riempita, impostazioni dei livelli che la cambiano e, dalla
+        0.23.19, il disegno delle forme (ordine e geom_rev di ognuna). La velocità o la potenza non ci sono: cambiarle
+        non fa più rifare la zona (prima ogni modifica la rifaceva da capo: 4–8 s con molti punti)."""
         cv = self.canvas
+        forme = tuple((s.id, getattr(cv.items_by_id.get(s.id), "geom_rev", -1)) for s in cv.editor.doc.shapes)
         return (cv.filled_view, tuple(sorted((k, c.mode, c.show, c.fill_grouping, getattr(c, "gray_power", False))
-                                             for k, c in cv.editor.doc.layers.items())))
+                                             for k, c in cv.editor.doc.layers.items())), forme)
 
     def ensure(self):
         """Ricalcola le zone se serve; ritorna le zone [(livello, percorso)]."""
