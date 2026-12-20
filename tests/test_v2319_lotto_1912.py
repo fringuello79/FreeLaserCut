@@ -166,6 +166,20 @@ try:
     check("T4a l'anteprima sul piano usa la versione veloce (e non quella di prima)",
           chiamate == {"vicine": 1, "prima": 0} and sorted(g for g, _ in out) == [60, 200], (chiamate, [g for g, _ in out]))
     chiamate.update(vicine=0, prima=0)
+    cs.speed = 1234.0  # come «Impostazioni rapide»: cambia la velocità, le forme no
+    out2 = fill_preview.tones(voci, {0: cs})
+    check("T4c (rapporto 1B3F) progetto cambiato ma forme uguali (solo la velocità): i toni non si ricalcolano e sono "
+          "gli stessi", chiamate["vicine"] == 0 and [g for g, _ in out2] == [g for g, _ in out], chiamate)
+    leaf0 = items[0][0]
+    vecchio_grigio = leaf0.gray
+    leaf0.gray = 90
+    out3 = fill_preview.tones(voci, {0: cs})
+    leaf0.gray = vecchio_grigio
+    voci_mosse = [(leaf, tf.map(leaf.local_path()).translated(3.0, 0.0)) for leaf, tf in items]
+    fill_preview.tones(voci_mosse, {0: cs})
+    check("T4d …ma con un grigio cambiato o una forma spostata si ricalcolano (guasto: toni vecchi rimasti)",
+          chiamate["vicine"] == 2 and 90 in [g for g, _ in out3], (chiamate, [g for g, _ in out3]))
+    chiamate.update(vicine=0, prima=0)
     gruppi = gcode._gray_fill_groups(items, cs)
     check("T4b il G-code resta sulla funzione di prima: righe incise identiche alle versioni precedenti",
           chiamate == {"vicine": 0, "prima": 1} and len(gruppi) == 2, (chiamate, len(gruppi)))
@@ -225,6 +239,31 @@ check("C8 scheda con area 410 × 410: propone le due K1 e fa scegliere (48 W e 2
 i = M.identify(banner=("Grbl 1.1h ['$' for help]",), info=["[VER:1.1h:]"], settings={**MAX, 130: "380", 131: "370"})
 check("C9 scheda con area 380 × 370: porta alla P1 S Pro, con l'avviso «controlla»",
       i.model == P1[0] or P1[0] in i.candidates, (i.model, i.candidates))
+
+# ------------------------------------------------------------------ T6 (rapporto 1B3F) forme una sopra l'altra
+import random as _rnd  # noqa: E402
+import time as _time  # noqa: E402
+
+_rnd.seed(3)
+
+
+def _macchia(cx, cy, r, n=400):
+    return Poly([(cx + r * (1 + 0.2 * math.sin(7 * a)) * math.cos(a), cy + r * (1 + 0.2 * math.sin(7 * a)) * math.sin(a))
+                 for a in [2 * math.pi * i / n for i in range(n)]], True)
+
+
+SOVRA = [(_rnd.randint(0, 255), [_macchia(150 + _rnd.uniform(-20, 20), 100 + _rnd.uniform(-20, 20), 60)])
+         for _ in range(49)]
+t0 = _time.time()
+a_ = gcode.gray_regions(SOVRA)
+t_prima = _time.time() - t0
+t0 = _time.time()
+b_ = gcode.gray_regions_vicine(SOVRA)
+t_veloce = _time.time() - t0
+check("T6 (rapporto 1B3F) 49 forme grandi tutte una sopra l'altra: la versione veloce non è più lenta di quella di "
+      "prima (era 16 volte più lenta confrontando le forme una per una) e dà la stessa zona",
+      t_veloce <= 3 * t_prima + 0.05 and [g for g, _ in a_] == [g for g, _ in b_],
+      (round(t_prima, 3), round(t_veloce, 3)))
 
 ok = sum(results)
 print(f"\n{ok}/{len(results)} controlli superati")

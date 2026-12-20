@@ -527,11 +527,14 @@ def gray_regions(seq):
 
 
 def gray_regions_vicine(seq):
-    """0.23.19 (rapporto FLC-20261218-2325-3C75): come gray_regions, ma ogni forma si confronta solo con le forme
-    sopra di lei il cui riquadro tocca il suo, invece che con l'unione di tutte quelle sopra (che cresce a ogni forma:
-    con cento nomi trasformati in tracciato erano 12-18 secondi a ogni spostamento). Stessa parte che si vede, stesso
-    ordine. Per ora la usa solo l'anteprima sul piano: il G-code resta su gray_regions, riga per riga come prima."""
-    sopra = []  # [(x0, y0, x1, y1, contorni)] delle forme già viste, cioè più in alto
+    """0.23.19 (rapporto FLC-20261218-2325-3C75): come gray_regions, ma senza tenere una sola unione di tutte le forme
+    sopra (che cresce a ogni forma: con cento nomi trasformati in tracciato erano 12-18 secondi a ogni spostamento).
+    Le forme già viste stanno in gruppi, ognuno con il suo riquadro e l'unione delle sue forme: una forma nuova si
+    confronta solo con i gruppi il cui riquadro tocca il suo, poi quei gruppi e la forma diventano un gruppo solo.
+    Forme sparse = tanti gruppi piccoli; forme una sopra l'altra = un gruppo solo (rapporto 1B3F: confrontarle una per
+    una era 16 volte più lento di prima). Stessa parte che si vede, stesso ordine. Per ora la usa solo l'anteprima sul
+    piano: il G-code resta su gray_regions, riga per riga come prima."""
+    gruppi = []  # [[x0, y0, x1, y1, unione dei contorni]] delle forme già viste, cioè più in alto
     out = []
     for gray, polys in reversed(seq):
         region = geom.union_evenodd([p for p in polys if p.closed and len(p.pts) >= 3])
@@ -540,9 +543,16 @@ def gray_regions_vicine(seq):
         xs = [x for p in region for x, _ in p.pts]
         ys = [y for p in region for _, y in p.pts]
         x0, y0, x1, y1 = min(xs), min(ys), max(xs), max(ys)
-        vicine = [p for a0, b0, a1, b1, reg in sopra if a0 <= x1 and x0 <= a1 and b0 <= y1 and y0 <= b1 for p in reg]
+        tocca = [g for g in gruppi if g[0] <= x1 and x0 <= g[2] and g[1] <= y1 and y0 <= g[3]]
+        vicine = [p for g in tocca for p in g[4]]
         seen = geom.boolean(region, vicine, "difference") if vicine else region
-        sopra.append((x0, y0, x1, y1, region))
+        if tocca:
+            gruppi = [g for g in gruppi if not any(g is t for t in tocca)]
+            unione = geom.boolean(vicine + region, [], "union")
+            gruppi.append([min([x0] + [g[0] for g in tocca]), min([y0] + [g[1] for g in tocca]),
+                           max([x1] + [g[2] for g in tocca]), max([y1] + [g[3] for g in tocca]), unione])
+        else:
+            gruppi.append([x0, y0, x1, y1, region])
         if seen:
             out.append((gray, seen))
     return out
