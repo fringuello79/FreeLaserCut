@@ -281,9 +281,26 @@ vicina = Camera3D(alta=240.0, sopra=(120.0, 120.0))  # vede solo un angolo del p
 p_, n_, f_ = giro(vicina, VUOTO, seed=150)
 ex = AT.calibra(p_, f_, n_, BED, (W, H))
 check("X3 camera troppo vicina (vede solo un angolo del piano): o niente modello con il motivo, o un modello che "
-      "dichiara la zona vista, mai «tutto il piano»", (not ex.ok and ex.motivo) or (ex.ok and ex.modello.valid
-                                                                                   is not None and ex.viste < 25),
-      (ex.ok, ex.motivo, ex.viste))
+      "dichiara la zona vista e avvisa, mai «tutto il piano»", (not ex.ok and ex.motivo) or (
+          ex.ok and ex.viste < 25 and ex.zona is not None and ex.zona[2] * ex.zona[3] < 0.9 * BED[0] * BED[1]
+          and any("fuori da quella zona" in a[0] for a in ex.avvisi)), (ex.ok, ex.motivo, ex.viste, ex.zona))
+# prova sul B1 del 20/12: nelle prime due righe la testa è fuori dalla foto. Il modello c'è, dice la zona e avvisa, ma
+# la foto sotto il piano non si taglia alla striscia dove la testa è stata vista
+meta = [dritta.foto((-600.0, -600.0), VUOTO, seed=300 + i) if i < 2 * n_col else f for i, f in enumerate(foto)]
+ex = AT.calibra(punti, meta, n_col, BED, (W, H))
+if ex.ok:
+    rad = ex.modello.rectify(np.clip(meta[0], 0, 255).astype(np.uint8), 1.0)
+    zx, zy, zw, zh = ex.zona
+    fuori = np.ones(rad.shape[:2], bool)
+    fuori[int(BED[1] - zy - zh):int(BED[1] - zy), int(zx):int(zx + zw)] = False
+    sfondo = np.all(rad == np.array([34, 26, 15], np.uint8), axis=-1) if rad.ndim == 3 else (rad == 34)
+    vista_fuori = float((~sfondo & fuori).sum()) / max(1.0, float(fuori.sum()))
+else:
+    vista_fuori = -1.0
+check("X3b testa vista solo in una parte del piano: modello con la zona e l'avviso, e la foto raddrizzata NON è "
+      "ritagliata a quella zona (fuori si vede ancora ciò che la camera inquadra)", ex.ok and ex.viste <= 15
+      and ex.modello.valid is None and ex.zona[3] < 0.75 * BED[1] and vista_fuori > 0.5
+      and any("fuori da quella zona" in a_[0] for a_ in ex.avvisi), (ex.ok, ex.motivo, ex.viste, ex.zona, vista_fuori))
 con_uno = [f.copy() for f in foto]
 con_uno[7] = dritta.foto(punti[7], VUOTO, seed=8, intruso=(960, 540))
 ex = AT.calibra(punti, con_uno, n_col, BED, (W, H))

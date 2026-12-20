@@ -247,10 +247,10 @@ def _dalla_testa(es, punti, foto, n_col, bed, frame_size):
     es.zona = (float(x0), float(y0), float(x1 - x0), float(y1 - y0))
     mod.rms_mm, mod.max_mm, mod.n_points = es.rms_mm, float(scarti.max()), int(len(B))
     if len(B) < len(punti):  # fuori da dove la testa è stata vista la foto non c'è o non è affidabile
-        m = 20.0
-        mod.valid = (max(0.0, float(x0) - m), max(0.0, float(y0) - m),
-                     min(float(bed[0]), float(x1) + m) - max(0.0, float(x0) - m),
-                     min(float(bed[1]), float(y1) + m) - max(0.0, float(y0) - m))
+        # La foto sotto il piano NON si ritaglia a quella zona (mod.valid resta None): questa calibrazione è solo
+        # prospettiva, fuori dai punti non impazzisce come una correzione a curve, e una foto tagliata a una striscia
+        # sembra un guasto (prova sul B1 del 20/12: testa vista solo nella metà di dietro, si vedeva mezzo piano).
+        # La zona resta in es.zona e nell'avviso
         es.avvisi.append(("la telecamera vede la testa in {0} punti su {1}: fuori da quella zona la foto non è "
                           "affidabile", int(len(B)), len(punti)))
     es.viste = int(len(B))
