@@ -576,6 +576,46 @@ check("C9d …e lo stesso pulsante rimette quella affinata, identica", open(came
       == affinata_t and dc.b_prima.text() == "Torna alla calibrazione precedente")
 dc.close()
 
+# C9e–C9g (0.23.19, Ale 20/12 21:22): un lavoro piccolo lontano non sposta la zona già precisa del lavoro grande
+prima_9e = w.camera.model
+e_prima = np.hypot(*(prima_9e.img_to_bed(cam_c.true_img(zona)) - zona).T)
+ed.doc.shapes = []
+ed.changed.emit()
+piccolo = RectShape(40, 30)
+px9, py9 = bed[0] - 100.0, 50.0
+piccolo.set_transform(QTransform.fromTranslate(px9, py9))
+ed.add([piccolo])
+spin(0.2)
+fin.clear()
+w._autocal_dlg = None
+w.start_job()
+until(lambda: bool(fin), 120)
+until(lambda: w._autocal_dlg is not None, ASPETTA + 30)
+d9 = w._autocal_dlg
+es9 = d9.es if d9 is not None else None
+dopo_9e = w.camera.model
+e_dopo = np.hypot(*(dopo_9e.img_to_bed(cam_c.true_img(zona)) - zona).T)
+z9 = np.array([(x, y) for x in np.linspace(px9, px9 + 40, 5) for y in np.linspace(py9, py9 + 30, 4)])
+e9 = np.hypot(*(dopo_9e.img_to_bed(cam_c.true_img(z9)) - z9).T)
+check("C9e secondo lavoro, piccolo e lontano: la correzione entra da sola (fiducia buona) e il reticolato viene "
+      "aggiornato solo nella sua zona", es9 is not None and getattr(es9, "da_sola", False)
+      and (es9.dati or {}).get("reticolo") == "aggiornato" and float(np.max(e9)) <= 1.0,
+      None if es9 is None else (es9.ok, es9.fiducia, es9.dati, getattr(es9, "scarto_max", None), float(np.max(e9))))
+spost_zona = np.hypot(*(dopo_9e.img_to_bed(cam_c.true_img(zona)) - prima_9e.img_to_bed(cam_c.true_img(zona))).T)
+check("C9f …la zona del primo lavoro, già precisa, resta dov'era: si sposta di 0,3 mm al massimo e l'errore resta "
+      "≤ 1 mm (prima un lavoro piccolo spostava tutto il piano)", float(np.max(spost_zona)) <= 0.3
+      and float(np.max(e_dopo)) <= max(1.0, float(np.max(e_prima)) + 0.1),
+      (float(np.max(spost_zona)), float(np.max(e_prima)), float(np.max(e_dopo))))
+check("C9g …e la finestra lo dice in una riga: corretta la zona di questo lavoro, il resto del piano non toccato",
+      d9 is not None and "il resto del piano non è stato toccato" in d9.testo.text(),
+      None if d9 is None else d9.testo.text()[:300])
+if d9 is not None:
+    d9.close()
+ed.doc.shapes = []
+ed.changed.emit()
+ed.add(pezzi)
+spin(0.2)
+
 # ------------------------------------------------------------------ C10–C12: finecorsa toccato nel giro (prova sul B1)
 # La corsa vera a destra finisce 60 mm prima del bordo del piano del profilo: lì scatta il finecorsa (allarme 1), con
 # la testa ferma sul finecorsa come su una macchina vera

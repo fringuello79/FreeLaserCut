@@ -119,7 +119,7 @@ def proposta(modello, Wb, centri, e0, fresca=False, n_celle=None):
     # dove sta, per la calibrazione di adesso, il segno disegnato in ogni nodo: nella zona la misura, lontano la
     # stima frenata, in mezzo un passaggio graduale
     C = ((1.0 - t) * _applica(Wb, P) + t * _applica(Wf, P)).reshape(ny, nx, 2)
-    info = {"freno": bool(frenata), "conflitto_mm": None, "nodi_cambiati": int(ny * nx)}
+    info = {"freno": bool(frenata), "conflitto_mm": None, "nodi_cambiati": int(ny * nx), "zona_q_prima": None}
     vecchio = modello.campo if not fresca else None
     if vecchio is not None and (vecchio["d"].shape[:2] != (ny, nx) or abs(float(vecchio["passo"]) - PASSO) > 1e-9):
         vecchio = None  # griglia di un'altra misura (piano cambiato): si riparte
@@ -139,6 +139,9 @@ def proposta(modello, Wb, centri, e0, fresca=False, n_celle=None):
     dentro = dist <= 0.0
     sicuri = dentro & (q0 <= SICURO)
     info["reticolo"] = "aggiornato"
+    # quanto era precisa prima la zona di questo lavoro (mediana dei suoi nodi): una zona mai misurata da vicino può
+    # avere centimetri di errore senza che nulla si sia mosso
+    info["zona_q_prima"] = float(np.median(q0[dentro])) if dentro.any() else float(NON_MISURATO)
     if sicuri.any():
         sposta, q_med = float(np.median(diff[sicuri])), float(np.median(q0[sicuri]))
         if sposta > max(CONFLITTO_MM, CONFLITTO_VOLTE * q_med):

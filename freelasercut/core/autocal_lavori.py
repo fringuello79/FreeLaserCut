@@ -742,6 +742,8 @@ def _posizione(es, m, scuro, chiaro, att, sdf, g, tipo, modello, libera0, grosso
     prop, ret = AR.proposta(modello, Wb, Ez, _rms(celle), fresca=bool(grossolana), n_celle=len(celle))
     es.dati["reticolo"], es.dati["freno"] = ret["reticolo"], ret["freno"]
     es.dati["nodi_cambiati"] = ret["nodi_cambiati"]
+    if ret.get("zona_q_prima") is not None:
+        es.dati["zona_q_prima"] = _r(ret["zona_q_prima"])
     if ret["conflitto_mm"] is not None:
         es.dati["conflitto_mm"] = _r(ret["conflitto_mm"])
     es.dati["cc"] = _r(cc)

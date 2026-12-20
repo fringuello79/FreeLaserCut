@@ -260,14 +260,20 @@ def entra_da_sola(es, grossolana=False):
     sempre con fiducia media o alta, perché cambia solo la zona del lavoro e non tocca quella già precisa (reticolato).
     Non entra da sola quando una zona già precisa risulta spostata di molto (telecamera o pezzo mossi): lì decide la
     persona, con l'avviso. Per la stessa ragione non entra da sola uno scarto grande (oltre AL.GRANDE_MM): un pezzo
-    spostato dopo il lavoro sembra una telecamera urtata."""
+    spostato dopo il lavoro sembra una telecamera urtata. Fa eccezione (21/12) la zona di un reticolato mai misurata
+    da vicino: dopo il giro è solo stimata e può sbagliare di centimetri senza che nulla si sia mosso."""
     if es is None or not es.ok or es.proposta is None or es.fiducia not in ("alta", "media"):
         return False
     if grossolana:
         return True
-    if (getattr(es, "scarto_max", None) or 0.0) > AL.GRANDE_MM:
+    dati = es.dati or {}
+    if dati.get("reticolo") == "conflitto":
         return False
-    return (es.dati or {}).get("reticolo") != "conflitto"
+    if (getattr(es, "scarto_max", None) or 0.0) > AL.GRANDE_MM:
+        from ..core import autocal_reticolo as AR
+
+        return dati.get("reticolo") == "aggiornato" and (dati.get("zona_q_prima") or 0.0) > AR.SICURO
+    return True
 
 
 def _frasi_della_misura():

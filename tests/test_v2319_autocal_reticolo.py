@@ -208,9 +208,12 @@ from types import SimpleNamespace  # noqa: E402
 from freelasercut.ui.autocal_ui import entra_da_sola  # noqa: E402
 
 
-def esito(ok=True, fiducia="media", reticolo="aggiornato", proposta=True, scarto_max=1.0):
-    return SimpleNamespace(ok=ok, fiducia=fiducia, proposta=object() if proposta else None,
-                           dati={"reticolo": reticolo}, scarto_max=scarto_max)
+def esito(ok=True, fiducia="media", reticolo="aggiornato", proposta=True, scarto_max=1.0, zona_q=None):
+    dati = {"reticolo": reticolo}
+    if zona_q is not None:
+        dati["zona_q_prima"] = zona_q
+    return SimpleNamespace(ok=ok, fiducia=fiducia, proposta=object() if proposta else None, dati=dati,
+                           scarto_max=scarto_max)
 
 
 check("E1 fiducia media o alta, zona aggiornata: entra da sola (Ale, 20/12: «devono entrare e definire di volta in "
@@ -225,6 +228,11 @@ check("E3 zona già precisa spostata di molto (telecamera o pezzo mossi): non en
 
 check("E4 scarto grande (oltre 5 mm, pezzo forse spostato dopo il lavoro): non entra da sola; dopo il giro sì",
       not entra_da_sola(esito(scarto_max=9.5)) and entra_da_sola(esito(scarto_max=9.5), grossolana=True))
+check("E5 scarto grande in una zona del reticolato mai misurata da vicino (precisione di prima peggio di 1 mm): entra "
+      "da sola; in una zona già precisa o senza reticolato no; il conflitto vince sempre",
+      entra_da_sola(esito(scarto_max=7.0, zona_q=1.76)) and not entra_da_sola(esito(scarto_max=7.0, zona_q=0.4))
+      and not entra_da_sola(esito(scarto_max=7.0, zona_q=1.76, reticolo="nuovo"))
+      and not entra_da_sola(esito(scarto_max=7.0, zona_q=5.0, reticolo="conflitto")))
 
 print(f"\n{sum(results)}/{len(results)} controlli OK", flush=True)
 sys.exit(0 if all(results) else 1)
