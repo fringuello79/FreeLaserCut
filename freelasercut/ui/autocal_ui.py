@@ -693,6 +693,11 @@ def ricarica(win):
         cam.model, cam.saved = None, None
     try:
         cam.set_align(None)  # la correzione della camera della testa apparteneva alla calibrazione di prima
+        if cam.model is not None and cam.is_raw():
+            # prova sul B1 del 20/12: con «Mostra senza calibrazione» scelto, a calibrazione fatta la foto sotto il
+            # piano restava com'era (anche capovolta) e sembrava che non fosse cambiato niente. Una calibrazione
+            # appena messa si deve vedere
+            cam.method.setCurrentIndex(cam.method.findData("auto"))
         cam.update_state()
         if cam.chk_live.isChecked():
             cam.snapshot()

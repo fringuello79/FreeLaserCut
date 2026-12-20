@@ -453,6 +453,8 @@ from freelasercut.core import autocal_testa as AT  # noqa: E402
 giro_punti = []
 vera_griglia = AT.griglia
 AT.griglia = lambda box, *a, **k: (lambda r: (giro_punti.extend(r[0]), r)[1])(vera_griglia(box, *a, **k))
+w.camera.method.setCurrentIndex(w.camera.method.findData("raw"))  # come sul B1: «Mostra senza calibrazione»
+era_cosi_come_e = w.camera.is_raw()
 d.calibra_adesso()
 partito = getattr(d, "_giro", None) is not None
 until(lambda: getattr(d, "_giro", None) is None, 300)
@@ -475,6 +477,10 @@ check("C4 la calibrazione grossolana sbaglia di centimetri, non di più (≤ 10 
 check("C5 la spunta si è accesa da sola e la finestra dice «approssimata, si sistema dal primo lavoro»",
       autocal_ui.accesa(w) and d.chk.isChecked() and "Prima calibrazione fatta" in d.giro.text()
       and "primo lavoro" in d.giro.text() and "approssimata" in d.testo.text(), (d.giro.text(), d.testo.text()))
+check("C5a con «Mostra senza calibrazione» scelto prima del giro, a calibrazione fatta la vista passa a quella "
+      "calibrata (sul B1 la foto restava capovolta e sembrava non cambiato niente) e la scelta resta salvata",
+      era_cosi_come_e and not w.camera.is_raw() and w.qs.value("camera_raw", "false") in (False, "false"),
+      (era_cosi_come_e, w.camera.method.currentData(), w.qs.value("camera_raw")))
 cart_giro = os.path.join(config_dir(), "autocal_testa_ultimo")
 try:
     giro_json = json.load(open(os.path.join(cart_giro, "giro.json"), encoding="utf-8"))
