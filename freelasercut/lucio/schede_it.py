@@ -2105,7 +2105,7 @@ SCHEDE += [
   'domande': ['come aggiungo un sito preferito', 'aprire un sito da freelasercut', 'i miei siti preferiti', 'importare il file scaricato dal sito', 'generatore di scatole online', 'importare in automatico dai download', 'link ai siti che uso', 'aggiungere un sito al menu', 'aggiungo un sito che uso spesso', 'siti che uso spesso']},
  {'id': 'riferimento_tutto',
   'titolo': 'Spegnendo un livello il disegno si sposta (origine utente o dalla testa)',
-  'risposta': "Con la partenza dalla testa o dall'origine utente il punto scelto con i 9 pallini si prende di solito su quello che si incide: se spegni «Incidi» su un livello, per esempio la dima già tagliata, il resto si sposta. Nella scheda Laser, in «Posizionamento», accendi «Il punto vale per tutto il disegno, anche i livelli spenti»: il punto si prende su tutto quello che vedi sul piano e la scritta resta al suo posto rispetto alla dima. Controlla con «Contorno».",
+  'risposta': "Con la partenza dalla testa o dall'origine utente il punto scelto con i 9 pallini si prende di solito su quello che si incide: se spegni «Incidi» su un livello, per esempio la dima già tagliata, il resto si sposta. Nella scheda Laser, in «Posizionamento», accendi «Il punto vale per tutto il disegno, anche i livelli spenti»: il punto si prende su tutto quello che vedi sul piano, anche sugli altri piani di lavoro, e la scritta resta al suo posto rispetto alla dima, anche se sposti la dima su un piano a parte. Controlla con «Contorno».",
   'refs': ['T:Il punto vale per tutto il disegno, anche i livelli spenti', 'H:frame'],
   'domande': ['se spengo un livello il disegno si sposta', 'tolgo incidi da un livello e il lavoro si sposta', 'con la dima spenta la scritta va a zero', 'origine utente e livello spento', 'il testo si sposta quando disattivo la dima', 'spegnendo il taglio si sposta tutto il tracciato', 'con l origine utente spengo un livello e si sposta tutto', 'spengo un livello e mi sposta tutto']},
  {'id': 'frecce_bordo',
@@ -2117,8 +2117,10 @@ SCHEDE += [
   'titolo': "Autocalibrazione: la telecamera dall'alto si ricalibra con i lavori",
   'risposta': "Laser → Telecamere → «Autocalibrazione…»: metti la spunta «Attiva l'autocalibrazione». Da allora, a fine "
               "lavoro FreeLaserCut confronta l'incisione vista dalla telecamera con il disegno e, se non coincidono, "
-              'propone una calibrazione corretta: entra solo se premi «Usa questa», e «Torna alla calibrazione '
-              "precedente» rimette quella di prima. Serve una telecamera dall'alto fissa, già calibrata una volta "
+              'la corregge da solo, zona per zona: un lavoro piccolo sistema la sua zona senza toccare quelle già '
+              'precise. Se una zona già precisa risulta spostata di molto (telecamera o pezzo mossi) decidi tu con '
+              '«Usa questa». «Torna alla calibrazione precedente» rimette quella di prima (poi il pulsante diventa '
+              "«Recupera la calibrazione successiva») e «Scegli una calibrazione…» elenca quelle salvate. Serve una telecamera dall'alto fissa, già calibrata una volta "
               '(Laser → Telecamere → «Calibrazione delle telecamere…»), buona luce e la testa che a fine lavoro non '
               'copre il disegno. Nei primi lavori usa un materiale chiaro: le incisioni si vedono meglio. Non muove la '
               'testa e non cambia il lavoro. Se la telecamera non è mai stata calibrata, nella stessa finestra premi '

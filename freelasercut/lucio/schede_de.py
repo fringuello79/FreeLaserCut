@@ -1543,7 +1543,7 @@ SCHEDE += [
   'domande': ['wie füge ich eine lieblingswebsite hinzu', 'eine website aus freelasercut öffnen', 'meine lieblingswebsites', 'die von der website heruntergeladene datei importieren', 'online schachtelgenerator', 'automatisch aus den downloads importieren', 'links zu den websites die ich nutze', 'eine website zum menü hinzufügen', 'eine website hinzufügen die ich oft nutze', 'websites die ich oft nutze']},
  {'id': 'riferimento_tutto',
   'titolo': 'Beim Ausschalten einer Ebene verschiebt sich die Zeichnung (Benutzerursprung oder vom Kopf)',
-  'risposta': "Beim Start am Kopf oder am Benutzerursprung wird der mit den 9 Punkten gewählte Punkt normalerweise auf dem genommen, was graviert wird: Schaltest du die Ausgabe einer Ebene aus, zum Beispiel einer schon geschnittenen Schablone, verschiebt sich der Rest. Im Reiter Laser unter «Positionierung» setzt du den Haken bei «Der Punkt gilt für die ganze Zeichnung, auch für ausgeschaltete Ebenen»: Der Punkt wird auf allem genommen, was du auf der Arbeitsfläche siehst, und der Text bleibt an seinem Platz zur Schablone. Prüfe mit «Rahmen».",
+  'risposta': "Beim Start am Kopf oder am Benutzerursprung wird der mit den 9 Punkten gewählte Punkt normalerweise auf dem genommen, was graviert wird: Schaltest du die Ausgabe einer Ebene aus, zum Beispiel einer schon geschnittenen Schablone, verschiebt sich der Rest. Im Reiter Laser unter «Positionierung» setzt du den Haken bei «Der Punkt gilt für die ganze Zeichnung, auch für ausgeschaltete Ebenen»: Der Punkt wird auf allem genommen, was du auf der Arbeitsfläche siehst, auch auf den anderen Arbeitsplatten, und der Text bleibt an seinem Platz zur Schablone, auch wenn du die Schablone auf eine eigene Platte verschiebst. Prüfe mit «Rahmen».",
   'refs': ['T:Il punto vale per tutto il disegno, anche i livelli spenti', 'H:frame'],
   'domande': ['wenn ich eine ebene ausschalte verschiebt sich die zeichnung', 'ausgabe einer ebene aus und der auftrag verschiebt sich', 'mit ausgeschalteter schablone geht der text auf null', 'benutzerursprung und ausgeschaltete ebene', 'der text verschiebt sich wenn ich die schablone deaktiviere', 'ich schalte eine ebene aus und alles verschiebt sich']},
  {'id': 'frecce_bordo',
@@ -1555,8 +1555,11 @@ SCHEDE += [
   'titolo': 'Autokalibrierung: Die Kamera von oben kalibriert sich mit deinen Aufträgen neu',
   'risposta': 'Laser → Kameras → «Autokalibrierung…»: Setze das Häkchen «Autokalibrierung einschalten». Ab dann '
               'vergleicht FreeLaserCut am Ende eines Auftrags die von der Kamera gesehene Gravur mit der Zeichnung und '
-              'schlägt, wenn sie nicht übereinstimmen, eine korrigierte Kalibrierung vor: Sie gilt erst, wenn du «Diese '
-              'verwenden» drückst, und «Zur vorherigen Kalibrierung zurück» stellt die alte wieder her. Nötig sind eine '
+              'korrigiert sie, wenn sie nicht übereinstimmen, von selbst, Bereich für Bereich: Ein kleiner Auftrag '
+              'richtet seinen Bereich, ohne die schon genauen anzutasten. Hat sich ein genauer Bereich stark verschoben '
+              '(Kamera oder Werkstück bewegt), entscheidest du mit «Diese verwenden». «Zur vorherigen Kalibrierung '
+              'zurück» stellt die alte wieder her (danach heißt der Knopf «Spätere Kalibrierung wiederherstellen»), '
+              '«Kalibrierung auswählen…» zeigt die gespeicherten. Nötig sind eine '
               'feste Kamera von oben, die schon einmal kalibriert wurde (Laser → Kameras → «Kamerakalibrierung…»), '
               'gutes Licht und ein Kopf, der am Ende des Auftrags die Zeichnung nicht verdeckt. Nimm für die ersten '
               'Aufträge helles Material: Die Gravur ist besser zu sehen. Der Kopf wird nicht bewegt und der Auftrag '

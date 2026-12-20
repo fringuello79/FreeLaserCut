@@ -446,7 +446,9 @@ HELP = {
         "Tiene allineata la telecamera dall'alto usando i lavori che fai: a fine lavoro confronta l'incisione vista "
         "dalla camera con il disegno e, se non coincidono, prepara la calibrazione corretta. Si accende con la spunta "
         "«Attiva l'autocalibrazione». Serve una telecamera fissa già calibrata una volta e una buona luce. La "
-        "correzione entra solo con «Usa questa»; «Torna alla calibrazione precedente» rimette quella di prima.") + " " + tr(
+        "correzione entra da sola, zona per zona, senza toccare le zone già precise; se una zona precisa risulta "
+        "spostata di molto decidi tu con «Usa questa». «Torna alla calibrazione precedente» rimette quella di prima e "
+        "«Scegli una calibrazione…» elenca quelle salvate.") + " " + tr(
         "Telecamera mai calibrata? «Calibra adesso»: la testa gira sul piano a laser spento, la telecamera la segue e "
         "ne esce una prima calibrazione approssimata, che il primo lavoro corregge da solo."), None),
     "axis_calib": (tr("Calibra gli assi (in prova)"), tr(

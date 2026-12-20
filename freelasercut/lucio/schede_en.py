@@ -1482,7 +1482,7 @@ SCHEDE += [
   'domande': ['how do I add a favourite site', 'open a website from freelasercut', 'my favourite sites', 'import the file downloaded from the site', 'online box generator', 'import automatically from downloads', 'links to the sites i use', 'add a site to the menu', 'add a website i use often', 'websites i use often']},
  {'id': 'riferimento_tutto',
   'titolo': 'Turning a layer off moves the drawing (user origin or from the head)',
-  'risposta': "When starting from the head or from the user origin, the point chosen with the 9 dots is usually taken on what gets engraved: if you turn output off on a layer, for example a jig already cut, the rest moves. In the Laser tab, under «Positioning», tick «The point applies to the whole drawing, including layers turned off»: the point is taken on everything you see on the bed and the text stays in place relative to the jig. Check with «Frame».",
+  'risposta': "When starting from the head or from the user origin, the point chosen with the 9 dots is usually taken on what gets engraved: if you turn output off on a layer, for example a jig already cut, the rest moves. In the Laser tab, under «Positioning», tick «The point applies to the whole drawing, including layers turned off»: the point is taken on everything you see on the bed, the other work plates included, and the text stays in place relative to the jig, even if you move the jig to a separate plate. Check with «Frame».",
   'refs': ['T:Il punto vale per tutto il disegno, anche i livelli spenti', 'H:frame'],
   'domande': ['if i turn off a layer the drawing moves', 'i turn off output on a layer and the job moves', 'with the jig turned off the text goes to zero', 'user origin and layer turned off', 'the text moves when i disable the jig', 'i turn off a layer and everything moves']},
  {'id': 'frecce_bordo',
@@ -1494,8 +1494,10 @@ SCHEDE += [
   'titolo': 'Auto-calibration: the overhead camera recalibrates itself from your jobs',
   'risposta': 'Laser → Cameras → «Auto-calibration…»: tick «Turn on auto-calibration». From then on, at the end of a '
               'job FreeLaserCut compares the engraving seen by the camera with the design and, if they do not match, '
-              'proposes a corrected calibration: it is used only if you press «Use this one», and «Go back to the '
-              'previous calibration» restores the earlier one. You need a fixed overhead camera already calibrated once '
+              'corrects it by itself, area by area: a small job fixes its own area without touching the ones that are '
+              'already accurate. If an accurate area turns out to have moved a lot (camera or piece moved) you decide '
+              'with «Use this one». «Go back to the previous calibration» restores the earlier one (then the button '
+              'becomes «Restore the later calibration») and «Choose a calibration…» lists the saved ones. You need a fixed overhead camera already calibrated once '
               '(Laser → Cameras → «Camera calibration…»), good light and the head not covering the design at the end of '
               'the job. For the first jobs use a light material: the engraving shows up better. It does not move the '
               'head and does not change the job. If the camera has never been calibrated, press «Calibrate now» in the '
