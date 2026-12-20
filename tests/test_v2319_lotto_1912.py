@@ -234,11 +234,30 @@ check("C7 la K1 Pro Max non è cambiata",
 # la scheda vera della K1 Pro Max (rapporto 294C): stessa area della K1 Pro 24W e la scheda non dice quale delle due è
 MAX = {0: "10", 22: "1", 30: "1000", 32: "1", 110: "50000", 111: "20000", 120: "4000", 121: "1000", 130: "410", 131: "410"}
 i = M.identify(banner=("Grbl 1.1h ['$' for help]",), info=["[VER:1.1h.20230501:]", "[OPT:VNZHDL+I,254,2048]"], settings=MAX)
-check("C8 scheda con area 410 × 410: propone le due K1 e fa scegliere (48 W e 24 W non si distinguono dalla scheda)",
-      not i.model and i.candidates == ["iKier K1 Pro Max 48W", K1[0]], (i.model, i.candidates))
+check("C8 scheda con area 410 × 410: propone le due K1 e fa scegliere (48 W e 24 W non si distinguono dalla scheda); "
+      "dalla 0.23.19 c'è anche la Two Trees TS2 20W, che ha la stessa area",
+      not i.model and i.candidates == ["Two Trees TS2 20W", "iKier K1 Pro Max 48W", K1[0]], (i.model, i.candidates))
 i = M.identify(banner=("Grbl 1.1h ['$' for help]",), info=["[VER:1.1h:]"], settings={**MAX, 130: "380", 131: "370"})
 check("C9 scheda con area 380 × 370: porta alla P1 S Pro, con l'avviso «controlla»",
       i.model == P1[0] or P1[0] in i.candidates, (i.model, i.candidates))
+
+# ------------------------------------------------------------------ C5 catalogo, rapporti del 20/12
+NUOVE = {"Two Trees TS2 20W": ("Two Trees TS2 20W", "Two Trees", 410, 410, "20 W", 10000),
+         "Creality Falcon A1C (5W / 10W)": ("Creality Falcon A1C (5W / 10W)", "Creality", 150, 150, "5–10 W", 15000),
+         "VEVOR A7 10W": ("VEVOR A7 10W", "VEVOR", 400, 400, "10 W", 10000)}
+check("C5 (rapporti CA17, F912, 4C2C) TS2 20W 410 × 410, Falcon A1C 150 × 150, VEVOR A7 10W 400 × 400: una voce "
+      "ciascuna, con la fonte in https; solo dall'elenco quelle senza una scheda vera vista; la TS2 di prima com'era",
+      all([c for c in M.CATALOG if c[0] == k] == [v] for k, v in NUOVE.items())
+      and all(str(M.SOURCES.get(k, "")).startswith("https://") for k in NUOVE)
+      and {"Two Trees TS2 20W", "VEVOR A7 10W"} <= M.SOLO_ELENCO and "Creality Falcon A1C (5W / 10W)" not in M.SOLO_ELENCO
+      and [c for c in M.CATALOG if c[0] == "Two Trees TS2"] == [("Two Trees TS2", "Two Trees", 450, 450, "10–20 W",
+                                                                 10000)])
+a1c = M.identify(banner=["Grbl 1.1f ['$' for help]"], info=["[VER:1.1f.20220810:]", "[OPT:VcZHSL,CLU,511,65536]"],
+                 settings={130: "150", 131: "150", 110: "20000", 111: "20000", 32: "1", 30: "1000"})
+check("C6 la scheda vera della Falcon A1C (rapporto F912) non viene più presa per una Sculpfun iCube Ultra: si "
+      "propongono i modelli con quell'area, A1C compresa, e si sceglie",
+      not a1c.model and "Creality Falcon A1C (5W / 10W)" in a1c.candidates
+      and "Sculpfun iCube Ultra 12W" in a1c.candidates, (a1c.model, a1c.candidates))
 
 # ------------------------------------------------------------------ T6 (rapporto 1B3F) forme una sopra l'altra
 import random as _rnd  # noqa: E402

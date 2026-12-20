@@ -243,7 +243,7 @@ CASI = [(("CNC 3018 PRO", "cnc 3018"), ["Genmitsu CNC 3018-PRO con modulo laser"
         (("Phecda Laser Engraver & Cutter", "ELEGOO"), ["Elegoo Phecda 10W", "Elegoo Phecda 20W"]),
         (("Algo Laser", "DIY KIT 5W"), ["AlgoLaser DIY KIT 5W"]),
         (("ALGO LASER", "DIY KIT"), ["AlgoLaser DIY KIT MK3 15W", "AlgoLaser DIY KIT 5W", "AlgoLaser DIY KIT 10W"]),
-        (("Two Trees", "TS2"), ["Two Trees TS2"]),
+        (("Two Trees", "TS2"), ["Two Trees TS2", "Two Trees TS2 20W"]),  # 0.23.19: la 20W ha la sua voce
         # quelli di prima restano uguali
         (("Sculpfun", "S30 Ultra 22W"), ["Sculpfun S30 Ultra 22W"]), (("Longer", "B1 40W"), ["Longer B1 40W"]),
         (("Pinco", "Laser 3000"), []), (("xTool", "S1"), []), (("Sculpfun", "Pro 20W"), []), (("", ""), []),
