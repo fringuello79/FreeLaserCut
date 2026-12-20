@@ -6343,5 +6343,20 @@
  "Rifaccio l'homing: aspetta che la testa si fermi.": "A fazer o homing de novo: espera que a cabeça pare.",
  "Autocalibrazione: non toccare il pezzo e non passare davanti alla telecamera, fotografo il lavoro…": "Autocalibração: não toques na peça nem passes à frente da câmara, estou a fotografar o trabalho…",
  "Autocalibrazione: foto fatta, ora puoi togliere il pezzo. Misuro lo scarto della camera…": "Autocalibração: foto tirada, já podes tirar a peça. A medir o desvio da câmara…",
- "durante il giro la macchina ha perso la posizione: tornata nello stesso punto, la testa è circa {0} mm più in là. Qualcosa la trattiene (un cavo che si tende, un oggetto) oppure l'area della macchina è più piccola di quella del profilo. Rifai l'homing prima di lavorare, poi riprova": "durante o percurso a máquina perdeu a posição: de volta ao mesmo ponto, a cabeça está cerca de {0} mm mais além. Algo a segura (um cabo que estica, um objeto) ou a área da máquina é menor do que a do perfil. Faz o homing antes de trabalhar e tenta de novo"
+ "durante il giro la macchina ha perso la posizione: tornata nello stesso punto, la testa è circa {0} mm più in là. Qualcosa la trattiene (un cavo che si tende, un oggetto) oppure l'area della macchina è più piccola di quella del profilo. Rifai l'homing prima di lavorare, poi riprova": "durante o percurso a máquina perdeu a posição: de volta ao mesmo ponto, a cabeça está cerca de {0} mm mais além. Algo a segura (um cabo que estica, um objeto) ou a área da máquina é menor do que a do perfil. Faz o homing antes de trabalhar e tenta de novo",
+ "Scegli una calibrazione…": "Escolher uma calibração…",
+ "Le ultime calibrazioni usate su questo PC: puoi rimetterne una qualsiasi": "As últimas calibrações usadas neste PC: podes repor qualquer uma",
+ "Stai usando una calibrazione precedente: «Recupera la calibrazione successiva» rimette l'ultima.": "Estás a usar uma calibração anterior: «Recuperar a calibração seguinte» repõe a última.",
+ "Recupera la calibrazione successiva": "Recuperar a calibração seguinte",
+ "Rimette la calibrazione più recente, quella che c'era prima di tornare indietro": "Repõe a calibração mais recente, a que estava antes de voltares atrás",
+ "Rimessa la calibrazione successiva.": "Calibração seguinte reposta.",
+ "Rimessa la calibrazione scelta. Quella di prima è da parte.": "Calibração escolhida reposta. A anterior fica guardada.",
+ "prima calibrazione automatica (approssimata)": "primeira calibração automática (aproximada)",
+ "affinata con i lavori": "afinada com os trabalhos",
+ "calibrazione": "calibração",
+ "errore {0:.2f} mm": "erro {0:.2f} mm",
+ "in uso": "em uso",
+ "Calibrazioni salvate": "Calibrações guardadas",
+ "Le ultime calibrazioni usate con questa telecamera, la più recente in cima. Scegline una e premi «Usa quella scelta»: quella di adesso resta da parte.": "As últimas calibrações usadas com esta câmara, a mais recente em cima. Escolhe uma e carrega em «Usar a escolhida»: a atual fica guardada.",
+ "Usa quella scelta": "Usar a escolhida"
 }

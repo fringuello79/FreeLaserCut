@@ -6343,5 +6343,20 @@
  "Rifaccio l'homing: aspetta che la testa si fermi.": "Homing again: wait for the head to stop.",
  "Autocalibrazione: non toccare il pezzo e non passare davanti alla telecamera, fotografo il lavoro…": "Auto-calibration: do not touch the piece and do not walk in front of the camera, taking a photo of the job…",
  "Autocalibrazione: foto fatta, ora puoi togliere il pezzo. Misuro lo scarto della camera…": "Auto-calibration: photo taken, you can remove the piece now. Measuring the camera offset…",
- "durante il giro la macchina ha perso la posizione: tornata nello stesso punto, la testa è circa {0} mm più in là. Qualcosa la trattiene (un cavo che si tende, un oggetto) oppure l'area della macchina è più piccola di quella del profilo. Rifai l'homing prima di lavorare, poi riprova": "during the tour the machine lost its position: sent back to the same point, the head is about {0} mm off. Something is holding it (a cable pulling tight, an object) or the machine's area is smaller than the profile's. Home again before working, then try again"
+ "durante il giro la macchina ha perso la posizione: tornata nello stesso punto, la testa è circa {0} mm più in là. Qualcosa la trattiene (un cavo che si tende, un oggetto) oppure l'area della macchina è più piccola di quella del profilo. Rifai l'homing prima di lavorare, poi riprova": "during the tour the machine lost its position: sent back to the same point, the head is about {0} mm off. Something is holding it (a cable pulling tight, an object) or the machine's area is smaller than the profile's. Home again before working, then try again",
+ "Scegli una calibrazione…": "Choose a calibration…",
+ "Le ultime calibrazioni usate su questo PC: puoi rimetterne una qualsiasi": "The latest calibrations used on this PC: you can bring any of them back",
+ "Stai usando una calibrazione precedente: «Recupera la calibrazione successiva» rimette l'ultima.": "You are using an earlier calibration: “Restore the later calibration” brings back the latest one.",
+ "Recupera la calibrazione successiva": "Restore the later calibration",
+ "Rimette la calibrazione più recente, quella che c'era prima di tornare indietro": "Brings back the most recent calibration, the one in use before you went back",
+ "Rimessa la calibrazione successiva.": "Later calibration restored.",
+ "Rimessa la calibrazione scelta. Quella di prima è da parte.": "Chosen calibration restored. The previous one is set aside.",
+ "prima calibrazione automatica (approssimata)": "first automatic calibration (approximate)",
+ "affinata con i lavori": "refined from the jobs",
+ "calibrazione": "calibration",
+ "errore {0:.2f} mm": "error {0:.2f} mm",
+ "in uso": "in use",
+ "Calibrazioni salvate": "Saved calibrations",
+ "Le ultime calibrazioni usate con questa telecamera, la più recente in cima. Scegline una e premi «Usa quella scelta»: quella di adesso resta da parte.": "The latest calibrations used with this camera, newest first. Pick one and press “Use the chosen one”: the current one is set aside.",
+ "Usa quella scelta": "Use the chosen one"
 }

@@ -1020,7 +1020,9 @@ def sostituisci(camera_path, proposta, extra):
         safe_write.write_text(prima, vecchio)
     else:
         safe_write.write_text(prima, json.dumps({"nessuna": True}))
+    ricorda(camera_path)
     proposta.save(camera_path, extra)
+    ricorda(camera_path)
 
 
 def riprendi(camera_path):
@@ -1044,13 +1046,143 @@ def riprendi(camera_path):
         safe_write.write_text(prima, ora)
         os.remove(camera_path)
         return True
+    ricorda(camera_path)
     safe_write.write_text(prima, ora if ora is not None else json.dumps({"nessuna": True}))
     safe_write.write_text(camera_path, p)
+    ricorda(camera_path)
     return True
 
 
 def c_e_prima(camera_path):
     return os.path.exists(file_prima(camera_path))
+
+
+# ------------------------------------------------------------------ storia delle calibrazioni (solo su questo PC)
+STORIA_QUANTE = 12  # calibrazioni tenute nella storia: le più vecchie si tolgono
+
+
+def cartella_storia(camera_path):
+    base, _ext = os.path.splitext(camera_path)
+    return base + "_storia"
+
+
+def _impronta_testo(testo):
+    import hashlib
+
+    return hashlib.sha1(testo.encode("utf-8")).hexdigest()[:10]
+
+
+def _leggi(path):
+    """(testo, dati) di un file di calibrazione leggibile, altrimenti (None, None)."""
+    try:
+        with open(path, encoding="utf-8") as fh:
+            testo = fh.read()
+        dati = json.loads(testo)
+    except (OSError, ValueError):
+        return None, None
+    if not isinstance(dati, dict) or dati.get("nessuna") or "H" not in dati:
+        return None, None
+    return testo, dati
+
+
+def ricorda(camera_path):
+    """Mette nella storia la calibrazione di adesso, se non c'è già (stesso contenuto = stessa voce). Un errore qui non
+    deve mai fermare chi chiama: la storia è una comodità. Ritorna il nome della voce o None."""
+    testo, _dati = _leggi(camera_path)
+    if testo is None:
+        return None
+    return _ricorda_testo(cartella_storia(camera_path), testo)
+
+
+def _crea(cart):
+    os.makedirs(cart, exist_ok=True)
+    return cart
+
+
+def _ricorda_testo(cart, testo):
+    from .. import safe_write
+
+    try:
+        _crea(cart)
+        imp = _impronta_testo(testo)
+        nomi = sorted(n for n in os.listdir(cart) if n.endswith(".json"))
+        for n in nomi:
+            if n[:-5].endswith("-" + imp):
+                return n
+        # il numero davanti dà l'ordine in cui le calibrazioni sono entrate in uso
+        ultimo = max([int(n.split("-")[0]) for n in nomi if n.split("-")[0].isdigit()] or [0])
+        nome = "%06d-%s.json" % (ultimo + 1, imp)
+        safe_write.write_text(os.path.join(cart, nome), testo)
+        for n in (nomi + [nome])[:-STORIA_QUANTE]:
+            try:
+                os.remove(os.path.join(cart, n))
+            except OSError:
+                pass
+        return nome
+    except (OSError, ValueError):
+        return None
+
+
+def storia(camera_path):
+    """Le calibrazioni tenute, dalla più vecchia alla più nuova: [{nome, quando, metodo, come, errore_mm, grossolana,
+    in_uso, da_parte}]."""
+    cart = cartella_storia(camera_path)
+    ora, d_ora = _leggi(camera_path)
+    parte, d_parte = _leggi(file_prima(camera_path))
+    try:
+        vuota = not any(n.endswith(".json") for n in os.listdir(cart))
+    except OSError:
+        vuota = True
+    if vuota and parte is not None and ora is not None and str(d_parte.get("created") or "") <= str(
+            d_ora.get("created") or ""):
+        _ricorda_testo(cart, parte)  # storia appena nata: quella da parte è la più vecchia, entra per prima
+    ricorda(camera_path)
+    if parte is not None:
+        _ricorda_testo(cart, parte)  # anche quella da parte deve stare nell'elenco
+    imp_ora = None if ora is None else _impronta_testo(ora)
+    imp_parte = None if parte is None else _impronta_testo(parte)
+    voci = []
+    try:
+        nomi = sorted(n for n in os.listdir(cart) if n.endswith(".json"))
+    except OSError:
+        nomi = []
+    for n in nomi:
+        _t, d = _leggi(os.path.join(cart, n))
+        if d is None:
+            continue
+        imp = n[:-5].split("-")[-1]
+        rms = d.get("rms_mm")
+        voci.append({"nome": n, "quando": str(d.get("created") or ""), "metodo": str(d.get("method") or ""),
+                     "come": str((d.get("dai_lavori") or {}).get("come") or ""),
+                     "errore_mm": float(rms) if isinstance(rms, (int, float)) else None,
+                     "grossolana": bool(d.get("grossolana")), "in_uso": imp == imp_ora, "da_parte": imp == imp_parte})
+    return voci
+
+
+def da_parte_e_successiva(camera_path):
+    """True se la calibrazione messa da parte è entrata in uso DOPO quella di adesso: si è tornati indietro, e il
+    pulsante deve dire «recupera la successiva», non «torna alla precedente»."""
+    voci = storia(camera_path)
+    uso = [i for i, v in enumerate(voci) if v["in_uso"]]
+    parte = [i for i, v in enumerate(voci) if v["da_parte"]]
+    return bool(uso and parte and parte[-1] > uso[-1])
+
+
+def scegli(camera_path, nome):
+    """Rimette in uso la calibrazione «nome» della storia; quella di adesso va da parte (si riprende con lo stesso
+    pulsante di sempre). Ritorna True se ha cambiato."""
+    from .. import safe_write
+
+    testo, _dati = _leggi(os.path.join(cartella_storia(camera_path), os.path.basename(nome)))
+    if testo is None:
+        return False
+    ora, _d = _leggi(camera_path)
+    if ora is not None and _impronta_testo(ora) == _impronta_testo(testo):
+        return False
+    ricorda(camera_path)
+    safe_write.write_text(file_prima(camera_path), ora if ora is not None else json.dumps({"nessuna": True}))
+    safe_write.write_text(camera_path, testo)
+    return True
 
 
 def registra(path, esito, profilo="", impronta=""):

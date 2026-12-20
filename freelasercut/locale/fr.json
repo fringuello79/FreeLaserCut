@@ -6343,5 +6343,20 @@
  "Rifaccio l'homing: aspetta che la testa si fermi.": "Je refais le homing : attends que la tête s'arrête.",
  "Autocalibrazione: non toccare il pezzo e non passare davanti alla telecamera, fotografo il lavoro…": "Auto-étalonnage : ne touche pas la pièce et ne passe pas devant la caméra, je photographie le travail…",
  "Autocalibrazione: foto fatta, ora puoi togliere il pezzo. Misuro lo scarto della camera…": "Auto-étalonnage : photo prise, tu peux retirer la pièce. Je mesure l'écart de la caméra…",
- "durante il giro la macchina ha perso la posizione: tornata nello stesso punto, la testa è circa {0} mm più in là. Qualcosa la trattiene (un cavo che si tende, un oggetto) oppure l'area della macchina è più piccola di quella del profilo. Rifai l'homing prima di lavorare, poi riprova": "pendant le parcours la machine a perdu sa position : revenue au même point, la tête est décalée d'environ {0} mm. Quelque chose la retient (un câble qui se tend, un objet) ou la zone de la machine est plus petite que celle du profil. Refais le homing avant de travailler, puis réessaie"
+ "durante il giro la macchina ha perso la posizione: tornata nello stesso punto, la testa è circa {0} mm più in là. Qualcosa la trattiene (un cavo che si tende, un oggetto) oppure l'area della macchina è più piccola di quella del profilo. Rifai l'homing prima di lavorare, poi riprova": "pendant le parcours la machine a perdu sa position : revenue au même point, la tête est décalée d'environ {0} mm. Quelque chose la retient (un câble qui se tend, un objet) ou la zone de la machine est plus petite que celle du profil. Refais le homing avant de travailler, puis réessaie",
+ "Scegli una calibrazione…": "Choisir un étalonnage…",
+ "Le ultime calibrazioni usate su questo PC: puoi rimetterne una qualsiasi": "Les derniers étalonnages utilisés sur ce PC : tu peux en reprendre n'importe lequel",
+ "Stai usando una calibrazione precedente: «Recupera la calibrazione successiva» rimette l'ultima.": "Tu utilises un étalonnage antérieur : « Reprendre l'étalonnage suivant » remet le dernier.",
+ "Recupera la calibrazione successiva": "Reprendre l'étalonnage suivant",
+ "Rimette la calibrazione più recente, quella che c'era prima di tornare indietro": "Remet l'étalonnage le plus récent, celui d'avant le retour en arrière",
+ "Rimessa la calibrazione successiva.": "Étalonnage suivant repris.",
+ "Rimessa la calibrazione scelta. Quella di prima è da parte.": "Étalonnage choisi repris. Le précédent est mis de côté.",
+ "prima calibrazione automatica (approssimata)": "premier étalonnage automatique (approximatif)",
+ "affinata con i lavori": "affiné avec les travaux",
+ "calibrazione": "étalonnage",
+ "errore {0:.2f} mm": "erreur {0:.2f} mm",
+ "in uso": "en cours d'utilisation",
+ "Calibrazioni salvate": "Étalonnages enregistrés",
+ "Le ultime calibrazioni usate con questa telecamera, la più recente in cima. Scegline una e premi «Usa quella scelta»: quella di adesso resta da parte.": "Les derniers étalonnages utilisés avec cette caméra, le plus récent en haut. Choisis-en un et appuie sur « Utiliser celui choisi » : l'actuel est mis de côté.",
+ "Usa quella scelta": "Utiliser celui choisi"
 }

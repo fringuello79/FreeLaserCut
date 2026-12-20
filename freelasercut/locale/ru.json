@@ -6343,5 +6343,20 @@
  "Rifaccio l'homing: aspetta che la testa si fermi.": "Снова выполняю хоминг: дождитесь остановки головы.",
  "Autocalibrazione: non toccare il pezzo e non passare davanti alla telecamera, fotografo il lavoro…": "Автокалибровка: не трогайте заготовку и не проходите перед камерой, фотографирую работу…",
  "Autocalibrazione: foto fatta, ora puoi togliere il pezzo. Misuro lo scarto della camera…": "Автокалибровка: снимок сделан, заготовку можно убрать. Измеряю отклонение камеры…",
- "durante il giro la macchina ha perso la posizione: tornata nello stesso punto, la testa è circa {0} mm più in là. Qualcosa la trattiene (un cavo che si tende, un oggetto) oppure l'area della macchina è più piccola di quella del profilo. Rifai l'homing prima di lavorare, poi riprova": "во время обхода станок потерял положение: вернувшись в ту же точку, голова оказалась примерно на {0} мм в стороне. Её что-то удерживает (натянувшийся кабель, предмет) или рабочая область станка меньше, чем в профиле. Выполните хоминг перед работой и попробуйте снова"
+ "durante il giro la macchina ha perso la posizione: tornata nello stesso punto, la testa è circa {0} mm più in là. Qualcosa la trattiene (un cavo che si tende, un oggetto) oppure l'area della macchina è più piccola di quella del profilo. Rifai l'homing prima di lavorare, poi riprova": "во время обхода станок потерял положение: вернувшись в ту же точку, голова оказалась примерно на {0} мм в стороне. Её что-то удерживает (натянувшийся кабель, предмет) или рабочая область станка меньше, чем в профиле. Выполните хоминг перед работой и попробуйте снова",
+ "Scegli una calibrazione…": "Выбрать калибровку…",
+ "Le ultime calibrazioni usate su questo PC: puoi rimetterne una qualsiasi": "Последние калибровки, использованные на этом ПК: можно вернуть любую из них",
+ "Stai usando una calibrazione precedente: «Recupera la calibrazione successiva» rimette l'ultima.": "Используется более ранняя калибровка: «Вернуть более позднюю калибровку» возвращает последнюю.",
+ "Recupera la calibrazione successiva": "Вернуть более позднюю калибровку",
+ "Rimette la calibrazione più recente, quella che c'era prima di tornare indietro": "Возвращает самую новую калибровку — ту, что была до возврата назад",
+ "Rimessa la calibrazione successiva.": "Более поздняя калибровка возвращена.",
+ "Rimessa la calibrazione scelta. Quella di prima è da parte.": "Выбранная калибровка возвращена. Прежняя отложена.",
+ "prima calibrazione automatica (approssimata)": "первая автоматическая калибровка (приблизительная)",
+ "affinata con i lavori": "уточнена по работам",
+ "calibrazione": "калибровка",
+ "errore {0:.2f} mm": "погрешность {0:.2f} мм",
+ "in uso": "используется",
+ "Calibrazioni salvate": "Сохранённые калибровки",
+ "Le ultime calibrazioni usate con questa telecamera, la più recente in cima. Scegline una e premi «Usa quella scelta»: quella di adesso resta da parte.": "Последние калибровки, использованные с этой камерой, новые сверху. Выберите одну и нажмите «Использовать выбранную»: текущая будет отложена.",
+ "Usa quella scelta": "Использовать выбранную"
 }

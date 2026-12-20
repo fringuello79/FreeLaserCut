@@ -6343,5 +6343,20 @@
  "Rifaccio l'homing: aspetta che la testa si fermi.": "Erneute Referenzfahrt: Warte, bis der Kopf stillsteht.",
  "Autocalibrazione: non toccare il pezzo e non passare davanti alla telecamera, fotografo il lavoro…": "Autokalibrierung: Werkstück nicht berühren und nicht vor der Kamera vorbeigehen, ich fotografiere den Auftrag…",
  "Autocalibrazione: foto fatta, ora puoi togliere il pezzo. Misuro lo scarto della camera…": "Autokalibrierung: Foto gemacht, du kannst das Werkstück jetzt wegnehmen. Ich messe die Abweichung der Kamera…",
- "durante il giro la macchina ha perso la posizione: tornata nello stesso punto, la testa è circa {0} mm più in là. Qualcosa la trattiene (un cavo che si tende, un oggetto) oppure l'area della macchina è più piccola di quella del profilo. Rifai l'homing prima di lavorare, poi riprova": "während der Fahrt hat die Maschine ihre Position verloren: Am selben Punkt steht der Kopf etwa {0} mm daneben. Etwas hält ihn fest (ein Kabel, das sich spannt, ein Gegenstand) oder der Bereich der Maschine ist kleiner als der des Profils. Führe vor dem Arbeiten die Referenzfahrt aus und versuche es erneut"
+ "durante il giro la macchina ha perso la posizione: tornata nello stesso punto, la testa è circa {0} mm più in là. Qualcosa la trattiene (un cavo che si tende, un oggetto) oppure l'area della macchina è più piccola di quella del profilo. Rifai l'homing prima di lavorare, poi riprova": "während der Fahrt hat die Maschine ihre Position verloren: Am selben Punkt steht der Kopf etwa {0} mm daneben. Etwas hält ihn fest (ein Kabel, das sich spannt, ein Gegenstand) oder der Bereich der Maschine ist kleiner als der des Profils. Führe vor dem Arbeiten die Referenzfahrt aus und versuche es erneut",
+ "Scegli una calibrazione…": "Kalibrierung auswählen…",
+ "Le ultime calibrazioni usate su questo PC: puoi rimetterne una qualsiasi": "Die zuletzt auf diesem PC verwendeten Kalibrierungen: Du kannst jede davon wiederherstellen",
+ "Stai usando una calibrazione precedente: «Recupera la calibrazione successiva» rimette l'ultima.": "Du verwendest eine frühere Kalibrierung: „Spätere Kalibrierung wiederherstellen“ setzt die neueste wieder ein.",
+ "Recupera la calibrazione successiva": "Spätere Kalibrierung wiederherstellen",
+ "Rimette la calibrazione più recente, quella che c'era prima di tornare indietro": "Setzt die neueste Kalibrierung wieder ein, die vor dem Zurückgehen aktiv war",
+ "Rimessa la calibrazione successiva.": "Spätere Kalibrierung wiederhergestellt.",
+ "Rimessa la calibrazione scelta. Quella di prima è da parte.": "Gewählte Kalibrierung wiederhergestellt. Die vorherige ist zurückgelegt.",
+ "prima calibrazione automatica (approssimata)": "erste automatische Kalibrierung (ungefähr)",
+ "affinata con i lavori": "anhand der Aufträge verfeinert",
+ "calibrazione": "Kalibrierung",
+ "errore {0:.2f} mm": "Fehler {0:.2f} mm",
+ "in uso": "in Verwendung",
+ "Calibrazioni salvate": "Gespeicherte Kalibrierungen",
+ "Le ultime calibrazioni usate con questa telecamera, la più recente in cima. Scegline una e premi «Usa quella scelta»: quella di adesso resta da parte.": "Die zuletzt mit dieser Kamera verwendeten Kalibrierungen, die neueste zuerst. Wähle eine aus und drücke „Gewählte verwenden“: Die aktuelle wird zurückgelegt.",
+ "Usa quella scelta": "Gewählte verwenden"
 }

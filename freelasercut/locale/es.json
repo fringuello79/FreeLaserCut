@@ -6343,5 +6343,20 @@
  "Rifaccio l'homing: aspetta che la testa si fermi.": "Vuelvo a hacer el homing: espera a que el cabezal se detenga.",
  "Autocalibrazione: non toccare il pezzo e non passare davanti alla telecamera, fotografo il lavoro…": "Autocalibración: no toques la pieza ni pases por delante de la cámara, estoy fotografiando el trabajo…",
  "Autocalibrazione: foto fatta, ora puoi togliere il pezzo. Misuro lo scarto della camera…": "Autocalibración: foto hecha, ya puedes quitar la pieza. Mido el desfase de la cámara…",
- "durante il giro la macchina ha perso la posizione: tornata nello stesso punto, la testa è circa {0} mm più in là. Qualcosa la trattiene (un cavo che si tende, un oggetto) oppure l'area della macchina è più piccola di quella del profilo. Rifai l'homing prima di lavorare, poi riprova": "durante el recorrido la máquina ha perdido la posición: al volver al mismo punto, el cabezal está unos {0} mm más allá. Algo lo retiene (un cable que se tensa, un objeto) o el área de la máquina es menor que la del perfil. Haz el homing antes de trabajar y vuelve a intentarlo"
+ "durante il giro la macchina ha perso la posizione: tornata nello stesso punto, la testa è circa {0} mm più in là. Qualcosa la trattiene (un cavo che si tende, un oggetto) oppure l'area della macchina è più piccola di quella del profilo. Rifai l'homing prima di lavorare, poi riprova": "durante el recorrido la máquina ha perdido la posición: al volver al mismo punto, el cabezal está unos {0} mm más allá. Algo lo retiene (un cable que se tensa, un objeto) o el área de la máquina es menor que la del perfil. Haz el homing antes de trabajar y vuelve a intentarlo",
+ "Scegli una calibrazione…": "Elegir una calibración…",
+ "Le ultime calibrazioni usate su questo PC: puoi rimetterne una qualsiasi": "Las últimas calibraciones usadas en este PC: puedes recuperar cualquiera",
+ "Stai usando una calibrazione precedente: «Recupera la calibrazione successiva» rimette l'ultima.": "Estás usando una calibración anterior: «Recuperar la calibración posterior» vuelve a poner la última.",
+ "Recupera la calibrazione successiva": "Recuperar la calibración posterior",
+ "Rimette la calibrazione più recente, quella che c'era prima di tornare indietro": "Vuelve a poner la calibración más reciente, la que había antes de volver atrás",
+ "Rimessa la calibrazione successiva.": "Recuperada la calibración posterior.",
+ "Rimessa la calibrazione scelta. Quella di prima è da parte.": "Recuperada la calibración elegida. La de antes queda guardada.",
+ "prima calibrazione automatica (approssimata)": "primera calibración automática (aproximada)",
+ "affinata con i lavori": "afinada con los trabajos",
+ "calibrazione": "calibración",
+ "errore {0:.2f} mm": "error {0:.2f} mm",
+ "in uso": "en uso",
+ "Calibrazioni salvate": "Calibraciones guardadas",
+ "Le ultime calibrazioni usate con questa telecamera, la più recente in cima. Scegline una e premi «Usa quella scelta»: quella di adesso resta da parte.": "Las últimas calibraciones usadas con esta cámara, la más reciente arriba. Elige una y pulsa «Usar la elegida»: la actual queda guardada.",
+ "Usa quella scelta": "Usar la elegida"
 }

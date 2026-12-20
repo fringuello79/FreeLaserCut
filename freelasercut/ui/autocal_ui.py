@@ -25,7 +25,8 @@ import numpy as np
 from PySide6.QtCore import Qt, QTimer
 from PySide6.QtGui import QImage, QPixmap
 from PySide6.QtWidgets import (
-    QCheckBox, QDialog, QDoubleSpinBox, QFrame, QHBoxLayout, QLabel, QMessageBox, QPushButton, QVBoxLayout,
+    QCheckBox, QDialog, QDoubleSpinBox, QFrame, QHBoxLayout, QLabel, QListWidget, QListWidgetItem, QMessageBox,
+    QPushButton, QVBoxLayout,
 )
 
 from ..core import autocal_lavori as AL
@@ -457,10 +458,14 @@ class AutoCalDialog(QDialog):
         self.b_prima.setToolTip(tr("Se l'ultima non è andata bene: rimette quella di prima (un altro clic torna a "
                                    "questa)"))
         self.b_prima.clicked.connect(self.riprendi)
+        self.b_scegli = QPushButton(tr("Scegli una calibrazione…"))
+        self.b_scegli.setToolTip(tr("Le ultime calibrazioni usate su questo PC: puoi rimetterne una qualsiasi"))
+        self.b_scegli.clicked.connect(self.scegli)
         chiudi = QPushButton(tr("Chiudi"))
         chiudi.clicked.connect(self.close)
         bot.addWidget(self.b_usa)
         bot.addWidget(self.b_prima)
+        bot.addWidget(self.b_scegli)
         bot.addStretch(1)
         bot.addWidget(chiudi)
         lay.addLayout(bot)
@@ -528,7 +533,11 @@ class AutoCalDialog(QDialog):
                 righe.append("<b>" + tr("Nessuna proposta") + "</b>: " + tr(es.motivo))
             for t in es.avvisi:
                 righe.append("⚠ " + tr(t[0], *t[1:]))
-        if AL.c_e_prima(camera_file()):
+        indietro = AL.da_parte_e_successiva(camera_file())
+        if indietro:
+            righe.append("<span style='color:%s'>%s</span>" % (C["muted"], tr(
+                "Stai usando una calibrazione precedente: «Recupera la calibrazione successiva» rimette l'ultima.")))
+        elif AL.c_e_prima(camera_file()):
             righe.append("<span style='color:%s'>%s</span>" % (C["muted"], tr(
                 "La calibrazione precedente è da parte: «Torna alla calibrazione precedente» la rimette.")))
         self.testo.setText("<br><br>".join(righe))
@@ -536,6 +545,14 @@ class AutoCalDialog(QDialog):
         self.b_usa.setEnabled(bool(es is not None and es.ok and es.proposta is not None
                                    and not getattr(self, "usata", False) and not getattr(es, "da_sola", False)))
         self.b_prima.setEnabled(AL.c_e_prima(camera_file()))
+        # dopo essere tornati indietro lo stesso pulsante riporta avanti: lo dice il suo nome (Ale, 20/12: premuto per
+        # errore, non era chiaro che un altro clic rimetteva la calibrazione più recente)
+        self.b_prima.setText(tr("Recupera la calibrazione successiva") if indietro else tr(
+            "Torna alla calibrazione precedente"))
+        self.b_prima.setToolTip(tr("Rimette la calibrazione più recente, quella che c'era prima di tornare indietro")
+                                if indietro else tr("Se l'ultima non è andata bene: rimette quella di prima (un "
+                                                    "altro clic torna a questa)"))
+        self.b_scegli.setEnabled(len(AL.storia(camera_file())) >= 2)
         self._disegna()
 
     # ------------------------------------------------------------------ «Calibra adesso»
@@ -713,6 +730,7 @@ class AutoCalDialog(QDialog):
     def riprendi(self):
         from ..camera import camera_file
 
+        avanti = AL.da_parte_e_successiva(camera_file())
         try:
             fatto = AL.riprendi(camera_file())
         except (OSError, ValueError) as exc:
@@ -720,9 +738,90 @@ class AutoCalDialog(QDialog):
             return
         if fatto:
             ricarica(self.win)
-            self.win.statusBar().showMessage(tr("Rimessa la calibrazione precedente (un altro clic torna "
-                                                "indietro)."), 8000)
+            self.win.statusBar().showMessage(tr("Rimessa la calibrazione successiva.") if avanti else tr(
+                "Rimessa la calibrazione precedente (un altro clic torna indietro)."), 8000)
         self.aggiorna()
+
+    def scegli(self):
+        from ..camera import camera_file
+
+        dlg = StoriaDialog(self, AL.storia(camera_file()))
+        if dlg.exec() != QDialog.Accepted or not dlg.scelta:
+            return
+        try:
+            fatto = AL.scegli(camera_file(), dlg.scelta)
+        except (OSError, ValueError) as exc:
+            QMessageBox.warning(self, tr("Autocalibrazione"), tr("Non riesco: {0}", exc))
+            return
+        if fatto:
+            ricarica(self.win)
+            self.win.statusBar().showMessage(tr("Rimessa la calibrazione scelta. Quella di prima è da parte."), 8000)
+        self.aggiorna()
+
+
+def testo_voce(v):
+    """Una riga dell'elenco delle calibrazioni: quando, come è nata, quanto sbagliava."""
+    q = v["quando"]
+    if len(q) >= 16 and q[4] == "-" and q[7] == "-":
+        q = "%s/%s/%s %s" % (q[8:10], q[5:7], q[0:4], q[11:16])
+    if v["grossolana"] or v["metodo"] == "testa":
+        tipo = tr("prima calibrazione automatica (approssimata)")
+    elif v["metodo"] == "dai lavori":
+        tipo = tr("affinata con i lavori")
+    else:
+        tipo = tr(v["metodo"]) if v["metodo"] else tr("calibrazione")
+    t = "%s — %s" % (q, tipo)
+    if v["errore_mm"] is not None and not (v["grossolana"] or v["metodo"] == "testa"):
+        t += " — " + tr("errore {0:.2f} mm", v["errore_mm"])
+    if v["in_uso"]:
+        t += "   ✔ " + tr("in uso")
+    return t
+
+
+class StoriaDialog(QDialog):
+    """Le ultime calibrazioni usate su questo PC, la più recente in cima: se ne sceglie una da rimettere."""
+
+    def __init__(self, parent, voci):
+        super().__init__(parent)
+        self.setWindowTitle(tr("Calibrazioni salvate"))
+        self.setMinimumWidth(560)
+        self.scelta = None
+        lay = QVBoxLayout(self)
+        nota = QLabel(tr("Le ultime calibrazioni usate con questa telecamera, la più recente in cima. Scegline una e "
+                         "premi «Usa quella scelta»: quella di adesso resta da parte."))
+        nota.setWordWrap(True)
+        lay.addWidget(nota)
+        self.elenco = QListWidget()
+        for v in reversed(voci):
+            it = QListWidgetItem(testo_voce(v))
+            it.setData(Qt.UserRole, v["nome"])
+            it.setData(Qt.UserRole + 1, bool(v["in_uso"]))
+            self.elenco.addItem(it)
+        self.elenco.currentItemChanged.connect(lambda *_: self._stato())
+        self.elenco.itemDoubleClicked.connect(lambda *_: self.b_ok.isEnabled() and self._ok())
+        lay.addWidget(self.elenco)
+        bot = QHBoxLayout()
+        self.b_ok = QPushButton(tr("Usa quella scelta"))
+        self.b_ok.setObjectName("primary")
+        self.b_ok.clicked.connect(self._ok)
+        annulla = QPushButton(tr("Annulla"))
+        annulla.clicked.connect(self.reject)
+        bot.addStretch(1)
+        bot.addWidget(self.b_ok)
+        bot.addWidget(annulla)
+        lay.addLayout(bot)
+        self._stato()
+
+    def _stato(self):
+        it = self.elenco.currentItem()
+        self.b_ok.setEnabled(it is not None and not it.data(Qt.UserRole + 1))
+
+    def _ok(self):
+        it = self.elenco.currentItem()
+        if it is None or it.data(Qt.UserRole + 1):
+            return
+        self.scelta = it.data(Qt.UserRole)
+        self.accept()
 
 
 def ricarica(win):

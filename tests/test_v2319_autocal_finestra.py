@@ -534,11 +534,47 @@ if dc is not None:
 tornata = json.load(open(camera_file(), encoding="utf-8")) if os.path.exists(camera_file()) else {}
 check("C8 «Torna alla calibrazione precedente» rimette quella grossolana (e un altro clic quella affinata)",
       tornata.get("method") == "testa" and "grossolana" in tornata, tornata.get("method"))
+check("C8b …e il pulsante ora si chiama «Recupera la calibrazione successiva», con la riga che dice che si sta "
+      "usando una calibrazione precedente (Ale, 20/12: premuto per errore, non era chiaro come tornare)",
+      dc is not None and dc.b_prima.text() == "Recupera la calibrazione successiva" and dc.b_prima.isEnabled()
+      and "Stai usando una calibrazione precedente" in dc.testo.text(),
+      None if dc is None else (dc.b_prima.text(), dc.testo.text()[-200:]))
 if dc is not None:
     dc.b_prima.click()
     spin(0.2)
-    dc.close()
-check("C9 …e di nuovo quella affinata", json.load(open(camera_file(), encoding="utf-8")).get("method") == "dai lavori")
+check("C9 …e di nuovo quella affinata; il pulsante torna «Torna alla calibrazione precedente»",
+      json.load(open(camera_file(), encoding="utf-8")).get("method") == "dai lavori"
+      and dc is not None and dc.b_prima.text() == "Torna alla calibrazione precedente", dc and dc.b_prima.text())
+# «Scegli una calibrazione…»: l'elenco, e la scelta della più vecchia
+voci_s = AL.storia(camera_file())
+ds = autocal_ui.StoriaDialog(dc, voci_s)
+righe_s = [ds.elenco.item(i).text() for i in range(ds.elenco.count())]
+ds.elenco.setCurrentRow(0)
+ok_in_uso = ds.b_ok.isEnabled()
+ds.elenco.setCurrentRow(ds.elenco.count() - 1)
+check("C9b «Scegli una calibrazione…»: elenco con la più recente in cima segnata «in uso» (non sceglibile), le "
+      "altre sceglibili, con data e come sono nate", dc.b_scegli.isEnabled() and len(righe_s) >= 3
+      and "in uso" in righe_s[0] and "affinata con i lavori" in righe_s[0] and not ok_in_uso and ds.b_ok.isEnabled()
+      and any("prima calibrazione automatica" in r_ for r_ in righe_s), righe_s)
+ds.close()
+exec_vero = autocal_ui.StoriaDialog.exec
+autocal_ui.StoriaDialog.exec = lambda self: (self.elenco.setCurrentRow(self.elenco.count() - 1), self._ok(),
+                                             self.result())[2]
+affinata_t = open(camera_file(), encoding="utf-8").read()
+dc.scegli()
+spin(0.2)
+scelta_t = json.load(open(camera_file(), encoding="utf-8"))
+check("C9c scelta la più vecchia dell'elenco: è lei in uso (la calibrazione «urtata» dell'inizio), il pannello la "
+      "usa, quella affinata è da parte e il pulsante dice «Recupera la calibrazione successiva»",
+      scelta_t.get("method") == "punti a mano" and open(AL.file_prima(camera_file()), encoding="utf-8").read()
+      == affinata_t and dc.b_prima.text() == "Recupera la calibrazione successiva"
+      and w.camera.saved.get("method") == "punti a mano", (scelta_t.get("method"), dc.b_prima.text()))
+dc.b_prima.click()
+spin(0.2)
+autocal_ui.StoriaDialog.exec = exec_vero
+check("C9d …e lo stesso pulsante rimette quella affinata, identica", open(camera_file(), encoding="utf-8").read()
+      == affinata_t and dc.b_prima.text() == "Torna alla calibrazione precedente")
+dc.close()
 
 # ------------------------------------------------------------------ C10–C12: finecorsa toccato nel giro (prova sul B1)
 # La corsa vera a destra finisce 60 mm prima del bordo del piano del profilo: lì scatta il finecorsa (allarme 1), con
