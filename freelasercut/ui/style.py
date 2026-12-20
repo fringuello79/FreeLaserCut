@@ -130,6 +130,37 @@ def icon(name, color=None, size=20, active=None):
     return ic
 
 
+@lru_cache(maxsize=64)
+def icon_valuta(simbolo, color=None, size=16):
+    """0.23.19 (issue #38): icona dei costi con il simbolo della valuta scelta (€ di serie) al posto della monetina.
+    Fino a tre caratteri, rimpiccioliti per entrare nel quadrato."""
+    from PySide6.QtGui import QColor, QFontMetricsF
+
+    color = color or C["text"]
+    testo = (str(simbolo or "€").strip() or "€")[:3]
+    ic = QIcon()
+    for scale in (1, 2):
+        s = size * scale
+        for col, mode in ((color, QIcon.Mode.Normal), (tc("#55627E"), QIcon.Mode.Disabled)):
+            pm = QPixmap(s, s)
+            pm.fill(Qt.transparent)
+            p = QPainter(pm)
+            p.setRenderHint(QPainter.Antialiasing)
+            p.setRenderHint(QPainter.TextAntialiasing)
+            f = QFont()
+            f.setBold(True)
+            f.setPixelSize(max(4, int(s * 0.9)))
+            larg = QFontMetricsF(f).horizontalAdvance(testo)
+            if larg > s * 0.95:
+                f.setPixelSize(max(4, int(s * 0.9 * s * 0.95 / larg)))
+            p.setFont(f)
+            p.setPen(QColor(col))
+            p.drawText(QRectF(0, 0, s, s), Qt.AlignCenter, testo)
+            p.end()
+            ic.addPixmap(pm, mode, QIcon.State.Off)
+    return ic
+
+
 def pixmap(name, color=None, size=20):
     return _render(name, color or C["text"], size, 1.75)
 

@@ -46,7 +46,7 @@ app = QApplication.instance() or QApplication([])
 from freelasercut import costi, machines  # noqa: E402
 from freelasercut.core.document import EllipseShape, RectShape  # noqa: E402
 from freelasercut.profile import MachineProfile  # noqa: E402
-from freelasercut.ui import costi_ui  # noqa: E402
+from freelasercut.ui import costi_ui, style  # noqa: E402
 
 results = []
 
@@ -267,6 +267,51 @@ check("M2 clic vero sulla monetina: si apre «Costi e preventivo del lavoro»", 
 if dd is not None:
     dd.close()
     spin(0.2)
+
+
+# 0.23.19 (issue #38): al posto della monetina il simbolo della valuta, € di serie
+def _immagine(icona, size=16):
+    return icona.pixmap(size, size).toImage()
+
+
+def _stesso(a, b):
+    return a.size() == b.size() and a == b
+
+
+check("M3 di serie l'icona in basso a sinistra è il simbolo € (non più la monetina)",
+      _stesso(_immagine(w.sb_costs.icon()), _immagine(style.icon_valuta("€")))
+      and not _stesso(_immagine(w.sb_costs.icon()), _immagine(style.icon("coin", size=16))))
+dv = costi_ui.apri(w)
+spin(0.3)
+dv.valuta.setText("CHF")
+dv.salva_archivio()
+spin(0.1)
+check("M4 scelta un'altra valuta nella finestra dei costi, l'icona in basso e quella del menu la seguono",
+      _stesso(_immagine(w.sb_costs.icon()), _immagine(style.icon_valuta("CHF")))
+      and _stesso(_immagine(w.acts["costs"].icon(), 20), _immagine(style.icon_valuta("CHF", size=20), 20)))
+check("M5 simboli diversi danno icone diverse (€, $, CHF)", not _stesso(_immagine(style.icon_valuta("€")),
+                                                                      _immagine(style.icon_valuta("$")))
+      and not _stesso(_immagine(style.icon_valuta("$")), _immagine(style.icon_valuta("CHF"))))
+from freelasercut.profile import config_dir  # noqa: E402
+
+_ga = costi.Archivio(config_dir())  # la prova tiene il suo archivio in una cartella a parte: qui quello di avvio
+_ga.set_generali(dict(_ga.generali, valuta="CHF"))
+w2 = main_window.MainWindow()
+check("M6 riaperto il programma l'icona è quella della valuta salvata", _stesso(_immagine(w2.sb_costs.icon()),
+                                                                              _immagine(style.icon_valuta("CHF"))))
+w2.close()
+spin(0.2)
+dv.valuta.setText("€")
+dv.salva_archivio()
+dv.close()
+spin(0.2)
+_vi = style.icon_valuta
+style.icon_valuta = lambda *a, **k: style.icon("coin", size=16)
+w.aggiorna_icona_costi("CHF")
+check("X0 guasto: la valuta ignorata → la prova M4 se ne accorge",
+      not _stesso(_immagine(w.sb_costs.icon()), _immagine(_vi("CHF"))))
+style.icon_valuta = _vi
+w.aggiorna_icona_costi("€")
 
 
 # ================================================================== X. guasti messi apposta

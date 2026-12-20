@@ -467,9 +467,11 @@ def _collect(doc, opts):
 def riferimento_tutto(doc):
     """0.23.18 (Daniel): ingombro di tutto il disegno che si vede sul piano, anche sui livelli con l'uscita spenta (la
     dima da tagliare una volta sola). Fuori: forme nascoste, livelli nascosti, livelli strumenti (dal 30: contorno del
-    materiale, guide). None se non c'è niente."""
+    materiale, guide). None se non c'è niente.
+    0.23.19 (Daniel, 19/12): anche le forme degli altri piani di lavoro. La dima spostata su un altro piano per non
+    inciderla più spariva dal riferimento e il pezzo finiva sull'origine, cioè sopra la dima."""
     rects = []
-    for s in doc.shapes:
+    for s in doc.all_shapes():
         if s.hidden:
             continue
         for leaf, tf in s.leaves():

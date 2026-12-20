@@ -239,6 +239,90 @@ check("F7 e tornando indietro torna uguale", list(w.build_job().lines) == l_tutt
 tip = lp.anchor_all.toolTip()
 check("F8 il suggerimento spiega a che cosa serve", "dima" in tip and "9 pallini" in tip, tip[:80])
 
+# ====================================================================== P (0.23.19) la dima su un altro piano
+print("--- P. la dima su un altro piano di lavoro (Daniel, 19/12)")
+dp = dima()
+dp.layer(12).output = True
+dima_sola = dp.shapes[0]
+dp.shapes = [x for x in dp.shapes if x is not dima_sola]
+dp.add_plate("Dima")
+dp.plates[1].shapes = [dima_sola]
+d_stesso = dima()
+d_stesso.layer(12).output = False
+male_p = []
+for mode in ("origin", "current"):
+    for k in (0, 4, 8):
+        a_ = moves(job(d_stesso, mode, k, True))
+        b_ = moves(job(dp, mode, k, True))
+        scritta = [m for m in a_ if m in b_]
+        if not b_ or len(scritta) != len(b_):
+            male_p.append((mode, k, len(a_), len(b_), len(scritta)))
+check("P1 (Daniel) spunta accesa, dima spostata sul Piano 2: la scritta va dove andava con la dima sullo stesso piano "
+      "e il livello spento (prima finiva sull'origine, sopra la dima), dalla testa e dall'origine, 3 punti",
+      not male_p, male_p[:2])
+r_prima = moves(job(dp, "origin", 0, False))
+check("P2 spunta spenta: la dima sull'altro piano non conta (come prima)",
+      r_prima == moves(job(d_stesso, "origin", 0, False)))
+dp.plates[1].shapes[0].hidden = True
+r_nasc = moves(job(dp, "origin", 0, True))
+dp.plates[1].shapes[0].hidden = False
+check("P3 la dima sull'altro piano nascosta: non conta", r_nasc == r_prima)
+check("P4 in coordinate assolute niente cambia", moves(job(dp, "absolute", 0, True)) == moves(job(dp, "absolute")))
+from freelasercut.core import riuso  # noqa: E402
+
+o_t = gcode.JobOptions(start_from="origin", anchor=0, anchor_all=True, work_origin=ORIG)
+o_s = gcode.JobOptions(start_from="origin", anchor=0, anchor_all=False, work_origin=ORIG)
+i1 = riuso.impronta(dp, prof, o_t)
+i1s = riuso.impronta(dp, prof, o_s)
+dp.plates[1].shapes[0].tf = QTransform.fromTranslate(30.0, 30.0)
+i2 = riuso.impronta(dp, prof, o_t)
+i2s = riuso.impronta(dp, prof, o_s)
+check("P5 riuso del lavoro: con la spunta, spostare la dima sull'altro piano cambia l'impronta (niente lavoro vecchio); "
+      "senza la spunta no", i1 != i2 and i1s == i2s)
+
+# ====================================================================== N (0.23.19) niente selezionato
+print("--- N. «Solo gli oggetti selezionati» senza niente selezionato (Daniel, 19/12)")
+from freelasercut.grbl import SIM_PORT  # noqa: E402
+
+w.ctl.connect_port(SIM_PORT)
+t_fine = time.time() + 20
+while time.time() < t_fine and not (w.ctl.connected and w.ctl.last_status.get("state") == "Idle"):
+    app.processEvents()
+    time.sleep(0.05)
+lp.only_sel.setChecked(True)
+w.editor.clear_selection()
+app.processEvents()
+w.statusBar().clearMessage()
+inviate_n = []
+w.ctl.line_sent.connect(lambda ln: inviate_n.append(ln))
+w.frame_job()
+app.processEvents()
+msg_c = w.statusBar().currentMessage()
+avvisi_n = []
+vero_warning = QMessageBox.warning
+QMessageBox.warning = staticmethod(lambda *a, **k: avvisi_n.append(a[2] if len(a) > 2 else ""))
+w.start_job()
+app.processEvents()
+QMessageBox.warning = vero_warning
+check("N1 Contorno senza niente selezionato: messaggio chiaro in basso e la testa non si muove (prima non diceva "
+      "niente)", "Niente di selezionato" in msg_c and not any(x.startswith(("$J", "G0", "G1")) for x in inviate_n),
+      (msg_c, inviate_n[:3]))
+check("N2 Avvio senza niente selezionato: lo stesso motivo, non quello dei livelli senza uscita",
+      len(avvisi_n) == 1 and "Niente di selezionato" in avvisi_n[0] and not w.ctl.job_active, avvisi_n)
+w.editor.select([w.editor.doc.shapes[0]])
+app.processEvents()
+w.statusBar().clearMessage()
+w.frame_job()
+app.processEvents()
+check("N3 con qualcosa selezionato il Contorno parte come sempre",
+      "Niente di selezionato" not in w.statusBar().currentMessage())
+t_fine = time.time() + 20
+while time.time() < t_fine and w.ctl.job_active:
+    app.processEvents()
+    time.sleep(0.05)
+lp.only_sel.setChecked(False)
+w.ctl.disconnect_port()
+
 # ====================================================================== G guasti voluti
 print("--- G. guasti voluti")
 orig_rt, orig_tool = gcode.riferimento_tutto, gcode.TOOL_LAYER
@@ -271,6 +355,18 @@ giusto = job(d4, "origin", 8, True).lines
 gcode.riferimento_tutto = con_nascoste
 check("G3 forme nascoste contate: la prova D2 se ne accorge", job(d4, "origin", 8, True).lines != giusto)
 gcode.riferimento_tutto = orig_rt
+
+
+def solo_piano_attivo(doc):  # guasto: come la 0.23.18
+    return orig_rt(type("D", (), {"all_shapes": lambda self: doc.shapes, "layer": doc.layer})())
+
+
+gcode.riferimento_tutto = solo_piano_attivo
+dp.plates[1].shapes[0].tf = QTransform.fromTranslate(10.0, 10.0)
+guasto_p = moves(job(dp, "origin", 0, True))
+gcode.riferimento_tutto = orig_rt
+check("G4 riferimento del solo piano attivo (come la 0.23.18): la prova P1 se ne accorge",
+      guasto_p != moves(job(dp, "origin", 0, True)))
 
 w.close()
 ok = sum(results)

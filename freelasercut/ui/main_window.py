@@ -1663,11 +1663,12 @@ class MainWindow(QMainWindow):
         self.sb_costs = QToolButton()
         self.sb_costs.setObjectName("sbcosts")
         self.sb_costs.setAutoRaise(True)
-        self.sb_costs.setIcon(style.icon("coin", size=16))
+        self.sb_costs.setIcon(style.icon("coin", size=16))  # al posto giusto subito dopo: aggiorna_icona_costi
         self.sb_costs.setIconSize(QSize(16, 16))
         self.sb_costs.setCursor(Qt.PointingHandCursor)
         self.sb_costs.setToolTip(tr("Costi e preventivo del lavoro"))
         self.sb_costs.clicked.connect(lambda *_: self.acts["costs"].trigger())
+        self.aggiorna_icona_costi()
         # monetina e pulsante del laser in un solo contenitore: le posizioni degli altri pezzi della barra non cambiano
         left = QWidget()
         ll = QHBoxLayout(left)
@@ -7063,6 +7064,24 @@ class MainWindow(QMainWindow):
         if box is not None and hasattr(box, "set_note"):
             box.set_note(text)
         self.statusBar().showMessage(text, 10000)
+
+    def aggiorna_icona_costi(self, valuta=None):
+        """0.23.19 (issue #38): la monetina dei costi diventa il simbolo della valuta scelta nella finestra dei costi
+        (€ di serie), in basso a sinistra e nel menu."""
+        try:
+            if valuta is None:
+                from .. import costi
+                from ..profile import config_dir
+
+                arch = getattr(self, "costi", None) or costi.Archivio(config_dir())
+                valuta = arch.generali.get("valuta") or costi.VALUTA_DEF
+            if getattr(self, "sb_costs", None) is not None:
+                self.sb_costs.setIcon(style.icon_valuta(valuta, size=16))
+            act = getattr(self, "acts", {}).get("costs")
+            if act is not None:
+                act.setIcon(style.icon_valuta(valuta, size=20))
+        except Exception:  # noqa: BLE001
+            pass  # un'icona non vale un errore all'avvio
 
     def costs_dialog(self, *_):
         """Laser → Ore, costi e manutenzione → Costi e preventivo del lavoro (0.23.16)."""
