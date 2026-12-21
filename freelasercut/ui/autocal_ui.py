@@ -22,11 +22,11 @@ import time
 
 import cv2
 import numpy as np
-from PySide6.QtCore import Qt, QTimer
-from PySide6.QtGui import QImage, QPixmap
+from PySide6.QtCore import QPointF, QRectF, Qt, QTimer
+from PySide6.QtGui import QColor, QImage, QPainter, QPen, QPixmap
 from PySide6.QtWidgets import (
     QCheckBox, QDialog, QDoubleSpinBox, QFrame, QHBoxLayout, QLabel, QListWidget, QListWidgetItem, QMessageBox,
-    QPushButton, QVBoxLayout,
+    QPushButton, QVBoxLayout, QWidget,
 )
 
 from ..core import autocal_lavori as AL
@@ -311,6 +311,12 @@ def _frasi_della_misura():
             tr("la testa si distingue male dallo sfondo in alcune foto: questa calibrazione è più approssimata del "
                "solito. La sistema il primo lavoro; se non ci riesce, riprova con un fondo uniforme sul piano (un "
                "foglio o un pannello chiaro)"),
+            tr("servono almeno {0} punti in cui si vede la testa: ne hai indicati {1}"),
+            tr("i clic non descrivono un piano visto dall'alto: rifalli"),
+            tr("i clic non tornano bene fra loro: rifalli, sulla testa e sempre nello stesso punto (per esempio il "
+               "centro della ventola)"),
+            tr("la testa si vedeva solo in {0} punti su 5: la calibrazione è più approssimata del solito, la sistema "
+               "il primo lavoro"),
             tr("non ritrovo il disegno nella foto: la calibrazione approssimata di partenza è troppo lontana dal "
                "vero. Rifai «Calibra adesso» (meglio con un fondo uniforme sul piano e buona luce) oppure usa uno "
                "degli altri modi di calibrare"),
@@ -436,6 +442,12 @@ class AutoCalDialog(QDialog):
         self.b_adesso.setToolTip(tr("La testa si muove su tutto il piano a laser spento e la telecamera la segue "
                                     "(circa un minuto)"))
         self.b_adesso.clicked.connect(self.calibra_adesso)
+        # 0.23.19 (Ale, 21/12): la persona indica la testa nelle foto; più affidabile del giro automatico quando lo
+        # sfondo cambia sotto la testa
+        self.b_clic = QPushButton(tr("Calibra con i clic…"))
+        self.b_clic.setToolTip(tr("La testa va in cinque punti del piano a laser spento e tu la indichi con un clic "
+                                  "nella foto (circa un minuto)"))
+        self.b_clic.clicked.connect(lambda: self.calibra_adesso("clic"))
         self.b_ferma = QPushButton(tr("Ferma"))
         self.b_ferma.clicked.connect(self._ferma)
         self.b_ferma.hide()
@@ -444,6 +456,7 @@ class AutoCalDialog(QDialog):
                                      "più precise fin da subito"))
         self.b_calibra.clicked.connect(lambda: self.win.camera_calibration())
         riga_cal.addWidget(self.b_adesso)
+        riga_cal.addWidget(self.b_clic)
         riga_cal.addWidget(self.b_ferma)
         riga_cal.addWidget(self.b_calibra)
         riga_cal.addStretch(1)
@@ -516,6 +529,8 @@ class AutoCalDialog(QDialog):
         self.b_adesso.setObjectName("" if calibrata else "primary")
         self.b_adesso.setEnabled(not in_corso)
         self.b_adesso.setVisible(adesso)
+        self.b_clic.setEnabled(not in_corso)
+        self.b_clic.setVisible(adesso)
         self.b_calibra.setText(tr("Altri modi di calibrare…") if adesso else tr("Calibrazione delle telecamere…"))
         self.b_calibra.setVisible(not calibrata and not in_corso)
         righe = []
@@ -588,8 +603,9 @@ class AutoCalDialog(QDialog):
         self._disegna()
 
     # ------------------------------------------------------------------ «Calibra adesso»
-    def calibra_adesso(self):
-        """Controlli, poi il giro della testa a laser spento (AutoCam, metodo «testa»)."""
+    def calibra_adesso(self, metodo="testa"):
+        """Controlli, poi il giro della testa a laser spento (AutoCam, metodo «testa»; con «clic» la persona indica
+        la testa in cinque foto)."""
         from .. import camera as camera_mod
         from . import area_gate
 
@@ -620,12 +636,17 @@ class AutoCalDialog(QDialog):
         if prof.homing and not ctl.homed:
             if QMessageBox.question(self, tr("Autocalibrazione"), tr(
                     "Prima serve l'homing, così la testa sa dove si trova.\n\nFaccio l'homing adesso? Al termine "
-                    "premi di nuovo «Calibra adesso».")) == QMessageBox.Yes:
+                    "premi di nuovo il pulsante della calibrazione.")) == QMessageBox.Yes:
                 win.home_user()
             return
         bx, by = prof.travel() if hasattr(prof, "travel") else (prof.bed_x, prof.bed_y)
         if not prof.homing:
             from .dialogs_setup import corner_name
+
+            muove = (tr("Poi la testa andrà in cinque punti del piano, a laser spento, e tu la indicherai con un clic "
+                        "nella foto. Va bene?") if metodo == "clic" else
+                     tr("Poi la testa si muoverà piano su tutto il piano, a laser spento: tieni il mouse su «Ferma». "
+                        "Va bene?"))
 
             testo = (tr("La tua macchina non ha i finecorsa: conta le posizioni da dove si trova la testa quando la "
                         "accendi.") + "\n\n" +
@@ -633,14 +654,20 @@ class AutoCalDialog(QDialog):
                         "riaccendila.", corner_name(prof.corner_now())) + "\n" +
                      tr("2. Controlla che l'area della macchina sia quella vera: {0:g} × {1:g} mm (si cambia nella "
                         "scheda Macchina).", bx, by) + "\n\n" +
-                     tr("Poi la testa si muoverà piano su tutto il piano, a laser spento: tieni il mouse su «Ferma». "
-                        "Va bene?"))
+                     muove)
             feed = 2500
+        elif metodo == "clic":
+            testo = (tr("La testa andrà in cinque punti del piano, a laser spento. Ogni volta clicca sulla testa nella "
+                        "foto, sempre nello stesso punto: scegline uno in alto e facile da riconoscere, per esempio il "
+                        "centro della ventola.") + "\n\n" +
+                     tr("Togli dal piano gli oggetti alti e controlla che i cavi della testa siano liberi. Alla fine "
+                        "la macchina rifà l'homing da sola.") + "\n\n" + tr("Va bene?"))
         else:
             testo = (tr("La testa si muoverà su tutto il piano a laser spento, per un paio di minuti, e la "
                         "telecamera la seguirà. Togli dal piano gli oggetti alti, controlla che i cavi della testa "
                         "siano liberi e non passare davanti alla telecamera.") + "\n\n" +
                      tr("Alla fine la macchina rifà l'homing da sola.") + "\n\n" + tr("Va bene?"))
+        if prof.homing:
             # la velocità dei movimenti a vuoto del profilo, mai di più: è quella con cui la macchina lavora sempre
             # (B1 del 20/12: a 6000 mm/min, il doppio della sua, perdeva 15 mm in X a ogni giro)
             try:
@@ -649,16 +676,33 @@ class AutoCalDialog(QDialog):
                 feed = 3000
         if QMessageBox.question(self, tr("Autocalibrazione"), testo) != QMessageBox.Yes:
             return
-        ac = camera_mod.AutoCam(ctl, cam.src, prof, method="testa")
+        ac = camera_mod.AutoCam(ctl, cam.src, prof, method=metodo)
         ac.feed = feed
         ac.progress.connect(self._avanza)
         ac.finished.connect(self._finito)
+        ac.clic_needed.connect(self._chiedi_clic)
         self._giro = ac
-        self.giro.setText(tr("Guardo la testa…"))
+        self._rif_clic = None
+        self.giro.setText(tr("Porto la testa al primo punto…") if metodo == "clic" else tr("Guardo la testa…"))
         self.giro.show()
         self.b_ferma.show()
         self.aggiorna()
         ac.start()
+
+    def _chiedi_clic(self, rich):
+        """Il giro con i clic chiede dove sta la testa in una foto: si apre la finestra del clic."""
+        ac = getattr(self, "_giro", None)
+        if ac is None:
+            return
+        dlg = ClicDialog(self, rich, getattr(self, "_rif_clic", None))
+        risposta = dlg.chiedi()
+        if risposta is None:
+            ac.cancel()
+            return
+        if risposta != ac.NON_SI_VEDE and getattr(self, "_rif_clic", None) is None:
+            self._rif_clic = ritaglio(rich["foto"], risposta)
+        ac.risposta = risposta
+        ac.continue_()
 
     def _ferma(self):
         ac = getattr(self, "_giro", None)
@@ -673,7 +717,7 @@ class AutoCalDialog(QDialog):
 
         ac, self._giro = getattr(self, "_giro", None), None
         self.b_ferma.hide()
-        es = getattr(ac, "esito_testa", None)
+        es = getattr(ac, "esito_clic", None) if getattr(ac, "method", "") == "clic" else getattr(ac, "esito_testa", None)
         # a giro arrivato in fondo, comunque sia andato, la macchina rifà l'homing: se durante il giro ha perso la
         # posizione, il lavoro dopo non parte da una posizione sbagliata (B1 del 20/12: inciso 15 mm più in là e
         # testa contro il finecorsa)
@@ -798,18 +842,191 @@ def testo_voce(v):
     q = v["quando"]
     if len(q) >= 16 and q[4] == "-" and q[7] == "-":
         q = "%s/%s/%s %s" % (q[8:10], q[5:7], q[0:4], q[11:16])
-    if v["grossolana"] or v["metodo"] == "testa":
+    if v["metodo"] == "clic sulla testa":
+        tipo = tr("prima calibrazione con i clic (approssimata)")
+    elif v["grossolana"] or v["metodo"] == "testa":
         tipo = tr("prima calibrazione automatica (approssimata)")
     elif v["metodo"] == "dai lavori":
         tipo = tr("affinata con i lavori")
     else:
         tipo = tr(v["metodo"]) if v["metodo"] else tr("calibrazione")
     t = "%s — %s" % (q, tipo)
-    if v["errore_mm"] is not None and not (v["grossolana"] or v["metodo"] == "testa"):
+    if v["errore_mm"] is not None and not (v["grossolana"] or v["metodo"] in ("testa", "clic sulla testa")):
         t += " — " + tr("errore {0:.2f} mm", v["errore_mm"])
     if v["in_uso"]:
         t += "   ✔ " + tr("in uso")
     return t
+
+
+def ritaglio(foto, punto, lato=120):
+    """Il pezzo di foto attorno a un punto (px): l'esempio del primo clic, mostrato per i clic dopo."""
+    img = np.asarray(foto)
+    h, w = img.shape[:2]
+    u, v = int(round(punto[0])), int(round(punto[1]))
+    x0, y0 = max(0, u - lato // 2), max(0, v - lato // 2)
+    x1, y1 = min(w, x0 + lato), min(h, y0 + lato)
+    pezzo = np.ascontiguousarray(img[y0:y1, x0:x1]).copy()
+    if pezzo.size == 0:
+        return None
+    cv2.drawMarker(pezzo, (u - x0, v - y0), (60, 220, 255), cv2.MARKER_CROSS, 24, 2, cv2.LINE_AA)
+    return pezzo
+
+
+def _pixmap(img):
+    img = np.ascontiguousarray(np.clip(np.asarray(img), 0, 255).astype(np.uint8))
+    if img.ndim == 2:
+        q = QImage(img.data, img.shape[1], img.shape[0], img.strides[0], QImage.Format_Grayscale8).copy()
+    else:
+        q = QImage(img.data, img.shape[1], img.shape[0], img.strides[0], QImage.Format_BGR888).copy()
+    return QPixmap.fromImage(q)
+
+
+class FotoClic(QWidget):
+    """La foto della testa, rimpicciolita per stare nella finestra: un clic mette il segno (si può rifare o
+    trascinare); accanto al puntatore una lente ingrandisce 3 volte, per cliccare preciso."""
+
+    LENTE = 150  # lato della lente sullo schermo
+    INGRANDISCI = 3.0
+
+    def __init__(self, foto, segno=None, larga=1080, alta=600, al_cambio=None):
+        super().__init__()
+        self._img = _pixmap(foto)
+        w, h = self._img.width(), self._img.height()
+        self.scala = min(larga / max(w, 1), alta / max(h, 1), 1.0)
+        self.setFixedSize(int(round(w * self.scala)), int(round(h * self.scala)))
+        self.segno = None if segno is None else (float(segno[0]), float(segno[1]))  # pixel della foto
+        self._mouse = None
+        self._al_cambio = al_cambio
+        self.setMouseTracking(True)
+        self.setCursor(Qt.CrossCursor)
+
+    def _foto(self, p):
+        return (min(max(p.x() / self.scala, 0.0), self._img.width() - 1.0),
+                min(max(p.y() / self.scala, 0.0), self._img.height() - 1.0))
+
+    def metti(self, u, v):
+        self.segno = (float(u), float(v))
+        self.update()
+        if self._al_cambio is not None:
+            self._al_cambio()
+
+    def mousePressEvent(self, ev):
+        if ev.button() == Qt.LeftButton:
+            self.metti(*self._foto(ev.position()))
+
+    def mouseMoveEvent(self, ev):
+        self._mouse = ev.position()
+        if ev.buttons() & Qt.LeftButton:
+            self.metti(*self._foto(ev.position()))
+        self.update()
+
+    def leaveEvent(self, _ev):
+        self._mouse = None
+        self.update()
+
+    def paintEvent(self, _ev):
+        p = QPainter(self)
+        p.setRenderHint(QPainter.SmoothPixmapTransform)
+        p.drawPixmap(self.rect(), self._img)
+        accento = QColor(C.get("accent", "#3C8CFF"))
+        if self.segno is not None:
+            x, y = self.segno[0] * self.scala, self.segno[1] * self.scala
+            for col, larg in ((QColor(0, 0, 0, 200), 5), (QColor(255, 220, 60), 2)):
+                p.setPen(QPen(col, larg))
+                p.drawEllipse(QPointF(x, y), 11, 11)
+                p.drawLine(QPointF(x - 18, y), QPointF(x - 5, y))
+                p.drawLine(QPointF(x + 5, y), QPointF(x + 18, y))
+                p.drawLine(QPointF(x, y - 18), QPointF(x, y - 5))
+                p.drawLine(QPointF(x, y + 5), QPointF(x, y + 18))
+        if self._mouse is not None:
+            u, v = self._foto(self._mouse)
+            lato = self.LENTE / self.INGRANDISCI
+            sorg = QRectF(u - lato / 2, v - lato / 2, lato, lato)
+            mx, my = self._mouse.x(), self._mouse.y()
+            lx = mx + 24 if mx + 24 + self.LENTE < self.width() else mx - 24 - self.LENTE
+            ly = my + 24 if my + 24 + self.LENTE < self.height() else my - 24 - self.LENTE
+            dest = QRectF(lx, ly, self.LENTE, self.LENTE)
+            p.drawPixmap(dest, self._img, sorg)
+            p.setPen(QPen(accento, 2))
+            p.drawRect(dest)
+            c = dest.center()
+            p.setPen(QPen(QColor(255, 220, 60), 1))
+            p.drawLine(QPointF(c.x() - 8, c.y()), QPointF(c.x() + 8, c.y()))
+            p.drawLine(QPointF(c.x(), c.y() - 8), QPointF(c.x(), c.y() + 8))
+        p.end()
+
+
+class ClicDialog(QDialog):
+    """Una foto del giro con i clic: la persona indica la testa. chiedi() -> (u, v) px, «non si vede» o None (Ferma)."""
+
+    def __init__(self, parent, rich, esempio=None):
+        super().__init__(parent)
+        from ..camera import AutoCam
+
+        self.NON_SI_VEDE = AutoCam.NON_SI_VEDE
+        self.setWindowTitle(tr("Calibra con i clic"))
+        self.rich = rich
+        self.risposta = None
+        i, n = int(rich.get("indice", 0)), int(rich.get("totale", 5))
+        lay = QVBoxLayout(self)
+        if rich.get("rifai"):
+            testa = tr("I clic non tornavano bene fra loro: rifalli. Punto {0} di {1}.", i + 1, n)
+        else:
+            testa = tr("Punto {0} di {1}: clicca sulla testa nella foto.", i + 1, n)
+        cosa = tr("Sempre nello stesso punto della testa, per esempio il centro della ventola. Puoi rifare il clic o "
+                  "trascinare il segno; la lente accanto al puntatore ingrandisce.")
+        if rich.get("tentativo"):
+            cosa = tr("Ho spostato la testa un po' più verso il centro.") + " " + cosa
+        t = QLabel("<b>" + testa + "</b><br>" + cosa)
+        t.setWordWrap(True)
+        t.setTextFormat(Qt.RichText)
+        lay.addWidget(t)
+        riga = QHBoxLayout()
+        self.foto = FotoClic(rich["foto"], rich.get("clic"), al_cambio=self._stato)
+        riga.addWidget(self.foto, 0, Qt.AlignTop)
+        if esempio is not None:
+            col = QVBoxLayout()
+            et = QLabel(tr("Il tuo primo clic:"))
+            et.setStyleSheet("color: %s;" % C["muted"])
+            col.addWidget(et)
+            ex = QLabel()
+            ex.setPixmap(_pixmap(esempio).scaled(150, 150, Qt.KeepAspectRatio, Qt.SmoothTransformation))
+            col.addWidget(ex)
+            col.addStretch(1)
+            riga.addLayout(col)
+        lay.addLayout(riga)
+        bot = QHBoxLayout()
+        self.b_nonvedo = QPushButton(tr("Qui non si vede"))
+        self.b_nonvedo.setToolTip(tr("La testa è fuori dalla foto o coperta: la sposto un po' verso il centro"))
+        self.b_nonvedo.clicked.connect(self._nonvedo)
+        self.b_ferma = QPushButton(tr("Ferma"))
+        self.b_ferma.clicked.connect(self.reject)
+        self.b_avanti = QPushButton(tr("Avanti"))
+        self.b_avanti.setObjectName("primary")
+        self.b_avanti.setDefault(True)
+        self.b_avanti.clicked.connect(self._avanti)
+        bot.addWidget(self.b_nonvedo)
+        bot.addStretch(1)
+        bot.addWidget(self.b_ferma)
+        bot.addWidget(self.b_avanti)
+        lay.addLayout(bot)
+        self._stato()
+
+    def _stato(self):
+        self.b_avanti.setEnabled(self.foto.segno is not None)
+
+    def _avanti(self):
+        if self.foto.segno is None:
+            return
+        self.risposta = self.foto.segno
+        self.accept()
+
+    def _nonvedo(self):
+        self.risposta = self.NON_SI_VEDE
+        self.accept()
+
+    def chiedi(self):
+        return self.risposta if self.exec() == QDialog.Accepted else None
 
 
 class StoriaDialog(QDialog):

@@ -1012,6 +1012,8 @@ if __name__ == "__main__":
     run_suite("test_v2319_riempimento_veloce.py", "0.23.19 anteprima dei riempimenti: la zona riempita si rifà solo quando cambia il disegno, nell'interfaccia Banco", "banco")
     run_suite("test_v2319_barra_compatta.py", "0.23.19 barra in basso: numeri su due righe con nome e valore (i più lunghi si leggono interi, niente si sovrappone né si sposta), messaggi lunghi che vanno a capo e scorrono a ciclo; guasti voluti")
     run_suite("test_v2319_barra_compatta.py", "0.23.19 barra in basso compatta e messaggi che scorrono, nell'interfaccia Banco", "banco")
+    run_suite("test_v2319_autocal_clic.py", "0.23.19 Autocalibrazione della telecamera, «Calibra con i clic»: la testa va in cinque punti a laser spento e la persona la indica nella foto (laser mai acceso, homing, «Qui non si vede», «Ferma», clic che non tornano rifatti senza muovere la testa, primo lavoro preciso, conti con i clic veri); guasti voluti")
+    run_suite("test_v2319_autocal_clic.py", "0.23.19 Autocalibrazione della telecamera, «Calibra con i clic», nell'interfaccia Banco", "banco")
     run_suite("test_v2319_novita_evidenza.py", "0.23.19 la funzione principale della versione in evidenza («★» nel CHANGELOG): lettore, riga della finestra Novità (stella, grassetto, cornice, già aperta), titolo tradotto, note della finestra di aggiornamento; scheda di Lucio «Autocalibrazione» in tre lingue; guasti voluti")
     if "--camera" in sys.argv:
         print("Camera AutoCam (circa 6 minuti)");  test_camera()

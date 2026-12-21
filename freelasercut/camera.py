@@ -1256,6 +1256,7 @@ class AutoCam(QObject):
     need_user = Signal(str)  # serve un'azione dell'utente (poi continue_() o cancel())
     finished = Signal(object, str)  # CameraModel | None, messaggio
     photo_ready = Signal(object)  # 0.17.5, metodo "photo": foto dei dischi incisi per metterli a mano
+    clic_needed = Signal(object)  # 0.23.19, metodo "clic": una foto della testa ferma, serve il clic della persona
 
     # 0.23.18: False nelle procedure che muovono la testa senza incidere dischi («Controlla», allineamento, foto a
     # mosaico): il messaggio dell'allarme 1 non parla di dischi da rifare
@@ -1508,6 +1509,8 @@ class AutoCam(QObject):
         bx, by = self.profile.bed_x, self.profile.bed_y
         if self.method == "testa":
             return self._testa_method()
+        if self.method == "clic":
+            return self._clic_method()
         grid = cc.calibration_grid(bx, by, self.grid_n)
         size = self.cam.size
         if self.method in ("auto", "spot"):
@@ -1661,6 +1664,110 @@ class AutoCam(QObject):
         if not es.ok:
             return None, tr(es.motivo, *es.valori)
         return es.modello, ""
+
+    # ---- 0.23.19: calibrazione approssimata con i clic della persona sulla testa (core.autocal_clic)
+    esito_clic = None
+    risposta = None  # dall'interfaccia: (u, v) px nella foto, NON_SI_VEDE, oppure None con cancel()
+    NON_SI_VEDE = "non si vede"
+
+    def _chiedi_clic(self, **richiesta):
+        """Mostra una foto e aspetta il clic (dall'interfaccia: self.risposta, poi continue_() o cancel())."""
+        self.risposta = None
+        self._ok_user = False
+        self._go.clear()
+        self.clic_needed.emit(dict(richiesta))
+        self._go.wait()
+        if self._cancel.is_set() or not self._ok_user:
+            raise CalibrationCancelled()
+        return self.risposta
+
+    def _clic_method(self):
+        """La testa va al centro e ai quattro angoli della zona sicura, a laser spento ($J); a testa ferma una foto e il
+        clic della persona sulla testa. Ritorna (CameraModel approssimato | None, testo)."""
+        from . import head_camera as hc
+        from .core import autocal_clic as AK
+        from .core import autocal_testa as AT
+
+        self.incide = False
+        self._safe_off()
+        x0, y0, x1, y1 = hc.safe_box(self.profile, self.ctl)
+        m = min(AT.MARGINE_BORDI, (x1 - x0) / 4.0, (y1 - y0) / 4.0)
+        box = (x0 + m, y0 + m, x1 - m, y1 - m)
+        bed = (float(self.profile.bed_x), float(self.profile.bed_y))
+        punti = AK.punti_da_visitare(box)
+        centro = punti[0]
+        n = len(punti)
+        foto, clic = [None] * n, [None] * n
+        for i in range(n):
+            for tentativo in range(4):
+                self._check()
+                self.progress.emit(i + 1, n + 1, tr("Punto {0} di {1}: clicca sulla testa nella foto", i + 1, n))
+                self._goto_bed(*punti[i])
+                self._wait_idle()
+                f = cc._avg(self.cam.frames(3, after=time.time() + 0.3))
+                r = self._chiedi_clic(indice=i, totale=n, foto=f, punto=punti[i], tentativo=tentativo, rifai=False,
+                                      clic=None)
+                if r != self.NON_SI_VEDE:
+                    foto[i], clic[i] = f, (float(r[0]), float(r[1]))
+                    break
+                if i == 0 or tentativo == 3:
+                    break  # il centro non si sposta; dopo tre tentativi il punto si salta
+                p = AK.rientra(punti[i], centro, 0.1, bed)
+                punti[i] = (min(max(p[0], box[0]), box[2]), min(max(p[1], box[1]), box[3]))
+        self._check()
+        self._goto_bed(box[0], box[1])  # la testa torna vicino allo zero
+        self._wait_idle()
+        size = next((tuple(f.shape[1::-1]) for f in foto if f is not None), tuple(self.cam.size or (1920, 1080)))
+        es = AK.calibra(punti, clic, bed, size)
+        for _giro in range(2):  # clic che non tornano fra loro: si rifanno sulle stesse foto, la testa non si muove
+            if es.ok or not es.rifare:
+                break
+            for i in range(n):
+                if foto[i] is None:
+                    continue
+                self.progress.emit(i + 1, n + 1, tr("Rifai i clic: punto {0} di {1}", i + 1, n))
+                r = self._chiedi_clic(indice=i, totale=n, foto=foto[i], punto=punti[i], tentativo=0, rifai=True,
+                                      clic=clic[i])
+                if r != self.NON_SI_VEDE:
+                    clic[i] = (float(r[0]), float(r[1]))
+                else:
+                    clic[i] = None
+            es = AK.calibra(punti, clic, bed, size)
+        self.esito_clic = es
+        self.used_method = AK.METODO
+        self._salva_clic(punti, foto, clic, es)
+        self._note(f"autocalibrazione con i clic: testa indicata in {es.n} punti su {n}"
+                   + ("" if es.scarti_px is None else f", scarto massimo {max(es.scarti_px):.1f} px")
+                   + ("" if es.ok else " — non riuscita"))
+        if not es.ok:
+            return None, tr(es.motivo, *es.valori)
+        return es.modello, ""
+
+    def _salva_clic(self, punti, foto, clic, es):
+        """Foto e clic dell'ultima calibrazione con i clic, solo su questo PC (cartella «autocal_clic_ultimo»)."""
+        try:
+            import json
+
+            cart = os.path.join(config_dir(), "autocal_clic_ultimo")
+            os.makedirs(cart, exist_ok=True)
+            nomi = []
+            for i, f in enumerate(foto):
+                nome = None
+                if f is not None:
+                    nome = f"foto_{i}.jpg"
+                    cv2.imwrite(os.path.join(cart, nome), np.clip(np.asarray(f), 0, 255).astype(np.uint8),
+                                [cv2.IMWRITE_JPEG_QUALITY, 95])
+                nomi.append(nome)
+            dati = {"quando": time.strftime("%Y-%m-%d %H:%M:%S"),
+                    "piano": [float(self.profile.bed_x), float(self.profile.bed_y)],
+                    "punti": [[round(float(x), 2), round(float(y), 2)] for x, y in punti],
+                    "clic": [None if c is None else [round(float(c[0]), 1), round(float(c[1]), 1)] for c in clic],
+                    "foto": nomi, "riuscito": bool(es.ok),
+                    "scarti_px": None if es.scarti_px is None else [round(float(v), 1) for v in es.scarti_px]}
+            with open(os.path.join(cart, "clic.json"), "w", encoding="utf-8") as fh:
+                json.dump(dati, fh, ensure_ascii=False, indent=1)
+        except Exception:  # noqa: BLE001
+            pass
 
     def _salva_giro(self, punti, foto, altre, n_col, es, k=None):
         """Le foto dell'ultimo giro della testa e i suoi numeri, solo su questo PC (cartella «autocal_testa_ultimo»
