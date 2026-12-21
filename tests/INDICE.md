@@ -1,7 +1,7 @@
 # Prove automatiche di FreeLaserCut, per area
 
 Generato da `tests/run_tests.py` (non modificare a mano): ogni suite sta nell'area della sua descrizione.
-Suite: 609. Lancio completo: `python tests/run_tests.py`; una sola: `python tests/<file> [banco]`.
+Suite: 611. Lancio completo: `python tests/run_tests.py`; una sola: `python tests/<file> [banco]`.
 
 ## Wi-Fi, rete e telefono (33)
 
@@ -39,7 +39,7 @@ Suite: 609. Lancio completo: `python tests/run_tests.py`; una sola: `python test
 - `test_v2318_frecce_bordi.py`: 0.23.18 (Falcon A1 di Roberto C., freccia oltre lo 0 e riavvio): dopo l'homing i passi delle frecce restano dentro il piano, un aiuto unico per croce, tastiera, Stampa e taglia e telefono; matrice di 5120 casi con la riga $J= vera (angoli, coordinate negative, rotazioni), clic veloci con la posizione in ritardo, senza homing, K40, galvo e rotativo identici; guasti voluti
 - `test_v2318_frecce_bordi.py` (Banco): 0.23.18 (Falcon A1 di Roberto C., freccia oltre lo 0 e riavvio): dopo l'homing i passi delle frecce restano dentro il piano, un aiuto unico per croce, tastiera, Stampa e taglia e telefono; matrice di 5120 casi con la riga $J= vera (angoli, coordinate negative, rotazioni), clic veloci con la posizione in ritardo, senza homing, K40, galvo e rotativo identici; guasti voluti (Banco)
 
-## Telecamera e guardia fiamme (39)
+## Telecamera e guardia fiamme (41)
 
 - `test_v107.py`: Telecamera: la scelta si ricorda, «Nessuna» non accende la webcam
 - `test_v111.py`: Fiamma con il cuore bianco, nomi sotto i comandi
@@ -80,6 +80,8 @@ Suite: 609. Lancio completo: `python tests/run_tests.py`; una sola: `python test
 - `test_v2319_autocal_testa.py`: 0.23.19 Autocalibrazione, prima fase («Calibra adesso»): camera finta in tre dimensioni con testa e braccio alti sul piano; la testa trovata in ogni foto, modello grossolano (centimetri) ma regolare; camera girata, specchiata, inclinata, con la lente, bassa; il primo lavoro affina (≤ 0,6 mm, ≤ 1 mm con camera a bassa risoluzione); camera sbagliata, montata sulla testa, troppo vicina, qualcuno davanti, testa nera su nido d'ape; guasti voluti
 - `test_v2319_autocal_lavori.py`: 0.23.19 Autocalibrazione della telecamera dall'alto dai lavori fatti, i conti: foto finte da una camera nota con lente, testa nelle foto, rumore; camera urtata ritrovata tenendo la lente (anche di 60 px), scarto per zona uguale a quello vero, lavori piccoli, riempimenti, calibrazione già buona; da zero con disegno non simmetrico e rifiuto dei disegni simmetrici; foto che non vanno (luce, camera mossa, niente segni, disegno sbagliato, pezzi mancanti); braccio e testa (scuri o chiari) sopra il disegno in una delle due foto, con la loro ombra: riconosciuti e lasciati fuori, parte coperta detta, niente proposta se coprono troppo; banco vero (legno bianco pieno, righe deboli viste a tratti, esposizione della camera che cambia fra le due foto; disegno sparso attorno al nido d'ape che luccica); «Usa questa» e «Riprendi»; registro solo numeri; guasti messi apposta
 - `test_v2319_autocal_finestra.py`: 0.23.19 Autocalibrazione nel programma vero (per tutti, spenta di serie): voce prima in Laser → Telecamere, finestra con la spunta in cima e la spiegazione, telecamera mai calibrata (non misura, lo dice), «va già bene» con scarto sotto 0,5 mm; simulatore e camera virtuale, calibrazione urtata, finestra a fine lavoro con scarto e proposta più precisa, file intatto finché non si preme, «Usa questa» e «Riprendi» avanti e indietro, registro e foto dell'ultima misura, G-code e righe mandate identici con la funzione accesa e spenta, niente con Stop o funzioni bloccate; foto di dopo solo a macchina ferma, avviso all'avvio (misurato o perché no), braccio dell'asse X sopra il disegno; guasti voluti
+- `test_v2319_autocal_storia.py`: 0.23.19 Autocalibrazione della telecamera, storia delle calibrazioni: «Torna alla calibrazione precedente» / «Recupera la calibrazione successiva», «Scegli una calibrazione…», limite delle voci, guasti nella cartella della storia.
+- `test_v2319_autocal_reticolo.py`: 0.23.19 Autocalibrazione della telecamera, reticolato della calibrazione: correzioni locali su una griglia del piano con la loro precisione; una zona già precisa non si sposta per un lavoro piccolo lontano (freno), misure che si sommano, zona spostata di molto (conflitto) segnalata; quando la correzione entra da sola; file vecchi identici; guasti voluti
 
 ## Nesting e piani di lavoro (17)
 
@@ -193,7 +195,7 @@ Suite: 609. Lancio completo: `python tests/run_tests.py`; una sola: `python test
 - `test_v2318_riesame_f.py`: 0.23.18 (riesame della F, punti 5–9 e 11): foto a mosaico, partenza della calibrazione completa e parcheggio salvato restano nella zona sicura delle calibrazioni (numeri del riesame: A1 Pro a 300 × 300, Ray5 Mini con 4 mm in più), con un profilo giusto niente cambia; allarme 1 mentre si incide un disco o seguito dal riavvio della scheda: esce la spiegazione dell'area; messaggio senza «dischi» nelle procedure che non incidono; guasti messi apposta
 - `test_v2317_lucio_schede.py`: 0.23.17: sei schede nuove di Lucio (doppio clic sulla foto, centine della Scultura 3D, K40 con le linee veloci, macro su un altro computer, costi dal disegno e monetina, calibrazione contro il finecorsa) nelle tre lingue; guasto messo apposta
 
-## Lavoro e G-code (104)
+## Lavoro e G-code (106)
 
 - `test_gcode.py`: Generatore G-code (eseguito sul simulatore)
 - `test_controller.py`: Controller: verifica, errori, override, ripresa, fire
@@ -299,6 +301,8 @@ Suite: 609. Lancio completo: `python tests/run_tests.py`; una sola: `python test
 - `test_v2319_lotto_1912.py`: 0.23.19: lotto 19/12: anteprima dei toni di grigio veloce con cento nomi in tracciato (3C75), iKier K1 Pro 24W e Acmer P1 S Pro 6W nel catalogo
 - `test_v2318_nodi_barra.py`: 0.23.18 (Ale, 16/12): barretta dei comandi dei nodi sul pulsante Nodi (compare al passaggio, puntina, comandi grigi con il perché, blocco durante l'incisione nel Banco); comandi nuovi «Togli le maniglie», «Maniglie simmetriche», «Rendi curvo il tratto»; comandi dei tratti fra i nodi selezionati; «Nodo ad angolo» su un nodo morbido ora resta; un Annulla per comando, forme invariate al micron; guasti messi apposta
 - `test_v2318_nodi_barra.py` (Banco): 0.23.18 (Ale, 16/12): barretta dei comandi dei nodi sul pulsante Nodi (compare al passaggio, puntina, comandi grigi con il perché, blocco durante l'incisione nel Banco); comandi nuovi «Togli le maniglie», «Maniglie simmetriche», «Rendi curvo il tratto»; comandi dei tratti fra i nodi selezionati; «Nodo ad angolo» su un nodo morbido ora resta; un Annulla per comando, forme invariate al micron; guasti messi apposta (Banco)
+- `test_v2319_riempimento_veloce.py`: 0.23.19 anteprima dei riempimenti: la zona riempita sul piano si rifà solo quando cambia il disegno (velocità e potenza non la toccano), sempre uguale a quella calcolata da capo; guasti voluti
+- `test_v2319_riempimento_veloce.py` (Banco): 0.23.19 anteprima dei riempimenti: la zona riempita si rifà solo quando cambia il disegno, nell'interfaccia Banco
 
 ## Macchina, connessione e profili (132)
 
@@ -483,7 +487,7 @@ Suite: 609. Lancio completo: `python tests/run_tests.py`; una sola: `python test
 - `test_v2314_forbici_veloci.py` (Banco): Forbici svelte, nell'interfaccia Banco
 - `test_v2315_linea_guide_bordi.py` (Banco): Guida e bordi dello strumento Linea, nell'interfaccia Banco
 
-## Interfaccia (126)
+## Interfaccia (127)
 
 - `test_v06.py`: Lingue: inglese, italiano, spagnolo, francese, portoghese, tedesco
 - `test_v07.py`: Interfaccia Banco: ricerca comandi, strati, percorso, menu radiale, cabina, Officina
@@ -610,7 +614,8 @@ Suite: 609. Lancio completo: `python tests/run_tests.py`; una sola: `python test
 - `test_v2319_rapporti.py` (Banco): 0.23.19: rapporti 17-18/12 nell'interfaccia Banco
 - `test_v2317_area_riesame.py` (Banco): F dopo il riesame, nell'interfaccia Banco
 - `test_v2319_autocal_finestra.py` (Banco): 0.23.19 Autocalibrazione nel programma vero, nell'interfaccia Banco
-- `test_v2319_riempimento_veloce.py` (Banco): 0.23.19 la zona riempita sul piano si rifà solo quando cambia il disegno, nell'interfaccia Banco
+- `test_v2319_barra_compatta.py`: 0.23.19 barra in basso: numeri su due righe con nome e valore (i più lunghi si leggono interi, niente si sovrappone né si sposta), messaggi lunghi che vanno a capo e scorrono a ciclo; guasti voluti
+- `test_v2319_barra_compatta.py` (Banco): 0.23.19 barra in basso compatta e messaggi che scorrono, nell'interfaccia Banco
 
 ## Avvio, installazione, aggiornamenti e assistenza (18)
 
@@ -633,7 +638,7 @@ Suite: 609. Lancio completo: `python tests/run_tests.py`; una sola: `python test
 - `test_v2312_mcp_avvio.py`: Server MCP avviato da una cartella con moduli finti (N8): pulizia dei percorsi come all'avvio del programma, «-P» nel comando di «Collega Claude», guasti voluti
 - `test_v2319_mcp_spento.py`: 0.23.19: avvio senza il collegamento con Claude (MCP), spento di serie: si accende da «Collega a Claude», chi l'usava già lo trova acceso e gli si chiede una volta, il server MCP non riapre FreeLaserCut se è spento
 
-## Altro (9)
+## Altro (6)
 
 - `test_v2311_incastri_bocca.py`: Bocca delle fessure cambiando lo spessore (Schivo): con la parete spezzata, il petalo tondo che parte con un arco fitto, un dentino o uno smusso, la fessura è larga quanto la misura nuova fino all'imbocco (prima restava stretta, o la fessura veniva saltata); anche in «Cambia la larghezza delle fessure»; stringendo l'imbocco resta aperto; pezzi semplici uguali a prima; finestra e Annulla; guasti messi apposta
 - `test_v2312_progetto_livello.py`: Progetto che si salvava e non si riapriva più (D2): livello di una forma non numerico, infinito o enorme rimesso a posto al caricamento, guasto voluto
@@ -641,6 +646,3 @@ Suite: 609. Lancio completo: `python tests/run_tests.py`; una sola: `python test
 - `test_v2312_taratura_energia.py`: Taratura in un colpo, sicurezza (Ale): tetto in energia dalle tabelle ufficiali, matrice di 6000 casi, salita limitata, fermata, velocità di prova, watt, tempo calcolato
 - `test_v2310_lucio_reazioni.py`: Piccole reazioni di Lucio: regole sulla parola, faccia nel pannello (solo sulla figura, sale e se ne va, risposta uguale), guasto voluto
 - `test_v2316_sito_ricerca.py`: Il sito si fa trovare dai motori di ricerca (Ale): titolo e descrizione, indirizzo canonico, dati strutturati senza dati personali e senza valutazioni inventate, mappa del sito con solo pagine che esistono, indirizzi tutti coerenti; guasti messi apposta
-- `test_v2319_autocal_storia.py`: 0.23.19 Autocalibrazione, storia delle calibrazioni: «Torna alla calibrazione precedente» / «Recupera la calibrazione successiva», «Scegli una calibrazione…», limite delle voci, guasti nella cartella della storia.
-- `test_v2319_autocal_reticolo.py`: 0.23.19 Autocalibrazione, reticolato della calibrazione: correzioni locali su una griglia del piano con la loro precisione; una zona già precisa non si sposta per un lavoro piccolo lontano (freno), misure che si sommano, zona spostata di molto (conflitto) segnalata; quando la correzione entra da sola; file vecchi identici; guasti voluti
-- `test_v2319_riempimento_veloce.py`: 0.23.19 la zona riempita sul piano si rifà solo quando cambia il disegno (velocità e potenza non la toccano), sempre uguale a quella calcolata da capo; guasti voluti

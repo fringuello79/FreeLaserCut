@@ -260,6 +260,48 @@ if UI != "banco":
 ed.select([])
 check("senza selezione: niente voce", "plate_move" not in w.context_menu_keys())
 
+# 0.23.19 (Ale, 21/12): «Sposta su un piano nuovo» dal tasto destro, anche con un piano solo
+check("senza selezione: nemmeno «Sposta su un piano nuovo»", "plate_move_new" not in w.context_menu_keys())
+ed.select([S])
+keys = w.context_menu_keys()
+check("con due piani: «Sposta su un altro piano» e subito dopo «Sposta su un piano nuovo»",
+      "plate_move" in keys and keys.index("plate_move_new") == keys.index("plate_move") + 1, keys)
+if UI != "banco":
+    vc = cv.to_view(S.bounds().center())
+    m = w.open_context_menu(vc, vc.toPoint())
+    spin(0.1)
+    testi = [a.text() for a in m.actions()]
+    check("…nel menu vero ci sono tutte e due, una volta sola", testi.count(w.acts["plate_move_new"].text()) == 1
+          and testi.count(w.m_plate_move.title()) == 1, testi)
+    m.close()
+n_piani, qui = len(ed.doc.plates), ed.doc.current
+w.acts["plate_move_new"].trigger()
+spin(0.1)
+check("…«Sposta su un piano nuovo»: nasce un piano, la figura è lì e non più sul piano di prima, e si passa al nuovo",
+      len(ed.doc.plates) == n_piani + 1 and ed.doc.current == n_piani and S in ed.doc.plates[n_piani].shapes
+      and S not in ed.doc.plates[qui].shapes, (len(ed.doc.plates), ed.doc.current))
+from freelasercut.core.document import Document  # noqa: E402
+
+ed.set_document(Document())
+spin(0.1)
+if len(ed.doc.plates) == 1:
+    S1 = RectShape(5, 5)
+    ed.add([S1], "prova")
+    ed.select([S1])
+    keys = w.context_menu_keys()
+    check("con un piano solo: «Sposta su un piano nuovo» c'è, «Sposta su un altro piano» no (prima non c'era niente)",
+          "plate_move_new" in keys and "plate_move" not in keys, keys)
+    w.acts["plate_move_new"].trigger()
+    spin(0.1)
+    check("…e funziona: due piani, la figura sul secondo", len(ed.doc.plates) == 2 and S1 in ed.doc.plates[1].shapes
+          and not ed.doc.plates[0].shapes)
+    ed.select([])
+    w.acts["plate_move_new"].trigger()
+    spin(0.1)
+    check("senza selezione il comando non crea piani vuoti", len(ed.doc.plates) == 2)
+else:
+    check("progetto nuovo con un piano solo per la prova", False, len(ed.doc.plates))
+
 code_ = 0 if all(results) else 1
 print(f"\n{sum(results)}/{len(results)} superati")
 

@@ -11,7 +11,7 @@ from PySide6.QtCore import QPointF, QRectF, QSettings, QSize, Qt, QTimer
 from PySide6.QtGui import QAction, QActionGroup, QColor, QGuiApplication, QIcon, QKeySequence, QTransform
 from PySide6.QtWidgets import (
     QApplication, QComboBox, QDialog, QDockWidget, QFileDialog, QFrame, QHBoxLayout, QInputDialog, QLabel,
-    QMainWindow, QMenu, QMessageBox, QPushButton, QScrollArea, QSizePolicy, QStatusBar, QToolBar, QToolButton, QVBoxLayout, QWidget,
+    QMainWindow, QMenu, QMessageBox, QPushButton, QScrollArea, QSizePolicy, QToolBar, QToolButton, QVBoxLayout, QWidget,
     QWidgetAction,
 )
 
@@ -123,6 +123,81 @@ class ShrinkLabel(QLabel):
 
     def minimumSizeHint(self):
         return QSize(0, super().minimumSizeHint().height())
+
+
+class RigheLabel(ShrinkLabel):
+    """0.23.19 (Ale, 21/12): numeri della barra in basso su due righe, per occupare metà della larghezza. Ogni riga è
+    «nome<TAB>valore»: il nome a sinistra in grigio, il valore a destra in chiaro, così nome e numero stanno sulla
+    stessa riga e non si confondono; le righe sono separate da un «a capo». Come ShrinkLabel: vuota non occupa
+    spazio, tiene la larghezza riservata (i numeri che cambiano non spostano il resto) e non allarga mai la barra."""
+
+    PAD = 7      # spazio ai lati
+    STACCO = 8   # spazio minimo fra il nome e il valore
+
+    def _righe(self, testo):
+        return [(r.split("\t", 1) if "\t" in r else ["", r]) for r in (testo or "").split("\n")]
+
+    def _larga(self, testo):
+        fm = self.fontMetrics()
+        larghe = [fm.horizontalAdvance(n) + (self.STACCO if n else 0) + fm.horizontalAdvance(v)
+                  for n, v in self._righe(testo)]
+        return max(larghe, default=0)
+
+    def riserva(self, campione):
+        """Larghezza da tenere: quella del testo più lungo che potrà comparire."""
+        self.ensurePolished()
+        self._reserve = self._larga(campione) + 2 * self.PAD
+        self.updateGeometry()
+
+    def _elide(self):
+        room = max(self.width() - 2 * self.PAD, 0) if self.isVisible() else self.maximumWidth()
+        if self._larga(self._full) <= room:
+            QLabel.setText(self, self._full)
+            return
+        fm = self.fontMetrics()
+        QLabel.setText(self, "\n".join(fm.elidedText(r.replace("\t", " "), self._elide_mode, room)
+                                       for r in self._full.split("\n")))
+
+    def _passo(self):
+        # distanza fra le due righe: le lettere occupano meno dell'altezza dichiarata dal carattere (sopra le
+        # maiuscole c'è del vuoto), quindi le righe possono stare più vicine senza toccarsi e la barra non cresce
+        fm = self.fontMetrics()
+        return fm.ascent() + 2
+
+    def _alta(self):
+        return 2 * self._passo()
+
+    def sizeHint(self):
+        if not self._full:
+            return QSize(0, self._alta())
+        want = max(self._larga(self._full) + 2 * self.PAD, self._reserve)
+        return QSize(min(want, self.maximumWidth()), self._alta())
+
+    def minimumSizeHint(self):
+        return QSize(0, self._alta())
+
+    def paintEvent(self, _event):
+        from PySide6.QtGui import QPainter
+
+        if not self._full:
+            return
+        p = QPainter(self)
+        p.setFont(self.font())
+        passo = self._passo()
+        righe = self._righe(QLabel.text(self))
+        y0 = (self.height() - passo * len(righe)) // 2
+        x0, x1 = self.PAD, self.width() - self.PAD
+        grigio, chiaro = QColor(style.C["muted"]), QColor(style.C["text"])
+        p.setPen(QColor(style.C["border"]))
+        p.drawLine(0, 4, 0, self.height() - 5)  # filo a sinistra: separa un gruppo di numeri dall'altro
+        for i, (nome, valore) in enumerate(righe):
+            r = QRectF(x0, y0 + i * passo, max(x1 - x0, 0), passo)
+            if nome:
+                p.setPen(grigio)
+                p.drawText(r, int(Qt.AlignLeft | Qt.AlignVCenter), nome)
+            p.setPen(chiaro if nome else grigio)
+            p.drawText(r, int((Qt.AlignRight if nome else Qt.AlignLeft) | Qt.AlignVCenter), valore)
+        p.end()
 
 
 class PortCombo(QComboBox):
@@ -403,6 +478,9 @@ class MainWindow(QMainWindow):
             "plate_new": A(tr("Nuovo piano di lavoro"), lambda: self.plate_bar.new_plate(), "Ctrl+Shift+N", None,
                            tr("Un altro lavoro nello stesso progetto, con la stessa macchina e gli stessi livelli: puoi "
                               "prepararlo mentre il laser incide un altro piano")),
+            # 0.23.19 (Ale, 21/12): dal tasto destro su una figura, anche con un piano solo
+            "plate_move_new": A(tr("Sposta su un piano nuovo"), lambda: self.plate_bar.move_to_new(), None, None,
+                                tr("Crea un piano di lavoro nuovo e ci porta gli oggetti selezionati")),
             "plate_next": A(tr("Piano successivo"), lambda: self.plate_bar.step(1), "Ctrl+PgDown"),
             "plate_prev": A(tr("Piano precedente"), lambda: self.plate_bar.step(-1), "Ctrl+PgUp"),
             "plate_dup": A(tr("Duplica il piano"), lambda: self.plate_bar.duplicate(), None, None,
@@ -1619,8 +1697,30 @@ class MainWindow(QMainWindow):
             self._alarm_dismissed = True
         self.banner.hide()
 
+    CURSORE_VUOTO = "X\t—\nY\t—"
+
+    def _testo_posizione(self, bx, by, wx, wy):
+        return tr("testa\t{0:8.2f}, {1:8.2f}\nlavoro\t{2:8.2f}, {3:8.2f}", bx, by, wx, wy)
+
+    def _testo_velocita(self, feed, potenza):
+        return tr("F\t{0}\npotenza\t{1:.0f}%", units.fmt(feed), potenza)
+
+    def _testo_cursore(self, x, y):
+        return tr("X\t{0:.2f} mm\nY\t{1:.2f} mm", x, y)
+
+    def _barra_posizione(self, bx, by, wx, wy):
+        self.lbl_head.setText(self._testo_posizione(bx, by, wx, wy))
+
+    def _barra_velocita(self, feed, potenza):
+        self.lbl_fs.setText(self._testo_velocita(feed, potenza))
+
+    def _barra_cursore(self, x, y):
+        self.lbl_cursor.setText(self._testo_cursore(x, y))
+
     def _build_statusbar(self):
-        sb = QStatusBar()
+        from .barra_stato import BarraStato
+
+        sb = BarraStato()  # 0.23.19: i messaggi lunghi vanno a capo e, se serve, scorrono
         self.setStatusBar(sb)
         from PySide6.QtGui import QFontMetrics
 
@@ -1641,19 +1741,26 @@ class MainWindow(QMainWindow):
             lab.setAlignment(Qt.AlignRight | Qt.AlignVCenter)
             return lab
 
-        self.lbl_cursor = fixed(tr("X -0000.00  Y -0000.00 mm"))
-        self.lbl_cursor.setText("X —  Y —")
         self.lbl_zoom = fixed("00000%")
-        def reserved(sample):  # 0.20.2: come fixed(), ma vuota non occupa spazio e, se lo spazio manca, si accorcia
-            lab = ShrinkLabel("", reserve=fm.horizontalAdvance(sample) + 14, elide=Qt.ElideRight)
+
+        def righe(campione, fissa=False):
+            # 0.23.19 (Ale, 21/12): due righe «nome valore» al posto di una riga lunga; la larghezza è quella dei
+            # numeri più lunghi che possono comparire, così niente si sposta e niente si sovrappone
+            lab = RigheLabel("", elide=Qt.ElideRight)
             lab.setStyleSheet(mono)
-            lab._reserve = max(fm.horizontalAdvance(sample), own_fm(lab).horizontalAdvance(sample)) + 14
-            lab.setAlignment(Qt.AlignRight | Qt.AlignVCenter)
+            lab.riserva(campione)
+            if fissa:
+                lab.setFixedWidth(lab._reserve)
             return lab
 
-        self.lbl_head = reserved("testa -000.00, -000.00  ·  lavoro -000.00, -000.00")
-        self.lbl_fs = reserved("F 00000 mm/min · potenza 000%")
-        self.lbl_fs.setObjectName("muted")
+        self.lbl_cursor = righe(self._testo_cursore(-9999.99, -9999.99), fissa=True)
+        self.lbl_cursor.setToolTip(tr("Posizione del puntatore del mouse sul piano"))
+        self.lbl_cursor.setText(self.CURSORE_VUOTO)
+        self.lbl_head = righe(self._testo_posizione(-9999.99, -9999.99, -9999.99, -9999.99))
+        self.lbl_head.setToolTip(tr("testa: posizione della testa sul piano. lavoro: la stessa posizione nelle "
+                                    "coordinate di lavoro della scheda (X, Y)"))
+        self.lbl_fs = righe(self._testo_velocita(60000, 100))
+        self.lbl_fs.setToolTip(tr("Velocità e potenza che la macchina sta usando adesso"))
         self.sb_machine = QPushButton(tr("○  Laser non connesso"))
         self.sb_machine.setFlat(True)
         self.sb_machine.setCursor(Qt.PointingHandCursor)
@@ -1726,7 +1833,7 @@ class MainWindow(QMainWindow):
 
     def _wire(self):
         e, c, ctl = self.editor, self.canvas, self.ctl
-        c.cursor_moved.connect(lambda x, y: self.lbl_cursor.setText(tr("X {0:8.2f}  Y {1:8.2f} mm", x, y)))
+        c.cursor_moved.connect(self._barra_cursore)
         c.zoom_changed.connect(lambda k: self.lbl_zoom.setText(f"{k / 3.78 * 100:5.0f}%"))
         c.status.connect(lambda t: self.statusBar().showMessage(t, 4000))
         c.tool_changed.connect(lambda n: self.tool_actions[n].setChecked(True) if n in self.tool_actions else None)
@@ -3551,9 +3658,9 @@ class MainWindow(QMainWindow):
             self.canvas.set_preview_offset(self.job_preview_off)
             self._anchor_head = (bx, by)
             self.canvas.set_anchor_marker(bx, by, tr("partenza: sulla testa"))
-        self.lbl_head.setText(tr("testa {0:7.2f}, {1:7.2f}  ·  lavoro {2:.2f}, {3:.2f}", bx, by, w[0], w[1]))
+        self._barra_posizione(bx, by, w[0], w[1])
         pw = st.get("power", 0) / max(self.profile.s_max, 1) * 100
-        self.lbl_fs.setText(tr("F {0} · potenza {1:.0f}%", units.fmt(st.get('feed', 0) or 0), pw))
+        self._barra_velocita(st.get('feed', 0) or 0, pw)
         if state == "Alarm" and (not self.banner.isVisible() or self._banner_kind == "info") and not self._alarm_dismissed:
             self.show_banner(tr("⚠  La macchina è bloccata (allarme): fai l'homing oppure sblocca."), "alarm",
                              [(tr("Sblocca"), self.ctl.unlock), (tr("Homing"), self.home_user)])
@@ -4008,8 +4115,9 @@ class MainWindow(QMainWindow):
         if any(isinstance(leaf, PathShape) for s in sel for leaf, _ in s.leaves()):
             keys.append("simplify")
         keys += ["-", "fit_sel"]
-        if len(self.editor.doc.plates) > 1:  # 0.19.6: anche dal tasto destro
-            keys[-2:-2] = ["plate_move"]
+        # 0.19.6: «Sposta su un altro piano» anche dal tasto destro, quando un altro piano c'è già;
+        # 0.23.19 (Ale, 21/12): «Sposta su un piano nuovo» sempre, così si trova anche con un piano solo
+        keys[-2:-2] = (["plate_move"] if len(self.editor.doc.plates) > 1 else []) + ["plate_move_new"]
         return keys + head
 
     def _node_cmd(self, key):
