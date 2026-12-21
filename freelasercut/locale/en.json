@@ -6372,5 +6372,7 @@
  "X\t{0:.2f} mm\nY\t{1:.2f} mm": "X\t{0:.2f} mm\nY\t{1:.2f} mm",
  "Posizione del puntatore del mouse sul piano": "Position of the mouse pointer on the bed",
  "testa: posizione della testa sul piano. lavoro: la stessa posizione nelle coordinate di lavoro della scheda (X, Y)": "head: position of the head on the bed. job: the same position in the controller's work coordinates (X, Y)",
- "Velocità e potenza che la macchina sta usando adesso": "Speed and power the machine is using right now"
+ "Velocità e potenza che la macchina sta usando adesso": "Speed and power the machine is using right now",
+ "la testa si distingue male dallo sfondo in alcune foto: questa calibrazione è più approssimata del solito. La sistema il primo lavoro; se non ci riesce, riprova con un fondo uniforme sul piano (un foglio o un pannello chiaro)": "the head is hard to tell from the background in some photos: this calibration is rougher than usual. The first job fixes it; if it cannot, try again with a uniform background on the bed (a sheet or a light panel)",
+ "non ritrovo il disegno nella foto: la calibrazione approssimata di partenza è troppo lontana dal vero. Rifai «Calibra adesso» (meglio con un fondo uniforme sul piano e buona luce) oppure usa uno degli altri modi di calibrare": "I cannot find the drawing in the photo: the rough starting calibration is too far from the truth. Run «Calibrate now» again (better with a uniform background on the bed and good light) or use one of the other ways to calibrate"
 }

@@ -6372,5 +6372,7 @@
  "X\t{0:.2f} mm\nY\t{1:.2f} mm": "X\t{0:.2f} мм\nY\t{1:.2f} мм",
  "Posizione del puntatore del mouse sul piano": "Положение указателя мыши на рабочем поле",
  "testa: posizione della testa sul piano. lavoro: la stessa posizione nelle coordinate di lavoro della scheda (X, Y)": "головка: положение головки на рабочем поле. задание: то же положение в рабочих координатах платы (X, Y)",
- "Velocità e potenza che la macchina sta usando adesso": "Скорость и мощность, которые станок использует сейчас"
+ "Velocità e potenza che la macchina sta usando adesso": "Скорость и мощность, которые станок использует сейчас",
+ "la testa si distingue male dallo sfondo in alcune foto: questa calibrazione è più approssimata del solito. La sistema il primo lavoro; se non ci riesce, riprova con un fondo uniforme sul piano (un foglio o un pannello chiaro)": "на некоторых фото головка плохо отличается от фона: эта калибровка грубее обычной. Её исправит первое задание; если не получится, повторите с однородным фоном на рабочем поле (лист или светлая панель)",
+ "non ritrovo il disegno nella foto: la calibrazione approssimata di partenza è troppo lontana dal vero. Rifai «Calibra adesso» (meglio con un fondo uniforme sul piano e buona luce) oppure usa uno degli altri modi di calibrare": "не нахожу рисунок на фото: исходная приблизительная калибровка слишком далека от реальной. Повторите «Откалибровать сейчас» (лучше с однородным фоном на рабочем поле и хорошим светом) или используйте другой способ калибровки"
 }

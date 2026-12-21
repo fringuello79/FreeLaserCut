@@ -575,5 +575,88 @@ for i in range(6):
     sagome.append(None if t0 is None or t1 is None else math.dist(t0, t1))
 check("Q4 guasto: la stessa testa ferma misurata con la sola sagoma (come prima) si «sposta» di molti pixel per i "
       "cavi: è il falso allarme del B1", any(v is not None and v > 8.0 for v in sagome), sagome)
+
+# ====================================================================== S (21/12) limiti alla prospettiva
+print("--- S. prima calibrazione senza prospettive inventate (B1 del 21/12: testa su fondo a due colori)")
+rng_s = np.random.default_rng(7)
+ang_s = math.radians(176.0)
+a_s = 2.3 * complex(math.cos(ang_s), math.sin(ang_s))
+Bs = np.array(punti, float)
+
+
+def foto_simile(B_, specchio=False):
+    z = B_[:, 0] * (-1.0 if specchio else 1.0) + 1j * B_[:, 1]
+    w_ = a_s * z + complex(1500.0, 40.0)
+    return np.c_[w_.real, w_.imag]
+
+
+Is = foto_simile(Bs) + rng_s.normal(0, 2.0, (len(Bs), 2))
+Is_sporca = Is.copy()
+fuori = [1, 6, 9, 13, 17, 20, 23]
+Is_sporca[fuori] += rng_s.uniform(120, 300, (len(fuori), 2)) * rng_s.choice([-1, 1], (len(fuori), 2))
+Hs_, buoni_s, _sp = AT._simile_robusta(Bs, Is_sporca, AT.BUONI_MIN_PX * math.hypot(W, H))
+err_s = np.hypot(*(cv2.perspectiveTransform(Bs.reshape(-1, 1, 2), Hs_).reshape(-1, 2) - foto_simile(Bs)).T)
+check("S1 similitudine robusta: con 7 punti su 25 sbagliati di 120–300 px ritrova quella vera entro 3 px e scarta "
+      "proprio quei 7", float(err_s.max()) <= 3.0 and sorted(np.flatnonzero(~buoni_s).tolist()) == fuori,
+      (float(err_s.max()), np.flatnonzero(~buoni_s).tolist()))
+Hm_, _bm, _spm = AT._simile_robusta(Bs, foto_simile(Bs, specchio=True), 10.0)
+check("S2 …anche con l'immagine specchiata (e la distingue da quella dritta)", Hm_ is not None and float(np.hypot(*(cv2.perspectiveTransform(
+    Bs.reshape(-1, 1, 2), Hm_).reshape(-1, 2) - foto_simile(Bs, specchio=True)).T).max()) <= 1e-6
+      and np.linalg.det(Hm_[:2, :2]) * np.linalg.det(Hs_[:2, :2]) < 0 and _spm != _sp, (_sp, _spm))
+H2_, b2_, _ = AT._simile_robusta(Bs, Is_sporca, AT.BUONI_MIN_PX * math.hypot(W, H))
+check("S3 stesso ingresso, stesso risultato (niente sorteggi)", np.array_equal(Hs_, H2_) and np.array_equal(buoni_s, b2_))
+l_dritta = AT.lati_opposti(np.array([[2.0, 0, 100], [0, -2.0, 900], [0, 0, 1.0]]), BED)
+l_incl = AT.lati_opposti(np.array([[2.0, 0, 100], [0, -2.0, 900], [0.0008, 0, 1.0]]), BED)
+l_dietro = AT.lati_opposti(np.array([[2.0, 0, 100], [0, -2.0, 900], [-0.004, 0, 1.0]]), BED)
+check("S4 misura dell'inclinazione: 1 e 1 senza prospettiva; oltre 1,3 con il piano molto inclinato; infinito se un "
+      "angolo finisce dietro la telecamera", max(l_dritta) < 1.0001 and l_incl[1] > 1.3 and not np.isfinite(l_dietro[0]),
+      (l_dritta, l_incl, l_dietro))
+# i punti veri del giro del B1 del 21/12 08:28 (piano X, Y in mm → testa vista nella foto, px): fondo metà nido d'ape
+# scuro e metà legno bianco, la sagoma della testa cambiava da un punto all'altro anche di 15 cm
+VERI = [(44.0, 44, 1845.0, 185.6), (315.5, 132, 427.1, 123.2), (225.0, 132, 663.5, 136.8), (134.5, 132, 1131.8, 231.5), (44.0, 132, 1362.6, 163.5), (44.0, 220, 1332.4, 379.2), (134.5, 220, 1134.9, 380.2), (225.0, 220, 861.7, 449.8), (315.5, 220, 422.7, 365.5), (406.0, 220, 171.2, 409.7), (406.0, 308, 325.8, 603.7), (315.5, 308, 501.4, 572.9), (225.0, 308, 869.4, 649.4), (134.5, 308, 1121.1, 665.7), (44.0, 308, 1345.5, 642.9), (44.0, 396, 1396.5, 893.4), (134.5, 396, 1076.1, 879.5), (225.0, 396, 812.9, 875.0), (315.5, 396, 514.5, 848.8), (406.0, 396, 405.4, 847.5)]
+Bv, Iv = np.array([v[:2] for v in VERI], float), np.array([v[2:] for v in VERI], float)
+
+
+def dai_punti(B_, I_):
+    es_v = AT.Esito()
+    es_v.totale = 25
+    vero_teste = AT.teste
+    AT.teste = lambda foto, n_col_: [tuple(i) for i in I_]
+    try:
+        AT._dalla_testa(es_v, [tuple(b) for b in B_], [None] * len(B_), 5, (450.0, 440.0), (1920, 1080))
+    finally:
+        AT.teste = vero_teste
+    return es_v
+
+
+ev_ = dai_punti(Bv, Iv)
+ang_v = np.array([[0.0, 0.0], [450.0, 0.0], [450.0, 440.0], [0.0, 440.0]])
+q_v = ev_.modello.bed_to_img(ang_v) if ev_.ok else np.full((4, 2), 1e9)
+scala_v = float(np.hypot(*(q_v[1] - q_v[0])) / 450.0)
+check("S5 punti veri del B1 del 21/12: calibrazione fatta, senza inclinazione inventata (lati opposti ≤ 1,05), piano "
+      "dentro o poco fuori dalla foto (prima un angolo finiva a −360, −561), scala verosimile (2,2–3,2 px/mm), X+ "
+      "verso sinistra (camera capovolta)",
+      ev_.ok and max(AT.lati_opposti(ev_.modello.H, (450.0, 440.0))) <= 1.05 and float(q_v[:, 0].min()) > -300
+      and float(q_v[:, 1].min()) > -300 and 2.2 <= scala_v <= 3.2 and abs(abs(ev_.gradi) - 180.0) < 6.0
+      and ev_.viste >= 15, (ev_.ok, ev_.motivo, AT.lati_opposti(ev_.modello.H, (450.0, 440.0)) if ev_.ok else None,
+                             q_v.round().tolist(), scala_v, ev_.gradi, ev_.viste))
+check("S6 …e avvisa che la testa si distingueva male (calibrazione più approssimata del solito)",
+      any("si distingue male" in a[0] for a in ev_.avvisi), ev_.avvisi)
+Hl_, _ = cv2.findHomography(Bv.reshape(-1, 1, 2), Iv.reshape(-1, 1, 2), cv2.RANSAC, AT.RANSAC_PX * math.hypot(1920, 1080))
+ql_ = cv2.perspectiveTransform(ang_v.reshape(-1, 1, 2), Hl_).reshape(-1, 2)
+check("S7 guasto: la prospettiva libera di prima sugli stessi punti inclina il piano (lati opposti oltre 1,25) — è "
+      "la calibrazione inutilizzabile del 21/12", max(AT.lati_opposti(Hl_, (450.0, 440.0))) > 1.25,
+      (AT.lati_opposti(Hl_, (450.0, 440.0)), ql_.round().tolist()))
+check("S8 camera finta inclinata con la testa trovata bene: la prospettiva vera viene tenuta (peso ≥ 0,9)",
+      es_i.ok and es_i.prospettiva >= 0.9, es_i.prospettiva)
+# messaggio: partendo da una calibrazione approssimata troppo lontana non si dà la colpa alla testa
+from freelasercut import camera_calib as CC  # noqa: E402
+
+lontana = CC.CameraModel(np.asarray(es.modello.H, float) @ np.array([[1.0, 0, 190.0], [0, 1.0, -170.0], [0, 0, 1.0]]), None,
+                         0, es.modello.center, es.modello.scale, es.modello.bed, es.modello.frame_size)
+es_l = type("E", (), {"modello": lontana, "extra": lambda self: es.extra()})()
+r_l = affina(dritta, es_l)
+check("S9 calibrazione approssimata lontanissima dal vero (19 cm): nessuna proposta e mai «la testa copre il "
+      "disegno»", r_l.proposta is None and r_l.motivo != AL.MOTIVO_COPERTO, (r_l.ok, r_l.motivo))
 print(f"\n{sum(results)}/{len(results)} controlli OK", flush=True)
 sys.exit(0 if all(results) else 1)

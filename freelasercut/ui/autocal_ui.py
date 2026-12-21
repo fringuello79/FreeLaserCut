@@ -308,6 +308,12 @@ def _frasi_della_misura():
             tr("i punti in cui si vede la testa non tornano fra loro: la luce è cambiata o qualcosa si è mosso davanti "
                "alla telecamera. Riprova senza passare davanti"),
             tr("la telecamera vede la testa in {0} punti su {1}: fuori da quella zona la foto non è affidabile"),
+            tr("la testa si distingue male dallo sfondo in alcune foto: questa calibrazione è più approssimata del "
+               "solito. La sistema il primo lavoro; se non ci riesce, riprova con un fondo uniforme sul piano (un "
+               "foglio o un pannello chiaro)"),
+            tr("non ritrovo il disegno nella foto: la calibrazione approssimata di partenza è troppo lontana dal "
+               "vero. Rifai «Calibra adesso» (meglio con un fondo uniforme sul piano e buona luce) oppure usa uno "
+               "degli altri modi di calibrare"),
             tr("la testa si vede solo in {0} punti su {1}: la telecamera inquadra troppo poco piano, oppure la testa "
                "non si distingue dallo sfondo (prova con più luce o con un foglio chiaro sul piano)"),
             tr("la testa si vede solo lungo una riga: la telecamera inquadra troppo poco piano"),

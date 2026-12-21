@@ -40,6 +40,18 @@ AREA_MAX = 0.25  # della foto: più grande di così è cambiato altro (luce, qua
 RANSAC_PX = 0.03  # della diagonale della foto: quanto un punto può stare lontano dalla prospettiva comune (la testa vista
 #                   da sopra non è un punto del piano: qualche centimetro di scarto è normale)
 RMS_MAX_MM = 25.0  # oltre, i punti non tornano fra loro: niente modello
+# 0.23.19 (B1, 21/12): la testa vista dall'alto non è mai lo stesso punto da una foto all'altra (i cavi, lo sfondo che
+# cambia sotto), e su punti così una prospettiva libera inventa inclinazioni che non esistono (piano proiettato fuori
+# dalla foto). Il modello parte quindi da una similitudine (rotazione, scala, spostamento, specchio): ciò che una
+# telecamera che guarda dall'alto dà di sicuro. La prospettiva si aggiunge solo quanto è verosimile e confermata.
+PROSP_LATI_MAX = 1.30  # rapporto massimo verosimile fra due lati opposti del piano nella foto (B1 vero: 1,19)
+PROSP_LATI_SFUMA = 0.15  # oltre PROSP_LATI_MAX la prospettiva conta sempre meno; a +0,15 non conta più
+PROSP_GUADAGNO_0 = 0.10  # la prospettiva comincia a contare se abbassa lo scarto mediano dei punti di più del 10 %…
+PROSP_GUADAGNO_1 = 0.40  # …e conta per intero se lo abbassa del 40 % o più
+MAD_K = 2.5  # un punto è buono se sta entro MAD_K scarti tipici (mediana × 1,4826) dal modello comune
+BUONI_MIN_PX = 0.02  # della diagonale: tolleranza minima per i punti buoni (teste trovate tutte bene)
+RMS_SIMILE_MAX_MM = 45.0  # con la similitudine i punti buoni possono stare più larghi: il resto lo fa il primo lavoro
+RMS_AVVISO_MM = 20.0  # oltre, si dice che la testa si distingue male (calibrazione più approssimata del solito)
 MARGINE_BORDI = 40.0  # mm in più dentro la zona sicura: la testa non va mai vicino ai bordi del piano
 PERSA_MM = 8.0  # se a fine giro la testa non ritorna dov'era all'inizio entro questa distanza, la macchina ha perso
 #                 la posizione durante il giro (B1 del 20/12: 15 mm in X a ogni giro, lavoro dopo inciso fuori posto e
@@ -79,6 +91,7 @@ class Esito:
         self.avvisi = []  # [(testo, *valori)]
         self.cambia = None  # parte della foto che cambia dentro le righe (0–1): per il registro
         self.persa_mm = None  # a fine giro, quanto la testa è lontana da dove era all'inizio nello stesso punto
+        self.prospettiva = 0.0  # quanto pesa la prospettiva nel modello (0 = sola similitudine, 1 = piena)
 
     def extra(self):
         """Quello che si scrive nel file della calibrazione accanto al modello."""
@@ -389,6 +402,94 @@ def nadir(modello):
     return float(p[0]), float(p[1])
 
 
+def _simile(B, I):
+    """Similitudine ai minimi quadrati piano (mm) → foto (px), anche specchiata: la migliore delle due.
+    -> (H 3 × 3, specchiata) oppure (None, False). Forma chiusa: i punti come numeri complessi."""
+    B, I = np.asarray(B, np.float64), np.asarray(I, np.float64)
+    if len(B) < 2:
+        return None, False
+    meglio = None
+    for specchio in (False, True):
+        z = (B[:, 0] * (-1.0 if specchio else 1.0)) + 1j * B[:, 1]
+        w = I[:, 0] + 1j * I[:, 1]
+        zm, wm = z.mean(), w.mean()
+        den = float(np.sum(np.abs(z - zm) ** 2))
+        if den < 1e-9:
+            continue
+        a = np.sum(np.conj(z - zm) * (w - wm)) / den
+        b = wm - a * zm
+        if abs(a) < 1e-9:
+            continue
+        sx = -1.0 if specchio else 1.0
+        H = np.array([[a.real * sx, -a.imag, b.real], [a.imag * sx, a.real, b.imag], [0.0, 0.0, 1.0]])
+        r = float(np.sum(np.abs(a * z + b - w) ** 2))
+        if meglio is None or r < meglio[0]:
+            meglio = (r, H, specchio)
+    return (None, False) if meglio is None else (meglio[1], meglio[2])
+
+
+def _scarti_px(H, B, I):
+    return np.hypot(*(cv2.perspectiveTransform(np.asarray(B, np.float64).reshape(-1, 1, 2), H).reshape(-1, 2) - I).T)
+
+
+def _simile_robusta(B, I, tol_min):
+    """La similitudine su cui si trovano d'accordo più punti, senza sorteggi (due giri uguali = stesso risultato):
+    ogni coppia di punti ne propone due (dritta e specchiata); vince quella con lo scarto mediano più piccolo, poi si
+    rifà con tutti i punti buoni finché l'insieme non cambia. -> (H, buoni, specchiata) oppure (None, None, False)"""
+    B, I = np.asarray(B, np.float64), np.asarray(I, np.float64)
+    n = len(B)
+    meglio = None
+    for i in range(n):
+        for j in range(i + 1, n):
+            if np.hypot(*(B[i] - B[j])) < 1.0:
+                continue
+            for specchio in (False, True):
+                z = (B[[i, j], 0] * (-1.0 if specchio else 1.0)) + 1j * B[[i, j], 1]
+                w = I[[i, j], 0] + 1j * I[[i, j], 1]
+                a = (w[1] - w[0]) / (z[1] - z[0])
+                if abs(a) < 1e-9:
+                    continue
+                b = w[0] - a * z[0]
+                sx = -1.0 if specchio else 1.0
+                H = np.array([[a.real * sx, -a.imag, b.real], [a.imag * sx, a.real, b.imag], [0.0, 0.0, 1.0]])
+                med = float(np.median(_scarti_px(H, B, I)))
+                if meglio is None or med < meglio[0] - 1e-9:
+                    meglio = (med, H)
+    if meglio is None:
+        return None, None, False
+    H = meglio[1]
+    buoni = None
+    for _ in range(8):
+        r = _scarti_px(H, B, I)
+        tol = max(float(tol_min), MAD_K * 1.4826 * float(np.median(r)))
+        nuovi = r <= tol
+        if int(nuovi.sum()) < 3 or (buoni is not None and bool(np.all(nuovi == buoni))):
+            break
+        buoni = nuovi
+        H2, _sp = _simile(B[buoni], I[buoni])
+        if H2 is None:
+            break
+        H = H2
+    if buoni is None:
+        buoni = _scarti_px(H, B, I) <= max(float(tol_min), 1.0)
+    return H, buoni, bool(np.linalg.det(H[:2, :2]) > 0)
+
+
+def lati_opposti(H, bed):
+    """Di quanto la prospettiva deforma il piano nella foto: i due rapporti fra lati opposti (1 = nessuna
+    inclinazione). Infinito se un angolo del piano finisce dietro la camera."""
+    bx, by = float(bed[0]), float(bed[1])
+    ang = np.array([[0.0, 0.0], [bx, 0.0], [bx, by], [0.0, by]])
+    w = (np.asarray(H, np.float64) @ np.c_[ang, np.ones(4)].T)[2]
+    if np.any(w * w[0] <= 0):
+        return float("inf"), float("inf")
+    q = cv2.perspectiveTransform(ang.reshape(-1, 1, 2), np.asarray(H, np.float64)).reshape(-1, 2)
+    lato = [float(np.hypot(*(q[(i + 1) % 4] - q[i]))) for i in range(4)]
+    if min(lato) < 1e-6:
+        return float("inf"), float("inf")
+    return max(lato[0], lato[2]) / min(lato[0], lato[2]), max(lato[1], lato[3]) / min(lato[1], lato[3])
+
+
 def calibra(punti, foto, n_col, bed, frame_size):
     """punti: [(x, y)] mm del piano (griglia()); foto: una per punto, BGR, testa ferma lì. -> Esito"""
     es = Esito()
@@ -433,31 +534,34 @@ def _dalla_testa(es, punti, foto, n_col, bed, frame_size):
         es.motivo = "la testa si vede solo lungo una riga: la telecamera inquadra troppo poco piano"
         return es
     w, h = frame_size
-    H, buoni = cv2.findHomography(B.reshape(-1, 1, 2), I.reshape(-1, 1, 2), cv2.RANSAC, RANSAC_PX * math.hypot(w, h))
-    buoni = np.zeros(len(B), bool) if buoni is None else buoni.ravel().astype(bool)
+    diag = math.hypot(w, h)
+    # 1) similitudine su cui concordano più punti (niente sorteggi)
+    H, buoni, _specchio = _simile_robusta(B, I, BUONI_MIN_PX * diag)
     if H is None or int(buoni.sum()) < MIN_PUNTI:
         es.motivo = ("i punti in cui si vede la testa non tornano fra loro: la luce è cambiata o qualcosa si è mosso "
                      "davanti alla telecamera. Riprova senza passare davanti")
         return es
-    # dal sorteggio di RANSAC all'insieme più grande di punti che tornano: si ricalcola con tutti i buoni e si
-    # riammette chi sta dentro la tolleranza, finché l'insieme non cambia. Così due giri uguali danno gli stessi punti
-    # (B1 del 20/12: il sorteggio ne scartava alcuni a caso e le due calibrazioni uscivano diverse di centimetri)
-    tol = RANSAC_PX * math.hypot(w, h)
-    for _ in range(5):
-        H, _ = cv2.findHomography(B[buoni].reshape(-1, 1, 2), I[buoni].reshape(-1, 1, 2), 0)
-        if H is None or abs(np.linalg.det(H)) < 1e-12:
-            es.motivo = "i punti in cui si vede la testa non tornano fra loro"
-            return es
-        scarto_px = np.hypot(*(cv2.perspectiveTransform(B.reshape(-1, 1, 2), H).reshape(-1, 2) - I).T)
-        nuovi = scarto_px <= tol
-        if int(nuovi.sum()) < MIN_PUNTI or bool(np.all(nuovi == buoni)):
-            break
-        buoni = nuovi
+    # 2) prospettiva: pesata secondo quanto è verosimile e quanto i punti la confermano (da 0 = sola similitudine a
+    #    1 = prospettiva piena), senza soglie a scatto: due giri uguali danno calibrazioni vicine. Sui giri veri del
+    #    B1 (20–21/12, contro i lavori incisi) la prospettiva libera andava da 3 a 24 mm di errore medio secondo lo
+    #    sfondo; la similitudine sempre 8.
+    es.prospettiva = 0.0
+    Hp, _ = cv2.findHomography(B[buoni].reshape(-1, 1, 2), I[buoni].reshape(-1, 1, 2), 0)
+    if Hp is not None and abs(np.linalg.det(Hp)) > 1e-12:
+        ms, mp = float(np.median(_scarti_px(H, B, I))), float(np.median(_scarti_px(Hp, B, I)))
+        lati = max(lati_opposti(Hp, bed))
+        conferma = (1.0 - mp / max(ms, 1e-6) - PROSP_GUADAGNO_0) / (PROSP_GUADAGNO_1 - PROSP_GUADAGNO_0)
+        verosimile = (PROSP_LATI_MAX + PROSP_LATI_SFUMA - lati) / PROSP_LATI_SFUMA
+        peso = float(np.clip(conferma, 0.0, 1.0) * np.clip(verosimile, 0.0, 1.0)) if np.isfinite(lati) else 0.0
+        if peso > 0.0:
+            bx, by = float(bed[0]), float(bed[1])
+            ang = np.array([[0.0, 0.0], [bx, 0.0], [bx, by], [0.0, by]]).reshape(-1, 1, 2)
+            qs = cv2.perspectiveTransform(ang, H).reshape(-1, 2)
+            qp = cv2.perspectiveTransform(ang, Hp).reshape(-1, 2)
+            H = cv2.getPerspectiveTransform(ang.reshape(-1, 2).astype(np.float32),
+                                            ((1.0 - peso) * qs + peso * qp).astype(np.float32)).astype(np.float64)
+            es.prospettiva = peso
     B, I = B[buoni], I[buoni]
-    H, _ = cv2.findHomography(B.reshape(-1, 1, 2), I.reshape(-1, 1, 2), 0)
-    if H is None or abs(np.linalg.det(H)) < 1e-12:
-        es.motivo = "i punti in cui si vede la testa non tornano fra loro"
-        return es
     centro = (float(bed[0]) / 2.0, float(bed[1]) / 2.0)
     mod = CC.CameraModel(H, None, 0, centro, (50.0, 50.0), tuple(float(v) for v in bed), (int(w), int(h)))
     indietro = mod.img_to_bed(I)
@@ -466,9 +570,13 @@ def _dalla_testa(es, punti, foto, n_col, bed, frame_size):
         return es
     scarti = np.hypot(*(indietro - B).T)
     es.rms_mm = float(np.sqrt(np.mean(scarti ** 2)))
-    if es.rms_mm > RMS_MAX_MM:
+    if es.rms_mm > RMS_SIMILE_MAX_MM:
         es.motivo = "i punti in cui si vede la testa non tornano fra loro"
         return es
+    if es.rms_mm > RMS_AVVISO_MM:
+        es.avvisi.append(("la testa si distingue male dallo sfondo in alcune foto: questa calibrazione è più "
+                          "approssimata del solito. La sistema il primo lavoro; se non ci riesce, riprova con un "
+                          "fondo uniforme sul piano (un foglio o un pannello chiaro)",))
     # com'è messa la camera: verso di X+ nella foto, e se l'immagine è specchiata (X e Y scambiati di mano)
     c = np.array([centro])
     o, ex, ey = (mod.bed_to_img(c + d)[0] for d in ([0.0, 0.0], [10.0, 0.0], [0.0, 10.0]))

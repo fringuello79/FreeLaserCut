@@ -58,6 +58,7 @@ MOSSA_PX = 1.5  # spostamento di insieme fra prima e dopo: camera o pezzo mossi
 TESTA_MM = 30.0  # raggio della zona tolta comunque intorno al punto del laser, nelle due foto (il resto della
 # testa, il braccio e le ombre si riconoscono dalla foto: vedi _coperto)
 SPESSO_MM = 4.0  # una macchia scura più larga di così che non corrisponde al disegno è testa, braccio o ombra
+SPESSO_PX_FOTO = 8.0  # …e mai più sottile di questi pixel della foto (telecamere con pochi pixel per millimetro)
 SPESSO_CHIARO_MM = 3.0  # una zona schiarita più larga di così: lì prima c'era la testa o il braccio
 ATTORNO_MM = 6.0  # margine intorno a ciò che copre (ombra, bordo sfocato)
 POCO_VISIBILE = 0.35  # del disegno si deve vedere almeno questa parte, anche con le zone tutte d'accordo
@@ -72,6 +73,11 @@ SPOSTA_MAX_MM = 40.0  # camera urtata: si cerca uno spostamento di insieme fino 
 SPOSTA_GROSSA_MM = 80.0
 MARGINE_GROSSA_MM = 90.0
 PASSO_SCALA = 0.02
+# 0.23.19 (B1, 21/12): partendo da una calibrazione approssimata lontana dal vero il disegno non si ritrova dove lo si
+# aspetta, e ciò che si è scurito altrove sembra «testa»: il motivo vero è la calibrazione di partenza, non la testa
+MOTIVO_GROSSA = ("non ritrovo il disegno nella foto: la calibrazione approssimata di partenza è troppo lontana dal "
+                 "vero. Rifai «Calibra adesso» (meglio con un fondo uniforme sul piano e buona luce) oppure usa uno "
+                 "degli altri modi di calibrare")
 MOTIVO_COPERTO = ("la testa o il braccio coprono gran parte del disegno: per misurare, a fine lavoro la testa deve "
                   "andare fuori dall'inquadratura (per esempio al parcheggio)")
 PARI = 0.9  # da zero: un secondo aggancio diverso con almeno il 90 % della somiglianza del primo = ambiguo
@@ -468,7 +474,12 @@ def _coperto(libera0, scuro_r, chiaro_r, g, att_largo=None):
     griglia non è il lavoro (il lavoro sta dentro, con il margine); (3) una macchia scura larga che per più di metà
     non cade sulle parti larghe del disegno non è il lavoro. Ritorna la maschera nuova (255 = si può confrontare)."""
     occ = cv2.morphologyEx((chiaro_r > 0).astype(np.uint8), cv2.MORPH_OPEN, _disco(SPESSO_CHIARO_MM, g))
-    sp = cv2.morphologyEx((scuro_r > 0).astype(np.uint8), cv2.MORPH_OPEN, _disco(SPESSO_MM, g))
+    # 0.23.19 (21/12): «largo» va misurato con il metro della telecamera. Con pochi pixel per millimetro anche una
+    # riga sottile appare larga 5–6 pixel della foto (3–4 mm a 1,6 px/mm) e veniva presa per testa o braccio: la
+    # soglia non scende mai sotto 8 pixel della foto. Sopra 2 px/mm (il B1 vero: 2,4–2,7) resta 4 mm come prima.
+    ppm_foto = float(getattr(g, "ppm_foto", 0.0) or 0.0)
+    spesso = max(SPESSO_MM, SPESSO_PX_FOTO / ppm_foto) if ppm_foto > 0 else SPESSO_MM
+    sp = cv2.morphologyEx((scuro_r > 0).astype(np.uint8), cv2.MORPH_OPEN, _disco(spesso, g))
     n, lab, st, _ = cv2.connectedComponentsWithStats(sp, 8)
     att_sp = None
     if att_largo is not None:
@@ -650,6 +661,7 @@ def _posizione(es, m, scuro, chiaro, att, sdf, g, tipo, modello, libera0, grosso
     """La camera c'era già: si ritrova dove guarda ora, tenendo la sua lente."""
     es.modo = "posizione"
     es.ppm = _scala_px_mm(modello.bed_to_img, g)
+    g.ppm_foto = es.ppm
     S, Si = g.S(), np.linalg.inv(g.S())
 
     def a_foto(Wb_):
@@ -711,7 +723,7 @@ def _posizione(es, m, scuro, chiaro, att, sdf, g, tipo, modello, libera0, grosso
     largo = _largo(m_r, att, libera, g)
     es.dati["coperto"] = _r(_quanto_coperto(att, libera))
     if es.dati["coperto"] > COPERTO_MAX:
-        es.motivo = MOTIVO_COPERTO
+        es.motivo = MOTIVO_GROSSA if grossolana else MOTIVO_COPERTO
         return
     # 2) zona per zona, ogni cella da sola; la correzione si stima con lo stesso peso per ogni cella
     Wb, agg, spi, celle = _affina(Wb, a_foto, scuro, m, att, sdf, g, libera, largo, tipo, giri=6)

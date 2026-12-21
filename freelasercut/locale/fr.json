@@ -6372,5 +6372,7 @@
  "X\t{0:.2f} mm\nY\t{1:.2f} mm": "X\t{0:.2f} mm\nY\t{1:.2f} mm",
  "Posizione del puntatore del mouse sul piano": "Position du pointeur de la souris sur le plateau",
  "testa: posizione della testa sul piano. lavoro: la stessa posizione nelle coordinate di lavoro della scheda (X, Y)": "tête : position de la tête sur le plateau. travail : la même position dans les coordonnées de travail de la carte (X, Y)",
- "Velocità e potenza che la macchina sta usando adesso": "Vitesse et puissance que la machine utilise en ce moment"
+ "Velocità e potenza che la macchina sta usando adesso": "Vitesse et puissance que la machine utilise en ce moment",
+ "la testa si distingue male dallo sfondo in alcune foto: questa calibrazione è più approssimata del solito. La sistema il primo lavoro; se non ci riesce, riprova con un fondo uniforme sul piano (un foglio o un pannello chiaro)": "la tête se distingue mal du fond sur certaines photos : cet étalonnage est plus approximatif que d'habitude. Le premier travail le corrige ; s'il n'y arrive pas, réessaie avec un fond uniforme sur le plateau (une feuille ou un panneau clair)",
+ "non ritrovo il disegno nella foto: la calibrazione approssimata di partenza è troppo lontana dal vero. Rifai «Calibra adesso» (meglio con un fondo uniforme sul piano e buona luce) oppure usa uno degli altri modi di calibrare": "je ne retrouve pas le dessin sur la photo : l'étalonnage approximatif de départ est trop loin de la réalité. Refais « Étalonner maintenant » (de préférence avec un fond uniforme sur le plateau et une bonne lumière) ou utilise une des autres façons d'étalonner"
 }

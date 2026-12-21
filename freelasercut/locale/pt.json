@@ -6372,5 +6372,7 @@
  "X\t{0:.2f} mm\nY\t{1:.2f} mm": "X\t{0:.2f} mm\nY\t{1:.2f} mm",
  "Posizione del puntatore del mouse sul piano": "Posição do ponteiro do rato na área",
  "testa: posizione della testa sul piano. lavoro: la stessa posizione nelle coordinate di lavoro della scheda (X, Y)": "cabeça: posição da cabeça na área. trabalho: a mesma posição nas coordenadas de trabalho da placa (X, Y)",
- "Velocità e potenza che la macchina sta usando adesso": "Velocidade e potência que a máquina está a usar agora"
+ "Velocità e potenza che la macchina sta usando adesso": "Velocidade e potência que a máquina está a usar agora",
+ "la testa si distingue male dallo sfondo in alcune foto: questa calibrazione è più approssimata del solito. La sistema il primo lavoro; se non ci riesce, riprova con un fondo uniforme sul piano (un foglio o un pannello chiaro)": "a cabeça distingue-se mal do fundo em algumas fotos: esta calibração é mais aproximada do que o habitual. O primeiro trabalho corrige-a; se não conseguir, tenta de novo com um fundo uniforme na área (uma folha ou um painel claro)",
+ "non ritrovo il disegno nella foto: la calibrazione approssimata di partenza è troppo lontana dal vero. Rifai «Calibra adesso» (meglio con un fondo uniforme sul piano e buona luce) oppure usa uno degli altri modi di calibrare": "não encontro o desenho na foto: a calibração aproximada de partida está demasiado longe da real. Repete «Calibrar agora» (melhor com um fundo uniforme na área e boa luz) ou usa um dos outros modos de calibrar"
 }
