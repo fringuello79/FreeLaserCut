@@ -4325,7 +4325,7 @@
  "fatta.": "done.",
  "non fatta": "not done",
  "non riuscita ({0}).": "did not succeed ({0}).",
- "Incide una griglia potenza × velocità con le etichette per trovare i valori giusti. Nei quadrati puoi mettere anche la forma selezionata sul piano, o il pezzo di una foto con più grigi: così vedi subito quali valori rendono meglio proprio quella foto.": "Engraves a power × speed grid with labels to find the right values. In the squares you can also put the shape selected on the bed, or the part of a photo with the most greys: so you see at once which values work best for that very photo.",
+ "Incide una griglia potenza × velocità con le etichette per trovare i valori giusti. Nei quadrati puoi mettere anche la forma selezionata sul piano, o il pezzo di una foto con più grigi: così vedi subito quali valori rendono meglio proprio quella foto. Con «Prova più passate» ogni riga ha un numero di passate diverso: vedi quante ne servono per tagliare.": "Engraves a power × speed grid with labels to find the right values. In the squares you can also put the shape selected on the bed, or the part of a photo with the most greys: so you see at once which values work best for that very photo. With «Try several passes» each row has a different number of passes: you see how many are needed to cut through.",
  "Clicca o trascina sulla foto per scegliere il pezzo da incidere nei quadrati": "Click or drag on the photo to choose the part to engrave in the squares",
  "Forma selezionata sul piano": "Shape selected on the bed",
  "Forma troppo piccola": "Shape too small",
@@ -6473,5 +6473,7 @@
  "Puoi lasciarla sempre accesa: se è tutto a posto dice solo una riga in basso. «Precisione e ultime misure…» fa vedere quanto è precisa ogni zona del piano. Telecamera mai calibrata? «Calibra la telecamera…».": "You can leave it on all the time: if everything is fine it only shows a line at the bottom. “Precision and latest measurements…” shows how precise each area of the bed is. Camera never calibrated? “Calibrate the camera…”.",
  "non ritrovo il disegno nella foto: la calibrazione approssimata di partenza è troppo lontana dal vero. Rifai la calibrazione (meglio con un fondo uniforme sul piano e buona luce) oppure usa uno degli altri modi di calibrare": "I cannot find the design in the photo: the approximate starting calibration is too far from the truth. Calibrate again (better with a uniform background on the bed and good light) or use one of the other ways to calibrate",
  "Porta le figure selezionate su un piano di lavoro nuovo, creato apposta, nello stesso punto. Si trova anche con il tasto destro sulla figura.": "Moves the selected shapes to a new work plate, created for them, at the same position. You also find it by right-clicking the shape.",
- "Sto ancora cercando le telecamere: aspetta qualche secondo e riprova.": "I am still looking for cameras: wait a few seconds and try again."
+ "Sto ancora cercando le telecamere: aspetta qualche secondo e riprova.": "I am still looking for cameras: wait a few seconds and try again.",
+ "Prova più passate": "Try several passes",
+ "Ogni riga del test ha un numero di passate diverso, con la stessa potenza: vedi subito quante ne servono per tagliare. Con una sola colonna la velocità è una sola": "Each row of the test has a different number of passes at the same power: you see at once how many are needed to cut through. With a single column there is a single speed"
 }

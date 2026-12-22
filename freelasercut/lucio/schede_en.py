@@ -1513,7 +1513,12 @@ SCHEDE += [
               'go back to the previous camera calibration',
               'automatic camera calibration',
               'calibrate a camera I just mounted',
-              'calibrate now']}
+              'calibrate now']},
+ {'id': 'test_passate',
+  'titolo': 'Material test: how many passes to cut through',
+  'risposta': 'Laser → Materials → «Material test…»: tick «Try several passes» and choose from how many to how many, for example 1 to 10. Set the power and speed you want and, under «Type», the cutting line: each row repeats the square with one more pass and the number is written next to it (x1, x2…). The first square that comes loose tells you how many you need. With more columns you try several speeds at once.',
+  'refs': ['H:material_test', 'T:Prova più passate'],
+  'domande': ['how many passes do I need to cut', 'test with several passes', 'try passes at the same power and speed', 'material test from 1 to 10 passes', 'find the number of passes']}
 ]
 
 # 0.23.19 (lotti del 21 e 22/12): domande rimaste senza la risposta giusta

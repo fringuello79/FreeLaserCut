@@ -2138,7 +2138,12 @@ SCHEDE += [
               'calibrazione automatica della telecamera',
               'calibrare la camera appena montata',
               'la camera non è calibrata',
-              'calibra adesso']}
+              'calibra adesso']},
+ {'id': 'test_passate',
+  'titolo': 'Test materiale: quante passate servono per tagliare',
+  'risposta': "Laser → Materiali → «Test materiale…»: metti la spunta «Prova più passate» e scegli da quante a quante, per esempio da 1 a 10. Imposta la potenza e la velocità che vuoi e, in «Tipo», la linea di taglio: ogni riga ripete il quadrato con una passata in più e accanto c'è scritto quante (x1, x2…). Il primo quadrato che si stacca ti dice quante ne servono. Con più colonne provi insieme anche più velocità.",
+  'refs': ['H:material_test', 'T:Prova più passate'],
+  'domande': ['quante passate servono per tagliare', 'test con più passate', 'provare le passate con la stessa potenza e velocità', 'test materiale da 1 a 10 passate', 'trovare il numero di passate']}
 ]
 
 # 0.23.19 (lotti del 21 e 22/12): domande rimaste senza la risposta giusta

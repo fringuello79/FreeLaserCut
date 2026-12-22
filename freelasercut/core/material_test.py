@@ -46,6 +46,9 @@ class TestSpec:
     notes: str = ""  # 0.23.13 (MicheleM): una riga libera sotto il titolo (materiale, data, note)
     text_size: float = 2.6  # 0.23.13 (MicheleM): altezza dei numeri in mm; spazi e altre scritte in proporzione
     markers: bool = False  # quattro riferimenti agli angoli per leggere la foto del test (solo riempimento)
+    vary_passes: bool = False  # 0.23.19 (Michele D.): le righe sono numeri di passate; la potenza è una sola (p_max)
+    n_min: int = 1  # con vary_passes: dalla riga in basso…
+    n_max: int = 10  # …a quella in alto
     content: object = None  # 0.22.5: CellContent (forma o pezzo di foto in ogni quadrato); None = quadrati pieni
 
 
@@ -158,6 +161,45 @@ def content_ok(content):
     return ""
 
 
+ROWS_MAX = 10
+
+
+def pass_rows(n_min, n_max):
+    """Le passate di ogni riga, dal basso: tutti i numeri da n_min a n_max; se sono più di ROWS_MAX, ROWS_MAX numeri
+    distribuiti, estremi compresi. Sempre interi, crescenti, senza doppioni, fra 1 e 50."""
+    try:
+        a, b = sorted((min(50, max(1, int(n_min))), min(50, max(1, int(n_max)))))
+    except (TypeError, ValueError, OverflowError):
+        a, b = 1, 10
+    if b - a < ROWS_MAX:
+        return list(range(a, b + 1))
+    return [int(round(v)) for v in _steps(a, b, ROWS_MAX)]
+
+
+def normal(spec):
+    """Con le passate che variano il numero di righe viene dalle passate e la lettura della foto non c'è (misura
+    quanto è scuro il segno al variare della potenza). Senza, spec com'è."""
+    if not spec.vary_passes:
+        return spec
+    return replace(spec, rows=len(pass_rows(spec.n_min, spec.n_max)), p_min=spec.p_max, markers=False)
+
+
+def grid_rows(spec):
+    """[(potenza, passate)] per riga, dal basso."""
+    if spec.vary_passes:
+        return [(spec.p_max, n) for n in pass_rows(spec.n_min, spec.n_max)]
+    return [(p, spec.passes) for p in _steps(spec.p_min, spec.p_max, spec.rows)]
+
+
+def row_label(spec, p, n):
+    return f"x{n}" if spec.vary_passes else power_label(p)
+
+
+def weight(spec, p, n, s):
+    """Quanto è pesante un quadrato (per l'ordine di incisione e per lo schema)."""
+    return p * (n if spec.vary_passes else 1) / max(s, 1.0)
+
+
 MARK = 8.0  # lato di un riferimento (mm): 6 × 6 quadretti
 MARK_GAP = 3.0  # spazio libero intorno ai riferimenti
 
@@ -193,6 +235,7 @@ def text_scale(spec):
 
 def layout(spec: TestSpec):
     """Posizioni (coordinate piano, mm) di griglia, etichette e riferimenti. Usato per incidere e per leggere la foto."""
+    spec = normal(spec)
     k = text_scale(spec)
     lab = 8.0 * k if spec.labels else 0.0
     pitch = spec.cell + spec.gap
@@ -270,7 +313,8 @@ def build(spec: TestSpec, profile):
     t0 = time.time()
     job = GcodeJob()
     bed = (profile.bed_x, profile.bed_y)
-    powers = _steps(spec.p_min, spec.p_max, spec.rows)
+    spec = normal(spec)
+    rows = grid_rows(spec)
     speeds = _steps(spec.s_min, spec.s_max, spec.cols)
     L = layout(spec)
     outer = spec
@@ -297,11 +341,11 @@ def build(spec: TestSpec, profile):
         w.raw(air_cmd_on)
     w.raw("M4 S0")
     cells = []
-    for r, p in enumerate(powers):
+    for r, (p, n) in enumerate(rows):
         for c, s in enumerate(speeds):
             x = gx0 + c * pitch
             y = gy0 + r * pitch
-            cells.append((p / max(s, 1.0), p, s, x, y))
+            cells.append((weight(spec, p, n, s), p, s, x, y, n))
     cells.sort()  # dal più leggero al più pesante: un problema si vede subito, sui primi quadrati
     cut0 = w.cut
     content = spec.content
@@ -309,7 +353,7 @@ def build(spec: TestSpec, profile):
     if err:
         job.warnings.append(err)
         content = None
-    for _, p, s, x, y in cells:
+    for _, p, s, x, y, n in cells:
         cs = CutSettings(mode=spec.mode, speed=s, power_max=p, interval=spec.interval, overscan=2.0, bidirectional=True)
         if content is not None and content.kind == "image":
             # 0.22.5: pezzo della foto con le impostazioni del suo livello; del test solo potenza, velocità e passate
@@ -320,14 +364,14 @@ def build(spec: TestSpec, profile):
             ci = replace(base, mode="image", speed=s, power_max=p, power_min=min(p, p * ratio), passes=1)
             leaf, tf = _cell_image(content, x, y, spec.cell)
             lines, rot, first = _image_lines(leaf, tf, ci, 64, bed)
-            for _ in range(max(1, spec.passes)):
+            for _ in range(max(1, n)):
                 _emit_scan(w, lines, rot, ci, bed, 6.0, first_forward=first, scan_fix=rot == (1.0, 0.0))
             continue
         if content is not None:
             polys = _cell_shape_polys(content, x, y, spec.cell)
         else:
             polys = [geom.Poly([(x, y), (x + spec.cell, y), (x + spec.cell, y + spec.cell), (x, y + spec.cell)], True)]
-        for _ in range(max(1, spec.passes)):
+        for _ in range(max(1, n)):
             if spec.mode == "line":
                 _emit_polys(w, polys, cs)
             else:
@@ -370,10 +414,13 @@ def build(spec: TestSpec, profile):
             half = textmod.text_path(t, "futural", size, align="center").boundingRect().width() / 2
             cx = min(max(gx0 + c * pitch + spec.cell / 2, gx0 + half), right - half)  # mai fuori dal test
             put(t, cx, spec.y0 + (4.6 if two_rows and c % 2 else 1.0) * k, size)
-        for r, p in enumerate(powers):
-            put(power_label(p), spec.x0 + 5.5 * k, gy0 + r * pitch + spec.cell / 2 - 1.3 * k, top, 0, "right",
+        for r, (p, n) in enumerate(rows):
+            put(row_label(spec, p, n), spec.x0 + 5.5 * k, gy0 + r * pitch + spec.cell / 2 - 1.3 * k, top, 0, "right",
                 room=7.0 * k)
-        put(units.speed_unit() + " →", gx0 + spec.cols * pitch - spec.gap, spec.y0 - 3.5 * k, 2.2 * k, 0, "right")
+        unit = units.speed_unit() + " →"
+        if spec.vary_passes:  # la potenza è una sola: si scrive sotto, accanto all'unità della velocità
+            unit = power_label(spec.p_max) + "  " + unit
+        put(unit, gx0 + spec.cols * pitch - spec.gap, spec.y0 - 3.5 * k, 2.2 * k, 0, "right")
         # titolo e note: mai più larghi della griglia (prima un titolo lungo usciva dalla cornice)
         if k == 1.0:
             y_top = gy0 + spec.rows * pitch + 1.5

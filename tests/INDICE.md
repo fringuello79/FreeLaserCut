@@ -1,7 +1,7 @@
 # Prove automatiche di FreeLaserCut, per area
 
 Generato da `tests/run_tests.py` (non modificare a mano): ogni suite sta nell'area della sua descrizione.
-Suite: 621. Lancio completo: `python tests/run_tests.py`; una sola: `python tests/<file> [banco]`.
+Suite: 623. Lancio completo: `python tests/run_tests.py`; una sola: `python tests/<file> [banco]`.
 
 ## Wi-Fi, rete e telefono (33)
 
@@ -111,7 +111,7 @@ Suite: 621. Lancio completo: `python tests/run_tests.py`; una sola: `python test
 - `test_v2312_importa_progetto.py`: Importare un progetto .flcut dentro quello aperto (Francesco): livelli liberi, uguali, diversi (livello libero con i suoi parametri), nessun livello libero, attrezzi; identificativi, distanze fisse, foto, piani di lavoro; posizioni, trascinamento, annulla e ripeti, variabili dei testi che restano, file rovinato, progetto vuoto che si apre come prima; guasti voluti
 - `test_v2315_mcp_piani.py`: 0.23.15, collegamento con Claude (MCP): piani di lavoro e note del progetto. flc_plate (elenco, nuovo, scegli, rinomina, duplica, elimina solo con conferma se ha forme, mai l'ultimo né quello in incisione, sposta le forme su un altro piano); «plate» negli strumenti che lavorano sulle forme (chi scrive rende attivo il piano, chi legge no; la persona che cambia piano fra un comando e l'altro; il G-code del piano giusto riga per riga); flc_notes (leggi, aggiungi, sostituisci solo con replace); stato, risposte di prima invariate con un piano solo, schemi MCP allineati al programma, trascinamento in corso; guasti voluti
 
-## Materiali (25)
+## Materiali (27)
 
 - `test_v03.py`: Materiali, test materiale, vettorizzazione, testo variabile e curvo
 - `test_v160.py`: Materiali imparati: la curva del tuo legno dalle foto dei test, toni e anteprima
@@ -138,6 +138,8 @@ Suite: 621. Lancio completo: `python tests/run_tests.py`; una sola: `python test
 - `test_v2318_riuso.py` (Banco): 0.23.18 (Deborah; proposta approvata il 16/12): riuso del lavoro già preparato quando niente è cambiato (Contorno, Anteprima, Verifica, Avvio): impronta di disegno, livelli, foto, piano attivo, profilo, opzioni, testo variabile, curve dei materiali, lingua e caratteri, con i campi presi in automatico; mai riuso con data e ora o con un dato di tipo sconosciuto; copie indipendenti; matrice dei cambiamenti fatti di nascosto e 300 sequenze a caso contro il lavoro preparato da zero; annullamento, memoria finita, dato cambiato mentre si prepara; interruttore nelle Preferenze; tempi; guasti messi apposta (Banco)
 - `test_v2318_materiali_esporta.py`: 0.23.18 esporta e importa la libreria dei materiali (richiesta di un utente): controllo di ogni voce, file rovinati, aggiungi / sostituisci / doppioni, copia prima di scrivere e ripristino, materiali imparati, formato di materials.json invariato; guasti messi apposta
 - `test_v2318_materiali_esporta.py` (Banco): 0.23.18 esporta e importa la libreria dei materiali (richiesta di un utente): controllo di ogni voce, file rovinati, aggiungi / sostituisci / doppioni, copia prima di scrivere e ripristino, materiali imparati, formato di materials.json invariato; guasti messi apposta (Banco)
+- `test_v2319_test_passate.py`: 0.23.19 test materiale con le passate che cambiano a ogni riga: numeri delle righe, ripetizioni e ordine nel G-code, finestra, lingue; guasti
+- `test_v2319_test_passate.py` (Banco): 0.23.19 test materiale con le passate che cambiano a ogni riga: numeri delle righe, ripetizioni e ordine nel G-code, finestra, lingue; guasti, nell'interfaccia Banco
 
 ## Foto e immagini (61)
 

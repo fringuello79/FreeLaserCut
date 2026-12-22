@@ -638,15 +638,16 @@ class _GridPreview(QWidget):
         cell = min(W / cols, H / rows)
         gap = cell * 0.18
         x0, y0 = lab, 12
-        powers = mtest._steps(s.p_min, s.p_max, rows)
+        rws = mtest.grid_rows(s)
         speeds = mtest._steps(s.s_min, s.s_max, cols)
-        emax = max(powers) / max(min(speeds), 1)
-        order = sorted(((powers[r] / max(speeds[c], 1), r, c) for r in range(rows) for c in range(cols)))
+        en_of = {(r, c): mtest.weight(s, *rws[r], speeds[c]) for r in range(rows) for c in range(cols)}
+        emax = max(en_of.values())
+        order = sorted((en, r, c) for (r, c), en in en_of.items())
         num = {(r, c): i + 1 for i, (_, r, c) in enumerate(order)}
         p.setFont(style.mono_font(7.5))
         for r in range(rows):
             for c in range(cols):
-                en = powers[r] / max(speeds[c], 1) / max(emax, 1e-9)
+                en = en_of[(r, c)] / max(emax, 1e-9)
                 d = 1 - pow(2.718, -3.2 * en)
                 col = QColor.fromRgbF(0.86 - 0.62 * d, 0.70 - 0.55 * d, 0.50 - 0.42 * d)
                 rect = QRectF(x0 + c * cell + gap / 2, y0 + (rows - 1 - r) * cell + gap / 2, cell - gap, cell - gap)
@@ -666,7 +667,7 @@ class _GridPreview(QWidget):
         p.setPen(QColor(C["muted"]))
         for r in range(rows):
             p.drawText(QRectF(0, y0 + (rows - 1 - r) * cell, lab - 6, cell), Qt.AlignRight | Qt.AlignVCenter,
-                       mtest.power_label(powers[r]))
+                       mtest.row_label(s, *rws[r]))
         for c in range(cols):
             p.drawText(QRectF(x0 + c * cell - 6, y0 + rows * cell + 2, cell + 12, 16), Qt.AlignCenter,
                        mtest.speed_label(speeds[c]))
@@ -759,6 +760,11 @@ class MaterialTestDialog(QDialog):
         self.gap = _dspin(0.5, 20, 3, 1, 0.5, " mm")
         self.interval = _dspin(0.02, 1, 0.1, 3, 0.01, " mm")
         self.passes = _ispin(1, 50, 1)
+        # 0.23.19 (Michele D.): le righe possono essere numeri di passate, con una potenza sola
+        self.vary = QCheckBox(tr("Prova più passate"))
+        self.vary.setToolTip(tr("Ogni riga del test ha un numero di passate diverso, con la stessa potenza: vedi subito "
+                                "quante ne servono per tagliare. Con una sola colonna la velocità è una sola"))
+        self.n_min, self.n_max = _ispin(1, 50, 1), _ispin(1, 50, 10)
         self.x0 = _dspin(0, 2000, 20, 1, 5, " mm")
         self.y0 = _dspin(0, 2000, 20, 1, 5, " mm")
         self.labels = QCheckBox(tr("Etichette (potenza e velocità)"))
@@ -809,17 +815,20 @@ class MaterialTestDialog(QDialog):
         self.markers.setToolTip(tr("Servono per la taratura da foto: FreeLaserCut ritrova la griglia nella foto e "
                                    "misura quanto è scuro ogni quadrato"))
         pr = QHBoxLayout()
-        pr.addWidget(self.p_min)
-        pr.addWidget(QLabel("→"))
-        pr.addWidget(self.p_max)
-        pr.addWidget(QLabel("in"))
-        pr.addWidget(self.rows)
+        self._pow_only = [self.p_min, QLabel("→"), QLabel("in"), self.rows]  # nascosti con «Prova più passate»
+        for x in (self.p_min, self._pow_only[1], self.p_max, self._pow_only[2], self.rows):
+            pr.addWidget(x)
         sr = QHBoxLayout()
         sr.addWidget(self.s_min)
         sr.addWidget(QLabel("→"))
         sr.addWidget(self.s_max)
         sr.addWidget(QLabel("in"))
         sr.addWidget(self.cols)
+        nr = QHBoxLayout()
+        self._n_arrow = QLabel("→")
+        for x in (self.passes, self.n_min, self._n_arrow, self.n_max):
+            nr.addWidget(x)
+        nr.addWidget(self.vary, 1)
         cr = QHBoxLayout()
         cr.addWidget(self.cell)
         cr.addWidget(QLabel("spazio"))
@@ -857,7 +866,7 @@ class MaterialTestDialog(QDialog):
         f.addRow(tr("Velocità"), sr)
         f.addRow(tr("Quadrato"), cr)
         f.addRow(tr("Interlinea"), self.interval)
-        f.addRow(tr("Passate"), self.passes)
+        f.addRow(tr("Passate"), nr)
         f.addRow(tr("Angolo in basso a sinistra"), posr)
         # 0.23.18 (rapporto 7DE2): chi sceglie «Partenza» nel pannello Laser si aspetta che valga anche qui
         self.pos_note = QLabel(tr("Il test parte da questo angolo del piano: «Partenza» del pannello Laser qui non "
@@ -898,7 +907,8 @@ class MaterialTestDialog(QDialog):
         pick = QHBoxLayout()
         self.pick_r = QComboBox()
         self.pick_c = QComboBox()
-        pick.addWidget(QLabel(tr("Potenza")))
+        self.pick_r_row = QLabel(tr("Potenza"))
+        pick.addWidget(self.pick_r_row)
         pick.addWidget(self.pick_r, 1)
         pick.addWidget(QLabel(tr("Velocità")))
         pick.addWidget(self.pick_c, 1)
@@ -931,8 +941,11 @@ class MaterialTestDialog(QDialog):
         right.addLayout(ph)
         for w in (self.p_min, self.p_max, self.s_min, self.s_max, self.cell, self.gap, self.interval, self.x0, self.y0):
             w.valueChanged.connect(self._changed)
-        for w in (self.rows, self.cols, self.passes):
+        for w in (self.rows, self.cols, self.passes, self.n_min, self.n_max):
             w.valueChanged.connect(self._changed)
+        self._cols_before = None  # colonne di prima di «Prova più passate»
+        self.vary.toggled.connect(self._vary_toggled)
+        self._show_vary(False)
         self.mode.currentIndexChanged.connect(self._mode_changed)
         self.content.currentIndexChanged.connect(self._content_changed)
         self.zone.changed.connect(self._changed)
@@ -961,6 +974,7 @@ class MaterialTestDialog(QDialog):
     def seed(self, m):
         """Griglia intorno ai valori di un materiale: potenza ±40%, velocità ±50%."""
         name = m.shown_name()
+        self.vary.setChecked(False)
         self.title.setText(tr("{0} {1:g} mm", name, m.thickness) if m.thickness else name)
         self.mode.setCurrentIndex(1 if m.mode == "line" else 0)
         self.p_min.setValue(max(1.0, round(m.power * 0.6)))
@@ -985,14 +999,32 @@ class MaterialTestDialog(QDialog):
         for w in (self.border_row, self.border_power, self.border_speed, self.border_passes):
             w.setEnabled(on)
 
+    def _show_vary(self, on):
+        for w in self._pow_only + [self.passes]:
+            w.setVisible(not on)
+        for w in (self.n_min, self._n_arrow, self.n_max):
+            w.setVisible(on)
+        self.pick_r_row.setText(tr("Passate") if on else tr("Potenza"))
+
+    def _vary_toggled(self, on):
+        """Si parte da una velocità sola (una colonna); togliendo la spunta tornano le colonne di prima."""
+        self._show_vary(on)
+        self.pick_r.setCurrentIndex(0)  # la riga scelta voleva dire un'altra cosa
+        cols = 1 if on else self._cols_before
+        self._cols_before = self.cols.value() if on else None
+        if cols:
+            self.cols.setValue(cols)
+        self._mode_changed()
+
     def _mode_changed(self):
         fill = self.mode.currentData() == "fill"
         image = self.content.currentData() == "image"
         self.mode.setEnabled(not image)
         self.interval.setEnabled(fill and not image)
         square = self.content.currentData() == "square"
-        self.markers.setEnabled(fill and square)
-        self.b_photo.setEnabled(fill and square)
+        photo = fill and square and not self.vary.isChecked()  # la foto si legge solo con le righe di potenza
+        self.markers.setEnabled(photo)
+        self.b_photo.setEnabled(photo)
         self._changed()
 
     # ---------------------------------------------------------------- 0.22.5: forma o foto nei quadrati
@@ -1093,7 +1125,9 @@ class MaterialTestDialog(QDialog):
             self.y0.setValue(max(0.0, self.head_bed[1]))
 
     def spec(self):
-        return mtest.TestSpec(mode=self.mode.currentData(), p_min=self.p_min.value(), p_max=self.p_max.value(),
+        return mtest.normal(mtest.TestSpec(vary_passes=self.vary.isChecked(), n_min=self.n_min.value(),
+                              n_max=self.n_max.value(),
+                              mode=self.mode.currentData(), p_min=self.p_min.value(), p_max=self.p_max.value(),
                               rows=self.rows.value(), s_min=self.s_min.value(), s_max=self.s_max.value(),
                               cols=self.cols.value(), cell=self.cell.value(), gap=self.gap.value(),
                               interval=self.interval.value(), passes=self.passes.value(), x0=self.x0.value(),
@@ -1102,7 +1136,7 @@ class MaterialTestDialog(QDialog):
                               label_power=self.label_power.value(), label_speed=self.label_speed.value(),
                               notes=self.notes.text().strip(), text_size=self.text_size.value(),
                               border_power=self.border_power.value(), border_speed=self.border_speed.value(),
-                              border_passes=self.border_passes.value(), content=self.cell_content())
+                              border_passes=self.border_passes.value(), content=self.cell_content()))
 
     def _changed(self, *_):
         s = self.spec()
@@ -1126,7 +1160,10 @@ class MaterialTestDialog(QDialog):
             self.grid.outline = path
         self.grid.update()
         self.job = None
-        for cb, vals, fmt in ((self.pick_r, mtest._steps(s.p_min, s.p_max, s.rows), "{:g} %"),
+        self.s_max.setEnabled(not (s.vary_passes and s.cols == 1))  # una colonna: vale solo la prima velocità
+        rws = mtest.grid_rows(s)
+        for cb, vals, fmt in ((self.pick_r, [n for _p, n in rws], "{:g}") if s.vary_passes else
+                              (self.pick_r, [p for p, _n in rws], "{:g} %"),
                               (self.pick_c, mtest._steps(s.s_min, s.s_max, s.cols), None)):
             cur = cb.currentIndex()
             cb.blockSignals(True)
@@ -1249,6 +1286,7 @@ class MaterialTestDialog(QDialog):
 
     def apply_spec(self, s):
         """Rimette nella finestra la griglia del test letto nella foto."""
+        self.vary.setChecked(False)
         self.title.setText(s.title)
         self.mode.setCurrentIndex(1 if s.mode == "line" else 0)
         for w, val in ((self.p_min, s.p_min), (self.p_max, s.p_max), (self.rows, s.rows), (self.s_min, s.s_min),
@@ -1274,13 +1312,14 @@ class MaterialTestDialog(QDialog):
             return
         s = self.spec()
         r, c = self.grid.pick
-        pw = round(mtest._steps(s.p_min, s.p_max, s.rows)[r], 1)
+        pw, passes = mtest.grid_rows(s)[r]
+        pw = round(pw, 1)
         sp = round(mtest._steps(s.s_min, s.s_max, s.cols)[c])
         name = s.title or tr("Materiale provato")
         th = self.th.value()
         if th and name.endswith(f" {th:g} mm"):
             name = name[: -len(f" {th:g} mm")]
-        m = mats.Material(name, "taglio" if s.mode == "line" else "incisione", th, pw, sp, s.passes, 0.0,
+        m = mats.Material(name, "taglio" if s.mode == "line" else "incisione", th, pw, sp, passes, 0.0,
                           s.mode, s.interval, tr("Dal test materiale"), tr("Personale"))
         user = [u for u in mats.load_user() if u.key() != m.key()]
         mats.save_user([m] + user)

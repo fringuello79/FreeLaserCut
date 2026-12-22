@@ -1575,7 +1575,12 @@ SCHEDE += [
               'zur vorherigen kamerakalibrierung zurück',
               'automatische kamerakalibrierung',
               'gerade montierte kamera kalibrieren',
-              'jetzt kalibrieren']}
+              'jetzt kalibrieren']},
+ {'id': 'test_passate',
+  'titolo': 'Materialtest: wie viele Durchgänge zum Schneiden',
+  'risposta': 'Laser → Materialien → «Materialtest…»: Setze das Häkchen «Mehrere Durchgänge testen» und wähle von wie vielen bis zu wie vielen, zum Beispiel 1 bis 10. Stelle Leistung und Geschwindigkeit ein und unter «Typ» die Schnittlinie: Jede Zeile wiederholt das Quadrat mit einem Durchgang mehr, die Zahl steht daneben (x1, x2…). Das erste Quadrat, das sich löst, zeigt dir, wie viele nötig sind. Mit mehr Spalten testest du auch mehrere Geschwindigkeiten.',
+  'refs': ['H:material_test', 'T:Prova più passate'],
+  'domande': ['wie viele durchgänge brauche ich zum schneiden', 'test mit mehreren durchgängen', 'durchgänge bei gleicher leistung und geschwindigkeit testen', 'materialtest von 1 bis 10 durchgängen', 'anzahl der durchgänge finden']}
 ]
 
 # 0.23.19 (lotti del 21 e 22/12): domande rimaste senza la risposta giusta

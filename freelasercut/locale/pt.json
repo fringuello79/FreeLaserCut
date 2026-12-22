@@ -4325,7 +4325,7 @@
  "fatta.": "feito.",
  "non fatta": "não feito",
  "non riuscita ({0}).": "não correu bem ({0}).",
- "Incide una griglia potenza × velocità con le etichette per trovare i valori giusti. Nei quadrati puoi mettere anche la forma selezionata sul piano, o il pezzo di una foto con più grigi: così vedi subito quali valori rendono meglio proprio quella foto.": "Grava uma grelha potência × velocidade com etiquetas para encontrar os valores certos. Nos quadrados pode pôr também a forma selecionada na área de trabalho, ou o pedaço de uma foto com mais cinzentos: assim vê logo que valores resultam melhor precisamente para essa foto.",
+ "Incide una griglia potenza × velocità con le etichette per trovare i valori giusti. Nei quadrati puoi mettere anche la forma selezionata sul piano, o il pezzo di una foto con più grigi: così vedi subito quali valori rendono meglio proprio quella foto. Con «Prova più passate» ogni riga ha un numero di passate diverso: vedi quante ne servono per tagliare.": "Grava uma grelha potência × velocidade com etiquetas para encontrar os valores certos. Nos quadrados pode pôr também a forma selecionada na área de trabalho, ou o pedaço de uma foto com mais cinzentos: assim vê logo que valores resultam melhor precisamente para essa foto. Com «Testar várias passadas» cada linha tem um número de passadas diferente: você vê quantas são necessárias para cortar.",
  "Clicca o trascina sulla foto per scegliere il pezzo da incidere nei quadrati": "Clique ou arraste sobre a foto para escolher o pedaço a gravar nos quadrados",
  "Forma selezionata sul piano": "Forma selecionada na área de trabalho",
  "Forma troppo piccola": "Forma demasiado pequena",
@@ -6473,5 +6473,7 @@
  "Puoi lasciarla sempre accesa: se è tutto a posto dice solo una riga in basso. «Precisione e ultime misure…» fa vedere quanto è precisa ogni zona del piano. Telecamera mai calibrata? «Calibra la telecamera…».": "Podes deixá-la sempre ligada: se estiver tudo bem mostra só uma linha em baixo. «Precisão e últimas medições…» mostra a precisão de cada zona da mesa. Câmera nunca calibrada? «Calibrar a câmera…».",
  "non ritrovo il disegno nella foto: la calibrazione approssimata di partenza è troppo lontana dal vero. Rifai la calibrazione (meglio con un fondo uniforme sul piano e buona luce) oppure usa uno degli altri modi di calibrare": "não encontro o desenho na foto: a calibração aproximada de partida está demasiado longe da realidade. Repete a calibração (melhor com um fundo uniforme na mesa e boa luz) ou usa outro dos modos de calibrar",
  "Porta le figure selezionate su un piano di lavoro nuovo, creato apposta, nello stesso punto. Si trova anche con il tasto destro sulla figura.": "Leva as figuras selecionadas para uma bandeja nova, criada de propósito, no mesmo ponto. Também está no clique direito sobre a figura.",
- "Sto ancora cercando le telecamere: aspetta qualche secondo e riprova.": "Ainda estou a procurar as câmeras: espera uns segundos e tenta de novo."
+ "Sto ancora cercando le telecamere: aspetta qualche secondo e riprova.": "Ainda estou a procurar as câmeras: espera uns segundos e tenta de novo.",
+ "Prova più passate": "Testar várias passadas",
+ "Ogni riga del test ha un numero di passate diverso, con la stessa potenza: vedi subito quante ne servono per tagliare. Con una sola colonna la velocità è una sola": "Cada linha do teste tem um número de passadas diferente, com a mesma potência: você vê logo quantas são necessárias para cortar. Com uma só coluna há uma só velocidade"
 }

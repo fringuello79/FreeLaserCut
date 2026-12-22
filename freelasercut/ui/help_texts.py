@@ -441,7 +441,8 @@ HELP = {
                   "scegli il materiale e applicalo al livello."), None),
     "material_test": (tr("Test materiale"), tr("Incide una griglia potenza × velocità con le etichette per trovare i valori giusti. Nei quadrati puoi "
                                                    "mettere anche la forma selezionata sul piano, o il pezzo di una foto con più grigi: "
-                                                   "così vedi subito quali valori rendono meglio proprio quella foto."), None),
+                                                   "così vedi subito quali valori rendono meglio proprio quella foto."
+                                                   " Con «Prova più passate» ogni riga ha un numero di passate diverso: vedi quante ne servono per tagliare."), None),
     "autocal": (tr("Autocalibrazione"), tr(
         "Tiene allineata la telecamera dall'alto usando i lavori che fai: a fine lavoro confronta l'incisione vista "
         "dalla camera con il disegno e, se non coincidono, prepara la calibrazione corretta. Si accende con la spunta "
