@@ -1,7 +1,7 @@
 # Prove automatiche di FreeLaserCut, per area
 
 Generato da `tests/run_tests.py` (non modificare a mano): ogni suite sta nell'area della sua descrizione.
-Suite: 613. Lancio completo: `python tests/run_tests.py`; una sola: `python tests/<file> [banco]`.
+Suite: 615. Lancio completo: `python tests/run_tests.py`; una sola: `python tests/<file> [banco]`.
 
 ## Wi-Fi, rete e telefono (33)
 
@@ -39,7 +39,7 @@ Suite: 613. Lancio completo: `python tests/run_tests.py`; una sola: `python test
 - `test_v2318_frecce_bordi.py`: 0.23.18 (Falcon A1 di Roberto C., freccia oltre lo 0 e riavvio): dopo l'homing i passi delle frecce restano dentro il piano, un aiuto unico per croce, tastiera, Stampa e taglia e telefono; matrice di 5120 casi con la riga $J= vera (angoli, coordinate negative, rotazioni), clic veloci con la posizione in ritardo, senza homing, K40, galvo e rotativo identici; guasti voluti
 - `test_v2318_frecce_bordi.py` (Banco): 0.23.18 (Falcon A1 di Roberto C., freccia oltre lo 0 e riavvio): dopo l'homing i passi delle frecce restano dentro il piano, un aiuto unico per croce, tastiera, Stampa e taglia e telefono; matrice di 5120 casi con la riga $J= vera (angoli, coordinate negative, rotazioni), clic veloci con la posizione in ritardo, senza homing, K40, galvo e rotativo identici; guasti voluti (Banco)
 
-## Telecamera e guardia fiamme (43)
+## Telecamera e guardia fiamme (45)
 
 - `test_v107.py`: Telecamera: la scelta si ricorda, «Nessuna» non accende la webcam
 - `test_v111.py`: Fiamma con il cuore bianco, nomi sotto i comandi
@@ -84,6 +84,8 @@ Suite: 613. Lancio completo: `python tests/run_tests.py`; una sola: `python test
 - `test_v2319_autocal_reticolo.py`: 0.23.19 Autocalibrazione della telecamera, reticolato della calibrazione: correzioni locali su una griglia del piano con la loro precisione; una zona già precisa non si sposta per un lavoro piccolo lontano (freno), misure che si sommano, zona spostata di molto (conflitto) segnalata; quando la correzione entra da sola; file vecchi identici; guasti voluti
 - `test_v2319_autocal_clic.py`: 0.23.19 Autocalibrazione della telecamera, «Calibra con i clic»: la testa va in cinque punti a laser spento e la persona la indica nella foto (laser mai acceso, homing, «Qui non si vede», «Ferma», clic che non tornano rifatti senza muovere la testa, primo lavoro preciso, conti con i clic veri); guasti voluti
 - `test_v2319_autocal_clic.py` (Banco): 0.23.19 Autocalibrazione della telecamera, «Calibra con i clic», nell'interfaccia Banco
+- `test_v2319_autocal_riesame.py`: 0.23.19 Autocalibrazione della telecamera, riesame delle strade della prima calibrazione: pulsanti veri, una procedura per volta in tutto il programma, «Ferma» che frena subito, imprevisti (telecamera senza foto, macchina scollegata), finestre del clic distrutte subito
+- `test_v2319_autocal_riesame.py` (Banco): 0.23.19 Autocalibrazione della telecamera, riesame, nell'interfaccia Banco
 
 ## Nesting e piani di lavoro (17)
 

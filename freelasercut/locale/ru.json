@@ -6395,5 +6395,6 @@
  "Il tuo primo clic:": "Ваш первый щелчок:",
  "Qui non si vede": "Здесь не видно",
  "La testa è fuori dalla foto o coperta: la sposto un po' verso il centro": "Головка вне кадра или закрыта: я сдвигаю её немного к центру",
- "Rifai i clic: punto {0} di {1}": "Повторите щелчки: точка {0} из {1}"
+ "Rifai i clic: punto {0} di {1}": "Повторите щелчки: точка {0} из {1}",
+ "C'è una calibrazione in corso: aspetta che finisca, o fermala.": "Идёт калибровка: дождись её окончания или останови её."
 }

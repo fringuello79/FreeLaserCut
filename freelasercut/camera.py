@@ -371,31 +371,59 @@ def camera_label(index, w, h, black=False, mode=None):
     return text + (tr("  ·  immagine nera") if black else "")
 
 
+_MF_TIPI = None
+_MF_LOCK = threading.Lock()
+
+
+def _mf_tipi():
+    """I tipi di ctypes che servono a _mf_names, costruiti una volta sola. Prima nascevano a ogni chiamata (una
+    struttura, due puntatori e due prototipi di funzione nuovi ogni 4 secondi, mai più liberati): memoria che cresceva
+    e, in un filo secondario, il lavoro che più spesso faceva partire il riordino della memoria di Python."""
+    global _MF_TIPI
+    with _MF_LOCK:
+        if _MF_TIPI is not None:
+            return _MF_TIPI
+        import ctypes
+        import uuid
+        from ctypes import POINTER, c_uint32, c_void_p, c_wchar_p
+
+        class GUID(ctypes.Structure):
+            _fields_ = [("d1", ctypes.c_uint32), ("d2", ctypes.c_uint16), ("d3", ctypes.c_uint16),
+                        ("d4", ctypes.c_ubyte * 8)]
+
+        def guid(text):
+            u = uuid.UUID(text)
+            g = GUID(u.fields[0], u.fields[1], u.fields[2])
+            g.d4[:] = list(u.bytes[8:])
+            return g
+
+        fabbrica = getattr(ctypes, "WINFUNCTYPE", ctypes.CFUNCTYPE)  # fuori da Windows solo per le prove
+        esito = getattr(ctypes, "HRESULT", ctypes.c_long)
+        _MF_TIPI = {
+            "tabella": POINTER(POINTER(c_void_p)),
+            # IMFAttributes::SetGUID = 24, GetAllocatedString = 13, IUnknown::Release = 2
+            24: fabbrica(esito, c_void_p, POINTER(GUID), POINTER(GUID)),
+            13: fabbrica(esito, c_void_p, POINTER(GUID), POINTER(c_wchar_p), POINTER(c_uint32)),
+            2: fabbrica(esito, c_void_p),
+            "SOURCE_TYPE": guid("c60ac5fe-252a-478f-a0ef-bc8fa5f7cad3"),  # MF_DEVSOURCE_ATTRIBUTE_SOURCE_TYPE
+            "VIDCAP": guid("8ac3587a-4ae7-42d8-99e0-0a6013eef90f"),  # ..._SOURCE_TYPE_VIDCAP_GUID
+            "FRIENDLY": guid("60d0e559-52f8-4fa2-bbce-acdb34a8ec01"),  # MF_DEVSOURCE_ATTRIBUTE_FRIENDLY_NAME
+        }
+    return _MF_TIPI
+
+
 def _mf_names():
     """Windows: nomi delle telecamere da Media Foundation (MFEnumDeviceSources), nello stesso ordine degli indici
     di OpenCV con CAP_MSMF. Solo ctypes: niente librerie in più nell'installatore."""
     import ctypes
-    import uuid
     from ctypes import POINTER, byref, c_uint32, c_void_p, c_wchar_p
 
-    class GUID(ctypes.Structure):
-        _fields_ = [("d1", ctypes.c_uint32), ("d2", ctypes.c_uint16), ("d3", ctypes.c_uint16),
-                    ("d4", ctypes.c_ubyte * 8)]
+    T = _mf_tipi()
 
-    def guid(text):
-        u = uuid.UUID(text)
-        g = GUID(u.fields[0], u.fields[1], u.fields[2])
-        g.d4[:] = list(u.bytes[8:])
-        return g
+    def method(obj, idx, *args):
+        vtbl = ctypes.cast(obj, T["tabella"]).contents
+        return T[idx](vtbl[idx])(obj, *args)
 
-    def method(obj, idx, *args, argtypes=()):
-        vtbl = ctypes.cast(obj, POINTER(POINTER(c_void_p))).contents
-        fn = ctypes.WINFUNCTYPE(ctypes.HRESULT, c_void_p, *argtypes)(vtbl[idx])
-        return fn(obj, *args)
-
-    SOURCE_TYPE = guid("c60ac5fe-252a-478f-a0ef-bc8fa5f7cad3")  # MF_DEVSOURCE_ATTRIBUTE_SOURCE_TYPE
-    VIDCAP = guid("8ac3587a-4ae7-42d8-99e0-0a6013eef90f")  # ..._SOURCE_TYPE_VIDCAP_GUID
-    FRIENDLY = guid("60d0e559-52f8-4fa2-bbce-acdb34a8ec01")  # MF_DEVSOURCE_ATTRIBUTE_FRIENDLY_NAME
     ole32 = ctypes.windll.ole32
     mfplat = ctypes.windll.mfplat
     mf = ctypes.windll.mf
@@ -406,8 +434,7 @@ def _mf_names():
         raise OSError("MFCreateAttributes")
     names = {}
     try:
-        # IMFAttributes::SetGUID = 24, GetAllocatedString = 13, IUnknown::Release = 2
-        method(attrs, 24, byref(SOURCE_TYPE), byref(VIDCAP), argtypes=(POINTER(GUID), POINTER(GUID)))
+        method(attrs, 24, byref(T["SOURCE_TYPE"]), byref(T["VIDCAP"]))
         arr, count = POINTER(c_void_p)(), c_uint32(0)
         if mf.MFEnumDeviceSources(attrs, byref(arr), byref(count)) != 0:
             raise OSError("MFEnumDeviceSources")
@@ -415,8 +442,7 @@ def _mf_names():
             act = c_void_p(arr[i])
             s, n = c_wchar_p(), c_uint32(0)
             try:
-                method(act, 13, byref(FRIENDLY), byref(s), byref(n),
-                       argtypes=(POINTER(GUID), POINTER(c_wchar_p), POINTER(c_uint32)))
+                method(act, 13, byref(T["FRIENDLY"]), byref(s), byref(n))
                 names[i] = s.value or ""
                 ole32.CoTaskMemFree(s)
             except OSError:
@@ -1460,7 +1486,15 @@ class AutoCam(QObject):
         return pct / 100.0 * self.profile.s_max
 
     # ---- procedura
+    METODI = ("auto", "spot", "target", "photo", "testa", "clic")
+    SENZA_LASER = ("testa", "clic")  # solo spostamenti a vuoto ($J): «Ferma» frena subito la testa
+
     def _run(self):
+        if self.method not in self.METODI:
+            # 0.23.19 (B1 del 22/12): un valore sbagliato faceva partire il metodo con il bersaglio inciso
+            self._note(f"calibrazione della camera: metodo non valido ({self.method!r}), non parte")
+            self._fine(None, tr("Calibrazione interrotta: {0}", f"metodo {self.method!r}"))
+            return
         if self.method == "photo":  # 0.17.5: solo la foto dei dischi già incisi, per metterli a mano
             try:
                 self._check()
@@ -1488,6 +1522,11 @@ class AutoCam(QObject):
                        (" · " + str(msg).splitlines()[0] if msg else ""))
             self._fine(model, msg)
         except CalibrationCancelled:
+            if self.method in self.SENZA_LASER:
+                try:
+                    self.ctl.jog_cancel()  # la testa frena subito, non finisce lo spostamento in corso
+                except Exception:  # noqa: BLE001
+                    pass
             self._safe_off()
             self._note("calibrazione della camera: annullata")
             self._fine(None, tr("Calibrazione annullata"))

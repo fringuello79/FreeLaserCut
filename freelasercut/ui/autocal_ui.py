@@ -42,6 +42,7 @@ CHIAVE_SPESSORE = "autocal_spessore"
 # «Calibra adesso» muove la testa su tutto il piano: finché non è provato su una macchina vera resta per chi ha
 # sbloccato le funzioni in prova (gli altri trovano «Calibrazione delle telecamere…»)
 CALIBRA_ADESSO_PER_TUTTI = False
+METODI_GIRO = ("testa", "clic")  # i soli metodi che questa finestra fa partire: a laser spento, senza domande
 
 
 def calibra_adesso_ok(win):
@@ -388,7 +389,14 @@ def mostra(win, es=None, stato=None, spessore=None):
     vecchia = getattr(win, "_autocal_dlg", None)
     if vecchia is not None:
         try:
+            if getattr(vecchia, "_giro", None) is not None:
+                # un giro in corso resta nella sua finestra (con il suo «Ferma»): non se ne apre un'altra sopra
+                vecchia.show()
+                vecchia.raise_()
+                vecchia.activateWindow()
+                return vecchia
             vecchia.close()
+            butta_dopo(vecchia)
         except RuntimeError:
             pass
     dlg = AutoCalDialog(win, es, stato)
@@ -441,7 +449,7 @@ class AutoCalDialog(QDialog):
         self.b_adesso.setObjectName("primary")
         self.b_adesso.setToolTip(tr("La testa si muove su tutto il piano a laser spento e la telecamera la segue "
                                     "(circa un minuto)"))
-        self.b_adesso.clicked.connect(self.calibra_adesso)
+        self.b_adesso.clicked.connect(lambda: self.calibra_adesso("testa"))
         # 0.23.19 (Ale, 21/12): la persona indica la testa nelle foto; più affidabile del giro automatico quando lo
         # sfondo cambia sotto la testa
         self.b_clic = QPushButton(tr("Calibra con i clic…"))
@@ -610,7 +618,7 @@ class AutoCalDialog(QDialog):
         from . import area_gate
 
         win, ctl, prof = self.win, self.win.ctl, self.win.profile
-        if not calibra_adesso_ok(win):
+        if metodo not in METODI_GIRO or not calibra_adesso_ok(win) or getattr(self, "_giro", None) is not None:
             return
         cam = win.camera
         if cam is None or cam.src is None or cam.is_phone():
@@ -622,6 +630,9 @@ class AutoCalDialog(QDialog):
             return
         if ctl.job_active:
             QMessageBox.warning(self, tr("Autocalibrazione"), tr("C'è un lavoro in corso."))
+            return
+        if getattr(cam, "autocam", None) is not None:
+            QMessageBox.warning(self, tr("Autocalibrazione"), tr("C'è una calibrazione in corso: aspetta che finisca, o fermala."))
             return
         if getattr(prof, "galvo", False) or win.rotary_settings():
             QMessageBox.information(self, tr("Autocalibrazione"), tr(
@@ -681,7 +692,10 @@ class AutoCalDialog(QDialog):
         ac.progress.connect(self._avanza)
         ac.finished.connect(self._finito)
         ac.clic_needed.connect(self._chiedi_clic)
+        ac.need_user.connect(self._domanda_imprevista)
         self._giro = ac
+        cam.autocam = ac  # una sola procedura per volta in tutto il programma: il pannello Camera lo sa da qui
+        cam.update_state()
         self._rif_clic = None
         self.giro.setText(tr("Porto la testa al primo punto…") if metodo == "clic" else tr("Guardo la testa…"))
         self.giro.show()
@@ -696,6 +710,7 @@ class AutoCalDialog(QDialog):
             return
         dlg = ClicDialog(self, rich, getattr(self, "_rif_clic", None))
         risposta = dlg.chiedi()
+        butta(dlg)
         if risposta is None:
             ac.cancel()
             return
@@ -704,10 +719,23 @@ class AutoCalDialog(QDialog):
         ac.risposta = risposta
         ac.continue_()
 
+    def _domanda_imprevista(self, _testo):
+        """I giri di questa finestra non fanno domande: una procedura che ne fa una non è la loro, e si ferma."""
+        self._ferma()
+
     def _ferma(self):
         ac = getattr(self, "_giro", None)
         if ac is not None:
             ac.cancel()
+
+    def done(self, r):
+        """Finestra chiusa con un giro in corso: il giro si ferma (senza la finestra non c'è più «Ferma»)."""
+        self._ferma()
+        super().done(r)
+
+    def closeEvent(self, ev):
+        self._ferma()
+        super().closeEvent(ev)
 
     def _avanza(self, i, n, testo):
         self.giro.setText(testo)
@@ -716,6 +744,10 @@ class AutoCalDialog(QDialog):
         from ..camera import camera_file
 
         ac, self._giro = getattr(self, "_giro", None), None
+        pannello = getattr(self.win, "camera", None)
+        if pannello is not None and getattr(pannello, "autocam", None) is ac:
+            pannello.autocam = None
+            pannello.update_state()
         self.b_ferma.hide()
         es = getattr(ac, "esito_clic", None) if getattr(ac, "method", "") == "clic" else getattr(ac, "esito_testa", None)
         # a giro arrivato in fondo, comunque sia andato, la macchina rifà l'homing: se durante il giro ha perso la
@@ -824,10 +856,12 @@ class AutoCalDialog(QDialog):
         from ..camera import camera_file
 
         dlg = StoriaDialog(self, AL.storia(camera_file()))
-        if dlg.exec() != QDialog.Accepted or not dlg.scelta:
+        ok, scelta = dlg.exec() == QDialog.Accepted, dlg.scelta
+        butta(dlg)
+        if not ok or not scelta:
             return
         try:
-            fatto = AL.scegli(camera_file(), dlg.scelta)
+            fatto = AL.scegli(camera_file(), scelta)
         except (OSError, ValueError) as exc:
             QMessageBox.warning(self, tr("Autocalibrazione"), tr("Non riesco: {0}", exc))
             return
@@ -856,6 +890,39 @@ def testo_voce(v):
     if v["in_uso"]:
         t += "   ✔ " + tr("in uso")
     return t
+
+
+def butta(dlg):
+    """Una finestra a domanda già chiusa: via subito, dal filo della finestra. Lasciata al riordino automatico
+    della memoria verrebbe distrutta quando capita e dal filo che capita, anche uno secondario: con Qt non si può
+    (programma chiuso di colpo tre volte il 22/12, sempre con finestre del clic già chiuse in attesa)."""
+    try:
+        foto = getattr(dlg, "foto", None)
+        if foto is not None and hasattr(foto, "_al_cambio"):
+            foto._al_cambio = None  # scioglie l'anello finestra ↔ foto
+            foto._img = QPixmap()
+        dlg.hide()
+        from shiboken6 import delete, isValid
+
+        if isValid(dlg):
+            delete(dlg)  # subito e qui: exec() è già tornata, come una finestra a domanda del C++
+    except (RuntimeError, ImportError):  # già distrutta da Qt
+        pass
+
+
+_IN_USCITA = {}  # finestre chiuse in attesa che Qt le distrugga: tenute qui non finiscono al riordino della memoria
+
+
+def butta_dopo(dlg):
+    """Come butta(), per una finestra che può essere quella da cui parte la chiamata: la distrugge Qt al prossimo
+    giro degli eventi (sempre nel filo della finestra); fino ad allora resta tenuta qui."""
+    try:
+        k = id(dlg)
+        _IN_USCITA[k] = dlg
+        dlg.destroyed.connect(lambda *_a, k=k: _IN_USCITA.pop(k, None))
+        dlg.deleteLater()
+    except RuntimeError:
+        _IN_USCITA.pop(id(dlg), None)
 
 
 def ritaglio(foto, punto, lato=120):

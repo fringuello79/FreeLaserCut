@@ -919,6 +919,13 @@ class CameraPanel(QWidget):
         if self.chk_live.isChecked() and self.can_show():
             self._show_on_bed(frame)
 
+    def _devices_busy(self):
+        """Momenti in cui le telecamere del sistema non si contano e la ricerca non riparte da sola."""
+        from PySide6.QtWidgets import QApplication
+
+        return bool(self._searching or self.autocam is not None or self.ctl.job_active or self.head.cal is not None
+                    or self.head.job is not None or QApplication.activeModalWidget() is not None)
+
     def _watch_devices(self):
         """0.20.0: una telecamera collegata (o tolta) mentre FreeLaserCut è aperto: si rifà la ricerca da sola. Il
         conto delle telecamere del sistema si fa in un thread, ogni DEVICES_EVERY secondi, e mai durante un lavoro, una
@@ -927,16 +934,20 @@ class CameraPanel(QWidget):
         if now - getattr(self, "_dev_t", 0.0) < DEVICES_EVERY or getattr(self, "_dev_busy", False):
             return
         self._dev_t = now
+        busy = self._devices_busy()
         n_new = getattr(self, "_dev_n", None)
         if getattr(self, "_dev_seen", None) is not None and n_new is not None and n_new != self._dev_seen:
-            busy = self._searching or self.autocam is not None or self.ctl.job_active \
-                or self.head.cal is not None or self.head.job is not None
             if not busy:
                 self._dev_seen = n_new
                 camera_mod.cam_log(f"telecamere del sistema cambiate: ora {n_new}")
                 self.search(manual=True)
         elif n_new is not None:
             self._dev_seen = n_new
+        if busy:
+            # 0.23.19 (B1 del 22/12): durante un lavoro, una calibrazione, una ricerca o con una finestra a domanda
+            # aperta il conto non si fa proprio (prima si faceva e si ignorava): un filo in meno mentre la macchina
+            # lavora. Una telecamera collegata intanto si vede al primo conto dopo
+            return
         self._dev_busy = True
 
         def work():
@@ -1146,6 +1157,9 @@ class CameraPanel(QWidget):
     def _start_autocam(self, method):
         from .ui import area_gate
 
+        if self.autocam is not None:  # 0.23.19: una procedura per volta, da qualunque strada arrivi la seconda
+            self.cal_text.setText(tr("C'è una calibrazione in corso: aspetta che finisca, o fermala."))
+            return
         if not self._camera_del_piano_ok():
             return
 
@@ -1210,6 +1224,9 @@ class CameraPanel(QWidget):
             return
         if self.ctl.job_active:
             QMessageBox.warning(self, tr("AutoCam"), tr("C'è un lavoro in corso."))
+            return
+        if self.autocam is not None:
+            self.cal_text.setText(tr("C'è una calibrazione in corso: aspetta che finisca, o fermala."))
             return
         st = self.ctl.last_status.get("state")
         if not self.ctl.homed:

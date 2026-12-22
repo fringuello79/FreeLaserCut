@@ -6395,5 +6395,6 @@
  "Il tuo primo clic:": "Ton premier clic :",
  "Qui non si vede": "On ne la voit pas ici",
  "La testa è fuori dalla foto o coperta: la sposto un po' verso il centro": "La tête est hors de la photo ou cachée : je la déplace un peu vers le centre",
- "Rifai i clic: punto {0} di {1}": "Refais les clics : point {0} sur {1}"
+ "Rifai i clic: punto {0} di {1}": "Refais les clics : point {0} sur {1}",
+ "C'è una calibrazione in corso: aspetta che finisca, o fermala.": "Un calibrage est en cours : attends qu'il se termine, ou arrête-le."
 }

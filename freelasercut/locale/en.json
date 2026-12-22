@@ -6395,5 +6395,6 @@
  "Il tuo primo clic:": "Your first click:",
  "Qui non si vede": "Not visible here",
  "La testa è fuori dalla foto o coperta: la sposto un po' verso il centro": "The head is outside the photo or hidden: I move it a little towards the centre",
- "Rifai i clic: punto {0} di {1}": "Redo the clicks: point {0} of {1}"
+ "Rifai i clic: punto {0} di {1}": "Redo the clicks: point {0} of {1}",
+ "C'è una calibrazione in corso: aspetta che finisca, o fermala.": "A calibration is running: wait for it to finish, or stop it."
 }
