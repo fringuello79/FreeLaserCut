@@ -16,7 +16,7 @@
 - **Livelli a riempimento più svelti.** (rapporto di Evoluzione2) Cambiare velocità, potenza o passate non ricalcola più la zona riempita; si rifà solo quando cambia il disegno. Anche i disegni con molte forme sovrapposte e la potenza dal grigio sono più leggeri.
 - **Wi-Fi sulle schede MKS: rete salvata e modalità giusta.** (rapporto di un utente, Mecpow X5) Impostando la rete di casa FreeLaserCut mette la scheda in modalità «collegata a una rete», così al riavvio si collega da sola.
 - **Catalogo: sei laser nuovi.** Atomstack Swift Mini 3,5 W, iKier K1 Pro 24 W, Acmer P1 S Pro 6 W, Two Trees TS2 20 W, Creality Falcon A1C (5 W / 10 W) e VEVOR A7 10 W, chiesti con «Il tuo laser non c'è?».
-- **Lucio: risposte nuove.** L'Autocalibrazione e il collegamento con Claude.
+- **Lucio: risposte nuove.** L'Autocalibrazione, il collegamento con Claude, lo strumento Misura, come aprire un file che ti hanno mandato, la risoluzione della telecamera, la velocità in mm/s, il salvataggio del progetto e l'antivirus che segnala l'installatore.
 - **Per i tester: prima calibrazione della telecamera dall'alto.** Con le funzioni in prova sbloccate, nella finestra dell'Autocalibrazione: «Calibra adesso» (la telecamera segue la testa da sola) e «Calibra con i clic…» (la testa va in cinque punti e tu la indichi nella foto). Poi il primo lavoro la affina.
 - **Per i tester: Calibra gli assi.** Con le funzioni in prova sbloccate, in *Laser → Configurazione della macchina*: incide alcune righe, tu le misuri e FreeLaserCut corregge i passi per mm di X e Y; «Rimetti i valori di prima» torna indietro.
 - **Correzioni minori di stabilità.**

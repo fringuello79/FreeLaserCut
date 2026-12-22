@@ -1577,3 +1577,145 @@ SCHEDE += [
               'gerade montierte kamera kalibrieren',
               'jetzt kalibrieren']}
 ]
+
+# 0.23.19 (lotti del 21 e 22/12): domande rimaste senza la risposta giusta
+SCHEDE += [{'id': 'misura_strumento',
+  'titolo': 'Ein Objekt oder einen Abstand messen (Maße)',
+  'risposta': 'Werkzeug «Messen» (M): Fahre über eine Form, um Breite und Höhe abzulesen, über eine Seite für ihre '
+              'Länge; ziehe von einem Punkt zum anderen, um einen Abstand zu messen (die Enden rasten an Knoten, '
+              'Ecken und Mittelpunkten ein). Die Maße stehen auf dem Bildschirm und bleiben nicht in der Zeichnung. '
+              'Um zwei Objekte auf genauem Abstand zu halten: Anordnen → «Genauer Abstand…».',
+  'refs': ['H:tool:measure', 'H:distance'],
+  'domande': ['kann ich ein objekt bemaßen',
+              'maße in die zeichnung setzen',
+              'wie messe ich ein objekt',
+              'einen abstand messen',
+              'messwerkzeug',
+              'wie lang ist eine seite',
+              'lineal',
+              'abstand zwischen zwei punkten messen',
+              'größe eines teils sehen']},
+ {'id': 'apri_ricevuto',
+  'titolo': 'Ein Projekt oder eine Datei öffnen, die mir jemand geschickt hat',
+  'risposta': 'Speichere die Datei zuerst auf dem Computer: Wähle im Chat oder in der E-Mail Herunterladen oder '
+              'Speichern (meist landet sie im Ordner Downloads). Dann in FreeLaserCut: Datei → «Öffnen…» (Strg+O) '
+              'für ein .flcut-Projekt; Datei → «Importieren…» für eine Zeichnung oder ein Bild (SVG, DXF, PNG, JPG). '
+              'Du kannst die Datei auch auf die Arbeitsfläche ziehen. Kam sie aufs Handy, schicke sie an den '
+              'Computer weiter (zum Beispiel per E-Mail) und lade sie dort herunter.',
+  'refs': ['A:open', 'H:import'],
+  'domande': ['ein projekt öffnen das mir jemand per messenger geschickt hat',
+              'eine per whatsapp erhaltene datei öffnen',
+              'wie öffne ich eine datei die mir geschickt wurde',
+              'einen anhang öffnen',
+              'ein per e-mail erhaltenes projekt öffnen',
+              'wie öffne ich ein projekt',
+              'eine flcut datei öffnen',
+              'wie öffne ich eine heruntergeladene datei',
+              'ein freund hat mir ein projekt gegeben']},
+ {'id': 'camera_risoluzione',
+  'titolo': 'Auflösung der Kamera',
+  'risposta': 'Die Auflösung wird nicht von Hand eingestellt: FreeLaserCut fragt die Kamera selbst nach 1920 × 1080 '
+              'und nimmt, wenn sie das nicht liefert, was sie sendet. Ändert sich die Auflösung nach der '
+              'Kalibrierung, steht im Kamera-Panel «Die Kameraauflösung hat sich geändert: Bitte neu kalibrieren»: '
+              'kalibriere erneut. Bleibt das Bild klein oder körnig, öffne die Kamera und sende uns einen Bericht '
+              '(Hilfe → Supportbericht senden): Darin steht, wie die Kamera geöffnet wurde.',
+  'refs': ['T:La risoluzione della camera è cambiata: ricalibra', 'H:send_report'],
+  'domande': ['ich kann die kameraauflösung nicht einstellen',
+              'kameraauflösung einstellen',
+              'maximale auflösung der kamera',
+              'auflösung der webcam ändern',
+              'die kamera hat eine niedrige auflösung',
+              'das kamerabild ist körnig',
+              'die kameraauflösung hat sich geändert',
+              'kamera in full hd']},
+ {'id': 'unita_velocita',
+  'titolo': 'Geschwindigkeit in mm/s oder mm/min',
+  'risposta': 'Einstellungen → «Maßeinheiten»: Wähle «Geschwindigkeit in mm/s (Millimeter pro Sekunde)» oder '
+              '«Geschwindigkeit in mm/min (Millimeter pro Minute)». Das ändert nur, wie Geschwindigkeiten im '
+              'Programm geschrieben werden: Der Auftrag bleibt gleich. 100 mm/s sind 6000 mm/min.',
+  'refs': ['T:Unità di misura', 'T:Velocità in mm/s (millimetri al secondo)'],
+  'domande': ['kann ich die geschwindigkeit in mm/s verwenden',
+              'geschwindigkeit in millimeter pro sekunde',
+              'einheit der geschwindigkeit ändern',
+              'mm pro sekunde statt mm pro minute',
+              'mm/min in mm/s umrechnen',
+              'maßeinheiten',
+              'die geschwindigkeit ist in mm/min ich will mm/s']},
+ {'id': 'salva_progetto',
+  'titolo': 'Das Projekt speichern',
+  'risposta': 'Datei → «Speichern» (Strg+S) speichert das ganze Projekt in einer .flcut-Datei, mit Formen, Ebenen '
+              'und Einstellungen; «Speichern unter…» legt eine Kopie unter anderem Namen an. Der Punkt ● im '
+              'Fenstertitel zeigt ungespeicherte Änderungen. Um es weiterzugeben, schicke einfach diese Datei.',
+  'refs': ['A:save', 'A:save_as'],
+  'domande': ['wie speichere ich das projekt',
+              'meine arbeit speichern',
+              'speichern unter',
+              'wo werden projekte gespeichert',
+              'eine kopie des projekts speichern',
+              'in welchem format speichert es',
+              'das projekt an einen freund schicken',
+              'die zeichnung speichern']},
+ {'id': 'antivirus',
+  'titolo': 'Der Virenscanner meldet FreeLaserCut',
+  'risposta': 'Lade FreeLaserCut nur von der offiziellen Website, der Releases-Seite des Projekts oder aus dem '
+              'Microsoft Store. Das Windows-Installationsprogramm ist noch nicht digital signiert, und manche '
+              'Virenscanner melden es deshalb, obwohl es sauber ist. Zur Sicherheit vergleiche die SHA-256-Prüfsumme '
+              'der geladenen Datei mit der in SHA256SUMS.txt aus demselben Release: Stimmen sie überein, ist die '
+              'Datei das Original. Stammt sie von einer anderen Seite, lösche sie und lade sie von dort neu.',
+  'refs': ['H:updates'],
+  'domande': ['der virenscanner sagt es ist ein virus',
+              'das antivirus blockiert freelasercut',
+              'ist die installation sicher',
+              'windows defender meldet es',
+              'trojaner',
+              'enthält das programm einen virus',
+              'malware',
+              'der virenscanner hat das programm gelöscht',
+              'fehlalarm antivirus',
+              'ist der download sicher']}]
+_RISPOSTE_2212 = {'telefono': 'Laser → «Smartphone-Steuerung…»: Schalte sie ein und richte das Handy auf den QR-Code im Fenster. '
+             'Öffne nicht die FreeLaserCut-Website: Der Code führt zu einer Seite, die auf deinem Computer liegt, '
+             'deshalb müssen Handy und Computer im selben WLAN sein. Dort findest du Fortschritt, Kamera, Pause und '
+             'Stopp.'}
+_CODE_2212 = {'solo_una_parte': ' Das Häkchen wird nicht gemerkt: Bei jedem Programmstart ist es wieder aus, damit du nie '
+                   'unbemerkt nur einen Teil gravierst.'}
+_IN_PIU_2212 = {'telefono': ['das handy verbinden',
+              'wie verbinde ich mein handy',
+              'auf dem handy sehe ich die website nicht das programm',
+              'freelasercut vom handy benutzen',
+              'qr-code fürs handy'],
+ 'forbici': ['radiergummi',
+             'radierer werkzeug',
+             'nur einen teil einer kurve löschen',
+             'ein stück einer linie löschen',
+             'ein stück vom pfad entfernen'],
+ 'solo_una_parte': ['nur ausgewählte objekte immer aktiv lassen',
+                    'nur ausgewählte objekte schaltet sich von selbst aus'],
+ 'sistema_proprio': ['geht es mit xtool',
+                     'xtool m1',
+                     'xtool s1',
+                     '3d-drucker mit marlin lasermodul',
+                     'ender 3 mit laser',
+                     'marlin steuerung',
+                     'snapmaker',
+                     'laserpecker'],
+ 'gratis': ['wie kann ich spenden',
+            'ich möchte spenden',
+            'das projekt unterstützen',
+            'welche version habe ich installiert',
+            'wo sehe ich die versionsnummer'],
+ 'recupero': ['ich habe nach einem absturz meine arbeit verloren', 'das programm ist abgestürzt und alles ist weg'],
+ 'wifi': ['das wlan gibt am ende einen fehler',
+          'ist mein laser wlan-fähig',
+          'fehler bei der wlan-verbindung',
+          'der laser geht nicht ins heimnetz'],
+ 'rapporto': ['wie schicke ich dem support eine datei',
+              'mein bericht kam leer an',
+              'was schreibe ich in den bericht']}
+for _sc in SCHEDE:
+    if _sc['id'] in _RISPOSTE_2212:
+        _sc['risposta'] = _RISPOSTE_2212[_sc['id']]
+    if _sc['id'] in _CODE_2212:
+        _sc['risposta'] = _sc['risposta'] + _CODE_2212[_sc['id']]
+    if _sc['id'] in _IN_PIU_2212:
+        _sc['domande'] = _sc['domande'] + [_d for _d in _IN_PIU_2212[_sc['id']] if _d not in _sc['domande']]

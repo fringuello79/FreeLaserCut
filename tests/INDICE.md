@@ -1,7 +1,7 @@
 # Prove automatiche di FreeLaserCut, per area
 
 Generato da `tests/run_tests.py` (non modificare a mano): ogni suite sta nell'area della sua descrizione.
-Suite: 615. Lancio completo: `python tests/run_tests.py`; una sola: `python tests/<file> [banco]`.
+Suite: 616. Lancio completo: `python tests/run_tests.py`; una sola: `python tests/<file> [banco]`.
 
 ## Wi-Fi, rete e telefono (33)
 
@@ -443,7 +443,7 @@ Suite: 615. Lancio completo: `python tests/run_tests.py`; una sola: `python test
 - `test_v2319_calibra_assi.py` (Banco): 0.23.19: Calibra gli assi nell'interfaccia Banco
 - `test_v2319_novita_evidenza.py`: 0.23.19 la funzione principale della versione in evidenza («★» nel CHANGELOG): lettore, riga della finestra Novità (stella, grassetto, cornice, già aperta), titolo tradotto, note della finestra di aggiornamento; scheda di Lucio «Autocalibrazione» in tre lingue; guasti voluti
 
-## Disegno e modifica (45)
+## Disegno e modifica (46)
 
 - `test_editor_ui.py`: Editor: mouse e tastiera sulla tela
 - `test_v04.py`: Progetti .lbrn2, galleria forme, comandi da Claude (MCP)
@@ -490,6 +490,7 @@ Suite: 615. Lancio completo: `python tests/run_tests.py`; una sola: `python test
 - `test_v2313_testo_tracciato_urti.py` (Banco): Testo su tracciato senza urti, nell'interfaccia Banco
 - `test_v2314_forbici_veloci.py` (Banco): Forbici svelte, nell'interfaccia Banco
 - `test_v2315_linea_guide_bordi.py` (Banco): Guida e bordi dello strumento Linea, nell'interfaccia Banco
+- `test_v2319_lucio_lotto_2212.py`: 0.23.19 Lucio: sei schede nuove (strumento Misura, aprire un file ricevuto, risoluzione, velocità in mm/s, salvare il progetto, antivirus) e domande in più per otto schede che c'erano già, dalle domande rimaste senza risposta, nelle tre lingue di Lucio; guasto voluto
 
 ## Interfaccia (127)
 

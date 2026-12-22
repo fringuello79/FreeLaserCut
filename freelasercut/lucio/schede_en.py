@@ -1515,3 +1515,142 @@ SCHEDE += [
               'calibrate a camera I just mounted',
               'calibrate now']}
 ]
+
+# 0.23.19 (lotti del 21 e 22/12): domande rimaste senza la risposta giusta
+SCHEDE += [{'id': 'misura_strumento',
+  'titolo': 'Measuring an object or a distance (dimensions)',
+  'risposta': '«Measure» tool (M): move over a shape to read its width and height, over a side to read its length; '
+              'drag from one point to another to measure a distance (the ends snap to nodes, corners and centres). '
+              'The measurements are shown on screen and are not left written on the design. To keep two objects at a '
+              'precise distance use Arrange → «Exact distance…».',
+  'refs': ['H:tool:measure', 'H:distance'],
+  'domande': ['can i dimension an object',
+              'add dimensions to the drawing',
+              'how do i measure an object',
+              'measure a distance',
+              'measure tool',
+              'how long is a side',
+              'ruler',
+              'measure the distance between two points',
+              'see the size of a part']},
+ {'id': 'apri_ricevuto',
+  'titolo': 'Opening a project or file someone sent me',
+  'risposta': 'First save the file on the computer: in the chat or email choose Download or Save (it usually ends up '
+              'in the Downloads folder). Then in FreeLaserCut: File → «Open…» (Ctrl+O) for a .flcut project; File → '
+              '«Import…» for a drawing or an image (SVG, DXF, PNG, JPG). You can also drag the file onto the canvas. '
+              'If it was sent to your phone, forward it to the computer (by email, for example) and download it '
+              'there.',
+  'refs': ['A:open', 'H:import'],
+  'domande': ['open a project someone sent me on messenger',
+              'open a file received on whatsapp',
+              'how do i open a file i was sent',
+              'open an attachment',
+              'open a project received by email',
+              'how do i open a project',
+              'open a flcut file',
+              'how do i open a downloaded file',
+              'a friend gave me a project']},
+ {'id': 'camera_risoluzione',
+  'titolo': 'Camera resolution',
+  'risposta': 'The resolution is not set by hand: FreeLaserCut asks the camera for 1920 × 1080 by itself and, if the '
+              'camera does not give it, uses what it sends. If the resolution changes after calibration, the Camera '
+              'panel shows «The camera resolution has changed: recalibrate»: calibrate again. If the picture stays '
+              'small or grainy, open the camera and send us a report (Help → Send a report): it says how the camera '
+              'was opened.',
+  'refs': ['T:La risoluzione della camera è cambiata: ricalibra', 'H:send_report'],
+  'domande': ["i can't set the camera resolution",
+              'set the camera resolution',
+              'maximum camera resolution',
+              'change the webcam resolution',
+              'the camera has a low resolution',
+              'the camera image is grainy',
+              'the camera resolution has changed',
+              'camera in full hd']},
+ {'id': 'unita_velocita',
+  'titolo': 'Speed in mm/s or mm/min',
+  'risposta': 'Settings → «Units»: choose «Speed in mm/s (millimetres per second)» or «Speed in mm/min (millimetres '
+              'per minute)». It only changes how speeds are written in the program: the job stays the same. 100 mm/s '
+              'is 6000 mm/min.',
+  'refs': ['T:Unità di misura', 'T:Velocità in mm/s (millimetri al secondo)'],
+  'domande': ['can i use speed in mm/s',
+              'speed in millimetres per second',
+              'change the speed units',
+              'mm per second instead of mm per minute',
+              'convert mm/min to mm/s',
+              'units',
+              'speed is in mm/min i want mm/s']},
+ {'id': 'salva_progetto',
+  'titolo': 'Saving the project',
+  'risposta': 'File → «Save» (Ctrl+S) saves the whole project in a .flcut file, with shapes, layers and settings; '
+              '«Save as…» makes a copy under another name. The ● dot in the window title means there are unsaved '
+              'changes. To give it to someone, just send them that file.',
+  'refs': ['A:save', 'A:save_as'],
+  'domande': ['how do i save the project',
+              'save my work',
+              'save as',
+              'where are projects saved',
+              'save a copy of the project',
+              'what format does it save in',
+              'send the project to a friend',
+              'save the drawing']},
+ {'id': 'antivirus',
+  'titolo': 'The antivirus flags FreeLaserCut',
+  'risposta': "Download FreeLaserCut only from the official website, the project's Releases page or the Microsoft "
+              'Store. The Windows installer is not digitally signed yet, and some antivirus programs flag it for '
+              'that reason even though it is clean. To be sure, compare the SHA-256 of the file you downloaded with '
+              'the one in SHA256SUMS.txt published in the same Release: if they match, the file is the original. If '
+              'you got it from another site, delete it and download it again from there.',
+  'refs': ['H:updates'],
+  'domande': ['the antivirus says there is a virus',
+              'the antivirus blocks freelasercut',
+              'is it safe to install',
+              'windows defender flags it',
+              'trojan',
+              'does the program contain a virus',
+              'malware',
+              'the antivirus deleted the program',
+              'antivirus false positive',
+              'is the download safe']}]
+_RISPOSTE_2212 = {'telefono': 'Laser → «Phone control…»: turn it on and point your phone at the QR code shown in the window. Do not '
+             'open the FreeLaserCut website: the code leads to a page that lives on your computer, which is why '
+             'phone and computer must be on the same Wi-Fi. There you find progress, camera, Pause and Stop.'}
+_CODE_2212 = {'solo_una_parte': ' The tick is not remembered: every time the program starts it is off again, so you never engrave '
+                   'only a part without noticing.'}
+_IN_PIU_2212 = {'telefono': ['connect the phone',
+              'how do i connect my mobile',
+              'on the phone i see the website not the program',
+              'use freelasercut from the phone',
+              'phone qr code'],
+ 'forbici': ['eraser tool',
+             'eraser',
+             'erase only part of a curve',
+             'erase a piece of a line',
+             'remove a piece of a path'],
+ 'solo_una_parte': ['keep selected objects only always on', 'selected objects only turns off by itself'],
+ 'sistema_proprio': ['does it work with xtool',
+                     'xtool m1',
+                     'xtool s1',
+                     '3d printer with a marlin laser module',
+                     'ender 3 with a laser',
+                     'marlin board',
+                     'snapmaker',
+                     'laserpecker'],
+ 'gratis': ['how can i donate',
+            'i want to donate',
+            'support the project',
+            'buy you a coffee',
+            'which version do i have installed',
+            'where do i see the version number'],
+ 'recupero': ['i lost my work after a crash', 'the program crashed and i lost everything'],
+ 'wifi': ['the wifi gives an error at the end',
+          'is my laser compatible with wifi',
+          'wifi connection error',
+          "the laser won't join my home network"],
+ 'rapporto': ['how do i send a file to support', 'my report arrived empty', 'what do i write in the report']}
+for _sc in SCHEDE:
+    if _sc['id'] in _RISPOSTE_2212:
+        _sc['risposta'] = _RISPOSTE_2212[_sc['id']]
+    if _sc['id'] in _CODE_2212:
+        _sc['risposta'] = _sc['risposta'] + _CODE_2212[_sc['id']]
+    if _sc['id'] in _IN_PIU_2212:
+        _sc['domande'] = _sc['domande'] + [_d for _d in _IN_PIU_2212[_sc['id']] if _d not in _sc['domande']]
