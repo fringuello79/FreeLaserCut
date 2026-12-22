@@ -321,6 +321,7 @@ check("X7 foto rovinate in mezzo: nessun errore al programma, niente modello o m
       ex is not None and (not ex.ok or ex.viste >= AT.MIN_PUNTI), (ex.ok, ex.motivo))
 
 # ------------------------------------------------------------------ G: guasti messi apposta
+righe_vere, AL._con_le_righe = AL._con_le_righe, lambda *a, **k: AL.Esito()  # senza la seconda strada, che li ripesca
 vere_teste = AT.teste
 
 
@@ -658,5 +659,6 @@ es_l = type("E", (), {"modello": lontana, "extra": lambda self: es.extra()})()
 r_l = affina(dritta, es_l)
 check("S9 calibrazione approssimata lontanissima dal vero (19 cm): nessuna proposta e mai «la testa copre il "
       "disegno»", r_l.proposta is None and r_l.motivo != AL.MOTIVO_COPERTO, (r_l.ok, r_l.motivo))
+AL._con_le_righe = righe_vere
 print(f"\n{sum(results)}/{len(results)} controlli OK", flush=True)
 sys.exit(0 if all(results) else 1)
