@@ -791,7 +791,8 @@ class _FrameSource:
         self.n_read = 0  # fotogrammi letti (per il rapporto: quanti al secondo)
         self.t_open = time.time()
         self.size = (0, 0)
-        threading.Thread(target=self._loop, daemon=True).start()
+        self._thread = threading.Thread(target=self._loop, daemon=True)
+        self._thread.start()
 
     def _grab(self):  # pragma: no cover - implementato dalle sottoclassi
         raise NotImplementedError
@@ -845,6 +846,7 @@ class _FrameSource:
                 self.n_read += 1
                 self.size = (f.shape[1], f.shape[0])
                 self._lock.notify_all()
+        self._esegui_comandi()  # quelli rimasti in coda alla chiusura (per esempio l'esposizione da rimettere)
 
     def get(self, after=0.0, timeout=4.0):
         end = time.time() + timeout
@@ -1004,15 +1006,17 @@ class CameraSource(_FrameSource):
         return f
 
     def close(self):
-        super().close()
-        time.sleep(0.1)
-        if getattr(getattr(self, "esposizione", None), "nostra", False):  # mai lasciare la telecamera scura agli altri programmi
+        nostra = getattr(getattr(self, "esposizione", None), "nostra", False)
+        if nostra:  # mai lasciare la telecamera scura agli altri programmi
             from . import esposizione as ESP
 
-            try:
-                ESP.automatica(self.cap)
-            except Exception as exc:  # noqa: BLE001
-                cam_log(f"esposizione automatica non rimessa: {exc}")
+            self.comando(ESP.automatica)
+        resta = bool(self.__dict__.get("_comandi"))
+        super().close()
+        time.sleep(0.1)
+        filo = getattr(self, "_thread", None)
+        if resta and filo is not None and filo is not threading.current_thread():
+            filo.join(1.5)  # il comando lo dà il filo che legge: due fili insieme sulla telecamera no
         self.cap.release()
 
 
@@ -1362,7 +1366,7 @@ class AutoCam(QObject):
                 self._motori = g
         motori_fermi.occupa()
         self._occupata = True
-        self._finita = False
+        self._finita = self._detto = False
         threading.Thread(target=self._run_motori, daemon=True).start()
 
     def _run_motori(self):
@@ -1379,6 +1383,10 @@ class AutoCam(QObject):
             elif g is not None:
                 self._note(f"motori alimentati da fermi: $1=255 (prima {g.prima})")
             self._run()
+        except Exception as exc:  # noqa: BLE001 — l'esito si dice sempre: senza, la calibrazione resterebbe «in corso»
+            self._note(f"calibrazione della camera: interrotta · {exc}")
+            if not self._detto:
+                self._fine(None, tr("Calibrazione interrotta: {0}", exc))
         finally:
             if not self._finita:  # una procedura finita senza dire niente (non dovrebbe succedere): si rimette lo stesso
                 self._motori_fine()
@@ -1410,6 +1418,7 @@ class AutoCam(QObject):
         extra = self._motori_fine()
         if extra:
             msg = (str(msg) + "\n\n" if msg else "") + extra
+        self._detto = True
         self.finished.emit(result, msg)
 
     def _note(self, text):

@@ -65,7 +65,8 @@ def accendi(win, solo_se_mai_tolta=False):
     calibrazione di precisione resta com'è (solo_se_mai_tolta). -> True se l'ha accesa adesso."""
     if accesa(win):
         return False
-    if solo_se_mai_tolta and win.qs.value(CHIAVE_SPENTA_APPOSTA, False) in (True, "true"):
+    if solo_se_mai_tolta and (win.qs.value(CHIAVE_SPENTA_APPOSTA, False) in (True, "true")
+                              or win.qs.value(CHIAVE_ACCESA, None) in (False, "false")):  # tolta con una versione prima
         return False
     win.qs.setValue(CHIAVE_ACCESA, True)
     win.qs.setValue(CHIAVE_SPENTA_APPOSTA, False)
@@ -130,6 +131,8 @@ def cambia_spessore(win, mm):
     try:
         if cam is not None and altezza(cam) is not None:
             cam.mostra_spessore()
+            if cam.align is not None:  # misurata sul pezzo di prima: su questo sposterebbe la foto
+                cam.set_align(None)
             if cam.chk_live.isChecked():
                 cam.snapshot()
     except Exception:  # noqa: BLE001
@@ -205,7 +208,9 @@ def _prepara(win, lines):
     tratti = AL.tratti_accesi(pv.segs, ox, oy)
     if not len(tratti):
         return "nel lavoro non ci sono tratti col laser acceso"
-    win._autocal = {"prima": frame.copy(), "tratti": tratti, "teste": [_testa(win)], "t": time.time()}
+    # lo spessore è quello di quando il lavoro parte: durante il lavoro si può già preparare un altro materiale
+    win._autocal = {"prima": frame.copy(), "tratti": tratti, "teste": [_testa(win)], "t": time.time(),
+                    "spessore": spessore_ora(win), "impronta": _impronta_ora()}
     return ""
 
 
@@ -259,6 +264,11 @@ def _aspetta_ferma(win, stato):
         except Exception:  # noqa: BLE001
             riposo, pos = False, None
         ora = time.monotonic()
+        if getattr(win.ctl, "job_active", False):  # la foto «dopo» mostrerebbe anche l'altro lavoro
+            timer.stop()
+            timer.deleteLater()
+            _lascia_perdere(win, "è partito un altro lavoro")
+            return
         if not riposo or pos != visto["pos"]:
             visto["pos"], visto["da"] = pos, ora
         if riposo and (ora - visto["da"]) * 1000.0 >= FERMA_MS:
@@ -283,8 +293,12 @@ def _dopo(win, stato):
             _avviso_foto(win, False)
             return
         stato["teste"].append(_testa(win))
-        spessore = spessore_ora(win)
-        modello = cam.modello_ora()  # allo spessore di questo pezzo, se l'altezza della telecamera è nota
+        if _impronta_ora() != stato["impronta"]:
+            _lascia_perdere(win)
+            return
+        spessore = stato["spessore"]
+        # allo spessore di questo pezzo, se l'altezza della telecamera è nota
+        modello = cam.model if altezza(cam) is None else a_spessore(cam, cam.model, spessore_ref(cam), spessore)
         grossolana = grossolana_di(cam)
         bed = (float(win.profile.bed_x), float(win.profile.bed_y))
     except Exception:  # noqa: BLE001
@@ -326,11 +340,23 @@ def _dopo(win, stato):
         es = risultato.get("esito")
         if es is None:
             return
-        es.spessore = spessore
+        es.spessore, es.base, es.partenza = spessore, cam.model, modello
+        if _impronta_ora() != stato["impronta"]:
+            _lascia_perdere(win)
+            return
         concludi(win, es, stato, grossolana)
 
     timer.timeout.connect(guarda)
     timer.start(200)
+
+
+def _lascia_perdere(win, perche="la calibrazione o la telecamera è cambiata nel frattempo"):
+    """Dopo la partenza del lavoro qualcosa è cambiato (telecamera, calibrazione, un altro lavoro partito): la misura
+    parlerebbe di una cosa che non c'è più, e non deve toccare la calibrazione di adesso."""
+    win._autocal_misura = False
+    _avviso_foto(win, False)
+    win._autocal_nota = tr("Autocalibrazione: questo lavoro non viene misurato ({0})", tr(perche))
+    win.statusBar().showMessage(win._autocal_nota, 10000)
 
 
 def entra_da_sola(es, grossolana=False):
@@ -347,6 +373,13 @@ def entra_da_sola(es, grossolana=False):
     dati = es.dati or {}
     if dati.get("reticolo") == "conflitto":
         return False
+    if dati.get("reticolo") == "nuovo":
+        # calibrazione di precisione senza ancora un reticolato: vale dappertutto, e la correzione sposterebbe tutto il
+        # piano. Oltre il limite di una zona già precisa decide la persona, come lì
+        from ..core import autocal_reticolo as AR
+
+        if (getattr(es, "scarto_max", None) or 0.0) > AR.CONFLITTO_MM:
+            return False
     if (getattr(es, "scarto_max", None) or 0.0) > AL.GRANDE_MM:
         from ..core import autocal_reticolo as AR
 
@@ -375,7 +408,7 @@ def cosa_fare(win, es, grossolana=False):
         return "bene" if (es.scarto_max or 0.0) < 2 * GIA_BENE_MM else "zero"
     cam = win.camera
     ref, t = spessore_ref(cam), getattr(es, "spessore", spessore_ora(win))
-    if altezza(cam) is None and ref is not None and abs(t - ref) >= AS.DIVERSO_MM and (es.scarto_max or 0.0) >= 0.5:
+    if altezza(cam) is None and ref is not None and abs(t - ref) >= AS.DIFF_ALTEZZA_MM and (es.scarto_max or 0.0) >= 0.5:
         return "spessore"  # spessore dichiarato diverso: non si corregge la zona, si ricava l'altezza
     da_vicino = _zona_gia_precisa(es)
     confermato = getattr(win, "_spessore_confermato", None)  # già chiesto: «è lo stesso spessore»
@@ -469,6 +502,7 @@ def _frasi_della_misura():
             tr("non è un lavoro intero preparato dal disegno"), tr("lavoro con il rotativo"),
             tr("la camera del piano è spenta"), tr("la camera del piano non manda immagini"),
             tr("la telecamera dall'alto non è ancora calibrata"),
+            tr("la calibrazione o la telecamera è cambiata nel frattempo"), tr("è partito un altro lavoro"),
             # prima fase («Calibra adesso», core/autocal_testa.py)
             tr("foto insufficienti"), tr("i punti in cui si vede la testa non tornano fra loro"),
             tr("i punti in cui si vede la testa non tornano fra loro: la luce è cambiata o qualcosa si è mosso davanti "
@@ -544,7 +578,13 @@ def _usa(win, es, spessore, come):
     else:
         extra.update({k: cam.saved[k] for k in ("altezza_mm", "nadir_mm") if k in cam.saved})
     extra["spessore_ref"] = float(ref)
-    proposta = a_spessore(cam, es.proposta, float(spessore or 0.0), ref) if altezza(cam) is not None else es.proposta
+    proposta, h, t = es.proposta, altezza(cam), float(spessore or 0.0)
+    if h is not None and abs(t - ref) >= 1e-6:
+        base, partenza = getattr(es, "base", None), getattr(es, "partenza", None)
+        if base is cam.model and partenza is not None:
+            proposta = AS.riporta(base, partenza, proposta, nadir(cam), h, ref, t)
+        else:
+            proposta = a_spessore(cam, proposta, t, ref)
     extra["method"] = "dai lavori"
     extra["dai_lavori"] = {"spessore_mm": float(spessore or 0.0), "fiducia": es.fiducia, "come": come,
                            "zona": None if es.zona is None else [round(float(v), 1) for v in es.zona],

@@ -6475,5 +6475,9 @@
  "Porta le figure selezionate su un piano di lavoro nuovo, creato apposta, nello stesso punto. Si trova anche con il tasto destro sulla figura.": "Place les formes sélectionnées sur une nouvelle planche, créée exprès, au même endroit. Accessible aussi par un clic droit sur la forme.",
  "Sto ancora cercando le telecamere: aspetta qualche secondo e riprova.": "Je cherche encore les caméras : attends quelques secondes et réessaie.",
  "Prova più passate": "Essayer plusieurs passes",
- "Ogni riga del test ha un numero di passate diverso, con la stessa potenza: vedi subito quante ne servono per tagliare. Con una sola colonna la velocità è una sola": "Chaque ligne du test a un nombre de passes différent, à la même puissance : vous voyez tout de suite combien il en faut pour couper. Avec une seule colonne, il n'y a qu'une vitesse"
+ "Ogni riga del test ha un numero di passate diverso, con la stessa potenza: vedi subito quante ne servono per tagliare. Con una sola colonna la velocità è una sola": "Chaque ligne du test a un nombre de passes différent, à la même puissance : vous voyez tout de suite combien il en faut pour couper. Avec une seule colonne, il n'y a qu'une vitesse",
+ "la calibrazione o la telecamera è cambiata nel frattempo": "l'étalonnage ou la caméra a changé entre-temps",
+ "è partito un altro lavoro": "un autre travail a démarré",
+ "Autocalibrazione: spessori troppo vicini per regolare la foto, calibrazione lasciata com'era": "Auto-étalonnage : les épaisseurs sont trop proches pour ajuster la photo, étalonnage laissé tel quel",
+ "Nel frattempo qualcosa è cambiato: riprova.": "Quelque chose a changé entre-temps : réessayez."
 }

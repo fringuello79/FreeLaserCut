@@ -155,6 +155,53 @@ check("S3 telecamera urtata (spostata o ruotata): non sembra uno spessore", not 
 check("S4 numeri impossibili: niente altezza (spessori uguali, verso sbagliato, fuori misura)",
       AS.altezza_da(0.01, 3, 3) is None and AS.altezza_da(-0.01, 3, 10) is None and AS.altezza_da(0.5, 3, 10) is None
       and AS.altezza_da(0.0001, 3, 10) is None and not AS.altezza_valida("x") and not AS.altezza_valida(None))
+check("S5 spessori vicini o altezza che non torna con l'inquadratura: niente altezza", AS.altezza_da(0.003, 3, 3.5) is None
+      and AS.altezza_da(0.04, 3, 10, larga=900.0) is None and AS.altezza_da(0.01, 3, 10, larga=900.0) is not None)
+# tanti lavori con un pezzo da 18 mm su una calibrazione a 3 mm, tutti al centro e senza che si muova niente: le altre
+# zone, già precise, devono restare com'erano. La telecamera ha una curvatura che la calibrazione non conosce
+_s = 2.4
+piatta = CC.CameraModel(np.array([[_s, 0, 960 - _s * 200], [0, -_s, 540 + _s * 200], [0, 0, 1.0]]), None, 0, (200, 200),
+                        (100, 100), (400, 400), (1920, 1080))
+
+
+def curva(P):
+    r = (P - [200, 200]) / 200
+    return piatta.bed_to_img(P + r * (r ** 2).sum(axis=1, keepdims=True) * 4.0)
+
+
+def quadro(cx, cy, r=30):
+    a = np.linspace(-r, r, 9)
+    X, Y = np.meshgrid(a + cx, a + cy)
+    return np.stack([X.ravel(), Y.ravel()], axis=1)
+
+
+def lavoro_s(m, cx, cy, k=1.0):
+    Z = quadro(cx, cy)
+    app_ = m.img_to_bed(curva(np.array(n6) + (Z - n6) * k))
+    S = np.linalg.lstsq(np.c_[Z, np.ones(len(Z))], app_, rcond=None)[0]
+    return AR.proposta(m, np.vstack([S.T, [0, 0, 1]]), Z, 0.15, n_celle=9)[0]
+
+
+n6 = AS.nadir_di(piatta)
+ZONE6 = [(60, 60), (340, 60), (60, 340), (340, 340), (200, 60), (60, 200), (340, 200), (200, 340)]
+err6 = lambda m: max(float(np.hypot(*(m.img_to_bed(curva(quadro(*z_, 25))) - quadro(*z_, 25)).T).max()) for z_ in ZONE6)  # noqa: E731
+m6 = piatta
+for z_ in (ZONE6 + [(200, 200)]) * 2:
+    m6 = lavoro_s(m6, *z_)
+prima6, vecchio6 = err6(m6), m6
+nuovo6 = m6
+for _g in range(20):
+    su = AS.alza(nuovo6, n6, 800.0, 3.0, 18.0)
+    nuovo6 = AS.riporta(nuovo6, su, lavoro_s(su, 200, 200, AS.fattore(800.0, 3.0, 18.0)), n6, 800.0, 3.0, 18.0)
+    su = AS.alza(vecchio6, n6, 800.0, 3.0, 18.0)
+    vecchio6 = AS.alza(lavoro_s(su, 200, 200, AS.fattore(800.0, 3.0, 18.0)), n6, 800.0, 18.0, 3.0)
+su = AS.alza(nuovo6, n6, 800.0, 3.0, 18.0)
+Z6 = quadro(200, 200, 25)
+centro6 = float(np.hypot(*(su.img_to_bed(curva(np.array(n6) + (Z6 - n6) * AS.fattore(800.0, 3.0, 18.0))) - Z6).T).max())
+check("S6 venti lavori con un pezzo più alto al centro: le altre zone restano precise come prima (≤ 0,1 mm in più) e il "
+      "centro resta giusto", err6(nuovo6) <= prima6 + 0.1 and centro6 <= 0.3, (prima6, err6(nuovo6), centro6))
+check("X6 guasto: riportando avanti e indietro tutto il reticolato le altre zone si rovinano (S6 se ne accorge)",
+      err6(vecchio6) > prima6 + 0.4, (prima6, err6(vecchio6)))
 ret, _i = AR.proposta(cal, np.array([[1, 0.002, 0.6], [-0.002, 1, -0.4], [0, 0, 1.0]]), G[20:40], 0.2, n_celle=12)
 ret.coef = np.random.default_rng(1).normal(0, 0.8, (len(CC._basis(np.zeros(1), np.zeros(1), 2)[0]), 2))
 ret.order = 2

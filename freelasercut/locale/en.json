@@ -6475,5 +6475,9 @@
  "Porta le figure selezionate su un piano di lavoro nuovo, creato apposta, nello stesso punto. Si trova anche con il tasto destro sulla figura.": "Moves the selected shapes to a new work plate, created for them, at the same position. You also find it by right-clicking the shape.",
  "Sto ancora cercando le telecamere: aspetta qualche secondo e riprova.": "I am still looking for cameras: wait a few seconds and try again.",
  "Prova più passate": "Try several passes",
- "Ogni riga del test ha un numero di passate diverso, con la stessa potenza: vedi subito quante ne servono per tagliare. Con una sola colonna la velocità è una sola": "Each row of the test has a different number of passes at the same power: you see at once how many are needed to cut through. With a single column there is a single speed"
+ "Ogni riga del test ha un numero di passate diverso, con la stessa potenza: vedi subito quante ne servono per tagliare. Con una sola colonna la velocità è una sola": "Each row of the test has a different number of passes at the same power: you see at once how many are needed to cut through. With a single column there is a single speed",
+ "la calibrazione o la telecamera è cambiata nel frattempo": "the calibration or the camera changed in the meantime",
+ "è partito un altro lavoro": "another job has started",
+ "Autocalibrazione: spessori troppo vicini per regolare la foto, calibrazione lasciata com'era": "Auto-calibration: the thicknesses are too close to adjust the photo, calibration left as it was",
+ "Nel frattempo qualcosa è cambiato: riprova.": "Something changed in the meantime: try again."
 }

@@ -193,6 +193,62 @@ check("A11 finestra già aperta: si aggiorna, non se ne apre un'altra", w._autoc
 w._autocal_dlg.close()
 w._autocal_dlg = None
 
+# ------------------------------------------------------------------ F: cose che cambiano fra l'avvio e la misura
+chieste = []
+misura_vera, concludi_vera = AL.misura, autocal_ui.concludi
+
+
+def misura_spia(*a, **k):
+    chieste.append((a[5], a[6]))
+    return misura_finta(ok=False)
+
+
+AL.misura = misura_spia
+fatte = []
+autocal_ui.concludi = lambda *a, **k: fatte.append(a)
+
+
+def stato_f(t=3.0):
+    return {"prima": np.zeros((8, 8, 3), np.uint8), "tratti": np.zeros((1, 4)), "teste": [], "t": 0.0, "spessore": t,
+            "impronta": autocal_ui._impronta_ora()}
+
+
+autocal_ui.cambia_spessore(w, 18.0)  # il materiale del lavoro dopo, scelto mentre questo incideva
+autocal_ui._dopo(w, stato_f(3.0))
+until(lambda: bool(fatte), 15)
+check("F1 la misura usa lo spessore di quando il lavoro è partito, non quello scelto dopo", fatte and chieste[-1][1] == 3.0
+      and fatte[-1][1].spessore == 3.0, chieste)
+autocal_ui.cambia_spessore(w, 3.0)
+fatte.clear()
+st_f = stato_f()
+testo_file = open(camera_file(), encoding="utf-8").read()
+with open(camera_file(), "w", encoding="utf-8") as fh:
+    fh.write(testo_file + " ")
+autocal_ui._dopo(w, st_f)
+spin(1.0)
+check("F2 calibrazione cambiata durante il lavoro: la misura non si fa e non tocca quella nuova", not fatte
+      and "cambiata nel frattempo" in w._autocal_nota and not w._autocal_misura, w._autocal_nota)
+st_f = stato_f()
+autocal_ui._dopo(w, st_f)
+with open(camera_file(), "w", encoding="utf-8") as fh:  # …e mentre la misura gira in sottofondo
+    fh.write(testo_file)
+spin(2.0)
+until(lambda: "cambiata nel frattempo" in w._autocal_nota, 10)
+check("F3 …o cambiata durante la misura: la correzione non entra", not fatte, len(fatte))
+AL.misura, autocal_ui.concludi = misura_vera, concludi_vera
+w._autocal_nota = ""
+dopo_vero = autocal_ui._dopo
+chiamate = []
+autocal_ui._dopo = lambda *a: chiamate.append(a)
+ctl._job_active = True
+autocal_ui._aspetta_ferma(w, stato_f())
+spin(0.6)
+ctl._job_active = False
+spin(ASPETTA)
+autocal_ui._dopo = dopo_vero
+check("F4 un altro lavoro parte subito dopo: la foto «dopo» non si fa (mostrerebbe anche quello)", not chiamate
+      and "altro lavoro" in w._autocal_nota, (len(chiamate), w._autocal_nota))
+
 # ------------------------------------------------------------------ C: spessore
 cal = w.camera.model
 ALT = 700.0
@@ -214,7 +270,9 @@ sc, mx = scarto_di(z18)
 e18 = misura_finta(scarto=sc, massimo=mx, reticolo="nuovo", q_prima=None, zone=z18)
 check("C1 scarto a raggiera in una zona già precisa: si chiede lo spessore", fare(e18) == "spessore", (fare(e18), sc, mx))
 risposte = []
-autocal_precisione.SpessoreDialog.chiedi = lambda self: (risposte.append((self.ora.value(), self.ref.value())), RISPOSTA[0])[1]
+chiedi_vera = autocal_precisione.SpessoreDialog.chiedi
+autocal_precisione.SpessoreDialog.chiedi = lambda self, fatto: (risposte.append((self.ora.value(), self.ref.value())),
+                                                                fatto(RISPOSTA[0]))
 RISPOSTA = [None]
 autocal_ui.concludi(w, e18, STATO)
 check("C2 «Non ora»: niente cambia", open(camera_file(), "rb").read() == file0 and len(risposte) == 1 and w._autocal_dlg is None)
@@ -263,6 +321,74 @@ check("C8 stesso spessore di prima: non è il pezzo, decide la persona; e per qu
 w._autocal_dlg.close()
 w._autocal_dlg = None
 w._spessore_confermato = None
+# ------------------------------------------------------------------ G: riesame incrociato del 22/12
+autocal_precisione.SpessoreDialog.chiedi = chiedi_vera
+buono_g = open(camera_file(), encoding="utf-8").read()
+senza_h = {k: v for k, v in json.loads(buono_g).items() if k not in ("altezza_mm", "nadir_mm")}
+with open(camera_file(), "w", encoding="utf-8") as fh:
+    json.dump(senza_h, fh)
+autocal_ui.ricarica(w)
+autocal_ui.cambia_spessore(w, 3.0)
+sc, mx = scarto_di(z18)
+eg = misura_finta(scarto=sc, massimo=mx, q_prima=0.3, zone=z18)
+autocal_ui.concludi(w, eg, STATO)
+ds = w._spessore_dlg
+check("G1 la domanda sullo spessore non blocca il programma: se è partito un altro lavoro «Stop» risponde", ds is not None
+      and ds.isVisible() and not ds.isModal() and QApplication.activeModalWidget() is None)
+autocal_ui.concludi(w, eg, STATO)
+check("G1b due domande di fila: ne resta una sola", w._spessore_dlg is not ds and not (isValid(ds) and ds.isVisible()))
+w._spessore_dlg.ora.setValue(18.0)
+w._spessore_dlg.ref.setValue(18.0)
+w._spessore_dlg.accept()
+spin(0.2)
+check("G2 «era 18 anche prima»: il programma e la misura usano 18, non il 3 sbagliato", autocal_ui.spessore_ora(w) == 18.0
+      and eg.spessore == 18.0 and w._spessore_dlg is None, (autocal_ui.spessore_ora(w), eg.spessore))
+w._autocal_dlg.close()
+w._autocal_dlg = None
+w._spessore_confermato = None
+eg = misura_finta(scarto=sc, massimo=mx, q_prima=0.3, zone=z18)
+autocal_ui.concludi(w, eg, STATO)
+w._spessore_dlg.ora.setValue(4.0)
+w._spessore_dlg.ref.setValue(3.0)
+w._spessore_dlg.accept()
+spin(0.2)
+check("G3 spessori vicini (3 e 4 mm): niente altezza tirata a caso, e per quello spessore non si richiede più",
+      autocal_ui.altezza(w.camera) is None and "troppo vicini" in w._autocal_nota and w._spessore_confermato == 4.0, w._autocal_nota)
+w._spessore_confermato = None
+autocal_ui.cambia_spessore(w, 3.0)
+fg = lambda mm: fare(misura_finta(scarto=(mm, 0.0), massimo=mm, reticolo="nuovo", q_prima=None))  # noqa: E731
+check("G4 calibrazione di precisione: uno spostamento di 4 mm di tutto il piano lo decide la persona; 1,5 mm entra", fg(4.0) == "decidi"
+      and fg(1.5) == "entra", (fg(4.0), fg(1.5)))
+w.qs.setValue(autocal_ui.CHIAVE_ACCESA, False)
+w.qs.remove(autocal_ui.CHIAVE_SPENTA_APPOSTA)
+check("G5 spenta con una versione di prima: dopo una calibrazione di precisione resta spenta",
+      not autocal_ui.accendi(w, solo_se_mai_tolta=True) and not autocal_ui.accesa(w))
+w.qs.setValue(autocal_ui.CHIAVE_ACCESA, True)
+prima_g = open(camera_file(), encoding="utf-8").read()
+w.camera._salva_calibrazione(cal, {"camera_index": SIM_CAMERA, "method": "AutoCam"})
+check("G6 calibrazione di precisione: quella di prima resta da parte", open(AL.file_prima(camera_file()), encoding="utf-8").read() == prima_g)
+with open(camera_file(), "w", encoding="utf-8") as fh:
+    fh.write("{rovinato")
+AL.sostituisci(camera_file(), cal, {"camera_index": SIM_CAMERA})
+check("G7 file della calibrazione rovinato: quella nuova si salva lo stesso, quella buona da parte non si perde",
+      CC.CameraModel.load(camera_file())[0] is not None and open(AL.file_prima(camera_file()), encoding="utf-8").read() == prima_g)
+with open(camera_file(), "w", encoding="utf-8") as fh:
+    fh.write(buono_g)
+autocal_ui.ricarica(w)
+w.camera.align = object()
+autocal_ui.cambia_spessore(w, 12.0)
+check("G8 cambiato lo spessore: la correzione della camera della testa, misurata sul pezzo di prima, si toglie", w.camera.align is None)
+from freelasercut.ui import lucio_ui  # noqa: E402
+
+c_si = {v["chiave"] for v in lucio_ui.catalogo(w)}
+w.acts["calibra_piano"].setVisible(False)
+c_no = {v["chiave"] for v in lucio_ui.catalogo(w)}
+w.acts["calibra_piano"].setVisible(True)
+check("G9 Lucio non manda a una voce in prova chi non ce l'ha", "calibra_piano" in c_si and "calibra_piano" not in c_no)
+# l'elenco che segue vuole come ultima una misura «spessore diverso»
+RISPOSTA = [None]
+autocal_precisione.SpessoreDialog.chiedi = lambda self, fatto: fatto(None)
+autocal_ui.concludi(w, misura_finta(scarto=sc, massimo=mx, q_prima=0.3, zone=z18), STATO)
 ultima = autocal_precisione.ultime_misure()
 testi = [autocal_precisione.testo_misura(d) for d in ultima]
 check("E1 elenco delle ultime misure: più recente in cima, con scarto ed esito a parole", len(testi) >= 6
@@ -369,7 +495,7 @@ check("B5 primo lavoro dopo la calibrazione a mano: la correzione entra da sola 
 check("B6 nel file resta lo spessore per cui vale", w.camera.saved.get("spessore_ref") == 3.0, w.camera.saved.get("spessore_ref"))
 
 # ------------------------------------------------------------------ D: la spunta dopo una calibrazione di precisione
-w.qs.setValue(autocal_ui.CHIAVE_ACCESA, False)
+w.qs.remove(autocal_ui.CHIAVE_ACCESA)  # mai accesa né spenta
 w.qs.setValue(autocal_ui.CHIAVE_SPENTA_APPOSTA, False)
 w.camera.autocam = SimpleNamespace(method="spot", last_photo=None, used_method="puntino laser", park=None)
 w.camera.on_finished(giusta, "fatta")

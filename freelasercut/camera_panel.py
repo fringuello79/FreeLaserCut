@@ -834,7 +834,7 @@ class CameraPanel(QWidget):
             self.cal_text.setText(tr("Il coperchio della macchina è aperto: chiudilo, con il coperchio aperto la "
                                      "scheda non accende il laser."))
             return
-        if self.ctl.job_active or self.autocam is not None or self.ctl.last_status.get("state") not in ("Idle", None):
+        if self.ctl.job_active or self.win.calibrazione_in_corso() or self.ctl.last_status.get("state") not in ("Idle", None):
             self.cal_text.setText(tr("La macchina deve essere ferma e senza lavori."))
             return
         p = self.win.profile
@@ -1124,6 +1124,17 @@ class CameraPanel(QWidget):
         self.win.bed.set_camera_image(to_qimage(img), ppm, self.opacity.value() / 100)
         self.bg_changed.emit()
 
+    @staticmethod
+    def _salva_calibrazione(model, extra):
+        """La calibrazione nuova prende il posto di quella di adesso, che resta da parte e nella storia (0.23.19: come
+        gli altri modi di calibrare; prima si perdeva)."""
+        from .core import autocal_lavori as AL
+
+        try:
+            AL.sostituisci(camera_file(), model, extra)
+        except (OSError, ValueError):
+            model.save(camera_file(), extra)
+
     def set_align(self, corr):
         """0.20.2: correzione della foto del piano dalla camera della testa (None = nessuna)."""
         self.align = corr
@@ -1213,7 +1224,7 @@ class CameraPanel(QWidget):
         if why:
             self.cal_text.setText(why)
             return False
-        if self.ctl.job_active:
+        if self.ctl.job_active or self.ctl.checking:  # anche durante la verifica: dopo, il lavoro parte da solo
             QMessageBox.warning(self, tr("AutoCam"), tr("C'è un lavoro in corso."))
             return False
         if not self.ctl.homed:
@@ -1271,12 +1282,15 @@ class CameraPanel(QWidget):
     def _start_autocam(self, method):
         from .ui import area_gate
 
-        if self.autocam is not None:  # 0.23.19: una procedura per volta, da qualunque strada arrivi la seconda
+        if self.win.calibrazione_in_corso():  # 0.23.19: una procedura per volta, da qualunque strada arrivi la seconda
             self.cal_text.setText(tr("C'è una calibrazione in corso: aspetta che finisca, o fermala."))
             return
         if not self._camera_del_piano_ok():
             return
 
+        if self.ctl.job_active or self.ctl.checking:  # partito mentre si rispondeva alle domande
+            self.cal_text.setText(tr("C'è un lavoro in corso."))
+            return
         # 0.23.17 (rapporto 9317): con l'area del profilo più grande della macchina la testa va a sbattere
         if not area_gate.check(self, self.win, "calibrazione della camera del piano"):
             return
@@ -1320,7 +1334,7 @@ class CameraPanel(QWidget):
         extra = {"camera_index": self.combo.currentData(), "method": "punti a mano"}
         if ac.park is not None:
             extra["park"] = [float(v) for v in ac.park]
-        model.save(camera_file(), extra)
+        self._salva_calibrazione(model, extra)
         self.model, self.saved = CameraModel.load(camera_file())
         self.set_align(None)  # 0.20.2: la correzione apparteneva alla calibrazione di prima
         self.chk_live.setChecked(True)
@@ -1336,10 +1350,10 @@ class CameraPanel(QWidget):
         if why:
             self.cal_text.setText(why)
             return
-        if self.ctl.job_active:
+        if self.ctl.job_active or self.ctl.checking:  # anche durante la verifica: dopo, il lavoro parte da solo
             QMessageBox.warning(self, tr("AutoCam"), tr("C'è un lavoro in corso."))
             return
-        if self.autocam is not None:
+        if self.win.calibrazione_in_corso():
             self.cal_text.setText(tr("C'è una calibrazione in corso: aspetta che finisca, o fermala."))
             return
         st = self.ctl.last_status.get("state")
@@ -1424,7 +1438,7 @@ class CameraPanel(QWidget):
             extra = {"camera_index": self.combo.currentData(), "method": ac.used_method}
             if ac.park is not None:
                 extra["park"] = [float(v) for v in ac.park]
-            model.save(camera_file(), extra)
+            self._salva_calibrazione(model, extra)
             self.model, self.saved = CameraModel.load(camera_file())
             self.set_align(None)  # 0.20.2: la correzione apparteneva alla calibrazione di prima
             self.cal_bar.setValue(self.cal_bar.maximum())

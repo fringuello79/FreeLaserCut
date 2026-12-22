@@ -180,7 +180,7 @@ from freelasercut.ui import autocal_precisione, calibra_piano  # noqa: E402
 
 DA_SOLA = []  # per ogni misura: la finestra si è aperta da sola?
 domande_sp = []
-autocal_precisione.SpessoreDialog.chiedi = lambda self: domande_sp.append((self.ora.value(), self.ref.value()))
+autocal_precisione.SpessoreDialog.chiedi = lambda self, fatto: (domande_sp.append((self.ora.value(), self.ref.value())), fatto(None))
 
 
 def misura_finita(t=10):

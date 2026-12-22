@@ -6475,5 +6475,9 @@
  "Porta le figure selezionate su un piano di lavoro nuovo, creato apposta, nello stesso punto. Si trova anche con il tasto destro sulla figura.": "Переносит выделенные фигуры на новую, специально созданную пластину, в то же место. Доступно и по щелчку правой кнопкой по фигуре.",
  "Sto ancora cercando le telecamere: aspetta qualche secondo e riprova.": "Поиск камер ещё идёт: подождите несколько секунд и попробуйте снова.",
  "Prova più passate": "Проверить разное число проходов",
- "Ogni riga del test ha un numero di passate diverso, con la stessa potenza: vedi subito quante ne servono per tagliare. Con una sola colonna la velocità è una sola": "В каждой строке теста своё число проходов при одной и той же мощности: сразу видно, сколько их нужно, чтобы прорезать материал. Если столбец один, скорость тоже одна"
+ "Ogni riga del test ha un numero di passate diverso, con la stessa potenza: vedi subito quante ne servono per tagliare. Con una sola colonna la velocità è una sola": "В каждой строке теста своё число проходов при одной и той же мощности: сразу видно, сколько их нужно, чтобы прорезать материал. Если столбец один, скорость тоже одна",
+ "la calibrazione o la telecamera è cambiata nel frattempo": "калибровка или камера за это время изменилась",
+ "è partito un altro lavoro": "началась другая работа",
+ "Autocalibrazione: spessori troppo vicini per regolare la foto, calibrazione lasciata com'era": "Автокалибровка: толщины слишком близки, чтобы подстроить фото, калибровка оставлена как была",
+ "Nel frattempo qualcosa è cambiato: riprova.": "За это время что-то изменилось: попробуйте ещё раз."
 }

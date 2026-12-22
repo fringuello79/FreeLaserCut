@@ -125,6 +125,20 @@ e = E.Esposizione(lambda fn: fn(c))
 gira(c, e, 40)
 e.rimetti()
 check("G1 «rimetti»: automatica", c.auto and not e.nostra)
+
+
+class Falsa(Camera):
+    """In automatico dice un'esposizione molto più bassa di quella vera: abbassandola la foto diventa nera."""
+
+    def get(self, _p):
+        return -9.0
+
+
+c = Falsa(scena())
+e = E.Esposizione(lambda fn: fn(c))
+f = gira(c, e, 300)
+check("D2 telecamera che dice un'esposizione falsa: dopo due va e vieni si lascia automatica, niente oscillazione",
+      f.count("abbassata") <= 2 and c.auto and not e.nostra, f)
 c = Camera(scena(), sorda=True)
 e = E.Esposizione(lambda fn: fn(c))
 vera, n = E.osserva, [0]
@@ -141,5 +155,40 @@ f = gira(c, e, 20)
 E.osserva = vera
 check("X1 guasto: se l'osservazione dicesse sempre «è migliorata» la telecamera sorda sembrerebbe obbedire (D1 se ne accorge)",
       f != ["sorda"], f)
+import threading  # noqa: E402
+import time  # noqa: E402
+
+from freelasercut.camera import CameraSource, _FrameSource  # noqa: E402
+
+
+class Presa(CameraSource):
+    """La sorgente vera (lettura, coda dei comandi, chiusura) con una telecamera finta al posto di quella di OpenCV."""
+
+    def __init__(self, cap):
+        self.cap, self.fili = cap, []
+        self.esposizione = E.Esposizione(self.comando)
+        _FrameSource.__init__(self)
+
+    def _grab(self):
+        time.sleep(0.05)
+        return self.cap.foto()
+
+
+for caso in ("tenuta bassa", "appena rimessa"):
+    c = Camera(scena())
+    c.release = lambda: None
+    fili = []
+    metti = c.set
+    c.set = lambda p, v, metti=metti, fili=fili: (fili.append(threading.current_thread()), metti(p, v))[1]
+    s = Presa(c)
+    s.esposizione.stato = "manuale"
+    s.comando(lambda cap: cap.set(cv2.CAP_PROP_AUTO_EXPOSURE, E.MODI[0][0]))
+    time.sleep(0.3)
+    era_manuale = not c.auto
+    if caso == "appena rimessa":
+        s.esposizione.rimetti()
+    s.close()
+    check(f"G2 telecamera chiusa con l'esposizione {caso}: torna automatica, comandata solo dal filo che la legge",
+          era_manuale and c.auto and set(fili) == {s._thread}, (era_manuale, c.auto, len(set(fili))))
 print(f"\n{sum(results)}/{len(results)} prove passate")
 sys.exit(0 if all(results) else 1)

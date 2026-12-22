@@ -4196,6 +4196,9 @@ class MainWindow(QMainWindow):
         self.acts["axis_calib"].setVisible(admin.unlocked(self.qs))  # 0.23.19: Calibra gli assi, in prova
         from . import autocal_ui
 
+        if not admin.unlocked(self.qs) and getattr(self, "_riordino", None) is not None:
+            self._riordino.spegni()
+            self._riordino = None
         self.acts["calibra_piano"].setVisible(autocal_ui.calibra_adesso_ok(self))  # 0.23.19: tre modi nuovi, in prova
         from .. import gdrive
 
@@ -5389,11 +5392,18 @@ class MainWindow(QMainWindow):
         return n
 
     def calibrazione_in_corso(self):
-        """Una calibrazione delle telecamere sta usando la testa (del piano: AutoCam e i giri dell'Autocalibrazione;
-        della testa: la griglia)."""
+        """Una procedura delle telecamere sta usando la testa (del piano: AutoCam e i giri dell'Autocalibrazione;
+        della testa: la griglia, il controllo, l'allineamento, la foto a mosaico)."""
         cam = getattr(self, "camera", None)
         head = getattr(cam, "head", None)
-        return bool(getattr(cam, "autocam", None) is not None or getattr(head, "cal", None) is not None)
+        return bool(getattr(cam, "autocam", None) is not None or (head is not None and head.busy()))
+
+    def _ferma_per_calibrazione(self):
+        """True (e lo dice in basso) se una calibrazione sta usando la testa: adesso non deve partire niente."""
+        if not self.calibrazione_in_corso():
+            return False
+        self.statusBar().showMessage(tr("C'è una calibrazione in corso: aspetta che finisca, o fermala."), 8000)
+        return True
 
     def preflight(self, job):
         """Controlli prima di partire. Ritorna (bloccanti, avvisi)."""
@@ -5659,6 +5669,9 @@ class MainWindow(QMainWindow):
         """plate: uid del piano di lavoro da cui viene il lavoro (None: G-code esterno, prove).
         preview: stima delle stesse righe (gcode_preview.parse); se manca si usa quella del lavoro preparato, quando
         le righe sono proprio le sue (0.23.5: tempo che manca pesato riga per riga)."""
+        if self._ferma_per_calibrazione():  # 0.23.19: la porta unica di ogni lavoro (Avvia, ripresa, «Parti da qui», file)
+            self.laser.update_running()
+            return
         self._job_plate = plate
         self.canvas.clear_trail()
         self.canvas.set_job_overlay(True)  # 0.20.7: si parte dal piano che si sta guardando
@@ -6200,6 +6213,8 @@ class MainWindow(QMainWindow):
         if self.ctl.job_active or self.ctl.checking:
             QMessageBox.information(self, tr("Parti da qui"), tr("C'è già un lavoro in corso."))
             return None
+        if self._ferma_per_calibrazione():  # 0.23.19
+            return None
         stop = getattr(job, "refused", "") or getattr(job, "out_of_area", "")
         if stop:  # 0.23.7: un lavoro che non si può avviare non parte nemmeno da metà
             QMessageBox.information(self, tr("Parti da qui"), stop)
@@ -6230,7 +6245,7 @@ class MainWindow(QMainWindow):
         return prog
 
     def resume_job(self):
-        if not self._interrupted or not self.ctl.connected:
+        if not self._interrupted or not self.ctl.connected or self._ferma_per_calibrazione():  # 0.23.19
             return
         lines, at = self._interrupted
         ok, why = resume.can_resume(lines, at)
@@ -6396,8 +6411,7 @@ class MainWindow(QMainWindow):
         """laser_off=True (0.21.2, dal joystick fisico): il Contorno sempre a laser spento."""
         if not self.ctl.connected or self.ctl.job_active:
             return
-        if self.calibrazione_in_corso():  # 0.23.19: come l'Avvio
-            self.statusBar().showMessage(tr("C'è una calibrazione in corso: aspetta che finisca, o fermala."), 8000)
+        if self._ferma_per_calibrazione():  # 0.23.19: come l'Avvio
             return
         lost = self._lost_after_reboot()
         if lost and self._lost_blocks():
@@ -6547,6 +6561,8 @@ class MainWindow(QMainWindow):
         self.mostra_anteprima(None, pv, off, "", lines=lines, assoluto=True)
         if not self.ctl.connected:
             self.statusBar().showMessage(tr("Anteprima di {0}: connetti la macchina per eseguirlo", os.path.basename(path)), 6000)
+            return
+        if self._ferma_per_calibrazione():  # 0.23.19
             return
         r = QMessageBox.question(self, tr("Esegui file G-code"), tr("{0}\n{1} righe · tempo stimato {2}\n\nOcchiali indossati, materiale fissato e a fuoco?\nAvvio?", os.path.basename(path), len(lines), _hms(pv.seconds))
                                  + (("\n\n" + plane_note) if plane_note else ""))

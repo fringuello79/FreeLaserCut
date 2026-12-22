@@ -217,6 +217,7 @@ check("H2 durante il giro le telecamere del sistema non si contano (nessun filo 
 d.calibra_adesso("clic")
 d.b_clic.click()
 check("H3 secondo avvio durante il giro: resta il giro di prima", d._giro is ac and w.camera.autocam is ac)
+check("H3b durante il giro la telecamera non si può cambiare", not w.camera.combo.isEnabled())
 w.camera.calibrate()
 spin(0.2)
 d2 = w.calibra_piano_dialog()
@@ -247,7 +248,37 @@ check("H5 «Avvia» durante il giro, a macchina ferma fra due spostamenti: il la
 ferma = avvia_da_ferma(lambda: w.frame_job("box"))
 check("H5b «Contorno» durante il giro: non parte", ferma and d._giro is ac and getattr(ctl, "_frame_kind", None) in (None, "")
       and not ctl.job_active and not acceso(), (ferma, getattr(ctl, "_frame_kind", None)))
+lavoro_h5 = w.build_job()
+w._interrupted = (list(lavoro_h5.lines), len(lavoro_h5.lines) // 2)
+file_h5 = os.path.join(TMP, "prova.gcode")
+with open(file_h5, "w", encoding="utf-8") as fh_:
+    fh_.write("\n".join(lavoro_h5.lines))
+strade = {"Riprendi": w.resume_job, "Parti da qui": lambda: w.start_from_line(lavoro_h5, len(lavoro_h5.lines) // 2),
+          "file G-code": lambda: w.run_gcode_file(file_h5), "dopo la verifica": lambda: w._run_after_check(lavoro_h5.lines, None)}
+partite = []
+for nome_, fai_ in strade.items():
+    ferma = avvia_da_ferma(fai_)
+    if not ferma or d._giro is not ac or ctl.job_active or acceso():
+        partite.append(nome_)
+check("H5c le altre strade di un lavoro (ripresa, «Parti da qui», file G-code, fine della verifica) durante il giro: non "
+      "parte niente, laser mai acceso, il giro continua", not partite, partite)
+check("H5d il lavoro da riprendere resta da riprendere", w._interrupted is not None)
 vera_cic = w.calibrazione_in_corso
+w.calibrazione_in_corso = lambda: False
+ferma = avvia_da_ferma(w.resume_job)
+partito = ctl.job_active or bool(acceso())
+if ctl.job_active:
+    ctl.stop_job()
+w._interrupted = None
+check("X6 guasto: senza il controllo la ripresa parte in mezzo al giro (H5c se ne accorge)", ferma and partito, (ferma, partito))
+w.calibrazione_in_corso = vera_cic
+fine(d, 60)
+until(lambda: ctl.homed and ctl.last_status.get("state") == "Idle", 60)
+inviate.clear()
+d = finestra()
+d.b_adesso.click()
+ac = d._giro
+ctl.sim.speedup = 4
 w.calibrazione_in_corso = lambda: False
 avvisi_h5.clear()
 ferma = avvia_da_ferma(w.start_job)
@@ -286,6 +317,10 @@ finito, manca = ferma_in_corsa(d)
 check("I1 «Ferma»: il giro finisce", finito)
 check("I2 «Ferma» manda l'arresto dello spostamento (0x85): la testa frena prima di arrivare", 0x85 in tempo_reale
       and manca > 5.0, (tempo_reale[:3], manca))
+check("I3b finito il giro la telecamera si può di nuovo scegliere", w.camera.combo.isEnabled())
+w.camera.head.job = object()
+check("H9 anche la foto a mosaico e l'allineamento della camera della testa fermano Avvio e Contorno", w.calibrazione_in_corso())
+w.camera.head.job = None
 check("I3 dopo «Ferma»: nessuna procedura in corso, pulsanti di nuovo accesi, laser mai acceso",
       w.camera.autocam is None and d.b_adesso.isEnabled() and motori_fermi.occupate() == 0 and not acceso())
 d = finestra()
@@ -344,6 +379,41 @@ spin(0.3)
 ac.need_user.emit("domanda che questa finestra non sa fare")
 check("X2 guasto: una procedura che fa una domanda in questa finestra si ferma, non resta in attesa", fine(d, 30))
 # ------------------------------------------------------------------ J: imprevisti
+d = finestra()
+run_vero = camera_mod.AutoCam._run
+
+
+def run_rotto(self):
+    raise ValueError("guasto di prova")
+
+
+camera_mod.AutoCam._run = run_rotto
+d.b_adesso.click()
+ok = fine(d, 20)
+camera_mod.AutoCam._run = run_vero
+check("J0 errore imprevisto nel filo della calibrazione: l'esito arriva lo stesso e «Avvia» non resta bloccato",
+      ok and not w.calibrazione_in_corso() and motori_fermi.occupate() == 0 and "guasto di prova" in d.giro.text(),
+      d.giro.text()[:120])
+sost_vera = AL.sostituisci
+AL.sostituisci = lambda *a, **k: (_ for _ in ()).throw(OSError("disco pieno"))
+finto = camera_mod.AutoCam(ctl, w.camera.src, w.profile, method="testa")
+from types import SimpleNamespace  # noqa: E402
+
+finto.esito_testa = SimpleNamespace(ok=True, extra=dict, avvisi=[])
+d._giro = finto
+d.aggiorna()
+d._finito(w.camera.model or urtata, "")
+AL.sostituisci = sost_vera
+check("J0b calibrazione non salvata (disco pieno): lo dice e i pulsanti tornano accesi", d.b_adesso.isEnabled()
+      and "disco pieno" in d.giro.text(), d.giro.text()[:120])
+until(lambda: ctl.homed and ctl.last_status.get("state") == "Idle", 60)
+check_vero = type(ctl).checking
+type(ctl).checking = property(lambda self: True)
+d = finestra()
+d.b_adesso.click()
+partita = d._giro is not None
+type(ctl).checking = check_vero
+check("J0c durante la verifica di un lavoro la calibrazione non parte (finita la verifica parte il lavoro)", not partita)
 ctl.sim.speedup = 20
 get_buono = SimCamera.get
 d = finestra()

@@ -20,6 +20,8 @@ SPAZIO = 110.0  # anche i punti più chiari sotto questo livello: un passo in pi
 CONFERME = 3  # osservazioni di fila prima di cominciare (un riflesso che passa non conta)
 ATTESA_S = 1.6  # fra un comando e l'osservazione dopo
 PASSI_MAX = 7
+VAEVIENI_S = 30.0  # abbassata e rimessa in meno di così…
+VAEVIENI_MAX = 2  # …per tante volte: questa telecamera dà valori falsi, con lei non si riprova
 # (manuale, automatica): i valori che i vari sistemi danno a CAP_PROP_AUTO_EXPOSURE
 MODI = ((0.0, 1.0), (0.25, 0.75)) if sys.platform == "win32" else ((1.0, 3.0), (0.25, 0.75))
 
@@ -58,6 +60,8 @@ class Esposizione:
         self._prima = None  # osservazione prima dell'ultimo comando
         self._base = None
         self._modo = 0
+        self._giu_t = 0.0  # quando è stata abbassata l'ultima volta
+        self._vaevieni = 0
 
     @property
     def nostra(self):
@@ -98,6 +102,7 @@ class Esposizione:
             br0, m0 = self._prima
             if media < m0 * 0.96 or br < br0 * 0.75:
                 self.stato = "manuale"
+                self._giu_t = ora
                 return "abbassata"
             if self._modo + 1 < len(MODI):  # l'altro modo di chiedere la stessa cosa
                 self._modo += 1
@@ -119,6 +124,10 @@ class Esposizione:
             else:
                 self.rimetti()
                 self._ultimo = ora
+                if ora - self._giu_t < VAEVIENI_S:
+                    self._vaevieni += 1
+                    if self._vaevieni >= VAEVIENI_MAX:
+                        self.stato = "sorda"
                 return "rimessa"
         return ""
 

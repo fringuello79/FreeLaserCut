@@ -6475,5 +6475,9 @@
  "Porta le figure selezionate su un piano di lavoro nuovo, creato apposta, nello stesso punto. Si trova anche con il tasto destro sulla figura.": "Verschiebt die ausgewählten Formen auf eine neue, eigens angelegte Arbeitsplatte, an dieselbe Stelle. Auch per Rechtsklick auf die Form erreichbar.",
  "Sto ancora cercando le telecamere: aspetta qualche secondo e riprova.": "Ich suche noch nach Kameras: Warte ein paar Sekunden und versuche es erneut.",
  "Prova più passate": "Mehrere Durchgänge testen",
- "Ogni riga del test ha un numero di passate diverso, con la stessa potenza: vedi subito quante ne servono per tagliare. Con una sola colonna la velocità è una sola": "Jede Zeile des Tests hat eine andere Anzahl von Durchgängen bei gleicher Leistung: Du siehst sofort, wie viele zum Durchschneiden nötig sind. Mit nur einer Spalte gibt es nur eine Geschwindigkeit"
+ "Ogni riga del test ha un numero di passate diverso, con la stessa potenza: vedi subito quante ne servono per tagliare. Con una sola colonna la velocità è una sola": "Jede Zeile des Tests hat eine andere Anzahl von Durchgängen bei gleicher Leistung: Du siehst sofort, wie viele zum Durchschneiden nötig sind. Mit nur einer Spalte gibt es nur eine Geschwindigkeit",
+ "la calibrazione o la telecamera è cambiata nel frattempo": "die Kalibrierung oder die Kamera hat sich inzwischen geändert",
+ "è partito un altro lavoro": "ein anderer Auftrag wurde gestartet",
+ "Autocalibrazione: spessori troppo vicini per regolare la foto, calibrazione lasciata com'era": "Autokalibrierung: Die Stärken liegen zu nah beieinander, um das Foto anzupassen, Kalibrierung unverändert",
+ "Nel frattempo qualcosa è cambiato: riprova.": "Inzwischen hat sich etwas geändert: Versuche es noch einmal."
 }

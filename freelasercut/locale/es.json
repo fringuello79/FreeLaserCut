@@ -6475,5 +6475,9 @@
  "Porta le figure selezionate su un piano di lavoro nuovo, creato apposta, nello stesso punto. Si trova anche con il tasto destro sulla figura.": "Lleva las figuras seleccionadas a una bandeja nueva, creada a propósito, en el mismo punto. También está en el clic derecho sobre la figura.",
  "Sto ancora cercando le telecamere: aspetta qualche secondo e riprova.": "Todavía estoy buscando las cámaras: espera unos segundos y vuelve a intentarlo.",
  "Prova più passate": "Probar varias pasadas",
- "Ogni riga del test ha un numero di passate diverso, con la stessa potenza: vedi subito quante ne servono per tagliare. Con una sola colonna la velocità è una sola": "Cada fila de la prueba tiene un número de pasadas distinto, con la misma potencia: ves enseguida cuántas hacen falta para cortar. Con una sola columna hay una sola velocidad"
+ "Ogni riga del test ha un numero di passate diverso, con la stessa potenza: vedi subito quante ne servono per tagliare. Con una sola colonna la velocità è una sola": "Cada fila de la prueba tiene un número de pasadas distinto, con la misma potencia: ves enseguida cuántas hacen falta para cortar. Con una sola columna hay una sola velocidad",
+ "la calibrazione o la telecamera è cambiata nel frattempo": "la calibración o la cámara ha cambiado mientras tanto",
+ "è partito un altro lavoro": "ha empezado otro trabajo",
+ "Autocalibrazione: spessori troppo vicini per regolare la foto, calibrazione lasciata com'era": "Autocalibración: los grosores son demasiado parecidos para ajustar la foto, calibración sin cambios",
+ "Nel frattempo qualcosa è cambiato: riprova.": "Algo ha cambiado mientras tanto: inténtalo de nuevo."
 }

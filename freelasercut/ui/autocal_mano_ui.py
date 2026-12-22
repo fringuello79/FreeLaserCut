@@ -264,7 +264,7 @@ class ManoDialog(QDialog):
         if ctl.connected and AU.zero_sicuro(self.win):
             testa = AU._testa(self.win)
         self.piano.testa = testa
-        self.b_testa.setEnabled(testa is not None and not ctl.job_active and ctl.last_status.get("state") == "Idle")
+        self.b_testa.setEnabled(testa is not None and self._testa_libera())
         if self.piano._presa is None and self.src is not None:  # mentre si trascina la foto resta ferma
             f = self.src.get(after=0, timeout=0.0)
             if f is not None and (f.shape[1], f.shape[0]) == self.mano.frame_size:
@@ -272,6 +272,13 @@ class ManoDialog(QDialog):
                 self.b_usa.setEnabled(True)
                 self.piano.metti_foto(f)
         self.piano.update()
+
+    def _testa_libera(self):
+        """La testa si può spostare: macchina collegata, a riposo e azzerata, niente lavori, calibrazioni o rotativo."""
+        win, ctl = self.win, self.win.ctl
+        return bool(ctl.connected and not ctl.job_active and not ctl.checking and ctl.last_status.get("state") == "Idle"
+                    and AU.zero_sicuro(win) and not win.calibrazione_in_corso() and not win.rotary_settings()
+                    and not getattr(win.profile, "galvo", False))
 
     def _opaca(self, v):
         self.piano.opaca = v / 100.0
@@ -298,7 +305,7 @@ class ManoDialog(QDialog):
         from ..core import autocal_testa as AT
 
         ctl = self.win.ctl
-        if not ctl.connected or ctl.job_active or ctl.last_status.get("state") != "Idle" or not AU.zero_sicuro(self.win):
+        if not self._testa_libera():
             return
         x0, y0, x1, y1 = hc.safe_box(self.win.profile, ctl)
         m = min(AT.MARGINE_BORDI, (x1 - x0) / 4.0, (y1 - y0) / 4.0)
@@ -358,7 +365,7 @@ def apri(win, parent=None):
     if win.ctl.job_active:
         QMessageBox.warning(parent or win, tr("Calibra a mano"), tr("C'è un lavoro in corso."))
         return False
-    if getattr(cam, "autocam", None) is not None:
+    if win.calibrazione_in_corso():
         QMessageBox.warning(parent or win, tr("Calibra a mano"), tr(
             "C'è una calibrazione in corso: aspetta che finisca, o fermala."))
         return False

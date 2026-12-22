@@ -1105,10 +1105,14 @@ def sostituisci(camera_path, proposta, extra):
 
     prima = file_prima(camera_path)
     if os.path.exists(camera_path):
-        with open(camera_path, encoding="utf-8") as fh:
-            vecchio = fh.read()
-        json.loads(vecchio)  # si mette da parte solo un file leggibile
-        safe_write.write_text(prima, vecchio)
+        try:
+            with open(camera_path, encoding="utf-8") as fh:
+                vecchio = fh.read()
+            json.loads(vecchio)  # si mette da parte solo un file leggibile
+        except ValueError:  # file rovinato: non deve impedire di salvare una calibrazione buona
+            os.replace(camera_path, camera_path + ".rovinato")
+        else:
+            safe_write.write_text(prima, vecchio)
     else:
         safe_write.write_text(prima, json.dumps({"nessuna": True}))
     ricorda(camera_path)

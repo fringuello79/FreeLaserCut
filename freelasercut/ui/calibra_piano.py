@@ -175,10 +175,10 @@ class CalibraPianoDialog(QDialog):
         if not ctl.connected:
             QMessageBox.information(self, tr("Autocalibrazione"), tr("Collega prima la macchina."))
             return
-        if ctl.job_active:
+        if ctl.job_active or ctl.checking:  # anche durante la verifica: dopo, il lavoro parte da solo
             QMessageBox.warning(self, tr("Autocalibrazione"), tr("C'è un lavoro in corso."))
             return
-        if getattr(cam, "autocam", None) is not None:
+        if win.calibrazione_in_corso():
             QMessageBox.warning(self, tr("Autocalibrazione"), tr("C'è una calibrazione in corso: aspetta che finisca, o fermala."))
             return
         if getattr(prof, "galvo", False) or win.rotary_settings():
@@ -234,6 +234,11 @@ class CalibraPianoDialog(QDialog):
                 feed = 3000
         if QMessageBox.question(self, tr("Autocalibrazione"), testo) != QMessageBox.Yes:
             return
+        if ctl.job_active or ctl.checking or not ctl.connected or cam.src is None or win.calibrazione_in_corso():
+            # cambiato mentre si rispondeva (per esempio un lavoro partito dal telefono)
+            QMessageBox.warning(self, tr("Autocalibrazione"), tr("C'è un lavoro in corso.") if ctl.job_active or ctl.checking
+                                else tr("Nel frattempo qualcosa è cambiato: riprova."))
+            return
         ac = camera_mod.AutoCam(ctl, cam.src, prof, method=metodo)
         ac.feed = feed
         ac.progress.connect(self._avanza)
@@ -249,7 +254,12 @@ class CalibraPianoDialog(QDialog):
         self.giro.show()
         self.b_ferma.show()
         self.aggiorna()
-        ac.start()
+        cam.combo.setEnabled(False)  # la telecamera non si cambia a metà giro, come nel pannello Camera
+        cam.method.setEnabled(False)
+        try:
+            ac.start()
+        except Exception as exc:  # noqa: BLE001 — il giro non è partito: niente deve restare «in corso»
+            self._finito(None, tr("Calibrazione interrotta: {0}", exc))
 
     def _chiedi_clic(self, rich):
         """Il giro con i clic chiede dove sta la testa in una foto: si apre la finestra del clic."""
@@ -295,6 +305,8 @@ class CalibraPianoDialog(QDialog):
         pannello = getattr(self.win, "camera", None)
         if pannello is not None and getattr(pannello, "autocam", None) is ac:
             pannello.autocam = None
+            pannello.combo.setEnabled(True)
+            pannello.method.setEnabled(True)
             pannello.update_state()
         self.b_ferma.hide()
         es = getattr(ac, "esito_clic", None) if getattr(ac, "method", "") == "clic" else getattr(ac, "esito_testa", None)
@@ -322,6 +334,7 @@ class CalibraPianoDialog(QDialog):
             AL.sostituisci(camera_file(), modello, extra)
         except (OSError, ValueError) as exc:
             self.giro.setText(tr("Non riesco a salvare: {0}", exc))
+            self.aggiorna()  # i pulsanti tornano accesi
             return
         AU.ricarica(self.win)
         AU.accendi(self.win)

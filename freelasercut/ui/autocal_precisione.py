@@ -191,9 +191,13 @@ class SpessoreDialog(QDialog):
         s.setValue(float(v))
         return s
 
-    def chiedi(self):
-        """-> (spessore del pezzo, spessore della calibrazione) oppure None («Non ora»)."""
-        return (self.ora.value(), self.ref.value()) if self.exec() == QDialog.Accepted else None
+    def chiedi(self, fatto):
+        """Apre la finestra senza bloccare il programma (può essere già partito un altro lavoro: «Stop» deve
+        rispondere) e alla fine chiama fatto((spessore del pezzo, spessore della calibrazione)), o fatto(None) («Non
+        ora»)."""
+        self.setModal(False)
+        self.finished.connect(lambda r: fatto((self.ora.value(), self.ref.value()) if r == QDialog.Accepted else None))
+        self.show()
 
 
 def chiedi_spessore(win, es, stato):
@@ -201,27 +205,53 @@ def chiedi_spessore(win, es, stato):
     Con due spessori noti si ricava l'altezza della telecamera: da lì in poi la foto si adatta da sola."""
     cam = win.camera
     h, ref = AU.altezza(cam), AU.spessore_ref(cam)
+    vecchia = getattr(win, "_spessore_dlg", None)
+    if vecchia is not None:  # misura nuova con la domanda di prima ancora aperta: vale quella nuova
+        vecchia.blockSignals(True)
+        vecchia.close()
+        AU.butta_dopo(vecchia)
     dlg = SpessoreDialog(win, math.hypot(*es.scarto), es.spessore, es.spessore if ref is None else ref, h is None)
-    risposta = dlg.chiedi()
-    AU.butta(dlg)
+    win._spessore_dlg = dlg
+    impronta = AU._impronta_ora()
+
+    def fatto(risposta):
+        win._spessore_dlg = None
+        AU.butta_dopo(dlg)
+        if risposta is not None and AU._impronta_ora() != impronta:
+            AU._lascia_perdere(win)
+            return
+        _spessore_detto(win, es, stato, risposta)
+
+    dlg.chiedi(fatto)
+
+
+def _spessore_detto(win, es, stato, risposta):
+    cam = win.camera
+    h = AU.altezza(cam)
     if risposta is None:
         _dici(win, tr("Autocalibrazione: calibrazione lasciata com'era"))
         return
     t, t0 = risposta
+    detto, es.spessore = es.spessore, t  # da qui la misura parla di un pezzo alto t
+    if abs(AU.spessore_ora(win) - detto) < 1e-6:  # se intanto si è scelto un altro materiale, quello resta
+        AU.cambia_spessore(win, t)
     if h is not None:  # l'altezza si sa già: era solo sbagliato lo spessore dichiarato
-        if abs(t - es.spessore) < AS.DIVERSO_MM:
+        if abs(t - detto) < AS.DIVERSO_MM:
+            es.spessore = detto
             _stesso_spessore(win, es, stato, t)
             return
-        AU.cambia_spessore(win, t)
         _dici(win, tr("Foto del piano adattata a un pezzo di {0:.1f} mm", t))
         return
     if abs(t - t0) < AS.DIVERSO_MM:
         _stesso_spessore(win, es, stato, t)
         return
-    AU.cambia_spessore(win, t)
+    if abs(t - t0) < AS.DIFF_ALTEZZA_MM:
+        win._spessore_confermato = float(t)  # per questo spessore non si richiede: i lavori dopo correggono la loro zona
+        _dici(win, tr("Autocalibrazione: spessori troppo vicini per regolare la foto, calibrazione lasciata com'era"))
+        return
     n = AS.nadir_misurato(es.zone, AU.nadir(cam))
     r = AS.raggiera(es.zone, n)
-    nuova = None if r is None or r["spiega"] < 0.7 else AS.altezza_da(r["s"], t0, t)
+    nuova = None if r is None or r["spiega"] < 0.7 else AS.altezza_da(r["s"], t0, t, AS.larga_vista(cam.model))
     if nuova is None:
         # gli spessori detti non spiegano lo scarto: niente conti campati in aria, decide la persona
         es.avvisi.append(("gli spessori indicati non spiegano questo scarto: usa la proposta solo se la telecamera si è "

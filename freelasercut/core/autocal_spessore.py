@@ -18,6 +18,9 @@ from .. import camera_calib as CC
 
 ALTEZZA_MIN, ALTEZZA_MAX = 100.0, 4000.0  # mm: fuori di qui non è una telecamera sopra un laser
 DIVERSO_MM = 0.5  # due spessori più vicini di così sono lo stesso
+DIFF_ALTEZZA_MM = 3.0  # differenza minima fra due spessori per ricavarne l'altezza: sotto, il solito errore della misura
+#                        (decimi di millimetro) conta quanto la differenza e l'altezza verrebbe a caso
+VISTA_MIN, VISTA_MAX = 0.25, 3.0  # altezza / larghezza inquadrata: da un grandangolo di 127° a un teleobiettivo di 19°
 SPOSTA_MIN_MM = 0.6  # sotto questo spostamento medio non si chiede niente
 SPIEGA_MIN = 0.85  # parte dello scarto che la raggiera deve spiegare, per parlare di spessore
 BRACCIO_MIN_MM = 25.0  # lavoro tutto sotto la telecamera: lì lo spessore quasi non sposta, e non si può misurare
@@ -33,6 +36,13 @@ def nadir_di(modello):
 def fattore(altezza, t0, t):
     """Quanto un pezzo di quota t appare più grande che sul piano di quota t0."""
     return (float(altezza) - float(t0)) / (float(altezza) - float(t))
+
+
+def larga_vista(modello):
+    """Quanti mm di piano sta inquadrando la telecamera in larghezza (dalla scala al centro della foto)."""
+    w, h = modello.frame_size
+    p = modello.img_to_bed(np.array([[w / 2.0 - 50.0, h / 2.0], [w / 2.0 + 50.0, h / 2.0]]))
+    return float(np.hypot(*(p[1] - p[0]))) * w / 100.0
 
 
 def altezza_valida(altezza, t=0.0):
@@ -112,11 +122,39 @@ def sembra_spessore(zone, nadir):
     return bool(r and r["medio"] >= SPOSTA_MIN_MM and r["spiega"] >= SPIEGA_MIN and r["braccio"] >= BRACCIO_MIN_MM)
 
 
-def altezza_da(s, t0, t):
+def riporta(base, alzato, proposta, nadir, altezza, t0, t):
+    """La proposta misurata con un pezzo di quota t (partendo da «alzato» = alza(base, …, t0, t)) riportata sulla
+    calibrazione salvata, a quota t0. Se è cambiato solo il reticolato si somma a quello salvato la differenza e basta:
+    riportare avanti e indietro tutto il reticolato lo spianerebbe un poco a ogni lavoro, anche lontano dalla zona
+    misurata."""
+    a, b, c = getattr(base, "campo", None), getattr(alzato, "campo", None), getattr(proposta, "campo", None)
+    if (a is None or b is None or c is None or np.shape(a["d"]) != np.shape(c["d"]) or np.shape(b["d"]) != np.shape(c["d"])
+            or not np.allclose(alzato.H, proposta.H)):
+        return alza(proposta, nadir, altezza, t, t0)
+    k = fattore(altezza, t0, t)
+    n = np.asarray(nadir, float)
+    passo = float(a["passo"])
+    d0 = np.asarray(a["d"], float)
+    ny, nx = d0.shape[:2]
+    X, Y = np.meshgrid(np.arange(nx) * passo, np.arange(ny) * passo)
+    P = n + (np.stack([X.ravel(), Y.ravel()], axis=1) - n) / k
+    solo = CC.CameraModel(base.H, None, 0, base.center, base.scale, base.bed, base.frame_size)
+    solo.campo = {"passo": passo, "d": np.asarray(c["d"], float) - np.asarray(b["d"], float), "q": a["q"]}
+    m = CC.CameraModel(base.H, base.coef, base.order, base.center, base.scale, base.bed, base.frame_size, base.rms_mm,
+                       base.max_mm, base.n_points, k=base.k)
+    m.created, m.valid = proposta.created, base.valid
+    m.campo = {"passo": passo, "d": d0 + k * solo.campo_in(P).reshape(ny, nx, 2), "q": np.asarray(c["q"], float)}
+    return m
+
+
+def altezza_da(s, t0, t, larga=None):
     """Altezza della telecamera da un allargamento s misurato con un pezzo di quota t, calibrazione a quota t0.
-    None se i numeri non tornano (spessori uguali, verso sbagliato, altezza inverosimile)."""
+    larga: mm di piano inquadrati (larga_vista), se si sanno. None se i numeri non tornano (spessori troppo vicini,
+    verso sbagliato, altezza inverosimile)."""
     dt = float(t) - float(t0)
-    if abs(dt) < DIVERSO_MM or abs(s) < 1e-6 or (dt > 0) != (s > 0):
+    if abs(dt) < DIFF_ALTEZZA_MM or abs(s) < 1e-6 or (dt > 0) != (s > 0):
         return None
     h = float(t) + dt / float(s)
+    if larga and not VISTA_MIN * float(larga) <= h <= VISTA_MAX * float(larga):
+        return None
     return h if altezza_valida(h, t) else None
