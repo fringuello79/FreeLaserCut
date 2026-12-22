@@ -249,7 +249,7 @@ check("W5 camera di rete o senza numero: niente da dire", camera_mod.altra_camer
 src = open(os.path.join(ROOT, "freelasercut", "camera_panel.py"), encoding="utf-8").read()
 i = src.index("    def _start_autocam(self, method):")
 check("W6 il controllo sta all'inizio di ogni calibrazione del piano, prima di muovere la macchina",
-      "if not self._camera_del_piano_ok():" in src[i:i + 300])
+      0 < src.find("if not self._camera_del_piano_ok():", i) < src.index("self.autocam = AutoCam(", i))
 camera_mod.NAMES.clear()
 
 # ------------------------------------------------------------------------------------------------ S. seconda copia

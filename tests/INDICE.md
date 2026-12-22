@@ -1,7 +1,7 @@
 # Prove automatiche di FreeLaserCut, per area
 
 Generato da `tests/run_tests.py` (non modificare a mano): ogni suite sta nell'area della sua descrizione.
-Suite: 616. Lancio completo: `python tests/run_tests.py`; una sola: `python tests/<file> [banco]`.
+Suite: 621. Lancio completo: `python tests/run_tests.py`; una sola: `python tests/<file> [banco]`.
 
 ## Wi-Fi, rete e telefono (33)
 
@@ -39,7 +39,7 @@ Suite: 616. Lancio completo: `python tests/run_tests.py`; una sola: `python test
 - `test_v2318_frecce_bordi.py`: 0.23.18 (Falcon A1 di Roberto C., freccia oltre lo 0 e riavvio): dopo l'homing i passi delle frecce restano dentro il piano, un aiuto unico per croce, tastiera, Stampa e taglia e telefono; matrice di 5120 casi con la riga $J= vera (angoli, coordinate negative, rotazioni), clic veloci con la posizione in ritardo, senza homing, K40, galvo e rotativo identici; guasti voluti
 - `test_v2318_frecce_bordi.py` (Banco): 0.23.18 (Falcon A1 di Roberto C., freccia oltre lo 0 e riavvio): dopo l'homing i passi delle frecce restano dentro il piano, un aiuto unico per croce, tastiera, Stampa e taglia e telefono; matrice di 5120 casi con la riga $J= vera (angoli, coordinate negative, rotazioni), clic veloci con la posizione in ritardo, senza homing, K40, galvo e rotativo identici; guasti voluti (Banco)
 
-## Telecamera e guardia fiamme (45)
+## Telecamera e guardia fiamme (49)
 
 - `test_v107.py`: Telecamera: la scelta si ricorda, «Nessuna» non accende la webcam
 - `test_v111.py`: Fiamma con il cuore bianco, nomi sotto i comandi
@@ -86,6 +86,10 @@ Suite: 616. Lancio completo: `python tests/run_tests.py`; una sola: `python test
 - `test_v2319_autocal_clic.py` (Banco): 0.23.19 Autocalibrazione della telecamera, «Calibra con i clic», nell'interfaccia Banco
 - `test_v2319_autocal_riesame.py`: 0.23.19 Autocalibrazione della telecamera, riesame delle strade della prima calibrazione: pulsanti veri, una procedura per volta in tutto il programma, «Ferma» che frena subito, imprevisti (telecamera senza foto, macchina scollegata), finestre del clic distrutte subito
 - `test_v2319_autocal_riesame.py` (Banco): 0.23.19 Autocalibrazione della telecamera, riesame, nell'interfaccia Banco
+- `test_v2319_autocal_accesa.py`: 0.23.19 Autocalibrazione della telecamera sempre accesa: che cosa si fa dopo ogni misura (entra, va bene, zero non certo, spessore, decidi), finestra solo quando c'è da decidere, calibrazione a mano con le maniglie, domanda sullo spessore e altezza ricavata, precisione e ultime misure; guasti voluti
+- `test_v2319_autocal_accesa.py` (Banco): 0.23.19 Autocalibrazione della telecamera sempre accesa, nell'interfaccia Banco
+- `test_v2319_autocal_mano.py`: 0.23.19 Calibrazione della telecamera del piano, i conti: maniglie, spessore del pezzo e altezza della telecamera su una camera 3D nota, disegno su bianco pieno; guasti voluti
+- `test_v2319_esposizione.py`: 0.23.19 (in prova) Luce troppo forte sul piano: esposizione della telecamera abbassata ad anello chiuso, con telecamere finte che obbediscono in modi diversi o per niente; guasto voluto
 
 ## Nesting e piani di lavoro (17)
 
@@ -622,7 +626,7 @@ Suite: 616. Lancio completo: `python tests/run_tests.py`; una sola: `python test
 - `test_v2319_barra_compatta.py`: 0.23.19 barra in basso: numeri su due righe con nome e valore (i più lunghi si leggono interi, niente si sovrappone né si sposta), messaggi lunghi che vanno a capo e scorrono a ciclo; guasti voluti
 - `test_v2319_barra_compatta.py` (Banco): 0.23.19 barra in basso compatta e messaggi che scorrono, nell'interfaccia Banco
 
-## Avvio, installazione, aggiornamenti e assistenza (18)
+## Avvio, installazione, aggiornamenti e assistenza (19)
 
 - `test_v104_aggiorna.py`: Aggiornamento dal programma: Release di GitHub, SHA-256, installatore /AGGIORNA
 - `test_v178.py`: Ricevitore dei rapporti attivo: pulsante Invia
@@ -642,6 +646,7 @@ Suite: 616. Lancio completo: `python tests/run_tests.py`; una sola: `python test
 - `test_v2312_impostazioni.py`: Impostazioni rovinate che bloccavano l'avvio (riesame, N3): letture con tipo e limiti in un punto solo, le cinque chiavi che fermavano la finestra, giro di tutte le chiavi con valori rovinati, «Avvia con le impostazioni predefinite» con quelle di prima messe da parte, guasti voluti
 - `test_v2312_mcp_avvio.py`: Server MCP avviato da una cartella con moduli finti (N8): pulizia dei percorsi come all'avvio del programma, «-P» nel comando di «Collega Claude», guasti voluti
 - `test_v2319_mcp_spento.py`: 0.23.19: avvio senza il collegamento con Claude (MCP), spento di serie: si accende da «Collega a Claude», chi l'usava già lo trova acceso e gli si chiede una volta, il server MCP non riapre FreeLaserCut se è spento
+- `test_v2319_memoria.py`: 0.23.19 (in prova) Riordino della memoria solo nel filo della finestra: le finestre chiuse non si distruggono mai da un filo secondario, la memoria non cresce, si attiva solo con le funzioni in prova; guasto voluto
 
 ## Altro (6)
 

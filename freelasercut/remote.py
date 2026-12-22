@@ -990,7 +990,7 @@ class RemoteServer:
         if rectified:
             if panel.model is None:
                 raise RemoteError("camera non ancora calibrata")
-            frame = panel.model.rectify(frame, 2.0)
+            frame = panel.modello_ora().rectify(frame, 2.0)
         import cv2
 
         h, w = frame.shape[:2]

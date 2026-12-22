@@ -9,7 +9,7 @@ import cv2
 from PySide6.QtCore import QSize, Qt, QTimer, Signal
 from PySide6.QtGui import QIcon, QImage, QPixmap
 from PySide6.QtWidgets import (
-    QCheckBox, QComboBox, QDialog, QHBoxLayout, QLabel, QMessageBox, QProgressBar, QPushButton, QSlider,
+    QCheckBox, QComboBox, QDialog, QDoubleSpinBox, QHBoxLayout, QLabel, QMessageBox, QProgressBar, QPushButton, QSlider,
     QSpinBox, QToolButton, QVBoxLayout, QWidget,
 )
 
@@ -137,6 +137,30 @@ class CameraPanel(QWidget):
         orow.addWidget(self.btn_shot)
         fl.addLayout(orow)
         fl.addWidget(muted(tr("Con la foto attiva, fai doppio clic sul tuo pezzo: la testa va esattamente lì.")))
+        # 0.23.19: un pezzo più alto si vede spostato: con l'altezza della telecamera nota la foto si adatta
+        self.riga_spessore = QWidget()
+        rs = QHBoxLayout(self.riga_spessore)
+        rs.setContentsMargins(0, 0, 0, 0)
+        rs.addWidget(QLabel(tr("Spessore del pezzo:")))
+        self.spessore = QDoubleSpinBox()
+        self.spessore.setRange(0.0, 100.0)
+        self.spessore.setDecimals(1)
+        self.spessore.setSuffix(" mm")
+        self.spessore.setToolTip(tr("Quanto è alto il pezzo che stai lavorando: un pezzo più alto si vede spostato "
+                                    "nella foto"))
+        self.spessore.valueChanged.connect(self._spessore_cambiato)
+        rs.addWidget(self.spessore)
+        rs.addStretch(1)
+        self.riga_spessore.hide()
+        fl.addWidget(self.riga_spessore)
+        self.chk_luce = QCheckBox(tr("Riduci da sola la luce troppo forte (in prova)"))
+        self.chk_luce.setToolTip(tr("Se sul piano la foto è bianco pieno, abbassa l'esposizione della telecamera finché le "
+                                    "incisioni si possono vedere. Non cambia niente durante i lavori e le calibrazioni"))
+        self.chk_luce.setChecked(window.qs.value("camera_luce_auto", True) in (True, "true")
+                                 if getattr(window, "qs", None) is not None else True)
+        self.chk_luce.toggled.connect(lambda on: self.win.qs.setValue("camera_luce_auto", bool(on)))
+        self.chk_luce.hide()
+        fl.addWidget(self.chk_luce)
         # 0.20.2: correzione con la camera della testa (si vede solo quando c'è): accesa e spenta per confrontare
         self.chk_align = QCheckBox(tr("Correzione dalla camera della testa"))
         self.chk_align.setToolTip(tr("La foto del piano corretta con i punti misurati dalla camera della testa (vale "
@@ -588,8 +612,10 @@ class CameraPanel(QWidget):
                     self.model, self.saved = CameraModel.load(camera_file())
                 self.saved["camera_index"] = idx
                 try:
-                    self.model.save(camera_file(), {k: v for k, v in self.saved.items()
-                                                    if k in ("camera_index", "method")})
+                    # tutto quello che il file dice in più (metodo, calibrazione approssimata, spessore, altezza)
+                    # resta: prima si teneva solo il metodo, e una calibrazione approssimata sembrava precisa
+                    suoi = self.model.to_dict()
+                    self.model.save(camera_file(), {k: v for k, v in self.saved.items() if k not in suoi})
                 except OSError:
                     pass
             else:
@@ -722,6 +748,7 @@ class CameraPanel(QWidget):
 
     def update_state(self):
         self._head_line()
+        self.mostra_spessore()
         self.bg_changed.emit()
         cam_ok = self.src is not None
         cal_ok = self.model is not None
@@ -918,6 +945,51 @@ class CameraPanel(QWidget):
             self._show_preview(frame)
         if self.chk_live.isChecked() and self.can_show():
             self._show_on_bed(frame)
+        self._luce(frame)
+
+    def _luce(self, frame):
+        """0.23.19 (Ale, 22/12), in prova: con la luce che spara sul pezzo l'esposizione si abbassa da sola. Mai durante un
+        lavoro, una misura o una calibrazione: lì due foto si confrontano."""
+        esp = getattr(self.src, "esposizione", None)
+        if esp is None:
+            return
+        from . import admin
+
+        qs = self.win.qs
+        ammessa = admin.unlocked(qs)
+        self.chk_luce.setVisible(ammessa)
+        if not (ammessa and self.chk_luce.isChecked()):
+            if esp.nostra:
+                esp.rimetti()
+                self._segna_luce(False)
+            return
+        if (self._devices_busy() or getattr(self.win, "_autocal", None) is not None
+                or getattr(self.win, "_autocal_misura", False) or time.time() - getattr(self, "_luce_t", 0.0) < 0.8):
+            return
+        self._luce_t = time.time()
+        from . import esposizione as ESP
+
+        if qs.value("camera_esposizione_nostra", "") == str(self.src.index) and esp.stato == "auto" and not esp.passi:
+            self.src.comando(ESP.automatica)  # programma chiuso male con l'esposizione bassa: prima si rimette
+            self._segna_luce(False)
+            return
+        if getattr(self, "_luce_m", (None, None))[0] is not self.model:
+            self._luce_m = (self.model, ESP.maschera_piano(self.model, frame))
+        fatto = esp.passo(frame, time.time(), self._luce_m[1])
+        if fatto:
+            camera_mod.cam_log(f"luce sul piano: esposizione {fatto}")
+        if fatto == "abbassata":
+            self._segna_luce(True)
+            self.win.statusBar().showMessage(tr("Troppa luce sul piano: ho abbassato l'esposizione della telecamera"), 8000)
+        elif fatto == "rimessa":
+            self._segna_luce(False)
+
+    def _segna_luce(self, nostra):
+        """Ricordato su disco: se il programma si chiude male, al prossimo avvio la telecamera torna automatica."""
+        if nostra:
+            self.win.qs.setValue("camera_esposizione_nostra", str(self.src.index))
+        else:
+            self.win.qs.remove("camera_esposizione_nostra")
 
     def _devices_busy(self):
         """Momenti in cui le telecamere del sistema non si contano e la ricerca non riparte da sola."""
@@ -967,13 +1039,55 @@ class CameraPanel(QWidget):
         h = int(view.shape[0] * w / view.shape[1])
         self.preview.setPixmap(QPixmap.fromImage(to_qimage(cv2.resize(view, (w, h)))))
 
+    def modello_ora(self):
+        """La calibrazione allo spessore del pezzo di adesso (0.23.19); quella salvata, se l'altezza della telecamera
+        non è nota o lo spessore è lo stesso. Il conto si rifà solo quando cambia qualcosa."""
+        from .ui import autocal_ui as AU
+
+        if self.model is None:
+            return None
+        ref, h = AU.spessore_ref(self), AU.altezza(self)
+        if h is None:
+            return self.model
+        t = AU.spessore_ora(self.win)
+        chiave = (round(ref, 3), round(h, 2), round(t, 3))
+        if getattr(self, "_ora_k", None) != chiave or getattr(self, "_ora_di", None) is not self.model:
+            self._ora, self._ora_k, self._ora_di = AU.a_spessore(self, self.model, ref, t), chiave, self.model
+        return self._ora
+
+    def _spessore_cambiato(self, v):
+        from .ui import autocal_ui as AU
+
+        AU.cambia_spessore(self.win, v)
+
+    def mostra_spessore(self):
+        """La casella «Spessore del pezzo» si vede solo quando serve: con l'altezza della telecamera nota."""
+        from .ui import autocal_ui as AU
+
+        serve = AU.altezza(self) is not None
+        self.riga_spessore.setVisible(serve)
+        v = AU.spessore_ora(self.win)
+        if serve and abs(self.spessore.value() - v) > 1e-6:
+            self.spessore.blockSignals(True)
+            self.spessore.setValue(v)
+            self.spessore.blockSignals(False)
+
+    def _autocal_dopo(self, msg=""):
+        """Dopo una calibrazione riuscita con i metodi di precisione: l'Autocalibrazione si accende, e lo si dice."""
+        from .ui import autocal_ui as AU
+
+        if not AU.accendi(self.win, solo_se_mai_tolta=True):
+            return msg
+        return msg + "\n\n" + tr("Ho acceso l'Autocalibrazione: a ogni lavoro controlla la precisione e, se serve, la "
+                                 "corregge (Laser → Telecamere → Autocalibrazione…).")
+
     def _show_on_bed(self, frame):
         if self.is_phone():
             top = self.phone_top  # raddrizzata sui 4 angoli indicati a mano
         elif self.is_raw():
             top = plate_photo.fit_raw(frame, self.bed_size(), PPM)  # così com'è, intera, non allineata
         else:
-            top = self.model.rectify(frame, PPM)
+            top = self.modello_ora().rectify(frame, PPM)
             if self.align is not None and self.chk_align.isChecked():
                 from . import head_grid
 
@@ -1212,7 +1326,7 @@ class CameraPanel(QWidget):
         self.chk_live.setChecked(True)
         msg = tr("Calibrazione con i punti a mano: {0} punti, precisione ±{1:.2f} mm (peggiore {2:.2f} mm)",
                  model.n_points or len(dlg.pairs()), model.rms_mm, model.max_mm)
-        self.cal_text.setText(msg)
+        self.cal_text.setText(self._autocal_dopo(msg))
         self.update_state()
         QMessageBox.information(self, tr("AutoCam"), msg + tr("\n\nLa foto del piano ora è raddrizzata e in scala 1:1."))
         return model
@@ -1318,7 +1432,7 @@ class CameraPanel(QWidget):
             box = QMessageBox(self)
             box.setWindowTitle(tr("AutoCam"))
             box.setIcon(QMessageBox.Information)
-            box.setText(msg + tr("\n\nLa foto del piano ora è raddrizzata e in scala 1:1."))
+            box.setText(self._autocal_dopo(msg + tr("\n\nLa foto del piano ora è raddrizzata e in scala 1:1.")))
             fix = None
             if can_fix:
                 box.setInformativeText(tr("Se sulla foto del piano qualcosa non torna (per esempio macchie fuori dal "

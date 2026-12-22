@@ -11,6 +11,7 @@ AutoCam, in due varianti, scelte in automatico:
      più scatti con la testa in punti diversi, e la stessa tecnica dà la stima
      iniziale di dove guardare.
 """
+import collections
 import math
 import os
 import sys
@@ -806,8 +807,23 @@ class _FrameSource:
             f = None  # dalla coda: troppo vecchio
         return f
 
+    def comando(self, fn):
+        """fn(cap) eseguita dal filo che legge la telecamera, fra un fotogramma e l'altro (0.23.19: le telecamere non si
+        comandano da due fili insieme)."""
+        self.__dict__.setdefault("_comandi", collections.deque()).append(fn)
+
+    def _esegui_comandi(self):
+        coda = self.__dict__.get("_comandi")
+        while coda:
+            fn = coda.popleft()
+            try:
+                fn(self.cap)
+            except Exception as exc:  # noqa: BLE001 — un comando rifiutato non deve fermare la telecamera
+                cam_log(f"comando alla telecamera non riuscito: {exc}")
+
     def _loop(self):
         while self._running:
+            self._esegui_comandi()
             if self.IDLE and time.time() - self._wanted > IDLE_AFTER:
                 with self._lock:
                     self.idle = True
@@ -942,6 +958,9 @@ class CameraSource(_FrameSource):
         self.autofocus = self._lock_focus() if size is not None else ""
         self._dark_since = time.time() - 2.0 if self.black else None  # aperta nera: resta «nera» da subito
         self._checked = 0.0
+        from .esposizione import Esposizione
+
+        self.esposizione = Esposizione(self.comando)
         super().__init__()
         if frame is not None:
             with self._lock:
@@ -987,6 +1006,13 @@ class CameraSource(_FrameSource):
     def close(self):
         super().close()
         time.sleep(0.1)
+        if getattr(getattr(self, "esposizione", None), "nostra", False):  # mai lasciare la telecamera scura agli altri programmi
+            from . import esposizione as ESP
+
+            try:
+                ESP.automatica(self.cap)
+            except Exception as exc:  # noqa: BLE001
+                cam_log(f"esposizione automatica non rimessa: {exc}")
         self.cap.release()
 
 

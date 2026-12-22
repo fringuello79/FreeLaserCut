@@ -773,8 +773,10 @@ class MainWindow(QMainWindow):
                                  "testa, poi quella che guarda il piano dall'alto")),
             # 0.23.19 (Ale): la telecamera dall'alto si ricalibra confrontando il lavoro fatto con il disegno
             "autocal": A(tr("Autocalibrazione…"), lambda *_: self.autocal_dialog(), None, None,
-                         tr("A fine lavoro la telecamera dall'alto confronta l'incisione con il disegno e propone "
-                            "una calibrazione corretta (la sostituisci solo tu)")),
+                         tr("A ogni lavoro la telecamera dall'alto controlla la sua precisione e, se serve, si corregge "
+                            "da sola nella zona del lavoro")),
+            "calibra_piano": A(tr("Calibra la telecamera del piano…"), lambda *_: self.calibra_piano_dialog(), None, None,
+                               tr("Tutti i modi di calibrare la telecamera che guarda il piano dall'alto")),
             # 0.23.9 (Ale, 30/11): aree del piano dove la testa non deve passare (un perno alto che tiene il pezzo)
             "zones": A(tr("Zone vietate alla testa…"), lambda *_: self.zones_dialog(), None, None,
                        tr("Aree del piano dove la testa non passa: a laser spento ci gira intorno, a laser acceso il "
@@ -1058,7 +1060,7 @@ class MainWindow(QMainWindow):
                                "materials_import"]),
             (tr("Livelli"), ["layers_as_default", "layers_factory"]),
             (tr("Sicurezza"), ["fire_guard", "zones", "cool"]),
-            (tr("Telecamere"), ["autocal", "head_cam", "camera_calib"]),
+            (tr("Telecamere"), ["calibra_piano", "autocal", "head_cam", "camera_calib"]),
             "rotary", "phone",
             (tr("Ore, costi e manutenzione"), ["costs", "hours"]),
             "-",
@@ -4192,6 +4194,9 @@ class MainWindow(QMainWindow):
         self.acts["rilevatore"].setVisible(admin.unlocked(self.qs))  # 0.23.7: rilevatore in testa, in prova
         self.acts["taratura"].setVisible(admin.unlocked(self.qs))  # 0.23.11: Tara il materiale, in prova
         self.acts["axis_calib"].setVisible(admin.unlocked(self.qs))  # 0.23.19: Calibra gli assi, in prova
+        from . import autocal_ui
+
+        self.acts["calibra_piano"].setVisible(autocal_ui.calibra_adesso_ok(self))  # 0.23.19: tre modi nuovi, in prova
         from .. import gdrive
 
         for k in ("drive_open", "drive_save"):  # 0.23.8: Google Drive, in prova; 0.23.11: per tutti con l'app verificata
@@ -6811,6 +6816,10 @@ class MainWindow(QMainWindow):
             return
         self.editor.run(f"Materiale: {m.name}", materials.apply_to_layer, m, cs)
         msg = f"{cs.label()}: {m.summary()}"
+        if m.thickness > 0:  # 0.23.19: la foto del piano segue lo spessore del pezzo
+            from . import autocal_ui
+
+            autocal_ui.cambia_spessore(self, m.thickness)
         if m.defocus:
             msg += tr(" — ricordati di abbassare il fuoco di {0:g} mm", m.defocus)
         self.statusBar().showMessage(msg, 10000)
@@ -6820,6 +6829,12 @@ class MainWindow(QMainWindow):
         from . import autocal_ui
 
         return autocal_ui.mostra(self)
+
+    def calibra_piano_dialog(self, *_):
+        """Laser → Telecamere → Calibra la telecamera del piano… (0.23.19): tutti i modi in una finestra."""
+        from . import calibra_piano
+
+        return calibra_piano.mostra(self)
 
     def taratura_dialog(self, *_):
         """0.23.11 (funzione in prova): Tara il materiale (in un colpo con la camera, telefono, a occhio, tabella)."""
@@ -7994,6 +8009,10 @@ def main(app=None, splash=None):
     startup_guard.stage("mostra")  # 0.23.18 (K2): la fase in cui si chiude il Banco sui PC dei rapporti 9A10 e F057
     win.show()
     startup_guard.done()  # 0.18.16: la finestra c'è, l'avvio è finito (il segno dell'avvio in corso si toglie)
+    from .. import memoria
+
+    # 0.23.19, in prova: la memoria si riordina solo nel filo della finestra (chiusure di colpo del 22/12)
+    win._riordino = memoria.attiva(win)
     QTimer.singleShot(_banco.GUARD_OK_MS, _banco.guard_ok)  # 0.22.2: il Banco è aperto e regge: via il suo segno
     if banco_reason:
         win.banco_fallback_banner(banco_reason)

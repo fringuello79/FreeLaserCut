@@ -173,8 +173,8 @@ autocal_ui.ClicDialog.chiedi = risposta_finta
 
 
 def finestra():
-    w._autocal_dlg = None
-    d_ = w.autocal_dialog()
+    w._autocal_dlg = w._calibra_dlg = None
+    d_ = w.calibra_piano_dialog()
     spin(0.2)
     return d_
 
@@ -219,7 +219,7 @@ d.b_clic.click()
 check("H3 secondo avvio durante il giro: resta il giro di prima", d._giro is ac and w.camera.autocam is ac)
 w.camera.calibrate()
 spin(0.2)
-d2 = w.autocal_dialog()
+d2 = w.calibra_piano_dialog()
 spin(0.2)
 check("H4b Autocalibrazione riaperta dal menu durante il giro: resta la finestra del giro, il giro continua",
       d2 is d and d._giro is ac and d.isVisible())
@@ -386,7 +386,7 @@ for x in nate:
     butta_vera(x)
 autocal_ui.ClicDialog.__init__ = init_vero
 vecchia = finestra()
-nuova = w.autocal_dialog()
+nuova = w.calibra_piano_dialog()
 spin(0.2)
 # fuori da app.exec() le distruzioni rimandate di Qt vanno fatte passare a mano (nel programma le fa il giro degli eventi)
 from PySide6.QtCore import QCoreApplication, QEvent  # noqa: E402

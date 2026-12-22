@@ -1500,9 +1500,9 @@ SCHEDE += [
               'becomes «Restore the later calibration») and «Choose a calibration…» lists the saved ones. You need a fixed overhead camera already calibrated once '
               '(Laser → Cameras → «Camera calibration…»), good light and the head not covering the design at the end of '
               'the job. For the first jobs use a light material: the engraving shows up better. It does not move the '
-              'head and does not change the job. If the camera has never been calibrated, press «Calibrate now» in the '
-              'same window: the head travels over the bed with the laser off and you get a first, approximate '
-              'calibration, which the first job corrects automatically.',
+              'head and does not change the job. You can leave it on all the time: if everything is fine it only shows '
+              'a line at the bottom. «Precision and latest measurements…» shows how precise each area is. If the camera '
+              'has never been calibrated, press «Calibrate the camera…» in the same window.',
   'refs': ['A:autocal', 'A:camera_calib'],
   'domande': ['auto calibration',
               'autocalibration',

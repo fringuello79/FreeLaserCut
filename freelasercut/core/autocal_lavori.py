@@ -76,10 +76,14 @@ PASSO_SCALA = 0.02
 # 0.23.19 (B1, 21/12): partendo da una calibrazione approssimata lontana dal vero il disegno non si ritrova dove lo si
 # aspetta, e ciò che si è scurito altrove sembra «testa»: il motivo vero è la calibrazione di partenza, non la testa
 MOTIVO_GROSSA = ("non ritrovo il disegno nella foto: la calibrazione approssimata di partenza è troppo lontana dal "
-                 "vero. Rifai «Calibra adesso» (meglio con un fondo uniforme sul piano e buona luce) oppure usa uno "
+                 "vero. Rifai la calibrazione (meglio con un fondo uniforme sul piano e buona luce) oppure usa uno "
                  "degli altri modi di calibrare")
 MOTIVO_COPERTO = ("la testa o il braccio coprono gran parte del disegno: per misurare, a fine lavoro la testa deve "
                   "andare fuori dall'inquadratura (per esempio al parcheggio)")
+BIANCO_PIENO = 250.0  # livello di grigio oltre cui la foto è bruciata dalla luce
+BRUCIATA_MAX = 0.4  # disegno su bianco pieno per più di così, con una misura non riuscita: la colpa è della luce
+MOTIVO_LUCE = ("troppa luce sul pezzo: nella foto è bianco pieno e l'incisione non si vede. Abbassa o sposta la luce, "
+               "oppure usa un materiale meno chiaro")
 PARI = 0.9  # da zero: un secondo aggancio diverso con almeno il 90 % della somiglianza del primo = ambiguo
 
 
@@ -407,11 +411,50 @@ def _a3(W):
 
 
 # ------------------------------------------------------------------ la misura
+def bruciata(foto, tratti, modello):
+    """Parte del disegno (0…1) che nella foto cade su bianco pieno: lì un segno non si può vedere, con nessun conto.
+    None se non si può dire."""
+    t = np.asarray(tratti, float).reshape(-1, 4)
+    if modello is None or not len(t) or tuple(modello.frame_size) != (foto.shape[1], foto.shape[0]):
+        return None
+    lung = np.hypot(t[:, 2] - t[:, 0], t[:, 3] - t[:, 1])
+    if float(lung.sum()) <= 0:
+        return None
+    # punti distribuiti lungo i tratti, in proporzione alla lunghezza
+    dove = np.linspace(0.0, float(lung.sum()), 1500, endpoint=False)
+    cum = np.cumsum(lung)
+    i = np.minimum(np.searchsorted(cum, dove, side="right"), len(t) - 1)
+    f = np.clip((dove - (cum[i] - lung[i])) / np.maximum(lung[i], 1e-9), 0.0, 1.0)[:, None]
+    uv = np.round(modello.bed_to_img(t[i, :2] + (t[i, 2:] - t[i, :2]) * f))
+    ok = np.isfinite(uv).all(axis=1)
+    uv = uv[ok].astype(int)
+    h, w = foto.shape[:2]
+    uv = uv[(uv[:, 0] >= 0) & (uv[:, 1] >= 0) & (uv[:, 0] < w) & (uv[:, 1] < h)]
+    if len(uv) < 50:
+        return None
+    return float((_grigio(foto)[uv[:, 1], uv[:, 0]] >= BIANCO_PIENO).mean())
+
+
 def misura(prima, dopo, tratti, bed, modello=None, teste=(), spessore_mm=None, grossolana=None):
+    """Come _misura; se la misura non riesce e il disegno sta su bianco pieno, il motivo che si dice è la luce."""
+    es = _misura(prima, dopo, tratti, bed, modello, teste, spessore_mm, grossolana)
+    try:
+        b = bruciata(dopo, tratti, modello)
+    except Exception:  # noqa: BLE001 — un controllo in più non deve far perdere la misura
+        b = None
+    if b is not None:
+        es.dati["bruciata"] = _r(b)
+        bene = es.scarto_max is not None and es.scarto_max < SCARTO_MIN_MM
+        if not es.ok and not bene and b > BRUCIATA_MAX:
+            es.motivo = MOTIVO_LUCE
+    return es
+
+
+def _misura(prima, dopo, tratti, bed, modello=None, teste=(), spessore_mm=None, grossolana=None):
     """prima, dopo: foto BGR della camera del piano (stessa camera, stessa posizione).
     tratti: (N, 4) tratti accesi in mm del piano (tratti_accesi). bed: (larghezza, profondità) mm.
     modello: calibrazione di adesso (CameraModel) o None. teste: posizioni della testa sul piano (mm) nelle due foto.
-    grossolana: None, oppure {"nadir": (x, y), "scala_max": …} se la calibrazione di adesso è quella grossolana
+    grossolana: None, oppure {"nadir": (x, y), "scala_max": …, "scala_min": … (se manca 0)} se la calibrazione di adesso è quella grossolana
     fatta guardando la testa: allora il primo aggancio cerca più lontano e cerca anche la scala attorno al nadir.
     Non scrive niente: ritorna un Esito."""
     es = Esito()
@@ -700,7 +743,8 @@ def _posizione(es, m, scuro, chiaro, att, sdf, g, tipo, modello, libera0, grosso
         k_max = float(grossolana.get("scala_max") or AT.SCALA_MAX)
         meglio = (-1.0, 0.0, Wb)
         mo0 = _modello(sdf, 0.0)
-        for k in np.arange(0.0, k_max + 1e-9, PASSO_SCALA):
+        k_min = min(0.0, float(grossolana.get("scala_min") or 0.0))  # «a mano» può sbagliare nei due versi
+        for k in np.arange(k_min, k_max + 1e-9, PASSO_SCALA):
             W0 = AT.scala_attorno(centro, k)
             r_scuro, m_r, c_r = raddrizza(W0)
             lib_k = _coperto(libera0, m_r, c_r, g, None)

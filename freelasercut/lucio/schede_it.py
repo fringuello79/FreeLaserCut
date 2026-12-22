@@ -2123,9 +2123,9 @@ SCHEDE += [
               "«Recupera la calibrazione successiva») e «Scegli una calibrazione…» elenca quelle salvate. Serve una telecamera dall'alto fissa, già calibrata una volta "
               '(Laser → Telecamere → «Calibrazione delle telecamere…»), buona luce e la testa che a fine lavoro non '
               'copre il disegno. Nei primi lavori usa un materiale chiaro: le incisioni si vedono meglio. Non muove la '
-              'testa e non cambia il lavoro. Se la telecamera non è mai stata calibrata, nella stessa finestra premi '
-              '«Calibra adesso»: la testa gira sul piano a laser spento e ne esce una prima calibrazione approssimata, '
-              'che il primo lavoro corregge da solo.',
+              'testa e non cambia il lavoro. Puoi lasciarla sempre accesa: se è tutto a posto dice solo una riga in '
+              'basso. «Precisione e ultime misure…» fa vedere quanto è precisa ogni zona. Se la telecamera non è mai '
+              'stata calibrata, nella stessa finestra premi «Calibra la telecamera…».',
   'refs': ['A:autocal', 'A:camera_calib'],
   'domande': ['autocalibrazione',
               "come attivo l'autocalibrazione",

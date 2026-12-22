@@ -200,8 +200,8 @@ def giro(cosa):
     piano["cosa"] = cosa
     richieste.clear()
     inviate.clear()
-    w._autocal_dlg = None
-    d_ = w.autocal_dialog()
+    w._autocal_dlg = w._calibra_dlg = None
+    d_ = w.calibra_piano_dialog()
     d_.calibra_adesso("clic")
     partito_ = getattr(d_, "_giro", None) is not None
     until(lambda: getattr(d_, "_giro", None) is None, 300)
@@ -215,14 +215,13 @@ nuova_partenza()
 cam_c = camera_nuova()
 admin.set_unlocked(w.qs, False)
 w._apply_admin()
-d = w.autocal_dialog()
-check("K1 funzioni in prova bloccate: «Calibra con i clic…» non c'è", not d.b_clic.isVisible())
-d.close()
+check("K1 funzioni in prova bloccate: la voce «Calibra la telecamera del piano…» non c'è",
+      not w.acts["calibra_piano"].isVisible())
 admin.set_unlocked(w.qs, True)
 w._apply_admin()
-d = w.autocal_dialog()
+d = w.calibra_piano_dialog()
 check("K2 funzioni in prova sbloccate: «Calibra con i clic…» c'è, accanto a «Calibra adesso»",
-      d.b_clic.isVisible() and d.b_clic.isEnabled() and d.b_clic.text() == main_window.tr("Calibra con i clic…"))
+      d.b_clic.isVisible() and d.b_clic.isEnabled() and d.b_clic.text() == main_window.tr("Con cinque clic…"))
 d.close()
 
 # ------------------------------------------------------------------ A: tutto bene
@@ -261,11 +260,11 @@ check("A6 foto e clic restano su questo PC (cartella «autocal_clic_ultimo»), l
       and cj.get("riuscito") is True, cj)
 d.close()
 fin.clear()
-w._autocal_dlg = None
+w._autocal_dlg = w._calibra_dlg = None
 w.start_job()
 until(lambda: bool(fin), 120)
-until(lambda: w._autocal_dlg is not None, ASPETTA + 30)
-es_c = w._autocal_dlg.es if w._autocal_dlg is not None else None
+until(lambda: getattr(w, "_autocal_ultima", (None, None))[0] is not None, ASPETTA + 30)
+es_c = getattr(w, "_autocal_ultima", (None, None))[0]
 zona = np.array([(x, y) for x in np.linspace(150, 260, 8) for y in np.linspace(160, 230, 6)])
 e_c = zona_errore(w.camera.model, zona) if w.camera.model is not None else np.array([99.0])
 salvata2 = json.load(open(camera_file(), encoding="utf-8")) if os.path.exists(camera_file()) else {}

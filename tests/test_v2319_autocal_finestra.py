@@ -143,7 +143,7 @@ check("0c camera del piano con la calibrazione «urtata» caricata", w.camera.mo
 
 admin.set_unlocked(w.qs, False)
 w._apply_admin()
-gruppo = w.m_laser_groups[main_window.tr("Telecamere")].actions()
+gruppo = [a for a in w.m_laser_groups[main_window.tr("Telecamere")].actions() if a.isVisible()]
 check("0d «Autocalibrazione…» c'è per tutti (funzioni in prova bloccate), prima voce di Laser → Telecamere",
       w.acts["autocal"].isVisible() and gruppo and gruppo[0] is w.acts["autocal"]
       and w.acts["autocal"].text() == main_window.tr("Autocalibrazione…"), [a.text() for a in gruppo])
@@ -153,7 +153,7 @@ check("K1 dal menu si apre la sua finestra: in cima la spunta «Attiva l'autocal
       "spiegazione; «Usa questa» spento, niente da riprendere",
       d0 is not None and d0.isVisible() and d0.chk.text() == main_window.tr("Attiva l'autocalibrazione")
       and not d0.chk.isChecked() and d0.layout().itemAt(0).widget() is d0.chk and not d0.b_usa.isEnabled()
-      and not d0.b_prima.isEnabled() and not d0.b_calibra.isVisible())
+      and not d0.b_prima.isEnabled() and d0.b_calibra.isVisible())
 d0.chk.setChecked(True)
 check("K2 la spunta accende la funzione (ricordata)", autocal_ui.accesa(w)
       and w.qs.value(autocal_ui.CHIAVE_ACCESA) in (True, "true"))
@@ -176,6 +176,27 @@ righe_off = list(w.build_job().lines)
 w.qs.setValue(autocal_ui.CHIAVE_ACCESA, True)
 check("D1 il lavoro (G-code) è identico con la funzione accesa e spenta", righe_on == righe_off and len(righe_on) > 10)
 
+from freelasercut.ui import autocal_precisione, calibra_piano  # noqa: E402
+
+DA_SOLA = []  # per ogni misura: la finestra si è aperta da sola?
+domande_sp = []
+autocal_precisione.SpessoreDialog.chiedi = lambda self: domande_sp.append((self.ora.value(), self.ref.value()))
+
+
+def misura_finita(t=10):
+    """Aspetta la fine della misura; se la finestra non si è aperta da sola (0.23.19: solo quando c'è da decidere) la
+    apre dal menu, per leggere l'esito."""
+    vecchia = getattr(w, "_autocal_vista", None)
+    ok = until(lambda: getattr(w, "_autocal_ultima", (None, None))[0] not in (None, vecchia), ASPETTA + t)
+    spin(0.3)
+    DA_SOLA.append(w._autocal_dlg is not None)
+    w._autocal_vista = getattr(w, "_autocal_ultima", (None, None))[0]
+    if ok and w._autocal_dlg is None:
+        w.autocal_dialog()
+        spin(0.2)
+    return ok
+
+
 fin = []
 ctl.job_finished.connect(lambda ok, msg: fin.append((ok, msg)))
 inviate = []
@@ -194,10 +215,11 @@ until(lambda: bool(fin), 120)
 check("A2 il lavoro finisce bene", fin and fin[-1][0], fin)
 inviate_on = [l for l in inviate if l.startswith(("G", "M", "S"))]
 lavoro_on = list(ctl.job_lines or [])
-check("A4 a lavoro finito la finestra si apre da sola con la misura", until(
+check("A4 a lavoro finito, con uno scarto grande su cui decidere, la finestra si apre da sola con la misura", until(
     lambda: getattr(w, "_autocal_dlg", None) is not None and w._autocal_dlg.isVisible(), 60))
 dlg = w._autocal_dlg
 es = dlg.es
+w._autocal_vista = es
 spin(0.5)
 check("H1 la foto di dopo è stata chiesta a scheda a riposo, lavoro chiuso e testa ferma dov'è adesso",
       len(scatti) >= 1 and scatti[-1][0] == "Idle" and not scatti[-1][2]
@@ -263,6 +285,7 @@ check("C2 le due foto dell'ultima misura restano solo su questo PC (per i rappor
 # ------------------------------------------------------------------ F: lavoro fermato
 fin.clear()
 w._autocal_dlg = None
+w._autocal_vista = getattr(w, "_autocal_ultima", (None, None))[0]
 w.start_job()
 until(lambda: ctl.job_active and ctl.job_acked > 5, 20)
 ctl.stop_job()
@@ -298,11 +321,15 @@ w.camera.model = None
 motivo_k = autocal_ui._prepara(w, list(w.job.lines) if getattr(w, "job", None) is not None else [])
 admin.set_unlocked(w.qs, True)
 dk = w.autocal_dialog()
+dk.b_calibra.click()
+spin(0.2)
+dcp = getattr(w, "_calibra_dlg", None)
 admin.set_unlocked(w.qs, False)
-check("K3 telecamera dall'alto mai calibrata: il lavoro non viene misurato e la finestra propone «Calibra adesso»",
-      motivo_k == "la telecamera dall'alto non è ancora calibrata"
-      and dk.b_adesso.isVisible() and dk.b_adesso.text() == main_window.tr("Calibra adesso")
+check("K3 telecamera dall'alto mai calibrata: il lavoro non viene misurato e «Calibra la telecamera…» apre la finestra "
+      "con tutti i modi", motivo_k == "la telecamera dall'alto non è ancora calibrata" and dcp is not None
+      and dcp.isVisible() and all(b.isVisible() and b.isEnabled() for b in (dcp.b_adesso, dcp.b_clic, dcp.b_mano, dcp.b_calibra))
       and "non è ancora calibrata" in dk.testo.text(), (motivo_k, dk.testo.text()[:200]))
+dcp.close()
 dk.close()
 w.camera.model = modello_vero
 debole = AL.Esito()
@@ -319,6 +346,7 @@ check("K5 …con uno scarto di 2,5 mm invece niente «va già bene»", main_wind
       and main_window.tr("La calibrazione di adesso va già bene su questo lavoro") not in dk.testo.text())
 dk.close()
 w._autocal_dlg = None
+w._autocal_vista = getattr(w, "_autocal_ultima", (None, None))[0]
 
 # ------------------------------------------------------------------ X: guasti voluti
 w.qs.setValue(autocal_ui.CHIAVE_ACCESA, True)
@@ -333,9 +361,10 @@ vera_misura = AL.misura
 AL.misura = lambda *a, **k: (_ for _ in ()).throw(RuntimeError("guasto voluto"))
 fin.clear()
 w._autocal_dlg = None
+w._autocal_vista = getattr(w, "_autocal_ultima", (None, None))[0]
 w.start_job()
 until(lambda: bool(fin), 120)
-until(lambda: w._autocal_dlg is not None, ASPETTA + 10)
+misura_finita(10)
 AL.misura = vera_misura
 check("X2 guasto nella misura: il lavoro finisce bene e la finestra dice che non c'è proposta",
       fin and fin[-1][0] and w._autocal_dlg is not None and not w._autocal_dlg.b_usa.isEnabled()
@@ -400,9 +429,10 @@ until(lambda: ctl.last_status.get("state") == "Idle"
 cam_i = camera_nuova(braccio=True)
 fin.clear()
 w._autocal_dlg = None
+w._autocal_vista = getattr(w, "_autocal_ultima", (None, None))[0]
 w.start_job()
 until(lambda: bool(fin), 120)
-until(lambda: w._autocal_dlg is not None, ASPETTA + 30)
+misura_finita(30)
 es_i = w._autocal_dlg.es if w._autocal_dlg is not None else None
 e_i = errore(es_i.proposta) if es_i is not None and es_i.proposta is not None else np.array([99.0])
 check("I1 braccio e testa sopra il disegno nella foto di prima (poi la testa torna all'origine): calibrazione di "
@@ -422,19 +452,27 @@ for f_ in (camera_file(), AL.file_prima(camera_file())):
 autocal_ui.ricarica(w)
 cam_c = camera_nuova()
 w._autocal_dlg = None
+w._autocal_vista = getattr(w, "_autocal_ultima", (None, None))[0]
+w.acts["calibra_piano"].setVisible(True)
+w._apply_admin()
 d = w.autocal_dialog()
-check("C00 funzioni in prova bloccate: «Calibra adesso» non c'è (muove la testa: prima va provato su una macchina "
-      "vera), c'è «Calibrazione delle telecamere…» e la spiegazione di prima", not d.b_adesso.isVisible()
-      and d.b_calibra.isVisible() and d.b_calibra.text() == main_window.tr("Calibrazione delle telecamere…")
-      and "Prima calibra la telecamera" in d.testo.text(), d.testo.text()[:160])
+aperte = []
+cal_vera = w.camera_calibration
+w.camera_calibration = lambda area=None: aperte.append(area)
+d.b_calibra.click()
+w.camera_calibration = cal_vera
+check("C00 funzioni in prova bloccate: la voce «Calibra la telecamera del piano…» non c'è (muove la testa: prima va "
+      "provata su macchine vere) e «Calibra la telecamera…» apre la calibrazione di sempre",
+      not w.acts["calibra_piano"].isVisible() and aperte == ["alto"]
+      and "Prima calibra la telecamera" in d.testo.text(), (aperte, d.testo.text()[:160]))
 d.close()
 admin.set_unlocked(w.qs, True)
 w._apply_admin()
-d = w.autocal_dialog()
-check("C0 funzioni in prova sbloccate, telecamera mai calibrata: in finestra «Calibra adesso» in evidenza, «Altri modi di calibrare…», e la "
-      "spiegazione", w.camera.model is None and d.b_adesso.isVisible() and d.b_adesso.isEnabled()
-      and d.b_adesso.text() == main_window.tr("Calibra adesso") and d.b_calibra.isVisible()
-      and "non è ancora calibrata" in d.testo.text(), d.testo.text()[:160])
+d = w.calibra_piano_dialog()
+check("C0 funzioni in prova sbloccate, telecamera mai calibrata: voce nel menu e finestra con i quattro modi",
+      w.acts["calibra_piano"].isVisible() and w.camera.model is None and d.b_adesso.isVisible() and d.b_adesso.isEnabled()
+      and d.b_clic.isVisible() and d.b_mano.isVisible() and d.b_calibra.isVisible()
+      and "non è ancora calibrata" in d.stato.text(), d.stato.text()[:160])
 domande = []
 QMessageBox.question = staticmethod(lambda _p, _t, testo, *a, **k: (domande.append(testo), QMessageBox.Yes)[1])
 vero_homing = w.profile.homing
@@ -480,8 +518,8 @@ e_g = np.hypot(*(w.camera.model.img_to_bed(cam_c.true_img(griglia)) - griglia).T
 check("C4 la calibrazione grossolana sbaglia di centimetri, non di più (≤ 10 cm)", float(np.max(e_g)) <= 100.0,
       float(np.max(e_g)))
 check("C5 la spunta si è accesa da sola e la finestra dice «approssimata, si sistema dal primo lavoro»",
-      autocal_ui.accesa(w) and d.chk.isChecked() and "Prima calibrazione fatta" in d.giro.text()
-      and "primo lavoro" in d.giro.text() and "approssimata" in d.testo.text(), (d.giro.text(), d.testo.text()))
+      autocal_ui.accesa(w) and "Prima calibrazione fatta" in d.giro.text()
+      and "primo lavoro" in d.giro.text() and "approssimata" in d.stato.text(), (d.giro.text(), d.stato.text()))
 check("C5a con «Mostra senza calibrazione» scelto prima del giro, a calibrazione fatta la vista passa a quella "
       "calibrata (sul B1 la foto restava capovolta e sembrava non cambiato niente) e la scelta resta salvata",
       era_cosi_come_e and not w.camera.is_raw() and w.qs.value("camera_raw", "false") in (False, "false"),
@@ -504,18 +542,21 @@ check("C5b le foto del giro restano su questo PC: una per punto più le due del 
 d.close()
 fin.clear()
 w._autocal_dlg = None
+w._autocal_vista = getattr(w, "_autocal_ultima", (None, None))[0]
 avvisi_foto = []
 banner_vero = w.show_banner
 w.show_banner = lambda testo, *a, **k: (avvisi_foto.append(testo), banner_vero(testo, *a, **k))[1]
 w.start_job()
 until(lambda: bool(fin), 120)
-until(lambda: w._autocal_dlg is not None, ASPETTA + 30)
+misura_finita(30)
 w.show_banner = banner_vero
 check("C6z finito il lavoro compare l'avviso «non toccare il pezzo… fotografo il lavoro», e a foto fatta sparisce "
       "(resta solo finché serve: poi il pezzo si può togliere)",
       avvisi_foto.count(autocal_ui._testo_avviso_foto()) == 1
       and not (w.banner.isVisible() and w.banner_text.text() == autocal_ui._testo_avviso_foto()),
       (avvisi_foto, w.banner.isVisible()))
+check("C6y con la correzione entrata da sola la finestra non si apre: solo una riga in basso", DA_SOLA[-1] is False
+      and "corretta la zona" in getattr(w, "_autocal_nota", ""), (DA_SOLA[-1], getattr(w, "_autocal_nota", "")))
 dc = w._autocal_dlg
 es_c = dc.es if dc is not None else None
 salvata2 = json.load(open(camera_file(), encoding="utf-8")) if os.path.exists(camera_file()) else {}
@@ -588,9 +629,10 @@ ed.add([piccolo])
 spin(0.2)
 fin.clear()
 w._autocal_dlg = None
+w._autocal_vista = getattr(w, "_autocal_ultima", (None, None))[0]
 w.start_job()
 until(lambda: bool(fin), 120)
-until(lambda: w._autocal_dlg is not None, ASPETTA + 30)
+misura_finita(30)
 d9 = w._autocal_dlg
 es9 = d9.es if d9 is not None else None
 dopo_9e = w.camera.model
@@ -640,7 +682,7 @@ def muovi_corto(target, feed, gen):
 w.profile.bordi_toccati = {}
 QMessageBox.question = staticmethod(lambda *a, **k: QMessageBox.Yes)
 ctl.sim._move_to = muovi_corto
-dl = w.autocal_dialog()
+dl = w.calibra_piano_dialog()
 dl.calibra_adesso()
 until(lambda: getattr(dl, "_giro", None) is None, 300)
 ctl.sim._move_to = vero_muovi
@@ -706,7 +748,7 @@ def to_bed_che_perde(mx, my):
 prima_del_guasto = open(camera_file(), "rb").read()
 ctl.sim.to_bed = to_bed_che_perde
 inviate.clear()
-dp = w.autocal_dialog()
+dp = w.calibra_piano_dialog()
 dp.calibra_adesso()
 until(lambda: getattr(dp, "_giro", None) is None, 300)
 ctl.sim.to_bed = vero_to_bed
@@ -730,6 +772,7 @@ w.camera.combo.setCurrentIndex(0)
 spin(0.5)
 fin.clear()
 w._autocal_dlg = None
+w._autocal_vista = getattr(w, "_autocal_ultima", (None, None))[0]
 w._autocal_nota = ""
 w.start_job()
 spin(0.3)

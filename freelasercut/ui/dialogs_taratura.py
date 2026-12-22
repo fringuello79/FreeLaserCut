@@ -397,7 +397,7 @@ class TaraturaDialog(QDialog):
         if cam.is_phone() or cam.is_raw() or getattr(cam, "model", None) is None:
             return tr("La camera del piano non è calibrata: calibrala (Laser → Telecamere → Calibrazione delle telecamere…) o usa «Con il "
                       "telefono».")
-        return cam.model, cam.src
+        return cam.modello_ora() if hasattr(cam, "modello_ora") else cam.model, cam.src
 
     def _problemi(self, per_partire=True):
         """Il primo motivo per cui non si può partire, o None."""

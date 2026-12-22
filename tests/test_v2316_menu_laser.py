@@ -52,11 +52,11 @@ OLD = ["connect", "home", "unlock_m", "frame", "verify", "preview", "start", "pa
        "zones", "phone", "rotary", "hours", "cool", "costs", "identify", "serial_speed", "k40_connect", "scan_offset", "autofocus",
        "board_backup", "profile_export", "profile_import",
        "materials_export", "materials_import",  # 0.23.18: esporta e importa la libreria dei materiali
-       "autocal",  # 0.23.19: Autocalibrazione
+       "autocal", "calibra_piano",  # 0.23.19: Autocalibrazione, Calibra la telecamera del piano
        "axis_calib"]  # 0.23.19: Calibra gli assi (in prova)
 GROUPS = {"Materiali": ["materials", "taratura", "material_test", "learned", "materials_export", "materials_import"],
           "Livelli": ["layers_as_default", "layers_factory"], "Sicurezza": ["fire_guard", "zones", "cool"],
-          "Telecamere": ["autocal", "head_cam", "camera_calib"], "Ore, costi e manutenzione": ["costs", "hours"],
+          "Telecamere": ["calibra_piano", "autocal", "head_cam", "camera_calib"], "Ore, costi e manutenzione": ["costs", "hours"],
           "Configurazione della macchina": ["identify", "serial_speed", "k40_connect", "scan_offset", "axis_calib",
                                             "autofocus", "board_backup", "profile_export", "profile_import"]}
 

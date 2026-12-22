@@ -1563,9 +1563,9 @@ SCHEDE += [
               'feste Kamera von oben, die schon einmal kalibriert wurde (Laser → Kameras → «Kamerakalibrierung…»), '
               'gutes Licht und ein Kopf, der am Ende des Auftrags die Zeichnung nicht verdeckt. Nimm für die ersten '
               'Aufträge helles Material: Die Gravur ist besser zu sehen. Der Kopf wird nicht bewegt und der Auftrag '
-              'nicht verändert. Wurde die Kamera noch nie kalibriert, drücke im selben Fenster «Jetzt kalibrieren»: Der '
-              'Kopf fährt bei ausgeschaltetem Laser über die Fläche, und es entsteht eine erste, ungefähre '
-              'Kalibrierung, die der erste Auftrag von selbst korrigiert.',
+              'nicht verändert. Du kannst sie immer eingeschaltet lassen: Ist alles in Ordnung, erscheint nur eine '
+              'Zeile unten. «Genauigkeit und letzte Messungen…» zeigt, wie genau jeder Bereich ist. Wurde die Kamera '
+              'noch nie kalibriert, drücke im selben Fenster «Kamera kalibrieren…».',
   'refs': ['A:autocal', 'A:camera_calib'],
   'domande': ['autokalibrierung',
               'wie schalte ich die autokalibrierung ein',

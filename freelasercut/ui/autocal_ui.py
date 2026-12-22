@@ -1,15 +1,17 @@
 # FreeLaserCut — © 2026 fringuello79 — GPL-3.0-or-later
 """Autocalibrazione: la telecamera dall'alto si ricalibra dai lavori fatti (0.23.19, per tutti, spenta di serie;
 si accende dalla finestra Laser → Telecamere → Autocalibrazione…). I conti stanno in core/autocal_lavori.py.
-Corregge una calibrazione che c'è già: senza calibrazione della telecamera dall'alto non misura. Chi non l'ha mai
-calibrata preme «Calibra adesso»: la testa gira sul piano a laser spento e ne esce una calibrazione grossolana
-(core/autocal_testa.py), segnata «grossolana» nel file; il primo lavoro misurato bene la affina e la correzione entra
-da sola (una volta sola, con fiducia media o alta). Dopo, come sempre: solo con «Usa questa».
+Corregge una calibrazione che c'è già: come se ne fa una prima è in ui/calibra_piano.py (le calibrazioni approssimate
+sono segnate «grossolana» nel file).
 
 Avvio del lavoro: una foto della camera del piano («prima») e i tratti accesi del lavoro, in mm del piano.
-Fine del lavoro (solo se finito bene): dopo un attimo una seconda foto («dopo»), la misura in sottofondo, poi una
-finestra con lo scarto e la calibrazione proposta. La calibrazione salvata cambia solo con «Usa questa»; quella di
-prima resta da parte e si riprende con «Riprendi la calibrazione di prima» (anche dal menu Laser → Telecamere).
+Fine del lavoro (solo se finito bene): dopo un attimo una seconda foto («dopo») e la misura in sottofondo. Poi
+cosa_fare() sceglie: la correzione entra da sola, oppure va già bene, oppure non si è potuto misurare (in questi casi
+una riga in basso), oppure serve la persona (finestra: «Usa questa», o la domanda sullo spessore del pezzo). La
+calibrazione di prima resta sempre da parte.
+
+Spessore: la calibrazione salvata vale per uno spessore («spessore_ref»); saputa l'altezza della telecamera
+(«altezza_mm»), modello_ora() la porta allo spessore del pezzo di adesso (core/autocal_spessore.py).
 
 Invarianti: il G-code e l'invio sono identici con la funzione accesa o spenta; nessun movimento né accensione in
 più; qualunque errore qui dentro non ferma né rallenta il lavoro (tutto in try/except, misura in un filo a parte).
@@ -30,6 +32,7 @@ from PySide6.QtWidgets import (
 )
 
 from ..core import autocal_lavori as AL
+from ..core import autocal_spessore as AS
 from .. import fontscale
 from ..theme import C
 from freelasercut.i18n import tr  # noqa: E402
@@ -39,6 +42,7 @@ FERMA_MS = 1000  # la testa deve restare nello stesso punto per questo tempo, co
 FERMA_MAX_S = 180.0  # oltre, niente misura (la testa non è mai tornata ferma)
 CHIAVE_ACCESA = "autocal_lavori_on"
 CHIAVE_SPESSORE = "autocal_spessore"
+CHIAVE_SPENTA_APPOSTA = "autocal_spenta_apposta"  # la persona ha tolto la spunta: non si riaccende da sola
 # «Calibra adesso» muove la testa su tutto il piano: finché non è provato su una macchina vera resta per chi ha
 # sbloccato le funzioni in prova (gli altri trovano «Calibrazione delle telecamere…»)
 CALIBRA_ADESSO_PER_TUTTI = False
@@ -54,6 +58,82 @@ def calibra_adesso_ok(win):
         return bool(admin.unlocked(win.qs))
     except Exception:  # noqa: BLE001
         return False
+
+
+def accendi(win, solo_se_mai_tolta=False):
+    """Accende l'Autocalibrazione dopo una calibrazione riuscita. Se la persona ha tolto apposta la spunta, dopo una
+    calibrazione di precisione resta com'è (solo_se_mai_tolta). -> True se l'ha accesa adesso."""
+    if accesa(win):
+        return False
+    if solo_se_mai_tolta and win.qs.value(CHIAVE_SPENTA_APPOSTA, False) in (True, "true"):
+        return False
+    win.qs.setValue(CHIAVE_ACCESA, True)
+    win.qs.setValue(CHIAVE_SPENTA_APPOSTA, False)
+    dlg = getattr(win, "_autocal_dlg", None)
+    try:
+        if dlg is not None and dlg.isVisible():
+            dlg.chk.blockSignals(True)
+            dlg.chk.setChecked(True)
+            dlg.chk.blockSignals(False)
+            dlg.aggiorna()
+    except RuntimeError:
+        pass
+    return True
+
+
+# ---------------------------------------------------------------------- spessore del pezzo
+def spessore_ora(win):
+    try:
+        return max(0.0, float(win.qs.value(CHIAVE_SPESSORE, 3.0) or 0.0))
+    except (TypeError, ValueError):
+        return 3.0
+
+
+def spessore_ref(cam):
+    """Lo spessore per cui vale la calibrazione salvata, o None se non si sa."""
+    d = getattr(cam, "saved", None) or {}
+    v = d.get("spessore_ref", (d.get("dai_lavori") or {}).get("spessore_mm"))
+    try:
+        return None if v is None else float(v)
+    except (TypeError, ValueError):
+        return None
+
+
+def altezza(cam):
+    """Altezza della telecamera sul piano (mm), se è già stata ricavata; se no None."""
+    d = getattr(cam, "saved", None) or {}
+    h = d.get("altezza_mm")
+    return float(h) if AS.altezza_valida(h) and spessore_ref(cam) is not None else None
+
+
+def nadir(cam, modello=None):
+    d = getattr(cam, "saved", None) or {}
+    n = d.get("nadir_mm")
+    try:
+        return float(n[0]), float(n[1])
+    except (TypeError, ValueError, IndexError):
+        return AS.nadir_di(modello if modello is not None else cam.model)
+
+
+def a_spessore(cam, modello, da, a):
+    """modello portato dallo spessore «da» allo spessore «a»; uguale a prima se l'altezza non si sa."""
+    h = altezza(cam)
+    if modello is None or h is None or abs(da - a) < 1e-6 or not AS.altezza_valida(h, max(da, a)):
+        return modello
+    return AS.alza(modello, nadir(cam), h, da, a)
+
+
+def cambia_spessore(win, mm):
+    """Il pezzo di adesso è alto mm: la foto sotto il piano si adatta, se l'altezza della telecamera è nota."""
+    win.qs.setValue(CHIAVE_SPESSORE, float(mm))
+    cam = getattr(win, "camera", None)
+    try:
+        if cam is not None and altezza(cam) is not None:
+            cam.mostra_spessore()
+            if cam.chk_live.isChecked():
+                cam.snapshot()
+    except Exception:  # noqa: BLE001
+        pass
 
 
 def _config():
@@ -137,6 +217,8 @@ def fine(win, ok):
     if not ok or not stato:
         return
     try:
+        win._autocal_misura = True  # fino alla foto di dopo l'esposizione della telecamera non si tocca
+        QTimer.singleShot(int((FERMA_MAX_S + 20) * 1000), lambda: setattr(win, "_autocal_misura", False))
         _avviso_foto(win, True)
         _aspetta_ferma(win, stato)
     except Exception:  # noqa: BLE001
@@ -201,10 +283,10 @@ def _dopo(win, stato):
             _avviso_foto(win, False)
             return
         stato["teste"].append(_testa(win))
-        modello = cam.model
+        spessore = spessore_ora(win)
+        modello = cam.modello_ora()  # allo spessore di questo pezzo, se l'altezza della telecamera è nota
         grossolana = grossolana_di(cam)
         bed = (float(win.profile.bed_x), float(win.profile.bed_y))
-        spessore = float(win.qs.value(CHIAVE_SPESSORE, 3.0) or 0.0)
     except Exception:  # noqa: BLE001
         _avviso_foto(win, False)
         return
@@ -233,6 +315,7 @@ def _dopo(win, stato):
         if not detto["foto"] and ("dopo" in stato or not th.is_alive()):
             # foto fatta: da qui il pezzo si può togliere, la misura continua da sola
             detto["foto"] = True
+            win._autocal_misura = False
             _avviso_foto(win, False)
             win.statusBar().showMessage(tr("Autocalibrazione: foto fatta, ora puoi togliere il pezzo. Misuro lo "
                                            "scarto della camera…"), 10000)
@@ -243,14 +326,8 @@ def _dopo(win, stato):
         es = risultato.get("esito")
         if es is None:
             return
-        _salva_ultima(win, stato, es)
-        if entra_da_sola(es, grossolana):
-            try:
-                _usa(win, es, spessore, "da sola")
-                es.da_sola = True
-            except (OSError, ValueError):
-                pass
-        mostra(win, es, stato, spessore)
+        es.spessore = spessore
+        concludi(win, es, stato, grossolana)
 
     timer.timeout.connect(guarda)
     timer.start(200)
@@ -275,6 +352,94 @@ def entra_da_sola(es, grossolana=False):
 
         return dati.get("reticolo") == "aggiornato" and (dati.get("zona_q_prima") or 0.0) > AR.SICURO
     return True
+
+
+def zero_sicuro(win):
+    """La macchina sa davvero dov'è lo zero? Senza finecorsa lo zero è dove stava la testa all'accensione: un errore
+    di qualche millimetro lì sembra un errore della telecamera."""
+    return bool(getattr(win.profile, "homing", False) and getattr(win.ctl, "homed", False))
+
+
+def cosa_fare(win, es, grossolana=False):
+    """Dopo una misura: "entra" (la correzione entra da sola) | "bene" (niente da cambiare) | "niente" (non si è
+    potuto misurare) | "zero" (corretta sarebbe, ma lo zero della macchina non è certo) | "spessore" (chiedere quanto
+    è alto il pezzo) | "decidi" (finestra con la proposta)."""
+    medio = None if es.scarto is None else math.hypot(*es.scarto)
+    if not es.ok or es.proposta is None:
+        if (es.scarto_max is not None and es.scarto_max < AL.SCARTO_MIN_MM) or (medio is not None and medio < GIA_BENE_MM):
+            return "bene"
+        return "decidi" if grossolana else "niente"
+    if grossolana:
+        return "entra"
+    if not zero_sicuro(win):
+        return "bene" if (es.scarto_max or 0.0) < 2 * GIA_BENE_MM else "zero"
+    cam = win.camera
+    ref, t = spessore_ref(cam), getattr(es, "spessore", spessore_ora(win))
+    if altezza(cam) is None and ref is not None and abs(t - ref) >= AS.DIVERSO_MM and (es.scarto_max or 0.0) >= 0.5:
+        return "spessore"  # spessore dichiarato diverso: non si corregge la zona, si ricava l'altezza
+    da_vicino = _zona_gia_precisa(es)
+    confermato = getattr(win, "_spessore_confermato", None)  # già chiesto: «è lo stesso spessore»
+    if da_vicino and (confermato is None or abs(confermato - t) >= AS.DIVERSO_MM) and AS.sembra_spessore(es.zone, AS.nadir_misurato(es.zone, nadir(cam))):
+        return "spessore"
+    return "entra" if entra_da_sola(es, grossolana) else "decidi"
+
+
+def _zona_gia_precisa(es):
+    """La zona di questo lavoro era già stata misurata bene (o la calibrazione è di quelle precise dappertutto)."""
+    from ..core import autocal_reticolo as AR
+
+    d = es.dati or {}
+    return d.get("reticolo") in ("nuovo", "conflitto") or (d.get("zona_q_prima") or 0.0) <= AR.SICURO
+
+
+def concludi(win, es, stato, grossolana=False):
+    """Mette in pratica cosa_fare(): registro, correzione, e una riga in basso oppure una finestra."""
+    fare = cosa_fare(win, es, grossolana)
+    if fare == "entra":
+        prima = _impronta_ora()
+        try:
+            _usa(win, es, es.spessore, "da sola")
+            es.da_sola = True
+        except (OSError, ValueError):
+            fare = "decidi"
+    else:
+        prima = _impronta_ora()
+    es.dati["azione"] = fare
+    _salva_ultima(win, stato, es, prima)
+    win._autocal_ultima = (es, stato)
+    mm = 0.0 if es.scarto is None else math.hypot(*es.scarto)
+    if fare == "decidi":
+        mostra(win, es, stato)
+        return
+    if fare == "spessore":
+        from . import autocal_precisione
+
+        autocal_precisione.chiedi_spessore(win, es, stato)
+        return
+    if fare == "entra":
+        testo = tr("Autocalibrazione: corretta la zona di questo lavoro (era {0:.1f} mm fuori)", mm)
+    elif fare == "bene":
+        testo = tr("Autocalibrazione: scarto {0:.1f} mm, la calibrazione va bene", mm)
+    elif fare == "zero":
+        testo = tr("Autocalibrazione: scarto {0:.1f} mm, non corretto da solo perché lo zero della macchina non è certo "
+                   "(per correggere: Laser → Telecamere → Autocalibrazione…)", mm)
+    else:
+        testo = tr("Autocalibrazione: questo lavoro non è servito a misurare ({0})", tr(es.motivo))
+    win._autocal_nota = testo
+    win.statusBar().showMessage(testo, 12000)
+    aperta = getattr(win, "_autocal_dlg", None)
+    try:
+        if aperta is not None and aperta.isVisible():  # era già aperta: si aggiorna, non se ne apre un'altra
+            aperta.es, aperta.stato, aperta.usata = es, stato, False
+            aperta.aggiorna()
+    except RuntimeError:
+        pass
+
+
+def _impronta_ora():
+    from ..camera import camera_file
+
+    return AL.impronta(camera_file())
 
 
 def _frasi_della_misura():
@@ -319,7 +484,7 @@ def _frasi_della_misura():
             tr("la testa si vedeva solo in {0} punti su 5: la calibrazione è più approssimata del solito, la sistema "
                "il primo lavoro"),
             tr("non ritrovo il disegno nella foto: la calibrazione approssimata di partenza è troppo lontana dal "
-               "vero. Rifai «Calibra adesso» (meglio con un fondo uniforme sul piano e buona luce) oppure usa uno "
+               "vero. Rifai la calibrazione (meglio con un fondo uniforme sul piano e buona luce) oppure usa uno "
                "degli altri modi di calibrare"),
             tr("la testa si vede solo in {0} punti su {1}: la telecamera inquadra troppo poco piano, oppure la testa "
                "non si distingue dallo sfondo (prova con più luce o con un foglio chiaro sul piano)"),
@@ -341,13 +506,13 @@ def _vuoto(motivo):
     return es
 
 
-def _salva_ultima(win, stato, es):
+def _salva_ultima(win, stato, es, impronta=None):
     """Registro (solo numeri) e, solo su questo PC, le due foto dell'ultima misura (per i rapporti dei tester)."""
     try:
         from ..camera import camera_file
 
         AL.registra(os.path.join(_config(), "autocal_lavori.jsonl"), es, getattr(win.profile, "name", ""),
-                    AL.impronta(camera_file()))
+                    AL.impronta(camera_file()) if impronta is None else impronta)
         cart = os.path.join(_config(), "autocal_ultimo")
         os.makedirs(cart, exist_ok=True)
         cv2.imwrite(os.path.join(cart, "prima.png"), stato["prima"])
@@ -372,11 +537,19 @@ def _usa(win, es, spessore, come):
 
     cam = win.camera
     extra = {k: v for k, v in (cam.saved or {}).items() if k in ("camera_index", "park")}
+    ref = spessore_ref(cam)
+    if altezza(cam) is None or (es.dati or {}).get("reticolo") == "conflitto":
+        ref = float(spessore or 0.0)  # la calibrazione nuova vale per questo pezzo
+        # telecamera mossa: l'altezza ricavata prima non vale più, si riparte
+    else:
+        extra.update({k: cam.saved[k] for k in ("altezza_mm", "nadir_mm") if k in cam.saved})
+    extra["spessore_ref"] = float(ref)
+    proposta = a_spessore(cam, es.proposta, float(spessore or 0.0), ref) if altezza(cam) is not None else es.proposta
     extra["method"] = "dai lavori"
     extra["dai_lavori"] = {"spessore_mm": float(spessore or 0.0), "fiducia": es.fiducia, "come": come,
                            "zona": None if es.zona is None else [round(float(v), 1) for v in es.zona],
                            "modo": es.modo, "data": time.strftime("%Y-%m-%d %H:%M")}
-    AL.sostituisci(camera_file(), es.proposta, extra)
+    AL.sostituisci(camera_file(), proposta, extra)
     ricarica(win)
 
 
@@ -389,12 +562,6 @@ def mostra(win, es=None, stato=None, spessore=None):
     vecchia = getattr(win, "_autocal_dlg", None)
     if vecchia is not None:
         try:
-            if getattr(vecchia, "_giro", None) is not None:
-                # un giro in corso resta nella sua finestra (con il suo «Ferma»): non se ne apre un'altra sopra
-                vecchia.show()
-                vecchia.raise_()
-                vecchia.activateWindow()
-                return vecchia
             vecchia.close()
             butta_dopo(vecchia)
         except RuntimeError:
@@ -436,6 +603,8 @@ class AutoCalDialog(QDialog):
             tr("A fine lavoro FreeLaserCut confronta l'incisione vista dalla telecamera con il disegno e, se non "
                "coincidono, corregge la calibrazione nella zona del lavoro, senza toccare il resto del piano. Non "
                "muove la testa e non cambia il lavoro; «Torna alla calibrazione precedente» rimette quella di prima."),
+            "• " + tr("Puoi lasciarla sempre accesa: se è tutto a posto dice solo una riga in basso, e questa finestra si "
+                      "apre quando c'è da decidere."),
             "• " + tr("Serve una telecamera dall'alto, fissa, che guarda il piano, già calibrata una volta."),
             "• " + tr("Buona luce, uguale prima e dopo; a fine lavoro la testa non deve coprire il disegno."),
             "• " + tr("Nei primi lavori usa materiale chiaro (legno chiaro, cartone): le incisioni si vedono meglio."),
@@ -445,35 +614,16 @@ class AutoCalDialog(QDialog):
         spiega.setStyleSheet("color: %s;" % C["muted"])
         lay.addWidget(spiega)
         riga_cal = QHBoxLayout()
-        self.b_adesso = QPushButton(tr("Calibra adesso"))
-        self.b_adesso.setObjectName("primary")
-        self.b_adesso.setToolTip(tr("La testa si muove su tutto il piano a laser spento e la telecamera la segue "
-                                    "(circa un minuto)"))
-        self.b_adesso.clicked.connect(lambda: self.calibra_adesso("testa"))
-        # 0.23.19 (Ale, 21/12): la persona indica la testa nelle foto; più affidabile del giro automatico quando lo
-        # sfondo cambia sotto la testa
-        self.b_clic = QPushButton(tr("Calibra con i clic…"))
-        self.b_clic.setToolTip(tr("La testa va in cinque punti del piano a laser spento e tu la indichi con un clic "
-                                  "nella foto (circa un minuto)"))
-        self.b_clic.clicked.connect(lambda: self.calibra_adesso("clic"))
-        self.b_ferma = QPushButton(tr("Ferma"))
-        self.b_ferma.clicked.connect(self._ferma)
-        self.b_ferma.hide()
-        self.b_calibra = QPushButton(tr("Altri modi di calibrare…"))
-        self.b_calibra.setToolTip(tr("Calibrazione delle telecamere: con il puntino laser o con i dischi incisi, "
-                                     "più precise fin da subito"))
-        self.b_calibra.clicked.connect(lambda: self.win.camera_calibration())
-        riga_cal.addWidget(self.b_adesso)
-        riga_cal.addWidget(self.b_clic)
-        riga_cal.addWidget(self.b_ferma)
+        self.b_calibra = QPushButton(tr("Calibra la telecamera…"))
+        self.b_calibra.setToolTip(tr("Tutti i modi di calibrare la telecamera che guarda il piano dall'alto"))
+        self.b_calibra.clicked.connect(self._calibra)
+        self.b_precisione = QPushButton(tr("Precisione e ultime misure…"))
+        self.b_precisione.setToolTip(tr("Quanto è precisa la calibrazione, zona per zona, e le ultime misure fatte"))
+        self.b_precisione.clicked.connect(self._precisione)
         riga_cal.addWidget(self.b_calibra)
+        riga_cal.addWidget(self.b_precisione)
         riga_cal.addStretch(1)
         lay.addLayout(riga_cal)
-        self.giro = QLabel()
-        self.giro.setWordWrap(True)
-        self.giro.setTextFormat(Qt.RichText)
-        self.giro.hide()
-        lay.addWidget(self.giro)
         linea = QFrame()
         linea.setFrameShape(QFrame.HLine)
         lay.addWidget(linea)
@@ -491,10 +641,10 @@ class AutoCalDialog(QDialog):
         self.spessore.setRange(0.0, 100.0)
         self.spessore.setDecimals(1)
         self.spessore.setSuffix(" mm")
-        self.spessore.setValue(float(win.qs.value(CHIAVE_SPESSORE, 3.0) or 0.0))
-        self.spessore.setToolTip(tr("La calibrazione vale per pezzi di questo spessore: si ricorda per la prossima "
-                                    "misura"))
-        self.spessore.valueChanged.connect(lambda v: win.qs.setValue(CHIAVE_SPESSORE, float(v)))
+        self.spessore.setValue(spessore_ora(win))
+        self.spessore.setToolTip(tr("Quanto è alto il pezzo che stai lavorando: un pezzo più alto si vede spostato "
+                                    "nella foto"))
+        self.spessore.valueChanged.connect(lambda v: cambia_spessore(win, v))
         riga.addWidget(self.spessore)
         riga.addStretch(1)
         lay.addLayout(riga)
@@ -522,7 +672,21 @@ class AutoCalDialog(QDialog):
 
     def _attiva(self, on):
         self.win.qs.setValue(CHIAVE_ACCESA, bool(on))
+        self.win.qs.setValue(CHIAVE_SPENTA_APPOSTA, not on)
         self.aggiorna()
+
+    def _calibra(self):
+        if calibra_adesso_ok(self.win):
+            self.win.calibra_piano_dialog()
+        else:
+            self.win.camera_calibration("alto")
+
+    def _precisione(self):
+        from . import autocal_precisione
+
+        dlg = autocal_precisione.PrecisioneDialog(self.win, self)
+        dlg.exec()
+        butta(dlg)
 
     # ------------------------------------------------------------------ contenuto
     def aggiorna(self):
@@ -531,25 +695,18 @@ class AutoCalDialog(QDialog):
         es = self.es
         cam = getattr(self.win, "camera", None)
         calibrata = getattr(cam, "model", None) is not None
-        in_corso = getattr(self, "_giro", None) is not None
         adesso = calibra_adesso_ok(self.win)
-        self.b_adesso.setText(tr("Rifai da capo") if calibrata else tr("Calibra adesso"))
-        self.b_adesso.setObjectName("" if calibrata else "primary")
-        self.b_adesso.setEnabled(not in_corso)
-        self.b_adesso.setVisible(adesso)
-        self.b_clic.setEnabled(not in_corso)
-        self.b_clic.setVisible(adesso)
-        self.b_calibra.setText(tr("Altri modi di calibrare…") if adesso else tr("Calibrazione delle telecamere…"))
-        self.b_calibra.setVisible(not calibrata and not in_corso)
+        self.b_calibra.setObjectName("" if calibrata else "primary")
+        self.b_calibra.style().unpolish(self.b_calibra)
+        self.b_calibra.style().polish(self.b_calibra)
         righe = []
         if not calibrata and not adesso:
             righe.append("<b>" + tr("Prima calibra la telecamera dall'alto una volta") + "</b>: " + tr(
                 "l'autocalibrazione corregge una calibrazione che c'è già."))
         elif not calibrata:
             righe.append("<b>" + tr("La telecamera dall'alto non è ancora calibrata.") + "</b> " + tr(
-                "Premi «Calibra adesso»: la testa si muove su tutto il piano a laser spento (circa un minuto) e "
-                "ne esce una prima calibrazione approssimata, che si sistema da sola già dal primo lavoro. Prima "
-                "togli dal piano gli oggetti alti."))
+                "Premi «Calibra la telecamera…» e scegli come: basta una calibrazione approssimata, si sistema da sola "
+                "già dal primo lavoro."))
         elif grossolana_di(cam):
             righe.append("<b>" + tr("Calibrazione approssimata") + "</b>: " + tr(
                 "può sbagliare di qualche centimetro. Si sistema da sola con il primo lavoro misurato: usa un "
@@ -611,181 +768,6 @@ class AutoCalDialog(QDialog):
         self._disegna()
 
     # ------------------------------------------------------------------ «Calibra adesso»
-    def calibra_adesso(self, metodo="testa"):
-        """Controlli, poi il giro della testa a laser spento (AutoCam, metodo «testa»; con «clic» la persona indica
-        la testa in cinque foto)."""
-        from .. import camera as camera_mod
-        from . import area_gate
-
-        win, ctl, prof = self.win, self.win.ctl, self.win.profile
-        if metodo not in METODI_GIRO or not calibra_adesso_ok(win) or getattr(self, "_giro", None) is not None:
-            return
-        cam = win.camera
-        if cam is None or cam.src is None or cam.is_phone():
-            QMessageBox.information(self, tr("Autocalibrazione"), tr(
-                "Scegli prima la telecamera che guarda il piano dall'alto, nel pannello Camera."))
-            return
-        if not ctl.connected:
-            QMessageBox.information(self, tr("Autocalibrazione"), tr("Collega prima la macchina."))
-            return
-        if ctl.job_active:
-            QMessageBox.warning(self, tr("Autocalibrazione"), tr("C'è un lavoro in corso."))
-            return
-        if getattr(cam, "autocam", None) is not None:
-            QMessageBox.warning(self, tr("Autocalibrazione"), tr("C'è una calibrazione in corso: aspetta che finisca, o fermala."))
-            return
-        if getattr(prof, "galvo", False) or win.rotary_settings():
-            QMessageBox.information(self, tr("Autocalibrazione"), tr(
-                "Con il galvo o con il rotativo la testa non si muove sul piano: qui non si può usare."))
-            return
-        if ctl.last_status.get("state") == "Alarm":
-            QMessageBox.warning(self, tr("Autocalibrazione"), tr(
-                "La macchina è in allarme: sblocca o fai l'homing prima."))
-            return
-        if not cam._camera_del_piano_ok() or not area_gate.check(self, win, "autocalibrazione"):
-            return
-        if prof.homing and not ctl.homed:
-            if QMessageBox.question(self, tr("Autocalibrazione"), tr(
-                    "Prima serve l'homing, così la testa sa dove si trova.\n\nFaccio l'homing adesso? Al termine "
-                    "premi di nuovo il pulsante della calibrazione.")) == QMessageBox.Yes:
-                win.home_user()
-            return
-        bx, by = prof.travel() if hasattr(prof, "travel") else (prof.bed_x, prof.bed_y)
-        if not prof.homing:
-            from .dialogs_setup import corner_name
-
-            muove = (tr("Poi la testa andrà in cinque punti del piano, a laser spento, e tu la indicherai con un clic "
-                        "nella foto. Va bene?") if metodo == "clic" else
-                     tr("Poi la testa si muoverà piano su tutto il piano, a laser spento: tieni il mouse su «Ferma». "
-                        "Va bene?"))
-
-            testo = (tr("La tua macchina non ha i finecorsa: conta le posizioni da dove si trova la testa quando la "
-                        "accendi.") + "\n\n" +
-                     tr("1. Se non l'hai fatto, spegni la macchina, porta la testa a mano nell'angolo dello 0 ({0}) e "
-                        "riaccendila.", corner_name(prof.corner_now())) + "\n" +
-                     tr("2. Controlla che l'area della macchina sia quella vera: {0:g} × {1:g} mm (si cambia nella "
-                        "scheda Macchina).", bx, by) + "\n\n" +
-                     muove)
-            feed = 2500
-        elif metodo == "clic":
-            testo = (tr("La testa andrà in cinque punti del piano, a laser spento. Ogni volta clicca sulla testa nella "
-                        "foto, sempre nello stesso punto: scegline uno in alto e facile da riconoscere, per esempio il "
-                        "centro della ventola.") + "\n\n" +
-                     tr("Togli dal piano gli oggetti alti e controlla che i cavi della testa siano liberi. Alla fine "
-                        "la macchina rifà l'homing da sola.") + "\n\n" + tr("Va bene?"))
-        else:
-            testo = (tr("La testa si muoverà su tutto il piano a laser spento, per un paio di minuti, e la "
-                        "telecamera la seguirà. Togli dal piano gli oggetti alti, controlla che i cavi della testa "
-                        "siano liberi e non passare davanti alla telecamera.") + "\n\n" +
-                     tr("Alla fine la macchina rifà l'homing da sola.") + "\n\n" + tr("Va bene?"))
-        if prof.homing:
-            # la velocità dei movimenti a vuoto del profilo, mai di più: è quella con cui la macchina lavora sempre
-            # (B1 del 20/12: a 6000 mm/min, il doppio della sua, perdeva 15 mm in X a ogni giro)
-            try:
-                feed = int(min(6000.0, max(1500.0, float(getattr(prof, "travel_feed", 0) or 6000.0))))
-            except (TypeError, ValueError):
-                feed = 3000
-        if QMessageBox.question(self, tr("Autocalibrazione"), testo) != QMessageBox.Yes:
-            return
-        ac = camera_mod.AutoCam(ctl, cam.src, prof, method=metodo)
-        ac.feed = feed
-        ac.progress.connect(self._avanza)
-        ac.finished.connect(self._finito)
-        ac.clic_needed.connect(self._chiedi_clic)
-        ac.need_user.connect(self._domanda_imprevista)
-        self._giro = ac
-        cam.autocam = ac  # una sola procedura per volta in tutto il programma: il pannello Camera lo sa da qui
-        cam.update_state()
-        self._rif_clic = None
-        self.giro.setText(tr("Porto la testa al primo punto…") if metodo == "clic" else tr("Guardo la testa…"))
-        self.giro.show()
-        self.b_ferma.show()
-        self.aggiorna()
-        ac.start()
-
-    def _chiedi_clic(self, rich):
-        """Il giro con i clic chiede dove sta la testa in una foto: si apre la finestra del clic."""
-        ac = getattr(self, "_giro", None)
-        if ac is None:
-            return
-        dlg = ClicDialog(self, rich, getattr(self, "_rif_clic", None))
-        risposta = dlg.chiedi()
-        butta(dlg)
-        if risposta is None:
-            ac.cancel()
-            return
-        if risposta != ac.NON_SI_VEDE and getattr(self, "_rif_clic", None) is None:
-            self._rif_clic = ritaglio(rich["foto"], risposta)
-        ac.risposta = risposta
-        ac.continue_()
-
-    def _domanda_imprevista(self, _testo):
-        """I giri di questa finestra non fanno domande: una procedura che ne fa una non è la loro, e si ferma."""
-        self._ferma()
-
-    def _ferma(self):
-        ac = getattr(self, "_giro", None)
-        if ac is not None:
-            ac.cancel()
-
-    def done(self, r):
-        """Finestra chiusa con un giro in corso: il giro si ferma (senza la finestra non c'è più «Ferma»)."""
-        self._ferma()
-        super().done(r)
-
-    def closeEvent(self, ev):
-        self._ferma()
-        super().closeEvent(ev)
-
-    def _avanza(self, i, n, testo):
-        self.giro.setText(testo)
-
-    def _finito(self, modello, msg):
-        from ..camera import camera_file
-
-        ac, self._giro = getattr(self, "_giro", None), None
-        pannello = getattr(self.win, "camera", None)
-        if pannello is not None and getattr(pannello, "autocam", None) is ac:
-            pannello.autocam = None
-            pannello.update_state()
-        self.b_ferma.hide()
-        es = getattr(ac, "esito_clic", None) if getattr(ac, "method", "") == "clic" else getattr(ac, "esito_testa", None)
-        # a giro arrivato in fondo, comunque sia andato, la macchina rifà l'homing: se durante il giro ha perso la
-        # posizione, il lavoro dopo non parte da una posizione sbagliata (B1 del 20/12: inciso 15 mm più in là e
-        # testa contro il finecorsa)
-        coda = ""
-        try:
-            prof, ctl = self.win.profile, self.win.ctl
-            if es is not None and prof.homing and ctl.connected and ctl.last_status.get("state") != "Alarm":
-                self.win.home_user()
-                coda = "<br>" + tr("Rifaccio l'homing: aspetta che la testa si fermi.")
-        except Exception:  # noqa: BLE001
-            pass
-        if modello is None or es is None or not es.ok:
-            self.giro.setText("<b>" + tr("Calibrazione non riuscita") + "</b>: " + (msg or tr("annullata")) + coda)
-            self.aggiorna()
-            return
-        cam = self.win.camera
-        extra = {"camera_index": cam.combo.currentData()} if getattr(cam, "combo", None) is not None else {}
-        extra.update(es.extra())
-        try:
-            AL.sostituisci(camera_file(), modello, extra)
-        except (OSError, ValueError) as exc:
-            self.giro.setText(tr("Non riesco a salvare: {0}", exc))
-            return
-        ricarica(self.win)
-        self.win.qs.setValue(CHIAVE_ACCESA, True)
-        self.chk.blockSignals(True)
-        self.chk.setChecked(True)
-        self.chk.blockSignals(False)
-        avvisi = "".join("<br>⚠ " + tr(t[0], *t[1:]) for t in es.avvisi)
-        self.giro.setText("<b>" + tr("Prima calibrazione fatta.") + "</b> " + tr(
-            "È approssimata: può sbagliare di qualche centimetro. Si sistema da sola già dal primo lavoro: usa un "
-            "materiale chiaro, su cui le incisioni si vedono bene.") + " " + tr(
-            "Per il primo lavoro meglio un disegno grande, che copra buona parte del piano: così la correzione vale "
-            "per tutto il piano.") + avvisi + coda)
-        self.aggiorna()
-
     def _disegna(self):
         """La foto di dopo con il disegno sopra: arancio con la calibrazione di adesso, verde con la proposta."""
         es, st = self.es, self.stato or {}
@@ -795,7 +777,7 @@ class AutoCalDialog(QDialog):
             return
         img = dopo.copy()
         modelli = []
-        vecchio = getattr(self.win.camera, "model", None)
+        vecchio = self.win.camera.modello_ora() if getattr(self.win.camera, "model", None) is not None else None
         if vecchio is not None and tuple(vecchio.frame_size) == (img.shape[1], img.shape[0]):
             modelli.append((vecchio, (61, 138, 255)))  # arancio (BGR)
         if es.proposta is not None:
@@ -829,7 +811,7 @@ class AutoCalDialog(QDialog):
         if es is None or not es.ok or es.proposta is None:
             return
         try:
-            _usa(self.win, es, self.spessore.value(), "usa questa")
+            _usa(self.win, es, getattr(es, "spessore", self.spessore.value()), "usa questa")
         except (OSError, ValueError) as exc:
             QMessageBox.warning(self, tr("Autocalibrazione"), tr("Non riesco a salvare: {0}", exc))
             return
@@ -878,6 +860,8 @@ def testo_voce(v):
         q = "%s/%s/%s %s" % (q[8:10], q[5:7], q[0:4], q[11:16])
     if v["metodo"] == "clic sulla testa":
         tipo = tr("prima calibrazione con i clic (approssimata)")
+    elif v["metodo"] == "a mano":
+        tipo = tr("prima calibrazione a mano (approssimata)")
     elif v["grossolana"] or v["metodo"] == "testa":
         tipo = tr("prima calibrazione automatica (approssimata)")
     elif v["metodo"] == "dai lavori":
@@ -885,7 +869,7 @@ def testo_voce(v):
     else:
         tipo = tr(v["metodo"]) if v["metodo"] else tr("calibrazione")
     t = "%s — %s" % (q, tipo)
-    if v["errore_mm"] is not None and not (v["grossolana"] or v["metodo"] in ("testa", "clic sulla testa")):
+    if v["errore_mm"] is not None and not (v["grossolana"] or v["metodo"] in ("testa", "clic sulla testa", "a mano")):
         t += " — " + tr("errore {0:.2f} mm", v["errore_mm"])
     if v["in_uso"]:
         t += "   ✔ " + tr("in uso")
@@ -897,6 +881,8 @@ def butta(dlg):
     della memoria verrebbe distrutta quando capita e dal filo che capita, anche uno secondario: con Qt non si può
     (programma chiuso di colpo tre volte il 22/12, sempre con finestre del clic già chiuse in attesa)."""
     try:
+        for tm in dlg.findChildren(QTimer):
+            tm.stop()
         foto = getattr(dlg, "foto", None)
         if foto is not None and hasattr(foto, "_al_cambio"):
             foto._al_cambio = None  # scioglie l'anello finestra ↔ foto

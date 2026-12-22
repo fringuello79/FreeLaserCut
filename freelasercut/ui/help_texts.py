@@ -449,8 +449,16 @@ HELP = {
         "correzione entra da sola, zona per zona, senza toccare le zone già precise; se una zona precisa risulta "
         "spostata di molto decidi tu con «Usa questa». «Torna alla calibrazione precedente» rimette quella di prima e "
         "«Scegli una calibrazione…» elenca quelle salvate.") + " " + tr(
-        "Telecamera mai calibrata? «Calibra adesso»: la testa gira sul piano a laser spento, la telecamera la segue e "
-        "ne esce una prima calibrazione approssimata, che il primo lavoro corregge da solo."), None),
+        "Puoi lasciarla sempre accesa: se è tutto a posto dice solo una riga in basso. «Precisione e ultime misure…» fa "
+        "vedere quanto è precisa ogni zona del piano. Telecamera mai calibrata? «Calibra la telecamera…»."), None),
+    "plate_move_new": (tr("Sposta su un piano nuovo"), tr(
+        "Porta le figure selezionate su un piano di lavoro nuovo, creato apposta, nello stesso punto. Si trova anche con il "
+        "tasto destro sulla figura."), None),
+    "calibra_piano": (tr("Calibra la telecamera del piano"), tr(
+        "Tutti i modi in una finestra. Da sola: la testa si muove a laser spento e la telecamera la segue. Con cinque clic: "
+        "indichi tu la testa nella foto. A mano: trascini quattro punti finché la foto combacia con il piano, anche a "
+        "macchina spenta. Questi tre sono approssimati e li perfeziona l'Autocalibrazione dal primo lavoro. Di precisione: "
+        "puntino laser, dischi incisi o punti messi a mano."), None),
     "axis_calib": (tr("Calibra gli assi (in prova)"), tr(
         "Per quando un pezzo da 100 mm esce da 99 o da 101. Incidi quattro righe su un cartoncino, misura la distanza "
         "fra le righe di ogni asse e FreeLaserCut corregge i passi per millimetro della scheda ($100 e $101): prima fa "
