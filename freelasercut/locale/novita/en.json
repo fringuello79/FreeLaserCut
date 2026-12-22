@@ -210,5 +210,6 @@
  "Livelli a riempimento più svelti": "Faster fill layers",
  "Wi-Fi sulle schede MKS: rete salvata e modalità giusta": "Wi-Fi on MKS boards: network saved and the right mode",
  "Per i tester: prima calibrazione della telecamera dall'alto": "For testers: first calibration of the overhead camera",
- "Test materiale: quante passate servono per tagliare": "Material test: how many passes to cut through"
+ "Test materiale: quante passate servono per tagliare": "Material test: how many passes to cut through",
+ "Durante una calibrazione delle telecamere i lavori non partono": "Jobs do not start during a camera calibration"
 }

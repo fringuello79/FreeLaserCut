@@ -122,8 +122,10 @@ cat = lucio_ui.catalogo(w)
 chiavi = {v["chiave"] for v in cat}
 orfane = [k for k in schede_it.DOMANDE_COMANDI if k not in chiavi]
 check("A4 le domande da principiante puntano tutte a un comando o a una scheda che esiste", not orfane, orfane[:6])
+# le voci in prova che questa persona non vede non si propongono (0.23.19)
+nascoste = {k for k in lucio_ui.IN_PROVA if not w.acts[k].isVisible()}
 check("A5 il catalogo prende tutti i comandi e le schede della guida, con il posto dove stanno",
-      len(cat) > 230 and all(k in chiavi for k in w.acts) and all(k in chiavi for k in HELP)
+      len(cat) > 230 and all((k in chiavi) != (k in nascoste) for k in w.acts) and all(k in chiavi or k in nascoste for k in HELP)
       and sum(1 for v in cat if v["dove"]) > 150, (len(cat), sum(1 for v in cat if v["dove"])))
 t0 = time.time()
 m = L._pronto()

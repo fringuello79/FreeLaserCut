@@ -153,14 +153,6 @@ class CameraPanel(QWidget):
         rs.addStretch(1)
         self.riga_spessore.hide()
         fl.addWidget(self.riga_spessore)
-        self.chk_luce = QCheckBox(tr("Riduci da sola la luce troppo forte (in prova)"))
-        self.chk_luce.setToolTip(tr("Se sul piano la foto è bianco pieno, abbassa l'esposizione della telecamera finché le "
-                                    "incisioni si possono vedere. Non cambia niente durante i lavori e le calibrazioni"))
-        self.chk_luce.setChecked(window.qs.value("camera_luce_auto", True) in (True, "true")
-                                 if getattr(window, "qs", None) is not None else True)
-        self.chk_luce.toggled.connect(lambda on: self.win.qs.setValue("camera_luce_auto", bool(on)))
-        self.chk_luce.hide()
-        fl.addWidget(self.chk_luce)
         # 0.20.2: correzione con la camera della testa (si vede solo quando c'è): accesa e spenta per confrontare
         self.chk_align = QCheckBox(tr("Correzione dalla camera della testa"))
         self.chk_align.setToolTip(tr("La foto del piano corretta con i punti misurati dalla camera della testa (vale "
@@ -787,7 +779,14 @@ class CameraPanel(QWidget):
         elif cal_ok:
             m = self.model
             how = (self.saved or {}).get("method", "")
-            if not camera_mod.spot_usable(m):  # 0.23.13: una calibrazione salvata con un errore enorme si dice
+            from .ui import autocal_ui as AU
+
+            if AU.grossolana_di(self):  # 0.23.19: approssimata per sua natura, non rotta (diceva «sbaglia di 9999 mm»)
+                self.state.setText(tr("Calibrazione approssimata") + ": " + tr(
+                    "può sbagliare di qualche centimetro. Si sistema da sola con il primo lavoro misurato: usa un "
+                    "materiale chiaro."))
+                self.state.setStyleSheet(f"color:{C['warn']};")
+            elif not camera_mod.spot_usable(m):  # 0.23.13: una calibrazione salvata con un errore enorme si dice
                 self.state.setText(tr("La calibrazione salvata il {0} sbaglia di circa {1:.0f} mm: non è affidabile. "
                                       "Rifalla con «Calibra automaticamente».", m.created, camera_mod.shown_error_mm(m)))
                 self.state.setStyleSheet(f"color:{C['warn']};")
@@ -945,51 +944,6 @@ class CameraPanel(QWidget):
             self._show_preview(frame)
         if self.chk_live.isChecked() and self.can_show():
             self._show_on_bed(frame)
-        self._luce(frame)
-
-    def _luce(self, frame):
-        """0.23.19 (Ale, 22/12), in prova: con la luce che spara sul pezzo l'esposizione si abbassa da sola. Mai durante un
-        lavoro, una misura o una calibrazione: lì due foto si confrontano."""
-        esp = getattr(self.src, "esposizione", None)
-        if esp is None:
-            return
-        from . import admin
-
-        qs = self.win.qs
-        ammessa = admin.unlocked(qs)
-        self.chk_luce.setVisible(ammessa)
-        if not (ammessa and self.chk_luce.isChecked()):
-            if esp.nostra:
-                esp.rimetti()
-                self._segna_luce(False)
-            return
-        if (self._devices_busy() or getattr(self.win, "_autocal", None) is not None
-                or getattr(self.win, "_autocal_misura", False) or time.time() - getattr(self, "_luce_t", 0.0) < 0.8):
-            return
-        self._luce_t = time.time()
-        from . import esposizione as ESP
-
-        if qs.value("camera_esposizione_nostra", "") == str(self.src.index) and esp.stato == "auto" and not esp.passi:
-            self.src.comando(ESP.automatica)  # programma chiuso male con l'esposizione bassa: prima si rimette
-            self._segna_luce(False)
-            return
-        if getattr(self, "_luce_m", (None, None))[0] is not self.model:
-            self._luce_m = (self.model, ESP.maschera_piano(self.model, frame))
-        fatto = esp.passo(frame, time.time(), self._luce_m[1])
-        if fatto:
-            camera_mod.cam_log(f"luce sul piano: esposizione {fatto}")
-        if fatto == "abbassata":
-            self._segna_luce(True)
-            self.win.statusBar().showMessage(tr("Troppa luce sul piano: ho abbassato l'esposizione della telecamera"), 8000)
-        elif fatto == "rimessa":
-            self._segna_luce(False)
-
-    def _segna_luce(self, nostra):
-        """Ricordato su disco: se il programma si chiude male, al prossimo avvio la telecamera torna automatica."""
-        if nostra:
-            self.win.qs.setValue("camera_esposizione_nostra", str(self.src.index))
-        else:
-            self.win.qs.remove("camera_esposizione_nostra")
 
     def _devices_busy(self):
         """Momenti in cui le telecamere del sistema non si contano e la ricerca non riparte da sola."""

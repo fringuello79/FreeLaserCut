@@ -11,7 +11,6 @@ AutoCam, in due varianti, scelte in automatico:
      più scatti con la testa in punti diversi, e la stessa tecnica dà la stima
      iniziale di dove guardare.
 """
-import collections
 import math
 import os
 import sys
@@ -791,8 +790,7 @@ class _FrameSource:
         self.n_read = 0  # fotogrammi letti (per il rapporto: quanti al secondo)
         self.t_open = time.time()
         self.size = (0, 0)
-        self._thread = threading.Thread(target=self._loop, daemon=True)
-        self._thread.start()
+        threading.Thread(target=self._loop, daemon=True).start()
 
     def _grab(self):  # pragma: no cover - implementato dalle sottoclassi
         raise NotImplementedError
@@ -808,23 +806,8 @@ class _FrameSource:
             f = None  # dalla coda: troppo vecchio
         return f
 
-    def comando(self, fn):
-        """fn(cap) eseguita dal filo che legge la telecamera, fra un fotogramma e l'altro (0.23.19: le telecamere non si
-        comandano da due fili insieme)."""
-        self.__dict__.setdefault("_comandi", collections.deque()).append(fn)
-
-    def _esegui_comandi(self):
-        coda = self.__dict__.get("_comandi")
-        while coda:
-            fn = coda.popleft()
-            try:
-                fn(self.cap)
-            except Exception as exc:  # noqa: BLE001 — un comando rifiutato non deve fermare la telecamera
-                cam_log(f"comando alla telecamera non riuscito: {exc}")
-
     def _loop(self):
         while self._running:
-            self._esegui_comandi()
             if self.IDLE and time.time() - self._wanted > IDLE_AFTER:
                 with self._lock:
                     self.idle = True
@@ -846,7 +829,6 @@ class _FrameSource:
                 self.n_read += 1
                 self.size = (f.shape[1], f.shape[0])
                 self._lock.notify_all()
-        self._esegui_comandi()  # quelli rimasti in coda alla chiusura (per esempio l'esposizione da rimettere)
 
     def get(self, after=0.0, timeout=4.0):
         end = time.time() + timeout
@@ -960,9 +942,6 @@ class CameraSource(_FrameSource):
         self.autofocus = self._lock_focus() if size is not None else ""
         self._dark_since = time.time() - 2.0 if self.black else None  # aperta nera: resta «nera» da subito
         self._checked = 0.0
-        from .esposizione import Esposizione
-
-        self.esposizione = Esposizione(self.comando)
         super().__init__()
         if frame is not None:
             with self._lock:
@@ -1006,18 +985,8 @@ class CameraSource(_FrameSource):
         return f
 
     def close(self):
-        nostra = getattr(getattr(self, "esposizione", None), "nostra", False)
-        if nostra:  # mai lasciare la telecamera scura agli altri programmi
-            from . import esposizione as ESP
-
-            self.comando(ESP.automatica)
-        resta = nostra or bool(self.__dict__.get("_comandi"))
         super().close()
         time.sleep(0.1)
-        filo = getattr(self, "_thread", None)
-        if resta and filo is not None and filo is not threading.current_thread():
-            filo.join(1.5)  # il comando lo dà il filo che legge: due fili insieme sulla telecamera no
-            self._esegui_comandi()  # filo bloccato o morto: si prova da qui, prima di lasciare la telecamera
         self.cap.release()
 
 

@@ -80,10 +80,6 @@ MOTIVO_GROSSA = ("non ritrovo il disegno nella foto: la calibrazione approssimat
                  "degli altri modi di calibrare")
 MOTIVO_COPERTO = ("la testa o il braccio coprono gran parte del disegno: per misurare, a fine lavoro la testa deve "
                   "andare fuori dall'inquadratura (per esempio al parcheggio)")
-BIANCO_PIENO = 250.0  # livello di grigio oltre cui la foto è bruciata dalla luce
-BRUCIATA_MAX = 0.4  # disegno su bianco pieno per più di così, con una misura non riuscita: la colpa è della luce
-MOTIVO_LUCE = ("troppa luce sul pezzo: nella foto è bianco pieno e l'incisione non si vede. Abbassa o sposta la luce, "
-               "oppure usa un materiale meno chiaro")
 PARI = 0.9  # da zero: un secondo aggancio diverso con almeno il 90 % della somiglianza del primo = ambiguo
 
 
@@ -411,55 +407,64 @@ def _a3(W):
 
 
 # ------------------------------------------------------------------ la misura
-def bruciata(foto, tratti, modello):
-    """Parte del disegno (0…1) che nella foto cade su bianco pieno: lì un segno non si può vedere, con nessun conto.
-    None se non si può dire."""
-    t = np.asarray(tratti, float).reshape(-1, 4)
-    if modello is None or not len(t) or tuple(modello.frame_size) != (foto.shape[1], foto.shape[0]):
-        return None
-    lung = np.hypot(t[:, 2] - t[:, 0], t[:, 3] - t[:, 1])
-    if float(lung.sum()) <= 0:
-        return None
-    # punti distribuiti lungo i tratti, in proporzione alla lunghezza
-    dove = np.linspace(0.0, float(lung.sum()), 1500, endpoint=False)
-    cum = np.cumsum(lung)
-    i = np.minimum(np.searchsorted(cum, dove, side="right"), len(t) - 1)
-    f = np.clip((dove - (cum[i] - lung[i])) / np.maximum(lung[i], 1e-9), 0.0, 1.0)[:, None]
-    uv = np.round(modello.bed_to_img(t[i, :2] + (t[i, 2:] - t[i, :2]) * f))
-    ok = np.isfinite(uv).all(axis=1)
-    uv = uv[ok].astype(int)
-    h, w = foto.shape[:2]
-    uv = uv[(uv[:, 0] >= 0) & (uv[:, 1] >= 0) & (uv[:, 0] < w) & (uv[:, 1] < h)]
-    if len(uv) < 50:
-        return None
-    return float((_grigio(foto)[uv[:, 1], uv[:, 0]] >= BIANCO_PIENO).mean())
-
-
 def misura(prima, dopo, tratti, bed, modello=None, teste=(), spessore_mm=None, grossolana=None):
-    """Come _misura; se la misura non riesce e il disegno sta su bianco pieno, il motivo che si dice è la luce."""
+    """Come _misura; se il confronto diretto fra le due foto non basta (luce diversa, bianco pieno, partenza molto
+    lontana, pezzi del disegno non incisi o coperti) si riprova con le righe che si vedono (core/autocal_figure.py)."""
     es = _misura(prima, dopo, tratti, bed, modello, teste, spessore_mm, grossolana)
+    bene = es.scarto_max is not None and es.scarto_max < SCARTO_MIN_MM
+    if "mossi" in es.motivo or es.ok or bene or modello is None or dopo is None or not len(tratti):
+        return es
+    if tuple(modello.frame_size) != (dopo.shape[1], dopo.shape[0]) or prima is None or prima.shape != dopo.shape:
+        return es
     try:
-        b = bruciata(dopo, tratti, modello)
-    except Exception:  # noqa: BLE001 — un controllo in più non deve far perdere la misura
-        b = None
-    if b is not None:
-        es.dati["bruciata"] = _r(b)
-        bene = es.scarto_max is not None and es.scarto_max < SCARTO_MIN_MM
-        if not es.ok and not bene and b > BRUCIATA_MAX:
-            es.motivo = MOTIVO_LUCE
+        e2 = _con_le_righe(prima, dopo, tratti, bed, modello, teste, spessore_mm, grossolana)
+    except (cv2.error, ValueError, np.linalg.LinAlgError, IndexError) as exc:
+        es.dati["righe"] = "errore: " + str(exc)[:80]
+        return es
+    if e2.ok or (e2.scarto_max is not None and e2.scarto_max < SCARTO_MIN_MM):
+        e2.dati["prima_strada"] = es.motivo
+        return e2
+    es.dati.update({k: v for k, v in e2.dati.items() if k.startswith("figure_")})
     return es
 
 
-def _misura(prima, dopo, tratti, bed, modello=None, teste=(), spessore_mm=None, grossolana=None):
+def _con_le_righe(prima, dopo, tratti, bed, modello, teste, spessore_mm, grossolana):
+    from . import autocal_figure as AF
+
+    m, forza, cieca = AF.segni_locali(prima, dopo)
+    W, dati = AF.aggancia(m, modello, tratti, cieca, bool(grossolana), forza)
+    if W is None:
+        es = Esito()
+        es.motivo = "nella foto non si vedono abbastanza segni del lavoro"
+        es.dati.update(dati)
+        return es
+    if (dati.get("figure_piano_mm") or 0.0) > PIANO_INCERTO_MM:
+        es = Esito()
+        es.motivo = "il disegno è troppo piccolo per misurare"
+        es.dati.update(dati)
+        return es
+    info = {"soglia": 0.0, "rumore": 0.0, "scuro_px": int(m.sum()), "scuro": forza, "chiaro": np.zeros_like(m), "mosso": cieca}
+    es = _misura(prima, dopo, tratti, bed, modello, teste, spessore_mm, grossolana, (m, info), W)
+    es.dati.update(dati)
+    es.dati["righe"] = True
+    return es
+
+
+PIANO_INCERTO_MM = 12.0  # calibrazione approssimata: se il lavoro lascia più dubbi di così sugli angoli del piano, non si usa
+RIGHE_ATTORNO_MM = 12.0  # con le righe già riconosciute si guarda solo vicino al disegno
+
+
+def _misura(prima, dopo, tratti, bed, modello=None, teste=(), spessore_mm=None, grossolana=None, segni=None, seme=None):
     """prima, dopo: foto BGR della camera del piano (stessa camera, stessa posizione).
     tratti: (N, 4) tratti accesi in mm del piano (tratti_accesi). bed: (larghezza, profondità) mm.
     modello: calibrazione di adesso (CameraModel) o None. teste: posizioni della testa sul piano (mm) nelle due foto.
     grossolana: None, oppure {"nadir": (x, y), "scala_max": …, "scala_min": … (se manca 0)} se la calibrazione di adesso è quella grossolana
     fatta guardando la testa: allora il primo aggancio cerca più lontano e cerca anche la scala attorno al nadir.
+    segni: (maschera, info) al posto del confronto fra le due foto; seme: dove cade il disegno, se si sa già.
     Non scrive niente: ritorna un Esito."""
     es = Esito()
     es.dati = {"spessore_mm": _r(spessore_mm, 2), "risoluzione": None, "data": time.strftime("%Y-%m-%d %H:%M")}
-    m, info = cambiato(prima, dopo)
+    m, info = cambiato(prima, dopo) if segni is None else segni
     if m is None:
         es.motivo = info
         return es
@@ -497,7 +502,7 @@ def _misura(prima, dopo, tratti, bed, modello=None, teste=(), spessore_mm=None, 
                    int(round(TESTA_MM * g.ppm)), 0, -1)
     sdf = _distanza_firmata(att)
     if modello is not None:
-        _posizione(es, m, scuro, chiaro, att, sdf, g, tipo, modello, libera, grossolana)
+        _posizione(es, m, scuro, chiaro, att, sdf, g, tipo, modello, libera, grossolana, seme)
     else:
         _da_zero(es, m, scuro, chiaro, att, sdf, g, tipo, tuple(bed), (w, h), libera)
     return es
@@ -700,7 +705,7 @@ class _Spostato:
         return self.modello.bed_to_img(_applica(self.W, np.atleast_2d(np.asarray(P, float))))
 
 
-def _posizione(es, m, scuro, chiaro, att, sdf, g, tipo, modello, libera0, grossolana=None):
+def _posizione(es, m, scuro, chiaro, att, sdf, g, tipo, modello, libera0, grossolana=None, seme=None):
     """La camera c'era già: si ritrova dove guarda ora, tenendo la sua lente."""
     es.modo = "posizione"
     es.ppm = _scala_px_mm(modello.bed_to_img, g)
@@ -734,7 +739,11 @@ def _posizione(es, m, scuro, chiaro, att, sdf, g, tipo, modello, libera0, grosso
     Wb = np.eye(3)
     largo = 0.0
     libera = libera0
-    if grossolana:
+    if seme is not None:
+        Wb = np.asarray(seme, float)
+        vicino = cv2.dilate((att > 0).astype(np.uint8), _disco(2 * RIGHE_ATTORNO_MM, g))
+        libera0 = np.where(vicino > 0, libera0, 0).astype(np.uint8)
+    elif grossolana:
         # 0) calibrazione di partenza grossolana: fra le scale possibili attorno al punto sotto la camera si tiene
         #    quella con cui il disegno, spostato dove serve, cade meglio sui segni
         from . import autocal_testa as AT
@@ -754,7 +763,7 @@ def _posizione(es, m, scuro, chiaro, att, sdf, g, tipo, modello, libera0, grosso
         Wb = meglio[2]
         es.dati["scala"] = _r(meglio[1])
         es.dati["aggancio"] = _r(meglio[0])
-    for giro in range(3):
+    for giro in range(3 if seme is None else 0):
         r_scuro, m_r, c_r = raddrizza(Wb)
         libera = _coperto(libera0, m_r, c_r, g, None if giro == 0 else (sdf + largo * g.ppm) > 0)
         largo = _largo(m_r, att, libera, g)
@@ -770,10 +779,14 @@ def _posizione(es, m, scuro, chiaro, att, sdf, g, tipo, modello, libera0, grosso
         es.motivo = MOTIVO_GROSSA if grossolana else MOTIVO_COPERTO
         return
     # 2) zona per zona, ogni cella da sola; la correzione si stima con lo stesso peso per ogni cella
-    Wb, agg, spi, celle = _affina(Wb, a_foto, scuro, m, att, sdf, g, libera, largo, tipo, giri=6)
+    if seme is not None and grossolana:
+        # la posa di una telecamera vera, già rifinita sui segni (autocal_figure): qui si controlla soltanto
+        agg, spi, celle = _misure(scuro, m, att, sdf, g, libera, a_foto(Wb).bed_to_img, largo)
+    else:
+        Wb, agg, spi, celle = _affina(Wb, a_foto, scuro, m, att, sdf, g, libera, largo, tipo, giri=6)
     # 3) rifinitura d'insieme (prospettiva compresa), tenuta solo se le celle dicono che va meglio
     cc = 0.0
-    if celle:
+    if celle and not (seme is not None and grossolana):
         r_now = _rettifica(scuro, a_foto(Wb).bed_to_img, g)
         cc, Wc = _ecc(_modello(sdf, largo * g.ppm), r_now, np.eye(3), tipo, libera, livelli=(2.0, 1.0))
         if Wc is not None:
@@ -816,7 +829,7 @@ def _posizione(es, m, scuro, chiaro, att, sdf, g, tipo, modello, libera0, grosso
     es.scarto = tuple(float(v) for v in sc.mean(axis=0))
     es.scarto_max = float(np.hypot(*sc.T).max())
     es.prima_mm = float(np.sqrt(np.mean(np.hypot(*sc.T) ** 2)))  # errore della calibrazione di adesso sul lavoro
-    _chiudi(es, prop, cc, agg, spi, celle, largo, len(E))
+    _chiudi(es, prop, cc, agg, spi, celle, largo, len(E), seme is not None)
     if es.ok and es.scarto_max > GRANDE_MM and not grossolana:
         es.avvisi.append(("lo scarto è grande ({0:.1f} mm): se il pezzo è stato spostato dopo il lavoro, non usare "
                           "questa calibrazione", es.scarto_max))
@@ -1060,7 +1073,7 @@ def _scala_px_mm(bed_to_img, g):
     return float(0.5 * (np.hypot(*(bx - a)[0]) + np.hypot(*(by - a)[0])))
 
 
-def _chiudi(es, prop, cc, agg, spi, celle, largo, n):
+def _chiudi(es, prop, cc, agg, spi, celle, largo, n, righe=False):
     """Numeri finali, fiducia e decisione di proporre o no. celle: errore che resta, zona per zona."""
     dopo = _rms(celle)
     es.agganciati, es.spiegati, es.dopo_mm, es.n_punti = agg, spi, dopo, int(n)
@@ -1072,6 +1085,10 @@ def _chiudi(es, prop, cc, agg, spi, celle, largo, n):
     if cc >= 0.6 and agg >= 0.85 and spi >= 0.7 and d <= 0.5:
         es.fiducia = "alta"
     elif cc >= 0.4 and agg >= 0.65 and spi >= 0.45 and d <= 1.0:
+        es.fiducia = "media"
+    elif righe and len(celle) >= 3 and d <= 0.6:
+        # il disegno è già stato riconosciuto dalle sue righe (autocal_figure: quanto ne trova, quanto spiega, nessun
+        # altro posto possibile); qui conta solo che le zone misurate siano d'accordo fra loro
         es.fiducia = "media"
     elif agg >= POCO_VISIBILE and spi >= 0.6 and len(celle) >= 3 and d <= 0.5:
         # si vede solo una parte del disegno (riga sottile a tratti su legno chiaro), ma almeno tre zone misurate

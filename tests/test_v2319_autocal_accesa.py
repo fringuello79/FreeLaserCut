@@ -227,7 +227,7 @@ with open(camera_file(), "w", encoding="utf-8") as fh:
 autocal_ui._dopo(w, st_f)
 spin(1.0)
 check("F2 calibrazione cambiata durante il lavoro: la misura non si fa e non tocca quella nuova", not fatte
-      and "cambiata nel frattempo" in w._autocal_nota and not w._autocal_misura, w._autocal_nota)
+      and "cambiata nel frattempo" in w._autocal_nota, w._autocal_nota)
 st_f = stato_f()
 autocal_ui._dopo(w, st_f)
 with open(camera_file(), "w", encoding="utf-8") as fh:  # …e mentre la misura gira in sottofondo

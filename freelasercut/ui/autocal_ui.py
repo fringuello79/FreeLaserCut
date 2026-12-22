@@ -222,8 +222,6 @@ def fine(win, ok):
     if not ok or not stato:
         return
     try:
-        win._autocal_misura = True  # fino alla foto di dopo l'esposizione della telecamera non si tocca
-        QTimer.singleShot(int((FERMA_MAX_S + 20) * 1000), lambda: setattr(win, "_autocal_misura", False))
         _avviso_foto(win, True)
         _aspetta_ferma(win, stato)
     except Exception:  # noqa: BLE001
@@ -334,14 +332,16 @@ def _dopo(win, stato):
         if not detto["foto"] and ("dopo" in stato or not th.is_alive()):
             # foto fatta: da qui il pezzo si può togliere, la misura continua da sola
             detto["foto"] = True
-            win._autocal_misura = False
             _avviso_foto(win, False)
-            win.statusBar().showMessage(tr("Autocalibrazione: foto fatta, ora puoi togliere il pezzo. Misuro lo "
-                                           "scarto della camera…"), 10000)
+            win.statusBar().showMessage(_testo_misuro(), 10000)
+            if not win.banner.isVisible():
+                win.show_banner(_testo_misuro(), "info")
         if th.is_alive():
             return
         timer.stop()
         timer.deleteLater()
+        if win.banner.isVisible() and win.banner_text.text() == _testo_misuro():
+            win.banner.hide()
         es = risultato.get("esito")
         if es is None:
             return
@@ -361,7 +361,6 @@ def _dopo(win, stato):
 def _lascia_perdere(win, perche="la calibrazione o la telecamera è cambiata nel frattempo"):
     """Dopo la partenza del lavoro qualcosa è cambiato (telecamera, calibrazione, un altro lavoro partito): la misura
     parlerebbe di una cosa che non c'è più, e non deve toccare la calibrazione di adesso."""
-    win._autocal_misura = False
     _avviso_foto(win, False)
     win._autocal_nota = tr("Autocalibrazione: questo lavoro non viene misurato ({0})", tr(perche))
     win.statusBar().showMessage(win._autocal_nota, 10000)
@@ -468,6 +467,8 @@ def concludi(win, es, stato, grossolana=False):
         testo = tr("Autocalibrazione: questo lavoro non è servito a misurare ({0})", tr(es.motivo))
     win._autocal_nota = testo
     win.statusBar().showMessage(testo, 12000)
+    if fare != "bene":  # corretta o non misurata: la persona deve saperlo, la riga in basso può sfuggire
+        _dillo(win, testo, "info" if fare == "entra" else "warn")
     aperta = getattr(win, "_autocal_dlg", None)
     try:
         if aperta is not None and aperta.isVisible():  # era già aperta: si aggiorna, non se ne apre un'altra
@@ -475,6 +476,22 @@ def concludi(win, es, stato, grossolana=False):
             aperta.aggiorna()
     except RuntimeError:
         pass
+
+
+def _dillo(win, testo, tono):
+    """L'esito nella barra in alto; da lì si apre la finestra con la foto. Un avviso più importante non si copre."""
+    try:
+        if win.banner.isVisible() and win.banner_text.text() != _testo_misuro():
+            return
+        win.show_banner(testo, tono, [(tr("Vedi"), lambda: (win.banner.hide(), mostra(win)))])
+        if tono == "info":
+            QTimer.singleShot(20000, lambda: win.banner.hide() if win.banner_text.text() == testo else None)
+    except Exception:  # noqa: BLE001
+        pass
+
+
+def _testo_misuro():
+    return tr("Autocalibrazione: foto fatta, ora puoi togliere il pezzo. Misuro la telecamera, può volerci un minuto…")
 
 
 def _impronta_ora():
@@ -638,6 +655,12 @@ class AutoCalDialog(QDialog):
         self.setWindowTitle(tr("Autocalibrazione"))
         self.setMinimumWidth(580)
         lay = QVBoxLayout(self)
+        # 0) l'esito dell'ultimo lavoro, la prima cosa che si legge (Ale, 22/12: era una riga in fondo al testo)
+        self.esito = QLabel()
+        self.esito.setWordWrap(True)
+        self.esito.setTextFormat(Qt.RichText)
+        self.esito.hide()
+        lay.addWidget(self.esito)
         # 1) la spunta, ben visibile
         self.chk = QCheckBox(tr("Attiva l'autocalibrazione"))
         self.chk.setObjectName("autocal_attiva")
@@ -662,6 +685,12 @@ class AutoCalDialog(QDialog):
         spiega.setTextFormat(Qt.RichText)
         spiega.setStyleSheet("color: %s;" % C["muted"])
         lay.addWidget(spiega)
+        self.spiega = spiega
+        self.b_come = QPushButton(tr("Come funziona"))
+        self.b_come.setCheckable(True)
+        self.b_come.setChecked(es is None)
+        self.b_come.toggled.connect(self._come)
+        spiega.setVisible(es is None)
         riga_cal = QHBoxLayout()
         self.b_calibra = QPushButton(tr("Calibra la telecamera…"))
         self.b_calibra.setToolTip(tr("Tutti i modi di calibrare la telecamera che guarda il piano dall'alto"))
@@ -671,6 +700,7 @@ class AutoCalDialog(QDialog):
         self.b_precisione.clicked.connect(self._precisione)
         riga_cal.addWidget(self.b_calibra)
         riga_cal.addWidget(self.b_precisione)
+        riga_cal.addWidget(self.b_come)
         riga_cal.addStretch(1)
         lay.addLayout(riga_cal)
         linea = QFrame()
@@ -737,7 +767,33 @@ class AutoCalDialog(QDialog):
         dlg.exec()
         butta(dlg)
 
+    def _come(self, on):
+        self.spiega.setVisible(on)
+        self.adjustSize()
+
     # ------------------------------------------------------------------ contenuto
+    def _mostra_esito(self):
+        """In alto e in grande: corretta, pronta da confermare, a posto, oppure non misurata (e la foto resta com'era)."""
+        es = self.es
+        if es is None:
+            self.esito.hide()
+            return
+        mm = 0.0 if es.scarto is None else math.hypot(*es.scarto)
+        if getattr(es, "da_sola", False) or getattr(self, "usata", False):
+            col, t, sotto = "#2FA36B", "✔ " + tr("Telecamera corretta con questo lavoro"), tr(
+                "Prima era fuori di {0:.1f} mm: ora la foto combacia con l'incisione.", mm)
+        elif es.ok and es.proposta is not None:
+            col, t, sotto = "#E0A030", tr("Correzione pronta: decidi tu"), tr(
+                "Il verde mostra dove cade il disegno con la correzione. Se combacia con l'incisione, premi «Usa questa».")
+        elif (es.scarto_max is not None and es.scarto_max < AL.SCARTO_MIN_MM) or (es.scarto is not None and mm < GIA_BENE_MM):
+            col, t, sotto = "#2FA36B", "✔ " + tr("La telecamera è già precisa"), ""
+        else:
+            col, t, sotto = "#E5484D", "✖ " + tr("Questo lavoro non sono riuscito a misurarlo"), tr(
+                "La calibrazione è rimasta com'era: la foto può essere ancora fuori posto.") + " " + tr("Motivo: {0}.", tr(es.motivo).rstrip("."))
+        self.esito.setText("<div style='font-size:%dpx; font-weight:600; color:%s'>%s</div>%s" % (
+            fontscale.px(19) if hasattr(fontscale, "px") else 19, col, t, "<div>%s</div>" % sotto if sotto else ""))
+        self.esito.show()
+
     def aggiorna(self):
         from ..camera import camera_file
 
@@ -803,6 +859,7 @@ class AutoCalDialog(QDialog):
                 "La calibrazione precedente è da parte: «Torna alla calibrazione precedente» la rimette.")))
         self.testo.setText("<br><br>".join(righe))
         self.testo.setVisible(bool(righe))
+        self._mostra_esito()
         self.b_usa.setEnabled(bool(es is not None and es.ok and es.proposta is not None
                                    and not getattr(self, "usata", False) and not getattr(es, "da_sola", False)))
         self.b_prima.setEnabled(AL.c_e_prima(camera_file()))

@@ -210,5 +210,6 @@
  "Livelli a riempimento più svelti": "Слои с заливкой работают быстрее",
  "Wi-Fi sulle schede MKS: rete salvata e modalità giusta": "Wi-Fi на платах MKS: сеть сохранена и нужный режим",
  "Per i tester: prima calibrazione della telecamera dall'alto": "Для тестировщиков: первая калибровка верхней камеры",
- "Test materiale: quante passate servono per tagliare": "Тест материала: сколько проходов нужно для реза"
+ "Test materiale: quante passate servono per tagliare": "Тест материала: сколько проходов нужно для реза",
+ "Durante una calibrazione delle telecamere i lavori non partono": "Во время калибровки камер работы не запускаются"
 }

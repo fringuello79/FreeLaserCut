@@ -152,7 +152,7 @@ d0 = w.autocal_dialog()
 check("K1 dal menu si apre la sua finestra: in cima la spunta «Attiva l'autocalibrazione», non spuntata, poi la "
       "spiegazione; «Usa questa» spento, niente da riprendere",
       d0 is not None and d0.isVisible() and d0.chk.text() == main_window.tr("Attiva l'autocalibrazione")
-      and not d0.chk.isChecked() and d0.layout().itemAt(0).widget() is d0.chk and not d0.b_usa.isEnabled()
+      and not d0.chk.isChecked() and d0.esito.isHidden() and d0.layout().itemAt(1).widget() is d0.chk and d0.spiega.isVisible() and not d0.b_usa.isEnabled()
       and not d0.b_prima.isEnabled() and d0.b_calibra.isVisible())
 d0.chk.setChecked(True)
 check("K2 la spunta accende la funzione (ricordata)", autocal_ui.accesa(w)

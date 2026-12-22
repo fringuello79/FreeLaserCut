@@ -39,7 +39,7 @@ Suite: 623. Lancio completo: `python tests/run_tests.py`; una sola: `python test
 - `test_v2318_frecce_bordi.py`: 0.23.18 (Falcon A1 di Roberto C., freccia oltre lo 0 e riavvio): dopo l'homing i passi delle frecce restano dentro il piano, un aiuto unico per croce, tastiera, Stampa e taglia e telefono; matrice di 5120 casi con la riga $J= vera (angoli, coordinate negative, rotazioni), clic veloci con la posizione in ritardo, senza homing, K40, galvo e rotativo identici; guasti voluti
 - `test_v2318_frecce_bordi.py` (Banco): 0.23.18 (Falcon A1 di Roberto C., freccia oltre lo 0 e riavvio): dopo l'homing i passi delle frecce restano dentro il piano, un aiuto unico per croce, tastiera, Stampa e taglia e telefono; matrice di 5120 casi con la riga $J= vera (angoli, coordinate negative, rotazioni), clic veloci con la posizione in ritardo, senza homing, K40, galvo e rotativo identici; guasti voluti (Banco)
 
-## Telecamera e guardia fiamme (49)
+## Telecamera e guardia fiamme (48)
 
 - `test_v107.py`: Telecamera: la scelta si ricorda, «Nessuna» non accende la webcam
 - `test_v111.py`: Fiamma con il cuore bianco, nomi sotto i comandi
@@ -89,7 +89,6 @@ Suite: 623. Lancio completo: `python tests/run_tests.py`; una sola: `python test
 - `test_v2319_autocal_accesa.py`: 0.23.19 Autocalibrazione della telecamera sempre accesa: che cosa si fa dopo ogni misura (entra, va bene, zero non certo, spessore, decidi), finestra solo quando c'è da decidere, calibrazione a mano con le maniglie, domanda sullo spessore e altezza ricavata, precisione e ultime misure; guasti voluti
 - `test_v2319_autocal_accesa.py` (Banco): 0.23.19 Autocalibrazione della telecamera sempre accesa, nell'interfaccia Banco
 - `test_v2319_autocal_mano.py`: 0.23.19 Calibrazione della telecamera del piano, i conti: maniglie, spessore del pezzo e altezza della telecamera su una camera 3D nota, disegno su bianco pieno; guasti voluti
-- `test_v2319_esposizione.py`: 0.23.19 (in prova) Luce troppo forte sul piano: esposizione della telecamera abbassata ad anello chiuso, con telecamere finte che obbediscono in modi diversi o per niente; guasto voluto
 
 ## Nesting e piani di lavoro (17)
 
@@ -141,7 +140,7 @@ Suite: 623. Lancio completo: `python tests/run_tests.py`; una sola: `python test
 - `test_v2319_test_passate.py`: 0.23.19 test materiale con le passate che cambiano a ogni riga: numeri delle righe, ripetizioni e ordine nel G-code, finestra, lingue; guasti
 - `test_v2319_test_passate.py` (Banco): 0.23.19 test materiale con le passate che cambiano a ogni riga: numeri delle righe, ripetizioni e ordine nel G-code, finestra, lingue; guasti, nell'interfaccia Banco
 
-## Foto e immagini (61)
+## Foto e immagini (62)
 
 - `test_v10.py`: Foto veloci, Prepara foto, foto in linee e riempimento, prova foto
 - `test_v102.py`: Anteprima che non copre la foto, zoom a punti veri in Prepara foto
@@ -204,6 +203,7 @@ Suite: 623. Lancio completo: `python tests/run_tests.py`; una sola: `python test
 - `test_v2317_natale.py` (classica): Schermata d'avvio natalizia dal 1/12/2026 al 6/1/2027 (Ale): cappello sull'icona e neve sulle lettere, dal 7 gennaio torna da sola quella di sempre; date, immagine (fondo trasparente, orlo pulito, scritta ufficiale con la sola neve aggiunta), schermata disegnata identica fuori stagione e, in stagione, fuori da icona e cime delle lettere, immagine che manca o rovinata, guasti messi apposta
 - `test_v2318_riesame_f.py`: 0.23.18 (riesame della F, punti 5–9 e 11): foto a mosaico, partenza della calibrazione completa e parcheggio salvato restano nella zona sicura delle calibrazioni (numeri del riesame: A1 Pro a 300 × 300, Ray5 Mini con 4 mm in più), con un profilo giusto niente cambia; allarme 1 mentre si incide un disco o seguito dal riavvio della scheda: esce la spiegazione dell'area; messaggio senza «dischi» nelle procedure che non incidono; guasti messi apposta
 - `test_v2317_lucio_schede.py`: 0.23.17: sei schede nuove di Lucio (doppio clic sulla foto, centine della Scultura 3D, K40 con le linee veloci, macro su un altro computer, costi dal disegno e monetina, calibrazione contro il finecorsa) nelle tre lingue; guasto messo apposta
+- `test_v2319_autocal_figure.py`: 0.23.19 Autocalibrazione, il disegno ritrovato dalle righe che si vedono: foto di prima buia e di dopo bianca, calibrazione di partenza sbagliata del 20 %, ruotata o spostata, figure mancanti, righe deboli su bianco pieno; errore in mm con la verità nota, sul lavoro e sul resto del piano; disegni che non c'entrano, specchiati o niente inciso rifiutati; lavori piccolissimi che non peggiorano il resto; guasto messo apposta
 
 ## Lavoro e G-code (106)
 

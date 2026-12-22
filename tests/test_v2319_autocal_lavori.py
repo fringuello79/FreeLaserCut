@@ -443,7 +443,9 @@ es = AL.misura(prima, np.roll(dopo, 6, axis=1), lav, BED, vecchia)
 check("X3 tutta la foto spostata di 6 px (camera o pezzo mossi): si ferma e dice perché",
       not es.ok and "mossi" in es.motivo, es.motivo)
 es = AL.misura(prima, np.clip(dopo.astype(np.float32) * 1.45, 0, 255).astype(np.uint8), lav, BED, vecchia)
-check("X4 luce cambiata del 45 %: si ferma", not es.ok and "luce" in es.motivo, es.motivo)
+ex4 = errore_vero(es.proposta, urtata, zona) if es.ok else [0.0]
+check("X4 luce cambiata del 45 %: o si ferma, o la proposta è giusta (≤ 0,5 mm)", float(np.max(ex4)) <= 0.5
+      and (es.ok or "luce" in es.motivo), (es.motivo, float(np.max(ex4))))
 es = AL.misura(prima, dopo[:, :-2], lav, BED, vecchia)
 check("X5 foto di misure diverse: si ferma", not es.ok and "misure" in es.motivo, es.motivo)
 es = AL.misura(None, dopo, lav, BED, vecchia)
@@ -543,6 +545,7 @@ check("R7 …e ciò che cambia lontano dal disegno non sposta la misura: con e s
 # ------------------------------------------------------------------ 5. guasti messi apposta (le prove li vedono?)
 ver = AL._sposta_grossa
 AL._sposta_grossa = lambda *a, **k: (0.0, 0.0)  # primo aggancio rotto
+righe_vere, AL._con_le_righe = AL._con_le_righe, lambda *a, **k: AL.Esito()  # in tutti i guasti: senza la seconda strada, che li ripesca
 es_g1 = AL.misura(foto(urt3, [], seed=11), foto(urt3, lav, seed=12), lav, BED, vecchia)
 AL._sposta_grossa = ver
 ev_g1 = errore_vero(es_g1.proposta, urt3, zona) if es_g1.proposta is not None else [99.0]
@@ -554,7 +557,7 @@ AL.PARI = 0.9
 check("G2 guasto: senza il controllo della simmetria il quadrato darebbe una proposta (Z4 lo vede)", es.ok,
       es.motivo)
 vecchio_chiudi = AL._chiudi
-AL._chiudi = lambda es_, prop, cc, agg, spi, celle, largo, n: vecchio_chiudi(es_, prop, 1.0, 1.0, 1.0, celle, largo, n)
+AL._chiudi = lambda es_, prop, cc, agg, spi, celle, largo, n, *_a: vecchio_chiudi(es_, prop, 1.0, 1.0, 1.0, celle, largo, n)
 es_g = AL.misura(prima, dopo, piu, BED, vecchia, teste=teste)
 AL._chiudi = vecchio_chiudi
 check("G3 guasto: fiducia che non guarda la sovrapposizione → la prova X7b lo prende (direbbe «alta»)",
@@ -592,5 +595,6 @@ check("G7 guasto: i riflessi del nido d'ape contati come segni non spiegati → 
       not es_g7.ok,
       (es_g7.ok, es_g7.fiducia, es_g7.spiegati))
 
+AL._con_le_righe = righe_vere
 print(f"\n{sum(results)}/{len(results)} controlli OK", flush=True)
 sys.exit(0 if all(results) else 1)

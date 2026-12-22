@@ -220,16 +220,5 @@ con = err(AS.alza(cal, n, h, T0, 18.0), camera(18.0))
 AS.fattore = fv
 check("X2 guasto: verso dello spessore scambiato (S2 se ne accorge)", con > 1.0, con)
 
-# ------------------------------------------------------------------ L: luce
-tratti = np.array([[100, 100, 200, 100], [200, 100, 200, 180.0]])
-foto = np.full((1080, 1920, 3), 120, np.uint8)
-check("L1 luce giusta: niente bruciato", AL.bruciata(foto, tratti, vero) == 0.0)
-piena = np.full((1080, 1920, 3), 254, np.uint8)
-es = AL.misura(piena, piena.copy(), tratti, BED, vero)
-check("L2 legno bianco pieno e incisione che non si vede: il motivo è la luce, detto chiaro", AL.bruciata(piena, tratti, vero) == 1.0
-      and not es.ok and es.motivo == AL.MOTIVO_LUCE, es.motivo)
-es = AL.misura(foto, foto.copy(), tratti, BED, vero)
-check("L3 stessa misura non riuscita ma con luce giusta: il motivo resta quello vero", not es.ok and es.motivo != AL.MOTIVO_LUCE, es.motivo)
-
 print(f"\n{sum(results)}/{len(results)} prove passate")
 sys.exit(0 if all(results) else 1)
