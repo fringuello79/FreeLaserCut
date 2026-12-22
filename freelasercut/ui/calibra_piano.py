@@ -164,6 +164,10 @@ class CalibraPianoDialog(QDialog):
         if metodo not in AU.METODI_GIRO or not AU.calibra_adesso_ok(win) or getattr(self, "_giro", None) is not None:
             return
         cam = win.camera
+        if getattr(cam, "_searching", False):  # la ricerca può ancora cambiare la telecamera scelta
+            QMessageBox.information(self, tr("Autocalibrazione"), tr(
+                "Sto ancora cercando le telecamere: aspetta qualche secondo e riprova."))
+            return
         if cam is None or cam.src is None or cam.is_phone():
             QMessageBox.information(self, tr("Autocalibrazione"), tr(
                 "Scegli prima la telecamera che guarda il piano dall'alto, nel pannello Camera."))

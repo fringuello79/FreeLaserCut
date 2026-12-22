@@ -347,6 +347,10 @@ def disegno_del_piano(win):
 def apri(win, parent=None):
     """-> True se la persona ha premuto «Usa questa»."""
     cam = win.camera
+    if getattr(cam, "_searching", False):
+        QMessageBox.information(parent or win, tr("Calibra a mano"), tr(
+            "Sto ancora cercando le telecamere: aspetta qualche secondo e riprova."))
+        return False
     if cam is None or cam.src is None or cam.is_phone():
         QMessageBox.information(parent or win, tr("Calibra a mano"), tr(
             "Scegli prima la telecamera che guarda il piano dall'alto, nel pannello Camera."))

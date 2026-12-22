@@ -276,6 +276,7 @@ check("H7 con una finestra a domanda aperta il conto non si fa", w.camera._devic
 mod.close()
 autocal_ui.butta(mod)
 spin(0.3)
+until(lambda: not w.camera._searching, 60)  # il conto finto ha fatto ripartire la ricerca: su un PC lento dura secondi
 check("H8 chiusa la finestra a domanda si torna liberi", not w.camera._devices_busy())
 camera_mod.device_count = conta_vera
 # la finestra chiusa durante il giro ferma il giro
@@ -347,6 +348,20 @@ def init_spia(self, parent, rich, esempio=None):
 
 
 autocal_ui.ClicDialog.__init__ = init_spia
+
+
+cam = camera_nuova()  # ricollegata la macchina riparte la ricerca delle telecamere: si aspetta e si risceglie
+dette = []
+info_vera = QMessageBox.information
+QMessageBox.information = staticmethod(lambda _p, _t, testo, *a, **k: (dette.append(testo), QMessageBox.Ok)[1])
+w.camera._searching = True
+dr = finestra()
+dr.b_adesso.click()
+w.camera._searching = False
+QMessageBox.information = info_vera
+check("J3 mentre si cercano le telecamere il giro non parte (la telecamera potrebbe cambiare a metà) e lo si dice",
+      getattr(dr, "_giro", None) is None and dette and "cercando le telecamere" in dette[-1], dette)
+dr.close()
 
 
 def giro_vero():
