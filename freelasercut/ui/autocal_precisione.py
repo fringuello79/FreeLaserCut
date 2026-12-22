@@ -218,7 +218,8 @@ def chiedi_spessore(win, es, stato):
         win._spessore_dlg = None
         AU.butta_dopo(dlg)
         if risposta is not None and AU._impronta_ora() != impronta:
-            AU._lascia_perdere(win)
+            # la calibrazione è cambiata mentre la domanda era aperta: la risposta non serve più
+            _dici(win, tr("Autocalibrazione: calibrazione lasciata com'era"))
             return
         _spessore_detto(win, es, stato, risposta)
 
@@ -240,6 +241,8 @@ def _spessore_detto(win, es, stato, risposta):
             es.spessore = detto
             _stesso_spessore(win, es, stato, t)
             return
+        # la proposta era fatta per un pezzo alto «detto»: lo scarto era lo spessore, non c'è niente da usare
+        es.spessore, es.ok, es.proposta, es.motivo = detto, False, None, "lo spessore del pezzo era un altro"
         _dici(win, tr("Foto del piano adattata a un pezzo di {0:.1f} mm", t))
         return
     if abs(t - t0) < AS.DIVERSO_MM:

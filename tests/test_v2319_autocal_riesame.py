@@ -264,6 +264,11 @@ check("H5c le altre strade di un lavoro (ripresa, «Parti da qui», file G-code,
       "parte niente, laser mai acceso, il giro continua", not partite, partite)
 check("H5d il lavoro da riprendere resta da riprendere", w._interrupted is not None)
 vera_cic = w.calibrazione_in_corso
+volte = []
+w.calibrazione_in_corso = lambda: (volte.append(1), len(volte) > 1)[1]  # parte mentre la domanda è aperta
+w.resume_job()
+check("H5e calibrazione partita mentre la domanda della ripresa era aperta: non parte e il lavoro resta da riprendere",
+      not ctl.job_active and w._interrupted is not None and len(volte) == 2, (ctl.job_active, len(volte)))
 w.calibrazione_in_corso = lambda: False
 ferma = avvia_da_ferma(w.resume_job)
 partito = ctl.job_active or bool(acceso())

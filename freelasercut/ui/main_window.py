@@ -5799,7 +5799,7 @@ class MainWindow(QMainWindow):
             lab.setVisible(bool(text))
 
     def verify_job(self):
-        if not self.ctl.connected or self.ctl.job_active:
+        if not self.ctl.connected or self.ctl.job_active or self._ferma_per_calibrazione():
             return
         job = self.build_job()
         if job is None or not job.lines:
@@ -5998,7 +5998,7 @@ class MainWindow(QMainWindow):
                                             "incidere e premi di nuovo Avvia."), 12000)
             return
         job = self.build_job()
-        if job is None or not job.lines or not self.ctl.connected:
+        if job is None or not job.lines or not self.ctl.connected or self._ferma_per_calibrazione():
             return
         self._pending_start = job if then_start else None
         self._pending_plate = ctx[0]
@@ -6238,6 +6238,8 @@ class MainWindow(QMainWindow):
             line + 1, len(lines), done))
         if r != QMessageBox.Yes:
             return None
+        if self._ferma_per_calibrazione():  # partita mentre la domanda era aperta: il lavoro interrotto non si perde
+            return None
         prog = resume.resume_program(lines, line, 0)
         self.banner.hide()
         self._interrupted = None
@@ -6262,6 +6264,8 @@ class MainWindow(QMainWindow):
         back = max(0, min(at, 40))  # rifà qualche riga per sicurezza (sovrapposizione minima)
         r = QMessageBox.question(self, tr("Ripresa del lavoro"), tr("Riprendo dalla riga {0} di {1}.\nIl materiale NON deve essere stato spostato. Procedo?", at - back + 1, len(lines)))
         if r != QMessageBox.Yes:
+            return
+        if self._ferma_per_calibrazione():  # partita mentre la domanda era aperta: resta da riprendere
             return
         prog = resume.resume_program(lines, at, back)
         self.banner.hide()

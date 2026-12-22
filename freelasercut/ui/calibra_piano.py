@@ -305,8 +305,7 @@ class CalibraPianoDialog(QDialog):
         pannello = getattr(self.win, "camera", None)
         if pannello is not None and getattr(pannello, "autocam", None) is ac:
             pannello.autocam = None
-            pannello.combo.setEnabled(True)
-            pannello.method.setEnabled(True)
+            pannello.combo.setEnabled(not getattr(pannello, "_searching", False))
             pannello.update_state()
         self.b_ferma.hide()
         es = getattr(ac, "esito_clic", None) if getattr(ac, "method", "") == "clic" else getattr(ac, "esito_testa", None)

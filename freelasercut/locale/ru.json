@@ -6479,5 +6479,6 @@
  "la calibrazione o la telecamera è cambiata nel frattempo": "калибровка или камера за это время изменилась",
  "è partito un altro lavoro": "началась другая работа",
  "Autocalibrazione: spessori troppo vicini per regolare la foto, calibrazione lasciata com'era": "Автокалибровка: толщины слишком близки, чтобы подстроить фото, калибровка оставлена как была",
- "Nel frattempo qualcosa è cambiato: riprova.": "За это время что-то изменилось: попробуйте ещё раз."
+ "Nel frattempo qualcosa è cambiato: riprova.": "За это время что-то изменилось: попробуйте ещё раз.",
+ "lo spessore del pezzo era un altro": "толщина заготовки была другой"
 }

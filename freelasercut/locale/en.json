@@ -6479,5 +6479,6 @@
  "la calibrazione o la telecamera è cambiata nel frattempo": "the calibration or the camera changed in the meantime",
  "è partito un altro lavoro": "another job has started",
  "Autocalibrazione: spessori troppo vicini per regolare la foto, calibrazione lasciata com'era": "Auto-calibration: the thicknesses are too close to adjust the photo, calibration left as it was",
- "Nel frattempo qualcosa è cambiato: riprova.": "Something changed in the meantime: try again."
+ "Nel frattempo qualcosa è cambiato: riprova.": "Something changed in the meantime: try again.",
+ "lo spessore del pezzo era un altro": "the workpiece thickness was a different one"
 }

@@ -128,6 +128,8 @@ class Esposizione:
                     self._vaevieni += 1
                     if self._vaevieni >= VAEVIENI_MAX:
                         self.stato = "sorda"
+                else:
+                    self._vaevieni = 0
                 return "rimessa"
         return ""
 

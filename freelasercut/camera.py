@@ -1011,12 +1011,13 @@ class CameraSource(_FrameSource):
             from . import esposizione as ESP
 
             self.comando(ESP.automatica)
-        resta = bool(self.__dict__.get("_comandi"))
+        resta = nostra or bool(self.__dict__.get("_comandi"))
         super().close()
         time.sleep(0.1)
         filo = getattr(self, "_thread", None)
         if resta and filo is not None and filo is not threading.current_thread():
             filo.join(1.5)  # il comando lo dà il filo che legge: due fili insieme sulla telecamera no
+            self._esegui_comandi()  # filo bloccato o morto: si prova da qui, prima di lasciare la telecamera
         self.cap.release()
 
 

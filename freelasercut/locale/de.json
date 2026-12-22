@@ -6479,5 +6479,6 @@
  "la calibrazione o la telecamera è cambiata nel frattempo": "die Kalibrierung oder die Kamera hat sich inzwischen geändert",
  "è partito un altro lavoro": "ein anderer Auftrag wurde gestartet",
  "Autocalibrazione: spessori troppo vicini per regolare la foto, calibrazione lasciata com'era": "Autokalibrierung: Die Stärken liegen zu nah beieinander, um das Foto anzupassen, Kalibrierung unverändert",
- "Nel frattempo qualcosa è cambiato: riprova.": "Inzwischen hat sich etwas geändert: Versuche es noch einmal."
+ "Nel frattempo qualcosa è cambiato: riprova.": "Inzwischen hat sich etwas geändert: Versuche es noch einmal.",
+ "lo spessore del pezzo era un altro": "die Werkstückstärke war eine andere"
 }

@@ -500,12 +500,11 @@ check("F3 senza calibrazione di prima: «Riprendi» toglie la proposta (e si pu�
 check("F4 «Riprendi» senza niente da parte: non fa niente", not AL.riprendi(os.path.join(tmp, "x.json")))
 rotto = os.path.join(tmp, "rotto.json")
 open(rotto, "w").write("{non json")
-try:
-    AL.sostituisci(rotto, es.proposta, {})
-    f5 = False
-except ValueError:
-    f5 = open(rotto).read() == "{non json" and not os.path.exists(AL.file_prima(rotto))
-check("F5 calibrazione di adesso illeggibile: non si sovrascrive niente", f5)
+AL.sostituisci(rotto, es.proposta, {})
+f5 = (np.allclose(CC.CameraModel.load(rotto)[0].H, es.proposta.H) and open(rotto + ".rovinato").read() == "{non json"
+      and not os.path.exists(AL.file_prima(rotto)))
+check("F5 calibrazione di adesso illeggibile: quella nuova si salva, il file rovinato resta da parte e non passa per "
+      "«quella di prima»", f5)
 regf = os.path.join(tmp, "registro.jsonl")
 AL.registra(regf, es, "Longer B1 40W", AL.impronta(cam))
 AL.registra(regf, AL.misura(prima, prima, lav, BED, vecchia), "Longer B1 40W", "")

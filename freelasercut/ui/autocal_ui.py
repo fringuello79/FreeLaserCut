@@ -287,6 +287,9 @@ def _aspetta_ferma(win, stato):
 
 
 def _dopo(win, stato):
+    if getattr(win.ctl, "job_active", False):
+        _lascia_perdere(win, "è partito un altro lavoro")
+        return
     try:
         cam, src = _sorgente(win)
         if src is None:
@@ -323,9 +326,11 @@ def _dopo(win, stato):
     th = threading.Thread(target=lavora, daemon=True)
     th.start()
     timer = QTimer(win)
-    detto = {"foto": False}
+    detto = {"foto": False, "altro": False}
 
     def guarda():
+        if not detto["foto"] and getattr(win.ctl, "job_active", False):
+            detto["altro"] = True  # partito mentre si aspettava la foto: la testa può esserci davanti
         if not detto["foto"] and ("dopo" in stato or not th.is_alive()):
             # foto fatta: da qui il pezzo si può togliere, la misura continua da sola
             detto["foto"] = True
@@ -339,6 +344,9 @@ def _dopo(win, stato):
         timer.deleteLater()
         es = risultato.get("esito")
         if es is None:
+            return
+        if detto["altro"]:
+            _lascia_perdere(win, "è partito un altro lavoro")
             return
         es.spessore, es.base, es.partenza = spessore, cam.model, modello
         if _impronta_ora() != stato["impronta"]:
@@ -503,6 +511,7 @@ def _frasi_della_misura():
             tr("la camera del piano è spenta"), tr("la camera del piano non manda immagini"),
             tr("la telecamera dall'alto non è ancora calibrata"),
             tr("la calibrazione o la telecamera è cambiata nel frattempo"), tr("è partito un altro lavoro"),
+            tr("lo spessore del pezzo era un altro"),
             # prima fase («Calibra adesso», core/autocal_testa.py)
             tr("foto insufficienti"), tr("i punti in cui si vede la testa non tornano fra loro"),
             tr("i punti in cui si vede la testa non tornano fra loro: la luce è cambiata o qualcosa si è mosso davanti "
@@ -581,7 +590,7 @@ def _usa(win, es, spessore, come):
     proposta, h, t = es.proposta, altezza(cam), float(spessore or 0.0)
     if h is not None and abs(t - ref) >= 1e-6:
         base, partenza = getattr(es, "base", None), getattr(es, "partenza", None)
-        if base is cam.model and partenza is not None:
+        if base is cam.model and partenza is not None and partenza is not base:
             proposta = AS.riporta(base, partenza, proposta, nadir(cam), h, ref, t)
         else:
             proposta = a_spessore(cam, proposta, t, ref)

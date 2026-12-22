@@ -6476,8 +6476,9 @@
  "Sto ancora cercando le telecamere: aspetta qualche secondo e riprova.": "Nadal szukam kamer: poczekaj kilka sekund i spróbuj ponownie.",
  "Prova più passate": "Wypróbuj kilka przejść",
  "Ogni riga del test ha un numero di passate diverso, con la stessa potenza: vedi subito quante ne servono per tagliare. Con una sola colonna la velocità è una sola": "Każdy wiersz testu ma inną liczbę przejść przy tej samej mocy: od razu widać, ile ich potrzeba do przecięcia. Przy jednej kolumnie jest tylko jedna prędkość",
-  "la calibrazione o la telecamera è cambiata nel frattempo": "kalibracja lub kamera zmieniła się w międzyczasie",
-  "è partito un altro lavoro": "rozpoczęło się inne zadanie",
-  "Autocalibrazione: spessori troppo vicini per regolare la foto, calibrazione lasciata com'era": "Autokalibracja: grubości są zbyt zbliżone, aby dopasować zdjęcie, kalibracja pozostaje bez zmian",
-  "Nel frattempo qualcosa è cambiato: riprova.": "W międzyczasie coś się zmieniło: spróbuj ponownie."
+ "la calibrazione o la telecamera è cambiata nel frattempo": "kalibracja lub kamera zmieniła się w międzyczasie",
+ "è partito un altro lavoro": "rozpoczęło się inne zadanie",
+ "Autocalibrazione: spessori troppo vicini per regolare la foto, calibrazione lasciata com'era": "Autokalibracja: grubości są zbyt zbliżone, aby dopasować zdjęcie, kalibracja pozostaje bez zmian",
+ "Nel frattempo qualcosa è cambiato: riprova.": "W międzyczasie coś się zmieniło: spróbuj ponownie.",
+ "lo spessore del pezzo era un altro": "grubość materiału była inna"
 }

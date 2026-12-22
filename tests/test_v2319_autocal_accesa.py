@@ -298,6 +298,18 @@ ed.run = lambda *a, **k: None
 w.apply_material(ed.doc.layer(0), mat)
 ed.run = run
 check("C6 scelto un materiale con lo spessore scritto: la foto segue", autocal_ui.spessore_ora(w) == 9.0 and w.camera.spessore.value() == 9.0)
+sc_h, mx_h = scarto_di(zone_di(3.0, 20.0))
+eh = misura_finta(scarto=sc_h, massimo=mx_h, reticolo="nuovo", q_prima=None, zone=zone_di(3.0, 20.0))
+eh.spessore = 20.0
+primo_h, file_h = fare(eh), open(camera_file(), "rb").read()
+RISPOSTA = [(3.0, 3.0)]
+autocal_ui.concludi(w, eh, STATO)
+w.autocal_dialog()
+check("C6b altezza nota, spessore dichiarato sbagliato (20 invece di 3): la proposta fatta per 20 mm non si può più usare",
+      primo_h == "spessore" and not w._autocal_dlg.b_usa.isEnabled() and open(camera_file(), "rb").read() == file_h, primo_h)
+w._autocal_dlg.close()
+w._autocal_dlg = None
+autocal_ui.cambia_spessore(w, 9.0)
 # altezza nota: una correzione misurata con il pezzo da 9 si riporta allo spessore della calibrazione
 e9 = misura_finta(scarto=(0.8, 0.4), massimo=1.0)
 base9 = w.camera.modello_ora()

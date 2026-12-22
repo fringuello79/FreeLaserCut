@@ -760,7 +760,7 @@ class CameraPanel(QWidget):
         self.btn_cal.setEnabled(self.autocam is None and not phone and not raw)
         self.btn_manual.setEnabled(self.autocam is None and not phone and not raw)
         self.btn_cal.setText(tr("◎  Calibra di nuovo automaticamente") if cal_ok else tr("◎  Calibra automaticamente"))
-        self.method.setEnabled(not phone)
+        self.method.setEnabled(not phone and self.autocam is None)
         self.phone_link.setVisible(phone)
         self.b_again.setVisible(phone and self.src.get() is not None)
         if phone:
