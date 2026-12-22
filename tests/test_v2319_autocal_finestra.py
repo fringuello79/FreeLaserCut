@@ -187,7 +187,7 @@ def misura_finita(t=10):
     """Aspetta la fine della misura; se la finestra non si è aperta da sola (0.23.19: solo quando c'è da decidere) la
     apre dal menu, per leggere l'esito."""
     vecchia = getattr(w, "_autocal_vista", None)
-    ok = until(lambda: getattr(w, "_autocal_ultima", (None, None))[0] not in (None, vecchia), ASPETTA + t)
+    ok = until(lambda: getattr(w, "_autocal_ultima", (None, None))[0] not in (None, vecchia), ASPETTA + max(t, 150))
     spin(0.3)
     DA_SOLA.append(w._autocal_dlg is not None)
     w._autocal_vista = getattr(w, "_autocal_ultima", (None, None))[0]

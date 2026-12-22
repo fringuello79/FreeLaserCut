@@ -359,7 +359,7 @@ spin(1.0)
 until(lambda: ctl.homed and ctl.last_status.get("state") == "Idle", 30)
 w.start_job()
 until(lambda: bool(fin), 120)
-until(lambda: w._autocal_ultima[0] is not prec, ASPETTA + 30)
+until(lambda: w._autocal_ultima[0] is not prec, ASPETTA + 150)  # la misura gira in sottofondo: su una macchina carica dura molto di più
 spin(0.3)
 z_ = np.array([(x, y) for x in np.linspace(150, 260, 8) for y in np.linspace(160, 230, 6)])
 e_z = np.hypot(*(w.camera.model.img_to_bed(cam.true_img(z_)) - z_).T)

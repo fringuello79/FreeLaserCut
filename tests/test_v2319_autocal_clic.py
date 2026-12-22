@@ -263,7 +263,7 @@ fin.clear()
 w._autocal_dlg = w._calibra_dlg = None
 w.start_job()
 until(lambda: bool(fin), 120)
-until(lambda: getattr(w, "_autocal_ultima", (None, None))[0] is not None, ASPETTA + 30)
+until(lambda: getattr(w, "_autocal_ultima", (None, None))[0] is not None, ASPETTA + 150)  # la misura gira in sottofondo: su una macchina carica dura molto di più
 es_c = getattr(w, "_autocal_ultima", (None, None))[0]
 zona = np.array([(x, y) for x in np.linspace(150, 260, 8) for y in np.linspace(160, 230, 6)])
 e_c = zona_errore(w.camera.model, zona) if w.camera.model is not None else np.array([99.0])

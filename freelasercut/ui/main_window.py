@@ -5388,10 +5388,20 @@ class MainWindow(QMainWindow):
                 n += (r.width() / step) * (r.height() / step)
         return n
 
+    def calibrazione_in_corso(self):
+        """Una calibrazione delle telecamere sta usando la testa (del piano: AutoCam e i giri dell'Autocalibrazione;
+        della testa: la griglia)."""
+        cam = getattr(self, "camera", None)
+        head = getattr(cam, "head", None)
+        return bool(getattr(cam, "autocam", None) is not None or getattr(head, "cal", None) is not None)
+
     def preflight(self, job):
         """Controlli prima di partire. Ritorna (bloccanti, avvisi)."""
         block, warn = [], []
         st = self.ctl.last_status.get("state")
+        if self.calibrazione_in_corso():
+            # 0.23.19: fra uno spostamento e l'altro di una calibrazione la macchina è «ferma» e il lavoro partiva
+            block.append(tr("C'è una calibrazione in corso: aspetta che finisca, o fermala."))
         if not self.ctl.connected:
             block.append(tr("La macchina non è connessa."))
         if st == "Alarm":
@@ -6385,6 +6395,9 @@ class MainWindow(QMainWindow):
     def frame_job(self, kind="box", job=None, laser_off=False):
         """laser_off=True (0.21.2, dal joystick fisico): il Contorno sempre a laser spento."""
         if not self.ctl.connected or self.ctl.job_active:
+            return
+        if self.calibrazione_in_corso():  # 0.23.19: come l'Avvio
+            self.statusBar().showMessage(tr("C'è una calibrazione in corso: aspetta che finisca, o fermala."), 8000)
             return
         lost = self._lost_after_reboot()
         if lost and self._lost_blocks():

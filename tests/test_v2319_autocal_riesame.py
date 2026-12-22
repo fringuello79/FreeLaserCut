@@ -7,7 +7,7 @@ aspettare una conferma che in questa finestra non c'è; il programma si è chius
 clic già chiuse lasciate al riordino automatico della memoria, partito da un filo secondario.
 
 Casi: G pulsanti veri e metodi ammessi; H il giro è noto a tutto il programma (una procedura per volta, niente conto
-delle telecamere, niente lavoro, niente seconda calibrazione); I «Ferma» frena subito e la finestra chiusa ferma il
+delle telecamere, niente lavoro né Contorno, niente seconda calibrazione); I «Ferma» frena subito e la finestra chiusa ferma il
 giro; J imprevisti (telecamera che smette di dare foto, macchina scollegata); K le finestre del clic vere si
 distruggono subito, nel filo della finestra; X guasti voluti.
 Uso: python tests/test_v2319_autocal_riesame.py [classica|banco]
@@ -227,10 +227,43 @@ check("H4 calibrazione dal pannello Camera durante il giro: non parte", w.camera
 ed.add([_Rect(40, 30)])
 spin(0.2)
 w.laser.verify_first.setChecked(False)
-w.start_job()
-spin(0.5)
-check("H5 «Avvia» durante il giro: il lavoro non parte, laser mai acceso", not ctl.job_active and not acceso(),
-      (ctl.job_active, acceso()[:2]))
+avvisi_h5 = []
+avviso_vero = QMessageBox.warning
+QMessageBox.warning = staticmethod(lambda _p, _t, testo="", *a, **k: (avvisi_h5.append(str(testo)), QMessageBox.Ok)[1])
+
+
+def avvia_da_ferma(fai):
+    """Fra uno spostamento e l'altro del giro la macchina è ferma (Idle): è lì che un lavoro potrebbe partire."""
+    visto = until(lambda: ctl.last_status.get("state") == "Idle" and d._giro is ac, 30)
+    fai()
+    spin(0.5)
+    return visto
+
+
+ferma = avvia_da_ferma(w.start_job)
+check("H5 «Avvia» durante il giro, a macchina ferma fra due spostamenti: il lavoro non parte e si dice perché; laser "
+      "mai acceso", ferma and d._giro is ac and not ctl.job_active and not acceso()
+      and any("calibrazione in corso" in t for t in avvisi_h5), (ferma, ctl.job_active, acceso()[:2], avvisi_h5))
+ferma = avvia_da_ferma(lambda: w.frame_job("box"))
+check("H5b «Contorno» durante il giro: non parte", ferma and d._giro is ac and getattr(ctl, "_frame_kind", None) in (None, "")
+      and not ctl.job_active and not acceso(), (ferma, getattr(ctl, "_frame_kind", None)))
+vera_cic = w.calibrazione_in_corso
+w.calibrazione_in_corso = lambda: False
+avvisi_h5.clear()
+ferma = avvia_da_ferma(w.start_job)
+partito = ctl.job_active or bool(acceso())
+if ctl.job_active:
+    ctl.stop_job()
+w.calibrazione_in_corso = vera_cic
+QMessageBox.warning = avviso_vero
+check("X5 guasto: senza il controllo il lavoro parte in mezzo al giro (H5 se ne accorge)", ferma and partito, (ferma, partito))
+fine(d, 60)
+until(lambda: ctl.homed and ctl.last_status.get("state") == "Idle", 60)
+inviate.clear()
+d = finestra()
+d.b_adesso.click()
+ac = d._giro
+ctl.sim.speedup = 4
 # ------------------------------------------------------------------ I: «Ferma» frena subito
 def meta():
     """Dove stava andando la testa: l'ultimo spostamento mandato (coordinate macchina)."""
@@ -321,6 +354,7 @@ ok = fine(d, 60)
 SimCamera.get = get_buono
 check("J1 la telecamera smette di dare foto a metà giro: il giro finisce con un messaggio, niente resta appeso",
       ok and w.camera.autocam is None and "non riuscita" in d.giro.text(), d.giro.text()[:120])
+until(lambda: ctl.homed and ctl.last_status.get("state") == "Idle", 60)  # l'homing di fine giro deve essere finito
 d = finestra()
 d.b_adesso.click()
 until(lambda: ctl.last_status.get("state") == "Jog", 20)
