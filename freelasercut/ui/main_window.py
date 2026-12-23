@@ -3697,8 +3697,14 @@ class MainWindow(QMainWindow):
 
     def _park_after_home(self):
         """0.23.11 (Falcon A1: testa dietro a sinistra dopo l'homing, fuori dalla vista della camera sul coperchio)."""
-        pt = self.profile.park_point() if hasattr(self.profile, "park_point") else None
-        if pt is None or not self.ctl.connected or self.ctl.job_active or self.ctl.checking or not self.ctl.homed:
+        from . import area_gate
+
+        if not self.ctl.connected or self.ctl.job_active or self.ctl.checking or not self.ctl.homed:
+            return False
+        if self.profile.park_point() is None or not area_gate.ready(self, self, "parcheggio dopo l'homing"):
+            return False
+        pt = self.profile.park_point()  # dopo la domanda: l'area può essere cambiata
+        if pt is None:
             return False
         self.goto_bed(*pt)
         self.statusBar().showMessage(tr("Testa al parcheggio dopo l'homing (Macchina → Dopo l'homing)"), 5000)
@@ -3786,13 +3792,35 @@ class MainWindow(QMainWindow):
                                         p.bed_x, p.bed_y), 8000)
         return True
 
+    def _check_declared_travel(self):
+        """0.24.0 (Roberto C., Falcon A1): limiti software spenti, ma la scheda dichiara una corsa più piccola del piano del
+        profilo. Lo si dice già al collegamento; prima di ogni movimento lo chiede area_gate."""
+        ex = self.profile.board_excess(self.ctl.board_travel())
+        if ex is None or (self.banner.isVisible() and self._banner_kind != "info"):
+            return False
+        (tx, ty), (bx, by) = ex
+        from . import area_gate
+
+        def tieni():
+            self.banner.hide()
+            self.profile.area_kept_board = [tx, ty, bx, by]
+            self.profile.area_board_ignored = area_gate.board_says(self, self.profile)
+            area_gate._save(self, self.profile)
+
+        text = tr("Il profilo dice {0:g} × {1:g} mm, ma la scheda dichiara {2:g} × {3:g} mm: verso il bordo la testa può andare "
+                  "a sbattere.", tx, ty, bx, by)
+        self._banner_travel = text
+        self.show_banner(text, "warn", [(tr("Usa le misure della macchina"), lambda: self.use_board_travel(bx, by)),
+                                        (tr("Tengo la mia area"), tieni)])
+        return True
+
     def _check_board_travel(self, _settings=None):
         """0.21.2: al collegamento, se il piano del profilo è più grande della corsa che la scheda accetta (limiti
         software accesi), lo dice una volta per macchina e propone di usare le misure della macchina."""
         lim = self.ctl.soft_limits() if self.ctl.connected else None
         small = self.profile.board_smaller(lim)
         if not small:
-            return False
+            return self._check_declared_travel()
         tx, ty = self.profile.travel()
         tag = f"{self.profile.path()}|{tx:g}x{ty:g}|{small[0]:g}x{small[1]:g}"
         if self.qs.value("travel_dismissed", "") == tag or self.banner.isVisible():
@@ -5070,6 +5098,10 @@ class MainWindow(QMainWindow):
             return
         if self.ctl.job_active or self.ctl.checking:
             return
+        from . import area_gate
+
+        if not area_gate.ready(self, self, "spostamento della testa"):  # 0.24.0
+            return
         x = min(max(x, 0.0), self.profile.bed_x)
         y = min(max(y, 0.0), self.profile.bed_y)
         mx, my = self.profile.to_machine(x, y)
@@ -5541,6 +5573,10 @@ class MainWindow(QMainWindow):
         if plate is not None and self._niente_selezionato():
             # 0.23.19 (Daniel): prima l'avviso parlava di livelli senza uscita, che non era il motivo
             QMessageBox.warning(self, tr("Non posso avviare il lavoro"), self._testo_niente_selezionato())
+            return
+        from . import area_gate
+
+        if not area_gate.ready(self, self, "Avvio"):  # 0.24.0: prima di preparare il lavoro, che dipende dall'area
             return
         job = job if isinstance(job, gcode.GcodeJob) else self.build_job()
         if job is None:
@@ -6219,6 +6255,8 @@ class MainWindow(QMainWindow):
         if stop:  # 0.23.7: un lavoro che non si può avviare non parte nemmeno da metà
             QMessageBox.information(self, tr("Parti da qui"), stop)
             return None
+        if not self._area_per_ripresa(tr("Parti da qui")):
+            return None
         ok, why = resume.can_resume(lines, line)
         if ok and self.ctl.zone_z_pending is not None:  # 0.23.9: Z rimasta alzata da un lavoro interrotto
             from . import zone_ui
@@ -6246,8 +6284,25 @@ class MainWindow(QMainWindow):
         self._run(prog, plate)
         return prog
 
+    def _area_per_ripresa(self, title):
+        """0.24.0: coperchio e area prima di riprendere un lavoro. Se l'area viene corretta il lavoro non riparte: le sue
+        righe erano state preparate con quella di prima."""
+        from . import area_gate
+
+        prima = self.profile.travel()
+        if not area_gate.ready(self, self, title):
+            return False
+        if tuple(self.profile.travel()) != tuple(prima):
+            QMessageBox.information(self, title, tr(
+                "L'area di lavoro è cambiata: questo lavoro era stato preparato con quella di prima. Controlla la posizione del "
+                "disegno sul piano e il Contorno prima di farlo ripartire."))
+            return False
+        return True
+
     def resume_job(self):
         if not self._interrupted or not self.ctl.connected or self._ferma_per_calibrazione():  # 0.23.19
+            return
+        if not self._area_per_ripresa(tr("Ripresa")):
             return
         lines, at = self._interrupted
         ok, why = resume.can_resume(lines, at)
@@ -6421,6 +6476,10 @@ class MainWindow(QMainWindow):
         if lost and self._lost_blocks():
             # 0.23.18: come l'Avvio. Il Contorno della 0.23.17 partiva: con la posizione persa girava nel posto sbagliato
             self._ask_home_after_reboot(tr("Contorno"), lost)
+            return
+        from . import area_gate
+
+        if not area_gate.ready(self, self, "Contorno"):  # 0.24.0
             return
         if getattr(self.profile, "power_knob", False) and kind.endswith("_laser") and not laser_off:
             laser_off = True  # 0.22.6 (K40): la potenza è sulla manopola, un filo di laser non si può chiedere

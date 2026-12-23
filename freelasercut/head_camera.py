@@ -1367,8 +1367,7 @@ def safe_box(profile, ctl=None):
     box = (0.0, 0.0, float(profile.bed_x), float(profile.bed_y))
     if ctl is not None:
         try:
-            get = getattr(ctl, "soft_limits", None)
-            lim = get() if callable(get) and getattr(ctl, "connected", False) else None
+            lim = profile.board_limit(ctl)
             box = tuple(float(v) for v in profile.reach_box(lim, getattr(ctl, "negative_space", None)))
         except (AttributeError, TypeError, ValueError):
             pass

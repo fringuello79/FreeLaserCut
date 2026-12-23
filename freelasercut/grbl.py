@@ -144,6 +144,9 @@ def list_serial_ports():
     return out
 
 
+_DOOR_RE = re.compile(r"\bdoor_state=([01])\b")  # 0.24.0: Creality Falcon A1
+
+
 class _Cmd:
     __slots__ = ("line", "tag", "length", "data", "t", "pos")
 
@@ -173,7 +176,9 @@ def parse_status(text, last_wco):
             elif key == "F":
                 st["feed"] = float(val)
             elif key == "Ov":
-                st["ov"] = [int(v) for v in val.split(",")]
+                ov = [int(v) for v in val.split(",")]
+                if len(ov) == 3:  # 0.24.0: uno stato arrivato a metà («Ov:100») non si usa
+                    st["ov"] = ov
             elif key == "Bf":
                 st["buffer"] = [int(v) for v in val.split(",")]
             elif key == "Pn":
@@ -275,6 +280,9 @@ class GrblController(QObject):
         # partenza dalle coordinate della macchina chiedono prima l'homing. Si toglie con il prossimo homing riuscito
         # e a ogni collegamento nuovo. Lo Stop (reset chiesto da noi) non lo mette.
         self.lost_after_reboot = False
+        # 0.24.0 (Falcon A1, rapporti di Roberto C. del 20/12): coperchio o cassetto aperto, detto dalla scheda con
+        # «door_state=0» (1 = chiuso). None = la scheda non lo dice
+        self.lid_open = None
         self.negative_space = None
         self.sim_travel = None  # 0.21.2: corsa del simulatore (X, Y) in mm; la mette la finestra principale
         self.reboots = 0  # 0.21.2: riavvii della scheda non chiesti, da quando FreeLaserCut è aperto
@@ -428,6 +436,7 @@ class GrblController(QObject):
         self._bf_max = None  # 0.23.9: un'altra scheda, altri posti
         self.homed_once = False
         self.lost_after_reboot = False  # 0.23.18: collegamento nuovo
+        self.lid_open = None
         self._zone_jog_ok = self._zone_zero_ok = False  # 0.23.10: le domande delle zone valgono per un collegamento
         self._check_space = False
         self.board_settings = {}
@@ -1997,6 +2006,17 @@ class GrblController(QObject):
             return None
         return (tx, ty) if tx > 0 and ty > 0 else None
 
+    def board_travel(self):
+        """0.24.0: le corse che la scheda ha dichiarato in questo collegamento ($130, $131), anche con i limiti software
+        spenti; None se non le ha dette, se non sono credibili e con il simulatore o la K40."""
+        from .grbl_codes import travel_ok
+
+        if not self.connected or self.port in (SIM_PORT, K40_PORT):
+            return None
+        s = self.board_settings or {}
+        t = [s.get(n, s.get(str(n))) for n in (130, 131)]
+        return (float(t[0]), float(t[1])) if travel_ok(t[0]) and travel_ok(t[1]) else None
+
     # ------------------------------------------------------- override dal vivo
     def set_override(self, kind, pct):
         """kind: feed | power. pct 10..200. Comandi realtime GRBL (non passano dal buffer)."""
@@ -2668,6 +2688,9 @@ class GrblController(QObject):
                 self._zone_z_lost()  # 0.23.9: riavvio da sola = contatore della Z azzerato: la Z di partenza non vale
             self.message.emit(line)
             return
+        door = _DOOR_RE.search(line)
+        if door:
+            self.lid_open = door.group(1) == "0"
         if line.startswith("[MSG:"):
             if "door" in line.lower():
                 self._door_t = time.time()  # 0.23.10: «[MSG:Check door]» (coperchio aperto)

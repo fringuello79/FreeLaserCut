@@ -1232,7 +1232,14 @@ class CalibrationCancelled(Exception):
 class BoardRebooted(RuntimeError):
     """0.21.2: la scheda si è riavviata da sola mentre la calibrazione muoveva la testa (rapporti E933 e 44A1)."""
 
-    def __init__(self):
+    def __init__(self, profile=None, board=None):
+        tx, ty = profile.travel() if profile is not None and hasattr(profile, "travel") else (0.0, 0.0)
+        if board and (tx > board[0] + 1.0 or ty > board[1] + 1.0):
+            # 0.24.0 (Roberto C., Falcon A1): quattro riavvii di fila, tutti con la testa contro il fondo. Non era il cavo
+            super().__init__(tr("la scheda del laser si è riavviata durante il movimento: probabilmente la testa ha battuto "
+                                "contro il bordo. Il profilo dice {0:g} × {1:g} mm, la scheda {2:g} × {3:g} mm. Correggi "
+                                "l'area nella scheda Macchina, poi rifai l'homing e riprova", tx, ty, *board))
+            return
         super().__init__(tr("la scheda del laser si è riavviata da sola durante il movimento e la posizione della testa "
                             "è persa. Controlla il cavo USB (meglio senza hub, collegato direttamente al computer) e "
                             "l'alimentazione del laser, poi rifai l'homing e riprova"))
@@ -1427,7 +1434,8 @@ class AutoCam(QObject):
         # 0.23.18 (riesame della F, problema 7): alcune schede dopo l'allarme 1 ripartono da sole. Prima usciva
         # «controlla il cavo USB»; la causa è il finecorsa, e si dice quella
         if riavviata and not finecorsa:  # 0.21.2: mai continuare in una posizione sbagliata
-            raise BoardRebooted()
+            get = getattr(self.ctl, "board_travel", None)
+            raise BoardRebooted(self.profile, get() if callable(get) else None)
         if not self.ctl.connected:
             raise RuntimeError(tr("macchina disconnessa"))
         if finecorsa and (riavviata or self.ctl.last_status.get("state") == "Alarm"):

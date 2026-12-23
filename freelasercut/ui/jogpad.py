@@ -355,9 +355,8 @@ def reach_box(ctl, prof):
     del profilo, ristretto alla corsa che la scheda accetta quando ha i limiti software accesi. Prima si guardava solo
     il piano del profilo: con un profilo di 600 mm e una scheda da 450 «Continuo» chiedeva X599,5 e la scheda
     rispondeva error:15 a ogni clic, senza che comparisse niente."""
-    get = getattr(ctl, "soft_limits", None)
-    lim = get() if callable(get) and getattr(ctl, "connected", False) else None
     try:
+        lim = prof.board_limit(ctl)  # 0.24.0: anche la corsa dichiarata, con i limiti software spenti
         return prof.reach_box(lim, getattr(ctl, "negative_space", None))
     except (AttributeError, TypeError, ValueError):
         return (0.0, 0.0, float(getattr(prof, "bed_x", 0) or 0), float(getattr(prof, "bed_y", 0) or 0))

@@ -108,6 +108,9 @@ class MachineProfile:
     # 0.23.17 (Stefano Modena, Falcon A1 Pro, rapporto 9317): corse (X, Y) che la persona ha confermato con «Tengo la
     # mia area» anche se più grandi dell'area di targa del modello (macchina modificata). [] = mai confermate
     area_kept: list = field(default_factory=list)
+    # 0.24.0 (Roberto C., Falcon A1): [corsa X, corsa Y, $130, $131] confermate con «Tengo la mia area» anche se la
+    # scheda dichiara una corsa più piccola. Vale solo per questi quattro numeri
+    area_kept_board: list = field(default_factory=list)
     # 0.23.17 (riesame della F, problema 1): le corse ($130, $131) che la scheda diceva quando la persona ha scelto
     # «Usa X × Y» nel cancello delle calibrazioni. Finché la scheda ripete questi valori l'area del profilo resta
     # quella scelta (prima ogni lettura di «$$» la riportava a quella della scheda, anche a calibrazione partita).
@@ -817,6 +820,39 @@ class MachineProfile:
             return None
         nom = self.nominal_area()
         return tuple(float(v) for v in self.travel()), (float(nom[0]), float(nom[1]))
+
+    def board_excess(self, board, tol=None):
+        """0.24.0 (Roberto C., Falcon A1 381 × 305 con il profilo di un modello da 400 × 415: la testa batteva sul fondo e
+        la scheda si riavviava). Le corse del profilo superano di più di `tol` mm quelle che la scheda dichiara ($130,
+        $131; `board` = ctl.board_travel())? -> ((corsa X, corsa Y), ($130, $131)) o None, anche quando la persona ha
+        già confermato la sua area per questi stessi valori."""
+        if not board or getattr(self, "k40_board", "") or getattr(self, "galvo", False):
+            return None
+        tol = self.AREA_TOL if tol is None else float(tol)
+        tx, ty = (float(v) for v in self.travel())
+        bx, by = float(board[0]), float(board[1])
+        if tx <= bx + tol and ty <= by + tol:
+            return None
+        kept = self.area_kept_board or []
+        try:
+            if len(kept) == 4 and all(abs(float(a) - b) < 0.01 for a, b in zip(kept, (tx, ty, bx, by))):
+                return None
+        except (TypeError, ValueError):
+            pass
+        return (tx, ty), (bx, by)
+
+    def board_limit(self, ctl):
+        """La corsa della scheda oltre la quale non si va: quella dei limiti software accesi, oppure (0.24.0) quella
+        dichiarata, se il profilo la supera e la persona non ha confermato la sua area. None = nessuna."""
+        if not getattr(ctl, "connected", False):
+            return None
+        get = getattr(ctl, "soft_limits", None)
+        lim = get() if callable(get) else None
+        if lim:
+            return lim
+        get = getattr(ctl, "board_travel", None)
+        ex = self.board_excess(get()) if callable(get) else None
+        return ex[1] if ex else None
 
     def nominal_area(self):
         """Area dichiarata dal produttore per il modello del profilo (mm), o None se il modello non è nel catalogo."""
