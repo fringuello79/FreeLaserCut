@@ -22,7 +22,7 @@
 - **Per i tester: prima calibrazione della telecamera dall'alto.** Con le funzioni in prova sbloccate, *Laser → Telecamere → Calibra la telecamera del piano…* raccoglie tutti i modi: da sola, con cinque clic, a mano (trascini la foto finché combacia con il piano) e di precisione.
 - **Per i tester: Calibra gli assi.** Con le funzioni in prova sbloccate, in *Laser → Configurazione della macchina*: incide alcune righe, tu le misuri e FreeLaserCut corregge i passi per mm di X e Y; «Rimetti i valori di prima» torna indietro.
 - **Correzioni minori di stabilità.**
-- **Grazie** a Halantar-git, ora nei ringraziamenti.
+- **Grazie** a Halantar-git, Brian T. e Aniello B., ora nei ringraziamenti.
 
 ## 0.23.18 — 17/12/2026
 - **Sicurezza: dopo l'homing le frecce non portano la testa oltre i bordi.** (rapporto di Roberto C., Falcon A1) Con la testa vicina a un bordo, il passo della freccia si accorcia e la testa si ferma a mezzo millimetro dal bordo; se è già lì non parte niente e sotto le frecce lo dice. Vale per le frecce sullo schermo e sulla tastiera, per Stampa e taglia e per il telefono. Senza homing le frecce fanno come prima, perché non si sa dove sia la testa.
