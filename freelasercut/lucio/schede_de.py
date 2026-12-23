@@ -426,7 +426,8 @@ SCHEDE = [
        ["vom handy steuern", "den auftrag auf dem handy sehen", "smartphone app", "fernsteuerung mit dem handy",
         "die kamera auf dem handy sehen", "das handy verbinden", "wie verbinde ich mein handy"]),
     _s("claude", "Eine KI verbinden (Claude)",
-       "Hilfe/Werkzeuge → «Mit Claude verbinden (MCP)»: Installiere die Erweiterung, dann kannst du in einem Chat "
+       "Hilfe/Werkzeuge → «Mit Claude verbinden (MCP)»: Hake «Claude erlauben, FreeLaserCut von diesem PC aus zu "
+       "steuern» an (ab Werk ist es aus), installiere die Erweiterung, dann kannst du in einem Chat "
        "zeichnen und Aufträge vorbereiten lassen, auch auf mehreren Platten, und die Projektnotizen schreiben "
        "lassen. Den Laser startet immer ein Mensch.",
        ["kuenstliche intelligenz", "claude verbinden", "die ki zeichnen lassen", "mcp"]),
@@ -1542,7 +1543,7 @@ SCHEDE += [
   'domande': ['wie füge ich eine lieblingswebsite hinzu', 'eine website aus freelasercut öffnen', 'meine lieblingswebsites', 'die von der website heruntergeladene datei importieren', 'online schachtelgenerator', 'automatisch aus den downloads importieren', 'links zu den websites die ich nutze', 'eine website zum menü hinzufügen', 'eine website hinzufügen die ich oft nutze', 'websites die ich oft nutze']},
  {'id': 'riferimento_tutto',
   'titolo': 'Beim Ausschalten einer Ebene verschiebt sich die Zeichnung (Benutzerursprung oder vom Kopf)',
-  'risposta': "Beim Start am Kopf oder am Benutzerursprung wird der mit den 9 Punkten gewählte Punkt normalerweise auf dem genommen, was graviert wird: Schaltest du die Ausgabe einer Ebene aus, zum Beispiel einer schon geschnittenen Schablone, verschiebt sich der Rest. Im Reiter Laser unter «Positionierung» setzt du den Haken bei «Der Punkt gilt für die ganze Zeichnung, auch für ausgeschaltete Ebenen»: Der Punkt wird auf allem genommen, was du auf der Arbeitsfläche siehst, und der Text bleibt an seinem Platz zur Schablone. Prüfe mit «Rahmen».",
+  'risposta': "Beim Start am Kopf oder am Benutzerursprung wird der mit den 9 Punkten gewählte Punkt normalerweise auf dem genommen, was graviert wird: Schaltest du die Ausgabe einer Ebene aus, zum Beispiel einer schon geschnittenen Schablone, verschiebt sich der Rest. Im Reiter Laser unter «Positionierung» setzt du den Haken bei «Der Punkt gilt für die ganze Zeichnung, auch für ausgeschaltete Ebenen»: Der Punkt wird auf allem genommen, was du auf der Arbeitsfläche siehst, auch auf den anderen Arbeitsplatten, und der Text bleibt an seinem Platz zur Schablone, auch wenn du die Schablone auf eine eigene Platte verschiebst. Prüfe mit «Rahmen».",
   'refs': ['T:Il punto vale per tutto il disegno, anche i livelli spenti', 'H:frame'],
   'domande': ['wenn ich eine ebene ausschalte verschiebt sich die zeichnung', 'ausgabe einer ebene aus und der auftrag verschiebt sich', 'mit ausgeschalteter schablone geht der text auf null', 'benutzerursprung und ausgeschaltete ebene', 'der text verschiebt sich wenn ich die schablone deaktiviere', 'ich schalte eine ebene aus und alles verschiebt sich']},
  {'id': 'frecce_bordo',
@@ -1550,4 +1551,176 @@ SCHEDE += [
   'risposta': "Nach dem Homing fahren die Pfeile den Kopf nicht über die Ränder der Arbeitsfläche des Profils: In Randnähe wird der Schritt kürzer und der Kopf hält einen halben Millimeter davor; ist er schon dort, fährt nichts und eine Zeile unter den Pfeilen sagt es. Ist die Arbeitsfläche der Maschine größer, korrigiere die Fläche im Reiter Maschine. Startet die Steuerung von selbst neu, verlangen Rahmen und Start beim Start an den Maschinenkoordinaten ein neues Homing.",
   'refs': ['H:home'],
   'domande': ['der pfeil fährt nicht weiter', 'schon am rand', 'der kopf erreicht den rand mit den pfeilen nicht', 'schritt gekürzt', 'nach dem neustart verlangt es homing']},
+ {'id': 'autocalibrazione',
+  'titolo': 'Autokalibrierung: Die Kamera von oben kalibriert sich mit deinen Aufträgen neu',
+  'risposta': 'Laser → Kameras → «Autokalibrierung…»: Setze das Häkchen «Autokalibrierung einschalten». Ab dann '
+              'vergleicht FreeLaserCut am Ende eines Auftrags die von der Kamera gesehene Gravur mit der Zeichnung und '
+              'korrigiert sie, wenn sie nicht übereinstimmen, von selbst, Bereich für Bereich: Ein kleiner Auftrag '
+              'richtet seinen Bereich, ohne die schon genauen anzutasten. Hat sich ein genauer Bereich stark verschoben '
+              '(Kamera oder Werkstück bewegt), entscheidest du mit «Diese verwenden». «Zur vorherigen Kalibrierung '
+              'zurück» stellt die alte wieder her (danach heißt der Knopf «Spätere Kalibrierung wiederherstellen»), '
+              '«Kalibrierung auswählen…» zeigt die gespeicherten. Nötig sind eine '
+              'feste Kamera von oben, die schon einmal kalibriert wurde (Laser → Kameras → «Kamerakalibrierung…»), '
+              'gutes Licht und ein Kopf, der am Ende des Auftrags die Zeichnung nicht verdeckt. Nimm für die ersten '
+              'Aufträge helles Material: Die Gravur ist besser zu sehen. Der Kopf wird nicht bewegt und der Auftrag '
+              'nicht verändert. Du kannst sie immer eingeschaltet lassen: Ist alles in Ordnung, erscheint nur eine '
+              'Zeile unten. «Genauigkeit und letzte Messungen…» zeigt, wie genau jeder Bereich ist. Wurde die Kamera '
+              'noch nie kalibriert, drücke im selben Fenster «Kamera kalibrieren…».',
+  'refs': ['A:autocal', 'A:camera_calib'],
+  'domande': ['autokalibrierung',
+              'wie schalte ich die autokalibrierung ein',
+              'die kamera kalibriert sich selbst',
+              'kamera mit den aufträgen kalibrieren',
+              'die zeichnung passt nicht zum kamerabild',
+              'zur vorherigen kamerakalibrierung zurück',
+              'automatische kamerakalibrierung',
+              'gerade montierte kamera kalibrieren',
+              'jetzt kalibrieren']},
+ {'id': 'test_passate',
+  'titolo': 'Materialtest: wie viele Durchgänge zum Schneiden',
+  'risposta': 'Laser → Materialien → «Materialtest…»: Setze das Häkchen «Mehrere Durchgänge testen» und wähle von wie vielen bis zu wie vielen, zum Beispiel 1 bis 10. Stelle Leistung und Geschwindigkeit ein und unter «Typ» die Schnittlinie: Jede Zeile wiederholt das Quadrat mit einem Durchgang mehr, die Zahl steht daneben (x1, x2…). Das erste Quadrat, das sich löst, zeigt dir, wie viele nötig sind. Mit mehr Spalten testest du auch mehrere Geschwindigkeiten.',
+  'refs': ['H:material_test', 'T:Prova più passate'],
+  'domande': ['wie viele durchgänge brauche ich zum schneiden', 'test mit mehreren durchgängen', 'durchgänge bei gleicher leistung und geschwindigkeit testen', 'materialtest von 1 bis 10 durchgängen', 'anzahl der durchgänge finden']}
 ]
+
+# 0.23.19 (lotti del 21 e 22/12): domande rimaste senza la risposta giusta
+SCHEDE += [{'id': 'misura_strumento',
+  'titolo': 'Ein Objekt oder einen Abstand messen (Maße)',
+  'risposta': 'Werkzeug «Messen» (M): Fahre über eine Form, um Breite und Höhe abzulesen, über eine Seite für ihre '
+              'Länge; ziehe von einem Punkt zum anderen, um einen Abstand zu messen (die Enden rasten an Knoten, '
+              'Ecken und Mittelpunkten ein). Die Maße stehen auf dem Bildschirm und bleiben nicht in der Zeichnung. '
+              'Um zwei Objekte auf genauem Abstand zu halten: Anordnen → «Genauer Abstand…».',
+  'refs': ['H:tool:measure', 'H:distance'],
+  'domande': ['kann ich ein objekt bemaßen',
+              'maße in die zeichnung setzen',
+              'wie messe ich ein objekt',
+              'einen abstand messen',
+              'messwerkzeug',
+              'wie lang ist eine seite',
+              'lineal',
+              'abstand zwischen zwei punkten messen',
+              'größe eines teils sehen']},
+ {'id': 'apri_ricevuto',
+  'titolo': 'Ein Projekt oder eine Datei öffnen, die mir jemand geschickt hat',
+  'risposta': 'Speichere die Datei zuerst auf dem Computer: Wähle im Chat oder in der E-Mail Herunterladen oder '
+              'Speichern (meist landet sie im Ordner Downloads). Dann in FreeLaserCut: Datei → «Öffnen…» (Strg+O) '
+              'für ein .flcut-Projekt; Datei → «Importieren…» für eine Zeichnung oder ein Bild (SVG, DXF, PNG, JPG). '
+              'Du kannst die Datei auch auf die Arbeitsfläche ziehen. Kam sie aufs Handy, schicke sie an den '
+              'Computer weiter (zum Beispiel per E-Mail) und lade sie dort herunter.',
+  'refs': ['A:open', 'H:import'],
+  'domande': ['ein projekt öffnen das mir jemand per messenger geschickt hat',
+              'eine per whatsapp erhaltene datei öffnen',
+              'wie öffne ich eine datei die mir geschickt wurde',
+              'einen anhang öffnen',
+              'ein per e-mail erhaltenes projekt öffnen',
+              'wie öffne ich ein projekt',
+              'eine flcut datei öffnen',
+              'wie öffne ich eine heruntergeladene datei',
+              'ein freund hat mir ein projekt gegeben']},
+ {'id': 'camera_risoluzione',
+  'titolo': 'Auflösung der Kamera',
+  'risposta': 'Die Auflösung wird nicht von Hand eingestellt: FreeLaserCut fragt die Kamera selbst nach 1920 × 1080 '
+              'und nimmt, wenn sie das nicht liefert, was sie sendet. Ändert sich die Auflösung nach der '
+              'Kalibrierung, steht im Kamera-Panel «Die Kameraauflösung hat sich geändert: Bitte neu kalibrieren»: '
+              'kalibriere erneut. Bleibt das Bild klein oder körnig, öffne die Kamera und sende uns einen Bericht '
+              '(Hilfe → Supportbericht senden): Darin steht, wie die Kamera geöffnet wurde.',
+  'refs': ['T:La risoluzione della camera è cambiata: ricalibra', 'H:send_report'],
+  'domande': ['ich kann die kameraauflösung nicht einstellen',
+              'kameraauflösung einstellen',
+              'maximale auflösung der kamera',
+              'auflösung der webcam ändern',
+              'die kamera hat eine niedrige auflösung',
+              'das kamerabild ist körnig',
+              'die kameraauflösung hat sich geändert',
+              'kamera in full hd']},
+ {'id': 'unita_velocita',
+  'titolo': 'Geschwindigkeit in mm/s oder mm/min',
+  'risposta': 'Einstellungen → «Maßeinheiten»: Wähle «Geschwindigkeit in mm/s (Millimeter pro Sekunde)» oder '
+              '«Geschwindigkeit in mm/min (Millimeter pro Minute)». Das ändert nur, wie Geschwindigkeiten im '
+              'Programm geschrieben werden: Der Auftrag bleibt gleich. 100 mm/s sind 6000 mm/min.',
+  'refs': ['T:Unità di misura', 'T:Velocità in mm/s (millimetri al secondo)'],
+  'domande': ['kann ich die geschwindigkeit in mm/s verwenden',
+              'geschwindigkeit in millimeter pro sekunde',
+              'einheit der geschwindigkeit ändern',
+              'mm pro sekunde statt mm pro minute',
+              'mm/min in mm/s umrechnen',
+              'maßeinheiten',
+              'die geschwindigkeit ist in mm/min ich will mm/s']},
+ {'id': 'salva_progetto',
+  'titolo': 'Das Projekt speichern',
+  'risposta': 'Datei → «Speichern» (Strg+S) speichert das ganze Projekt in einer .flcut-Datei, mit Formen, Ebenen '
+              'und Einstellungen; «Speichern unter…» legt eine Kopie unter anderem Namen an. Der Punkt ● im '
+              'Fenstertitel zeigt ungespeicherte Änderungen. Um es weiterzugeben, schicke einfach diese Datei.',
+  'refs': ['A:save', 'A:save_as'],
+  'domande': ['wie speichere ich das projekt',
+              'meine arbeit speichern',
+              'speichern unter',
+              'wo werden projekte gespeichert',
+              'eine kopie des projekts speichern',
+              'in welchem format speichert es',
+              'das projekt an einen freund schicken',
+              'die zeichnung speichern']},
+ {'id': 'antivirus',
+  'titolo': 'Der Virenscanner meldet FreeLaserCut',
+  'risposta': 'Lade FreeLaserCut nur von der offiziellen Website, der Releases-Seite des Projekts oder aus dem '
+              'Microsoft Store. Das Windows-Installationsprogramm ist noch nicht digital signiert, und manche '
+              'Virenscanner melden es deshalb, obwohl es sauber ist. Zur Sicherheit vergleiche die SHA-256-Prüfsumme '
+              'der geladenen Datei mit der in SHA256SUMS.txt aus demselben Release: Stimmen sie überein, ist die '
+              'Datei das Original. Stammt sie von einer anderen Seite, lösche sie und lade sie von dort neu.',
+  'refs': ['H:updates'],
+  'domande': ['der virenscanner sagt es ist ein virus',
+              'das antivirus blockiert freelasercut',
+              'ist die installation sicher',
+              'windows defender meldet es',
+              'trojaner',
+              'enthält das programm einen virus',
+              'malware',
+              'der virenscanner hat das programm gelöscht',
+              'fehlalarm antivirus',
+              'ist der download sicher']}]
+_RISPOSTE_2212 = {'telefono': 'Laser → «Smartphone-Steuerung…»: Schalte sie ein und richte das Handy auf den QR-Code im Fenster. '
+             'Öffne nicht die FreeLaserCut-Website: Der Code führt zu einer Seite, die auf deinem Computer liegt, '
+             'deshalb müssen Handy und Computer im selben WLAN sein. Dort findest du Fortschritt, Kamera, Pause und '
+             'Stopp.'}
+_CODE_2212 = {'solo_una_parte': ' Das Häkchen wird nicht gemerkt: Bei jedem Programmstart ist es wieder aus, damit du nie '
+                   'unbemerkt nur einen Teil gravierst.'}
+_IN_PIU_2212 = {'telefono': ['das handy verbinden',
+              'wie verbinde ich mein handy',
+              'auf dem handy sehe ich die website nicht das programm',
+              'freelasercut vom handy benutzen',
+              'qr-code fürs handy'],
+ 'forbici': ['radiergummi',
+             'radierer werkzeug',
+             'nur einen teil einer kurve löschen',
+             'ein stück einer linie löschen',
+             'ein stück vom pfad entfernen'],
+ 'solo_una_parte': ['nur ausgewählte objekte immer aktiv lassen',
+                    'nur ausgewählte objekte schaltet sich von selbst aus'],
+ 'sistema_proprio': ['geht es mit xtool',
+                     'xtool m1',
+                     'xtool s1',
+                     '3d-drucker mit marlin lasermodul',
+                     'ender 3 mit laser',
+                     'marlin steuerung',
+                     'snapmaker',
+                     'laserpecker'],
+ 'gratis': ['wie kann ich spenden',
+            'ich möchte spenden',
+            'das projekt unterstützen',
+            'welche version habe ich installiert',
+            'wo sehe ich die versionsnummer'],
+ 'recupero': ['ich habe nach einem absturz meine arbeit verloren', 'das programm ist abgestürzt und alles ist weg'],
+ 'wifi': ['das wlan gibt am ende einen fehler',
+          'ist mein laser wlan-fähig',
+          'fehler bei der wlan-verbindung',
+          'der laser geht nicht ins heimnetz'],
+ 'rapporto': ['wie schicke ich dem support eine datei',
+              'mein bericht kam leer an',
+              'was schreibe ich in den bericht']}
+for _sc in SCHEDE:
+    if _sc['id'] in _RISPOSTE_2212:
+        _sc['risposta'] = _RISPOSTE_2212[_sc['id']]
+    if _sc['id'] in _CODE_2212:
+        _sc['risposta'] = _sc['risposta'] + _CODE_2212[_sc['id']]
+    if _sc['id'] in _IN_PIU_2212:
+        _sc['domande'] = _sc['domande'] + [_d for _d in _IN_PIU_2212[_sc['id']] if _d not in _sc['domande']]

@@ -1,5 +1,5 @@
 # FreeLaserCut — © 2026 fringuello79 — GPL-3.0-or-later
-"""0.20.6: richieste del 17/11/2026 (coda in «freeburn/coda-0.20.6.md»).
+"""0.20.6: richieste del 17/11/2026 (coda in documento di progetto).
 
 A  foto ritagliata con una forma (Evoluzione2): per tutto il programma è solo la parte che si vede (ingombro,
    misure, maniglie, Allinea, aggancio del lavoro, Togli il ritaglio, salva e riapri, Annulla), stesso G-code;

@@ -45,14 +45,14 @@ NOMI = ["Light" + "Burn", "Laser" + "GRBL", "Meer" + "K40t", "K40 " + "Whisperer
 CERCA = re.compile("|".join(re.escape(n) for n in NOMI), re.I)
 TESTI = (".py", ".md", ".txt", ".json", ".html", ".css", ".js", ".bat", ".sh", ".iss", ".nsi", ".xml", ".yml", ".yaml",
          ".toml", ".cfg", ".ini", ".svg", ".desktop", ".spec", ".plist")
-FUORI = ("tests" + os.sep, "licenze-terze-parti" + os.sep, ".git" + os.sep, "Claude outputs" + os.sep)
+FUORI = ("tests" + os.sep, "licenze-terze-parti" + os.sep, ".git" + os.sep)
 # file -> {nome in minuscolo: quante volte al più}, con il motivo
 AMMESSI = {
     "RICONOSCIMENTI-TECNICI.md": None,  # il riconoscimento tecnico alle fonti: senza limite
     "LICENZE-TERZE-PARTI.md": None,
     os.path.join("freelasercut", "core", "lbrn.py"): {"lightburn": 1},  # elemento radice del formato .lbrn
     os.path.join("freelasercut", "machines.py"): {"cutlabx": 4},  # app del costruttore nelle note Carverall
-    **{os.path.join("freelasercut", "locale", f"{l}.json"): {"cutlabx": 8} for l in ("en", "es", "fr", "pt", "de", "pl")},  # 0.23.18: polacco
+    **{os.path.join("freelasercut", "locale", f"{l}.json"): {"cutlabx": 8} for l in ("en", "es", "fr", "pt", "de", "pl", "ru")},  # 0.23.18: polacco; 0.23.19: russo
     # protocollo delle K40 (M2 Nano): riconoscimento nei commenti
     os.path.join("freelasercut", "k40", "__init__.py"): {"meerk40t": 1},
     os.path.join("freelasercut", "k40", "codici.py"): {"meerk40t": 4},
@@ -70,7 +70,8 @@ def conta(radice=ROOT, ammessi=AMMESSI):
         sotto[:] = [d for d in sotto if d not in (".git", "__pycache__", "node_modules")]
         for f in files:
             rel = os.path.normpath(os.path.join(rel_c, f))
-            if rel.startswith(FUORI) or not f.lower().endswith(TESTI):
+            # le cartelle del progetto non hanno spazi nel nome: una cartella con spazi è roba personale di chi prova
+            if rel.startswith(FUORI) or (os.sep in rel and " " in rel.split(os.sep)[0]) or not f.lower().endswith(TESTI):
                 continue
             try:
                 testo = open(os.path.join(cartella, f), encoding="utf-8", errors="replace").read()

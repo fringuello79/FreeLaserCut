@@ -51,7 +51,9 @@ RESET = {"tested_x": False, "tested_y": False, "axes_tested": False, "negative_s
          "view_rot": 0,  # 0.19.3: anche da dove si guarda il piano è una scelta di chi usa la macchina
          # 0.23.9: le zone vietate, l'ingombro della testa e soprattutto la prova dell'alzata sono della macchina di
          # chi esporta: chi importa il profilo le rifà sulla sua (una prova fatta da un altro non vale)
-         "zones": [], "head_box": [0.0, 0.0, 0.0, 0.0], "zone_lift": 0.0, "zone_lift_tested": 0.0, "zone_lift_sign": 0}
+         "zones": [], "head_box": [0.0, 0.0, 0.0, 0.0], "zone_lift": 0.0, "zone_lift_tested": 0.0, "zone_lift_sign": 0,
+         # 0.23.19: la calibrazione degli assi è della macchina di chi esporta
+         "kinematics": "", "axis_cal": {}, "axis_redo": []}
 
 
 def export_profile(profile, path):

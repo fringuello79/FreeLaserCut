@@ -371,31 +371,59 @@ def camera_label(index, w, h, black=False, mode=None):
     return text + (tr("  ·  immagine nera") if black else "")
 
 
+_MF_TIPI = None
+_MF_LOCK = threading.Lock()
+
+
+def _mf_tipi():
+    """I tipi di ctypes che servono a _mf_names, costruiti una volta sola. Prima nascevano a ogni chiamata (una
+    struttura, due puntatori e due prototipi di funzione nuovi ogni 4 secondi, mai più liberati): memoria che cresceva
+    e, in un filo secondario, il lavoro che più spesso faceva partire il riordino della memoria di Python."""
+    global _MF_TIPI
+    with _MF_LOCK:
+        if _MF_TIPI is not None:
+            return _MF_TIPI
+        import ctypes
+        import uuid
+        from ctypes import POINTER, c_uint32, c_void_p, c_wchar_p
+
+        class GUID(ctypes.Structure):
+            _fields_ = [("d1", ctypes.c_uint32), ("d2", ctypes.c_uint16), ("d3", ctypes.c_uint16),
+                        ("d4", ctypes.c_ubyte * 8)]
+
+        def guid(text):
+            u = uuid.UUID(text)
+            g = GUID(u.fields[0], u.fields[1], u.fields[2])
+            g.d4[:] = list(u.bytes[8:])
+            return g
+
+        fabbrica = getattr(ctypes, "WINFUNCTYPE", ctypes.CFUNCTYPE)  # fuori da Windows solo per le prove
+        esito = getattr(ctypes, "HRESULT", ctypes.c_long)
+        _MF_TIPI = {
+            "tabella": POINTER(POINTER(c_void_p)),
+            # IMFAttributes::SetGUID = 24, GetAllocatedString = 13, IUnknown::Release = 2
+            24: fabbrica(esito, c_void_p, POINTER(GUID), POINTER(GUID)),
+            13: fabbrica(esito, c_void_p, POINTER(GUID), POINTER(c_wchar_p), POINTER(c_uint32)),
+            2: fabbrica(esito, c_void_p),
+            "SOURCE_TYPE": guid("c60ac5fe-252a-478f-a0ef-bc8fa5f7cad3"),  # MF_DEVSOURCE_ATTRIBUTE_SOURCE_TYPE
+            "VIDCAP": guid("8ac3587a-4ae7-42d8-99e0-0a6013eef90f"),  # ..._SOURCE_TYPE_VIDCAP_GUID
+            "FRIENDLY": guid("60d0e559-52f8-4fa2-bbce-acdb34a8ec01"),  # MF_DEVSOURCE_ATTRIBUTE_FRIENDLY_NAME
+        }
+    return _MF_TIPI
+
+
 def _mf_names():
     """Windows: nomi delle telecamere da Media Foundation (MFEnumDeviceSources), nello stesso ordine degli indici
     di OpenCV con CAP_MSMF. Solo ctypes: niente librerie in più nell'installatore."""
     import ctypes
-    import uuid
     from ctypes import POINTER, byref, c_uint32, c_void_p, c_wchar_p
 
-    class GUID(ctypes.Structure):
-        _fields_ = [("d1", ctypes.c_uint32), ("d2", ctypes.c_uint16), ("d3", ctypes.c_uint16),
-                    ("d4", ctypes.c_ubyte * 8)]
+    T = _mf_tipi()
 
-    def guid(text):
-        u = uuid.UUID(text)
-        g = GUID(u.fields[0], u.fields[1], u.fields[2])
-        g.d4[:] = list(u.bytes[8:])
-        return g
+    def method(obj, idx, *args):
+        vtbl = ctypes.cast(obj, T["tabella"]).contents
+        return T[idx](vtbl[idx])(obj, *args)
 
-    def method(obj, idx, *args, argtypes=()):
-        vtbl = ctypes.cast(obj, POINTER(POINTER(c_void_p))).contents
-        fn = ctypes.WINFUNCTYPE(ctypes.HRESULT, c_void_p, *argtypes)(vtbl[idx])
-        return fn(obj, *args)
-
-    SOURCE_TYPE = guid("c60ac5fe-252a-478f-a0ef-bc8fa5f7cad3")  # MF_DEVSOURCE_ATTRIBUTE_SOURCE_TYPE
-    VIDCAP = guid("8ac3587a-4ae7-42d8-99e0-0a6013eef90f")  # ..._SOURCE_TYPE_VIDCAP_GUID
-    FRIENDLY = guid("60d0e559-52f8-4fa2-bbce-acdb34a8ec01")  # MF_DEVSOURCE_ATTRIBUTE_FRIENDLY_NAME
     ole32 = ctypes.windll.ole32
     mfplat = ctypes.windll.mfplat
     mf = ctypes.windll.mf
@@ -406,8 +434,7 @@ def _mf_names():
         raise OSError("MFCreateAttributes")
     names = {}
     try:
-        # IMFAttributes::SetGUID = 24, GetAllocatedString = 13, IUnknown::Release = 2
-        method(attrs, 24, byref(SOURCE_TYPE), byref(VIDCAP), argtypes=(POINTER(GUID), POINTER(GUID)))
+        method(attrs, 24, byref(T["SOURCE_TYPE"]), byref(T["VIDCAP"]))
         arr, count = POINTER(c_void_p)(), c_uint32(0)
         if mf.MFEnumDeviceSources(attrs, byref(arr), byref(count)) != 0:
             raise OSError("MFEnumDeviceSources")
@@ -415,8 +442,7 @@ def _mf_names():
             act = c_void_p(arr[i])
             s, n = c_wchar_p(), c_uint32(0)
             try:
-                method(act, 13, byref(FRIENDLY), byref(s), byref(n),
-                       argtypes=(POINTER(GUID), POINTER(c_wchar_p), POINTER(c_uint32)))
+                method(act, 13, byref(T["FRIENDLY"]), byref(s), byref(n))
                 names[i] = s.value or ""
                 ole32.CoTaskMemFree(s)
             except OSError:
@@ -462,6 +488,29 @@ def device_count():
     import glob
 
     return len(glob.glob("/dev/video*"))
+
+
+# 0.23.19 (rapporto FLC-20261217-1526-EF6B): la webcam del computer portatile (guarda chi sta davanti allo schermo, non il
+# piano) scelta per la calibrazione del piano. Nomi che i sistemi danno a queste webcam, in varie lingue
+_INTEGRATA = ("integrated", "integrata", "integriert", "intégrée", "integrada", "facetime", "built-in", "builtin",
+              "user facing", "front camera", "ir camera", "встроенн")
+
+
+def sembra_integrata(nome):
+    """Il nome è quello di una webcam integrata nel computer? (solo dal nome: nel dubbio no)"""
+    n = (nome or "").lower()
+    return any(k in n for k in _INTEGRATA)
+
+
+def altra_camera_esterna(indice):
+    """Se la camera «indice» sembra la webcam del computer e il sistema ne vede un'altra che non lo sembra: (indice,
+    nome) di quella; altrimenti None."""
+    if not isinstance(indice, int) or not sembra_integrata(NAMES.get(indice)):
+        return None
+    for i, n in sorted(NAMES.items()):
+        if i != indice and n and not sembra_integrata(n):
+            return i, n
+    return None
 
 
 def preferred_camera(indices):
@@ -1233,6 +1282,7 @@ class AutoCam(QObject):
     need_user = Signal(str)  # serve un'azione dell'utente (poi continue_() o cancel())
     finished = Signal(object, str)  # CameraModel | None, messaggio
     photo_ready = Signal(object)  # 0.17.5, metodo "photo": foto dei dischi incisi per metterli a mano
+    clic_needed = Signal(object)  # 0.23.19, metodo "clic": una foto della testa ferma, serve il clic della persona
 
     # 0.23.18: False nelle procedure che muovono la testa senza incidere dischi («Controlla», allineamento, foto a
     # mosaico): il messaggio dell'allarme 1 non parla di dischi da rifare
@@ -1273,6 +1323,7 @@ class AutoCam(QObject):
     def start(self):
         self._reboots0 = getattr(self.ctl, "reboots", 0)
         self._t_start = time.time()  # 0.23.17: un allarme 1 di prima della calibrazione non è colpa sua
+        self._homed0 = bool(getattr(self.ctl, "homed", False))  # 0.23.19: bordi imparati solo con lo zero vero
         from . import motori_fermi
 
         # 0.23.12 (Jens, Ortur R2): un solo meccanismo per tutte le procedure che parcheggiano e fotografano.
@@ -1285,7 +1336,7 @@ class AutoCam(QObject):
                 self._motori = g
         motori_fermi.occupa()
         self._occupata = True
-        self._finita = False
+        self._finita = self._detto = False
         threading.Thread(target=self._run_motori, daemon=True).start()
 
     def _run_motori(self):
@@ -1302,6 +1353,10 @@ class AutoCam(QObject):
             elif g is not None:
                 self._note(f"motori alimentati da fermi: $1=255 (prima {g.prima})")
             self._run()
+        except Exception as exc:  # noqa: BLE001 — l'esito si dice sempre: senza, la calibrazione resterebbe «in corso»
+            self._note(f"calibrazione della camera: interrotta · {exc}")
+            if not self._detto:
+                self._fine(None, tr("Calibrazione interrotta: {0}", exc))
         finally:
             if not self._finita:  # una procedura finita senza dire niente (non dovrebbe succedere): si rimette lo stesso
                 self._motori_fine()
@@ -1333,6 +1388,7 @@ class AutoCam(QObject):
         extra = self._motori_fine()
         if extra:
             msg = (str(msg) + "\n\n" if msg else "") + extra
+        self._detto = True
         self.finished.emit(result, msg)
 
     def _note(self, text):
@@ -1357,6 +1413,15 @@ class AutoCam(QObject):
         if self._cancel.is_set():
             raise CalibrationCancelled()
         code, when = getattr(self.ctl, "_last_alarm", (0, 0.0)) or (0, 0.0)
+        if self.ctl.last_status.get("state") == "Alarm" and when < getattr(self, "_t_start", 0.0):
+            # 0.23.19 (prova sul B1): lo stato «Alarm» può arrivare un attimo prima della riga «ALARM:1». Si aspetta
+            # un momento la riga, così il messaggio dice la causa vera
+            fine = time.time() + 1.0
+            while time.time() < fine:
+                code, when = getattr(self.ctl, "_last_alarm", (0, 0.0)) or (0, 0.0)
+                if when >= getattr(self, "_t_start", 0.0):
+                    break
+                time.sleep(0.05)
         finecorsa = code == 1 and when >= getattr(self, "_t_start", 0.0)  # allarme 1 nato in questa procedura
         riavviata = getattr(self.ctl, "reboots", 0) != self._reboots0
         # 0.23.18 (riesame della F, problema 7): alcune schede dopo l'allarme 1 ripartono da sole. Prima usciva
@@ -1368,17 +1433,23 @@ class AutoCam(QObject):
         if finecorsa and (riavviata or self.ctl.last_status.get("state") == "Alarm"):
             # 0.23.17 (Stefano Modena, Falcon A1 Pro, rapporto 9317): finecorsa toccato durante la calibrazione
             tx, ty = self.profile.travel()
+            lato = self._impara_bordo()
+            # 0.23.19 (prova sul B1): il bordo toccato resta annotato nel profilo e i giri automatici successivi ne
+            # stanno lontani; lo si dice in coda alla spiegazione di sempre
+            nota = (" " + tr("Ho preso nota del bordo toccato ({0}): da ora i movimenti automatici ne restano più "
+                             "lontani.", tr({"x0": "sinistro", "x1": "destro", "y0": "davanti",
+                                             "y1": "dietro"}.get(lato, lato)))) if lato else ""
             if not self.incide or getattr(self, "method", "") == "photo":
                 # 0.23.18 (problema 11): «Controlla», allineamento e foto a mosaico non incidono dischi
                 raise RuntimeError(tr(
                     "la testa ha toccato un finecorsa (allarme 1). Di solito vuol dire che l'area di lavoro del profilo "
                     "({0:g} × {1:g} mm) è più grande della corsa vera della macchina. Controlla l'area nella scheda "
-                    "Macchina, poi sblocca, fai l'homing e riprova", tx, ty))
+                    "Macchina, poi sblocca, fai l'homing e riprova", tx, ty) + nota)
             raise RuntimeError(tr(
                 "la testa ha toccato un finecorsa (allarme 1). Di solito vuol dire che l'area di lavoro del profilo "
                 "({0:g} × {1:g} mm) è più grande della corsa vera della macchina. Controlla l'area nella scheda "
                 "Macchina, poi sblocca, fai l'homing e rifai la calibrazione da capo: i dischi incisi finora non "
-                "valgono", tx, ty))
+                "valgono", tx, ty) + nota)
         if self.ctl.last_status.get("state") == "Alarm":
             raise RuntimeError(tr("la macchina è in allarme: sblocca o fai l'homing e riprova"))
 
@@ -1420,7 +1491,15 @@ class AutoCam(QObject):
         return pct / 100.0 * self.profile.s_max
 
     # ---- procedura
+    METODI = ("auto", "spot", "target", "photo", "testa", "clic")
+    SENZA_LASER = ("testa", "clic")  # solo spostamenti a vuoto ($J): «Ferma» frena subito la testa
+
     def _run(self):
+        if self.method not in self.METODI:
+            # 0.23.19 (B1 del 22/12): un valore sbagliato faceva partire il metodo con il bersaglio inciso
+            self._note(f"calibrazione della camera: metodo non valido ({self.method!r}), non parte")
+            self._fine(None, tr("Calibrazione interrotta: {0}", f"metodo {self.method!r}"))
+            return
         if self.method == "photo":  # 0.17.5: solo la foto dei dischi già incisi, per metterli a mano
             try:
                 self._check()
@@ -1448,6 +1527,11 @@ class AutoCam(QObject):
                        (" · " + str(msg).splitlines()[0] if msg else ""))
             self._fine(model, msg)
         except CalibrationCancelled:
+            if self.method in self.SENZA_LASER:
+                try:
+                    self.ctl.jog_cancel()  # la testa frena subito, non finisce lo spostamento in corso
+                except Exception:  # noqa: BLE001
+                    pass
             self._safe_off()
             self._note("calibrazione della camera: annullata")
             self._fine(None, tr("Calibrazione annullata"))
@@ -1467,6 +1551,10 @@ class AutoCam(QObject):
 
     def _calibrate(self):
         bx, by = self.profile.bed_x, self.profile.bed_y
+        if self.method == "testa":
+            return self._testa_method()
+        if self.method == "clic":
+            return self._clic_method()
         grid = cc.calibration_grid(bx, by, self.grid_n)
         size = self.cam.size
         if self.method in ("auto", "spot"):
@@ -1530,9 +1618,236 @@ class AutoCam(QObject):
         for line in (f"M3 S{s:.0f}", "G91 G1 X0.3 F30", "G1 Y0.3", "G1 X-0.3", "G1 Y-0.3", "G90 M5 S0"):
             self.ctl.send_line(line)
 
+    def _impara_bordo(self):
+        """0.23.19: dopo un finecorsa in un movimento automatico annota nel profilo il bordo toccato (una volta sola
+        per procedura). Ritorna il lato o ""."""
+        if getattr(self, "_bordo_fatto", False):
+            return ""
+        self._bordo_fatto = True
+        if not getattr(self, "_homed0", False) or getattr(self, "_meta", None) is None:
+            return ""
+        from . import head_camera as hc
+
+        da, verso = self._meta
+        mp = self.ctl.last_status.get("MPos")
+        try:
+            dove = self.profile.to_bed(float(mp[0]), float(mp[1])) if mp else None
+        except (TypeError, ValueError, IndexError):
+            dove = None
+        if dove is None:
+            return ""
+        lato = hc.impara_bordo(self.profile, dove, verso)
+        if lato:
+            try:
+                self.profile.save()
+            except OSError:
+                pass
+        return lato
+
     def _goto_bed(self, x, y):
+        da = getattr(self, "_meta", None)
+        prima = da[0] if da else None
+        self._meta = ((x, y), (x - prima[0], y - prima[1]) if prima else (0.0, 0.0))  # 0.23.19: dove e in che verso
         mx, my = self.profile.to_machine(x, y)
-        self.ctl.goto_machine(mx, my, 6000)
+        self.ctl.goto_machine(mx, my, getattr(self, "feed", 6000))
+
+    # ---- 0.23.19: Autocalibrazione, prima fase — la camera guarda la testa che si muove, a laser spento
+    esito_testa = None  # core.autocal_testa.Esito dell'ultimo giro
+
+    def _testa_method(self):
+        """Giro della testa su una griglia dentro la zona sicura; in ogni punto, a macchina ferma, una foto. Nessuna
+        accensione del laser: solo spostamenti a vuoto ($J). Ritorna (CameraModel grossolano | None, testo)."""
+        from . import head_camera as hc
+        from .core import autocal_testa as AT
+
+        self.incide = False  # un finecorsa toccato qui non riguarda dischi incisi
+        self._safe_off()
+        x0, y0, x1, y1 = hc.safe_box(self.profile, self.ctl)
+        # dentro la zona sicura, ancora più lontano dai bordi: molte macchine hanno una corsa vera un po' più corta
+        # del piano del profilo, e qui la testa va dappertutto (prova sul B1 del 19/12: finecorsa toccato vicino al
+        # bordo con il solo margine della zona sicura)
+        m = min(AT.MARGINE_BORDI, (x1 - x0) / 4.0, (y1 - y0) / 4.0)
+        punti, n_col = AT.griglia((x0 + m, y0 + m, x1 - m, y1 - m))
+        # Prima e dopo il giro la testa va nel punto di mezzo e si fotografa: se alla fine non è dove era all'inizio,
+        # durante il giro la macchina ha perso la posizione (B1 del 20/12: 15 mm in X a ogni giro, senza allarmi) e
+        # i punti non valgono
+        k = AT.centrale(punti)
+        n_passi = len(punti) + 3
+
+        def scatta(x, y):
+            self._goto_bed(x, y)
+            self._wait_idle()
+            return cc._avg(self.cam.frames(3, after=time.time() + 0.3))
+
+        self._check()
+        self.progress.emit(0, n_passi, tr("Guardo la testa: punto di partenza"))
+        ancora0 = scatta(*punti[k])
+        foto = []
+        for i, (x, y) in enumerate(punti):
+            self._check()
+            self.progress.emit(i + 1, n_passi, tr("Guardo la testa: punto {0} di {1}", i + 1, len(punti)))
+            foto.append(scatta(x, y))
+        self._check()
+        self.progress.emit(len(punti) + 1, n_passi, tr("Controllo che la testa sia tornata dov'era…"))
+        ancora1 = scatta(*punti[k])
+        self._check()
+        self._goto_bed(*punti[0])  # la testa torna dove ha cominciato (vicino allo 0)
+        self._wait_idle()
+        self.progress.emit(len(punti) + 2, n_passi, tr("Calcolo la calibrazione…"))
+        size = tuple(foto[0].shape[1::-1])
+        es = AT.calibra(punti, foto, n_col, (float(self.profile.bed_x), float(self.profile.bed_y)), size)
+        AT.controlla_ritorno(es, foto, n_col, k, ancora0, ancora1)
+        self.esito_testa = es
+        self.used_method = "testa"
+        self._salva_giro(punti, foto, {"ancora_prima.jpg": ancora0, "ancora_dopo.jpg": ancora1}, n_col, es, k)
+        if es.cambia is not None:  # solo numeri, nel registro della comunicazione (per i rapporti)
+            self._note(f"autocalibrazione, giro della testa: cambia il {es.cambia * 100:.1f} % della foto, testa vista "
+                       f"in {es.viste} punti su {es.totale}"
+                       + ("" if es.persa_mm is None else f", ritorno a {es.persa_mm:.1f} mm")
+                       + ("" if es.ok else " — non riuscita"))
+        if not es.ok:
+            return None, tr(es.motivo, *es.valori)
+        return es.modello, ""
+
+    # ---- 0.23.19: calibrazione approssimata con i clic della persona sulla testa (core.autocal_clic)
+    esito_clic = None
+    risposta = None  # dall'interfaccia: (u, v) px nella foto, NON_SI_VEDE, oppure None con cancel()
+    NON_SI_VEDE = "non si vede"
+
+    def _chiedi_clic(self, **richiesta):
+        """Mostra una foto e aspetta il clic (dall'interfaccia: self.risposta, poi continue_() o cancel())."""
+        self.risposta = None
+        self._ok_user = False
+        self._go.clear()
+        self.clic_needed.emit(dict(richiesta))
+        self._go.wait()
+        if self._cancel.is_set() or not self._ok_user:
+            raise CalibrationCancelled()
+        return self.risposta
+
+    def _clic_method(self):
+        """La testa va al centro e ai quattro angoli della zona sicura, a laser spento ($J); a testa ferma una foto e il
+        clic della persona sulla testa. Ritorna (CameraModel approssimato | None, testo)."""
+        from . import head_camera as hc
+        from .core import autocal_clic as AK
+        from .core import autocal_testa as AT
+
+        self.incide = False
+        self._safe_off()
+        x0, y0, x1, y1 = hc.safe_box(self.profile, self.ctl)
+        m = min(AT.MARGINE_BORDI, (x1 - x0) / 4.0, (y1 - y0) / 4.0)
+        box = (x0 + m, y0 + m, x1 - m, y1 - m)
+        bed = (float(self.profile.bed_x), float(self.profile.bed_y))
+        punti = AK.punti_da_visitare(box)
+        centro = punti[0]
+        n = len(punti)
+        foto, clic = [None] * n, [None] * n
+        for i in range(n):
+            for tentativo in range(4):
+                self._check()
+                self.progress.emit(i + 1, n + 1, tr("Punto {0} di {1}: clicca sulla testa nella foto", i + 1, n))
+                self._goto_bed(*punti[i])
+                self._wait_idle()
+                f = cc._avg(self.cam.frames(3, after=time.time() + 0.3))
+                r = self._chiedi_clic(indice=i, totale=n, foto=f, punto=punti[i], tentativo=tentativo, rifai=False,
+                                      clic=None)
+                if r != self.NON_SI_VEDE:
+                    foto[i], clic[i] = f, (float(r[0]), float(r[1]))
+                    break
+                if i == 0 or tentativo == 3:
+                    break  # il centro non si sposta; dopo tre tentativi il punto si salta
+                p = AK.rientra(punti[i], centro, 0.1, bed)
+                punti[i] = (min(max(p[0], box[0]), box[2]), min(max(p[1], box[1]), box[3]))
+        self._check()
+        self._goto_bed(box[0], box[1])  # la testa torna vicino allo zero
+        self._wait_idle()
+        size = next((tuple(f.shape[1::-1]) for f in foto if f is not None), tuple(self.cam.size or (1920, 1080)))
+        es = AK.calibra(punti, clic, bed, size)
+        for _giro in range(2):  # clic che non tornano fra loro: si rifanno sulle stesse foto, la testa non si muove
+            if es.ok or not es.rifare:
+                break
+            for i in range(n):
+                if foto[i] is None:
+                    continue
+                self.progress.emit(i + 1, n + 1, tr("Rifai i clic: punto {0} di {1}", i + 1, n))
+                r = self._chiedi_clic(indice=i, totale=n, foto=foto[i], punto=punti[i], tentativo=0, rifai=True,
+                                      clic=clic[i])
+                if r != self.NON_SI_VEDE:
+                    clic[i] = (float(r[0]), float(r[1]))
+                else:
+                    clic[i] = None
+            es = AK.calibra(punti, clic, bed, size)
+        self.esito_clic = es
+        self.used_method = AK.METODO
+        self._salva_clic(punti, foto, clic, es)
+        self._note(f"autocalibrazione con i clic: testa indicata in {es.n} punti su {n}"
+                   + ("" if es.scarti_px is None else f", scarto massimo {max(es.scarti_px):.1f} px")
+                   + ("" if es.ok else " — non riuscita"))
+        if not es.ok:
+            return None, tr(es.motivo, *es.valori)
+        return es.modello, ""
+
+    def _salva_clic(self, punti, foto, clic, es):
+        """Foto e clic dell'ultima calibrazione con i clic, solo su questo PC (cartella «autocal_clic_ultimo»)."""
+        try:
+            import json
+
+            cart = os.path.join(config_dir(), "autocal_clic_ultimo")
+            os.makedirs(cart, exist_ok=True)
+            nomi = []
+            for i, f in enumerate(foto):
+                nome = None
+                if f is not None:
+                    nome = f"foto_{i}.jpg"
+                    cv2.imwrite(os.path.join(cart, nome), np.clip(np.asarray(f), 0, 255).astype(np.uint8),
+                                [cv2.IMWRITE_JPEG_QUALITY, 95])
+                nomi.append(nome)
+            dati = {"quando": time.strftime("%Y-%m-%d %H:%M:%S"),
+                    "piano": [float(self.profile.bed_x), float(self.profile.bed_y)],
+                    "punti": [[round(float(x), 2), round(float(y), 2)] for x, y in punti],
+                    "clic": [None if c is None else [round(float(c[0]), 1), round(float(c[1]), 1)] for c in clic],
+                    "foto": nomi, "riuscito": bool(es.ok),
+                    "scarti_px": None if es.scarti_px is None else [round(float(v), 1) for v in es.scarti_px]}
+            with open(os.path.join(cart, "clic.json"), "w", encoding="utf-8") as fh:
+                json.dump(dati, fh, ensure_ascii=False, indent=1)
+        except Exception:  # noqa: BLE001
+            pass
+
+    def _salva_giro(self, punti, foto, altre, n_col, es, k=None):
+        """Le foto dell'ultimo giro della testa e i suoi numeri, solo su questo PC (cartella «autocal_testa_ultimo»
+        accanto alle impostazioni): servono a capire un giro non riuscito. Un errore qui non ferma niente."""
+        try:
+            import json
+
+            cart = os.path.join(config_dir(), "autocal_testa_ultimo")
+            os.makedirs(cart, exist_ok=True)
+            nomi = []
+            da_salvare = [(f"foto_{i:02d}.jpg", f) for i, f in enumerate(foto)]
+            da_salvare += [(n, f) for n, f in (altre or {}).items() if f is not None]
+            for nome, f in da_salvare:
+                cv2.imwrite(os.path.join(cart, nome), np.clip(np.asarray(f), 0, 255).astype(np.uint8),
+                            [cv2.IMWRITE_JPEG_QUALITY, 95])
+                nomi.append(nome)
+            dati = {
+                "quando": time.strftime("%Y-%m-%d %H:%M:%S"),
+                "piano": [float(self.profile.bed_x), float(self.profile.bed_y)],
+                "colonne": int(n_col),
+                "punti": [[round(float(x), 2), round(float(y), 2)] for x, y in punti],
+                "foto": nomi,
+                "riuscito": bool(es.ok),
+                "viste": int(es.viste),
+                "totale": int(es.totale),
+                "cambia": None if es.cambia is None else round(float(es.cambia), 4),
+                "punto_di_controllo": None if k is None else int(k),
+                "ritorno_mm": None if es.persa_mm is None else round(float(es.persa_mm), 1),
+                "teste": [None if t is None else [round(float(t[0]), 1), round(float(t[1]), 1)] for t in es.teste],
+                "gradi": round(float(es.gradi), 1),
+                "specchiata": bool(es.specchiata),
+            }
+            with open(os.path.join(cart, "giro.json"), "w", encoding="utf-8") as fh:
+                json.dump(dati, fh, ensure_ascii=False, indent=1)
+        except Exception:  # noqa: BLE001
+            pass
 
     def _sicuro(self, x, y):
         """Il punto più vicino a (x, y) dentro la zona sicura delle calibrazioni (head_camera.safe_box: margine dai

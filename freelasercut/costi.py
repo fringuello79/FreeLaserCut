@@ -339,7 +339,7 @@ def pause(secondi, impostazioni):
     return n, n * durata
 
 
-# ======================================================================= dal disegno (0.23.17, proposta E di Fable)
+# ======================================================================= dal disegno (0.23.17, proposta E)
 MAX_CONTORNI = 2000  # oltre, niente conto automatico (tempo): si scrive a mano
 
 

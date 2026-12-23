@@ -114,7 +114,9 @@ app.processEvents()
 check("niente più errore 'object is not callable' quando Qt interroga le forme", not errors, str(errors))
 
 rs = w.remote
-check("server locale per Claude in ascolto", rs is not None and rs.port, f"porta {rs.port if rs else None}")
+# 0.23.19: il collegamento con Claude è spento di serie; acceso dalla persona, ascolta (test_v2319_mcp_spento)
+check("server locale per Claude spento di serie, poi in ascolto quando lo si accende",
+      rs is not None and not rs.acceso and w.imposta_collegamento_claude(True) and rs.port, f"porta {rs.port if rs else None}")
 
 
 def cmd(c, **a):

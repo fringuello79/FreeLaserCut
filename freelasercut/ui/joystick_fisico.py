@@ -5,7 +5,7 @@ joystick USB e Arduino che si presenta come joystick).
 La levetta vera dà solo il vettore a un `JoyJog` (lo stesso motore del joystick sullo schermo): nessuna strada nuova
 verso la scheda. Questo modulo non chiama mai `ctl.jog`, `send_line` o `fire`: lo controlla una prova.
 
-Regole (valutazione di sicurezza in `freeburn/coda-0.21.2.md`, voce 1; decisioni di Ale del 21/11 alle 14:26):
+Regole (valutazione di sicurezza in documento di progetto, voce 1; decisioni di Ale del 21/11 alle 14:26):
 1. zona morta larga (15%, regolabile) e taratura del centro all'accensione: se a riposo la levetta sta fuori dalla
    zona morta, non si accende e lo dice;
 2. si arma solo dopo aver visto la levetta al centro per 0,3 s, all'accensione e dopo ogni arresto;

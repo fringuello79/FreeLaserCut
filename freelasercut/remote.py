@@ -7,6 +7,10 @@ JSON {"ok", "result" | "error"}. Il token sta in %APPDATA%\\FreeLaserCut\\remote
 Sicurezza: disegnare, modificare, importare, salvare e muovere la testa si può fare da remoto.
 Avviare un lavoro col laser NO: il comando prepara il lavoro e apre la conferma sullo schermo,
 che deve premere una persona davanti alla macchina.
+
+0.23.19: il collegamento è SPENTO di serie. Lo accende la persona da Aiuto → Collega a Claude (MCP); la scelta sta in
+%APPDATA%\\FreeLaserCut\\mcp.json ({"on": true|false}), che legge anche il server MCP: con il collegamento spento non
+apre FreeLaserCut e risponde a Claude che va acceso. Spento = nessuna porta in ascolto e nessun remote.json.
 """
 import base64
 import json
@@ -30,6 +34,59 @@ PORT = 47321
 
 def info_path():
     return os.path.join(config_dir(), "remote.json")
+
+
+def scelta_path():
+    """0.23.19: la scelta della persona (collegamento acceso o spento), letta anche dal server MCP."""
+    return os.path.join(config_dir(), "mcp.json")
+
+
+def leggi_scelta():
+    """-> True (acceso), False (spento) o None (la persona non ha ancora scelto)."""
+    try:
+        with open(scelta_path(), encoding="utf-8") as fh:
+            v = json.load(fh)
+    except (OSError, ValueError):
+        return None
+    return v.get("on") is True if isinstance(v, dict) else None
+
+
+def scrivi_scelta(on):
+    try:
+        os.makedirs(config_dir(), exist_ok=True)
+        with open(scelta_path(), "w", encoding="utf-8") as fh:
+            json.dump({"on": bool(on)}, fh)
+        return True
+    except OSError:
+        return False
+
+
+def gia_usato():
+    """0.23.19: la persona aveva già collegato FreeLaserCut a Claude? (il server MCP ha lasciato il suo diario, oppure
+    la configurazione di Claude per desktop o di Claude Code contiene «freelasercut»). Serve a chiederle una volta sola
+    se tenere acceso il collegamento, invece di spegnerglielo di colpo."""
+    if os.path.exists(os.path.join(config_dir(), "mcp.log")):
+        return True
+    try:
+        from .ui.dialogs_claude import config_paths
+        paths = list(config_paths())
+    except Exception:  # noqa: BLE001
+        paths = []
+    paths.append(os.path.join(os.path.expanduser("~"), ".claude.json"))
+    for p in paths:
+        try:
+            with open(p, encoding="utf-8") as fh:
+                cfg = json.load(fh)
+        except (OSError, ValueError):
+            continue
+        if not isinstance(cfg, dict):
+            continue
+        if "freelasercut" in (cfg.get("mcpServers") or {}):
+            return True
+        for prj in (cfg.get("projects") or {}).values():  # Claude Code: anche i server aggiunti a un progetto
+            if isinstance(prj, dict) and "freelasercut" in (prj.get("mcpServers") or {}):
+                return True
+    return False
 
 
 def read_info():
@@ -58,11 +115,32 @@ NOME_PIANO_MAX = 80
 
 
 class RemoteServer:
-    def __init__(self, win):
+    def __init__(self, win, ascolta=False):
+        """0.23.19: l'oggetto c'è sempre (comandi e diario della scheda), ma ascolta sulla porta solo se acceso."""
         self.win = win
         self.token = secrets.token_hex(16)
         self.server = QTcpServer()
         self.server.newConnection.connect(self._new)
+        self.port = None
+        self._socks = []
+        if ascolta:
+            self.accendi()
+        self.log = []  # ultimi comandi ricevuti (mostrati nella barra di stato)
+        from collections import deque
+
+        self.console = deque(maxlen=200)  # ultime righe scambiate con la scheda (per la diagnosi)
+        win.ctl.line_received.connect(lambda l: self._cons("<", l))
+        win.ctl.line_sent.connect(lambda l: self._cons(">", l))
+
+    @property
+    def acceso(self):
+        return bool(self.port) and self.server.isListening()
+
+    def accendi(self):
+        """Apre la porta (solo 127.0.0.1) con una chiave nuova e scrive remote.json. -> True se è in ascolto."""
+        if self.acceso:
+            return True
+        self.token = secrets.token_hex(16)
         self.port = None
         for port in (PORT, PORT + 1, PORT + 2, 0):
             if self.server.listen(QHostAddress.LocalHost, port):
@@ -74,12 +152,20 @@ class RemoteServer:
                     json.dump({"port": self.port, "token": self.token, "pid": os.getpid()}, fh)
             except OSError:
                 pass
-        self.log = []  # ultimi comandi ricevuti (mostrati nella barra di stato)
-        from collections import deque
+        return bool(self.port)
 
-        self.console = deque(maxlen=200)  # ultime righe scambiate con la scheda (per la diagnosi)
-        win.ctl.line_received.connect(lambda l: self._cons("<", l))
-        win.ctl.line_sent.connect(lambda l: self._cons(">", l))
+    def spegni(self):
+        """Chiude la porta e le connessioni aperte, cambia la chiave e toglie remote.json (se è di questa copia)."""
+        self.server.close()
+        for s in list(self._socks):
+            try:
+                s.abort()
+            except RuntimeError:  # già distrutta da Qt
+                pass
+        self._socks = []
+        self.port = None
+        self.token = secrets.token_hex(16)  # una chiave letta prima non vale più
+        _togli_info()
 
     def _cons(self, d, line):
         line = str(line)
@@ -93,6 +179,11 @@ class RemoteServer:
     def _new(self):
         while self.server.hasPendingConnections():
             s = self.server.nextPendingConnection()
+            if not self.acceso:  # spento mentre la connessione arrivava
+                s.abort()
+                continue
+            self._socks.append(s)
+            s.destroyed.connect(lambda *_a, s=s: self._socks.remove(s) if s in self._socks else None)
             s.setProperty("buf", b"")
             s.readyRead.connect(lambda s=s: self._read(s))
             s.disconnected.connect(s.deleteLater)
@@ -899,7 +990,7 @@ class RemoteServer:
         if rectified:
             if panel.model is None:
                 raise RemoteError("camera non ancora calibrata")
-            frame = panel.model.rectify(frame, 2.0)
+            frame = panel.modello_ora().rectify(frame, 2.0)
         import cv2
 
         h, w = frame.shape[:2]
@@ -990,10 +1081,18 @@ class RemoteServer:
         return {"done": action, "state": (ctl.last_status or {}).get("state")}
 
 
-def stop(server):
+def _togli_info():
     try:
         info = read_info()
         if info and info.get("pid") == os.getpid():
             os.remove(info_path())
     except OSError:
         pass
+
+
+def stop(server):
+    try:
+        server.server.close()
+    except (AttributeError, RuntimeError):
+        pass
+    _togli_info()

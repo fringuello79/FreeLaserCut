@@ -1,6 +1,6 @@
 # FreeLaserCut — © 2026 fringuello79 — GPL-3.0-or-later
-"""0.19.2: le criticità dell'analisi del 13/11/2026 (freeburn/analisi-critica-2026-11-13.md), una prova per riga
-della matrice dei casi (freeburn/aggiornamento-0.19.2.md).
+"""0.19.2: le criticità dell'analisi del 13/11/2026 (documento di progetto), una prova per riga
+della matrice dei casi (documento di progetto).
 
 Uso:  python tests/test_v192_analisi.py [classica | banco | chiaro]
 

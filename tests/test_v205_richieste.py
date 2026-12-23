@@ -744,8 +744,8 @@ check("G licenza della libreria aggiunta (GLib, LGPL 2.1)", "glib-LGPL-2.1.txt" 
 # ====================================================================== H. ringraziamenti
 print("--- H. ringraziamenti")
 N = len(thanks.NAMES)
-check("H un solo elenco: 51 nomi (Paolo1968 e DolomiticHunter dalla 0.20.6, Mauro C., Gianni e marcello dalla 0.20.9, Sengir dalla 0.21.1, Daniel Z. e solboricua dalla 0.21.2, universalecinema-boop e Paul H. dalla 0.22.2, Michele S. e LaserJack dalla 0.22.4, andreacanti e istevenep dalla 0.22.5, pier dalla 0.22.6, Richmond dalla 0.23.4, lucatambu, Costanzo, maurodani76, PeterZ e Modesto dalla 0.23.5, Valerio P. e Schivo dalla 0.23.6, Michele V. dalla 0.23.7, Sergio P. e Mamdoh dalla 0.23.11, Jens e Francesco dalla 0.23.12, MicheleM e Francesco B. dalla 0.23.13, Stefano C. e Jonny dalla 0.23.15, Salvatore e Mauro Q. dalla 0.23.17, Dario Paolo P., Gino, pawliklk-cmyk, Michele D. e Matteo C. dalla 0.23.18), nessun doppione, «Roberto C.» senza "
-      "cognome, Deborah", N == 51 and thanks.NAMES[-39:] == ("Paolo1968", "DolomiticHunter", "Mauro C.", "Gianni", "marcello", "Sengir", "Daniel Z.", "solboricua", "universalecinema-boop", "Paul H.", "Michele S.", "LaserJack", "andreacanti", "istevenep", "pier", "Richmond", "lucatambu", "Costanzo", "maurodani76", "PeterZ", "Modesto", "Valerio P.", "Schivo", "Michele V.", "Sergio P.", "Mamdoh", "Jens", "Francesco", "MicheleM", "Francesco B.", "Stefano C.", "Jonny", "Salvatore", "Mauro Q.", "Dario Paolo P.", "Gino", "pawliklk-cmyk", "Michele D.", "Matteo C.") and len(set(thanks.NAMES)) == N and "Roberto C." in thanks.NAMES and "Deborah" in thanks.NAMES
+check("H un solo elenco: 54 nomi (Paolo1968 e DolomiticHunter dalla 0.20.6, Mauro C., Gianni e marcello dalla 0.20.9, Sengir dalla 0.21.1, Daniel Z. e solboricua dalla 0.21.2, universalecinema-boop e Paul H. dalla 0.22.2, Michele S. e LaserJack dalla 0.22.4, andreacanti e istevenep dalla 0.22.5, pier dalla 0.22.6, Richmond dalla 0.23.4, lucatambu, Costanzo, maurodani76, PeterZ e Modesto dalla 0.23.5, Valerio P. e Schivo dalla 0.23.6, Michele V. dalla 0.23.7, Sergio P. e Mamdoh dalla 0.23.11, Jens e Francesco dalla 0.23.12, MicheleM e Francesco B. dalla 0.23.13, Stefano C. e Jonny dalla 0.23.15, Salvatore e Mauro Q. dalla 0.23.17, Dario Paolo P., Gino, pawliklk-cmyk, Michele D. e Matteo C. dalla 0.23.18, Halantar-git, Brian T. e Aniello B. dalla 0.23.19), nessun doppione, «Roberto C.» senza "
+      "cognome, Deborah", N == 54 and thanks.NAMES[-42:] == ("Paolo1968", "DolomiticHunter", "Mauro C.", "Gianni", "marcello", "Sengir", "Daniel Z.", "solboricua", "universalecinema-boop", "Paul H.", "Michele S.", "LaserJack", "andreacanti", "istevenep", "pier", "Richmond", "lucatambu", "Costanzo", "maurodani76", "PeterZ", "Modesto", "Valerio P.", "Schivo", "Michele V.", "Sergio P.", "Mamdoh", "Jens", "Francesco", "MicheleM", "Francesco B.", "Stefano C.", "Jonny", "Salvatore", "Mauro Q.", "Dario Paolo P.", "Gino", "pawliklk-cmyk", "Michele D.", "Matteo C.", "Halantar-git", "Brian T.", "Aniello B.") and len(set(thanks.NAMES)) == N and "Roberto C." in thanks.NAMES and "Deborah" in thanks.NAMES
       and not any("cappellero" in n.lower() for n in thanks.NAMES) and thanks.NAMES[0] == "Stefano Modena")
 it = thanks.endless()
 seq = [next(it) for _ in range(N * 6)]
@@ -830,8 +830,8 @@ def full(rows_):
                and abs(r.items[-1][1] + r.items[-1][2] - W_IN) < 0.5)) for r in rows_)
 
 
-check("H schermata di avvio: 12 righe che vanno da un bordo all'altro con il carattere vero (0.20.7: erano 9)",
-      len(rr) == splash.ROWS == 12 and full(rr), str([(r.px, len(r.names()), r.alone) for r in rr]))
+check("H schermata di avvio: 13 righe che vanno da un bordo all'altro con il carattere vero (0.20.7: erano 9; "
+      "0.23.19: 13)", len(rr) == splash.ROWS == 13 and full(rr), str([(r.px, len(r.names()), r.alone) for r in rr]))
 # 0.20.7 (Ale, 19/11): nomi un po' più piccoli, sempre di grandezze diverse, più fitti (come una trama), ripetuti
 check("H 0.20.7 nomi più piccoli di prima (12-22 pixel invece di 15-30), «Grazie a» al massimo 18",
       (splash.SIZE_MIN, splash.SIZE_MAX, splash.FIRST_MAX) == (12, 22, 18)
@@ -911,7 +911,7 @@ for fam in fams:
                     # (Segoe UI di Windows e i caratteri normali); con caratteri più larghi del 20–26% (qui Anonymous
                     # Pro, Archivo Black…) restano fuori gli ultimi 1–4, che restano in Aiuto → Ringraziamenti, nel
                     # README e sul sito. Detto ad Ale alla chiusura: col prossimo nome serve una riga in più o nomi
-                    # più piccoli
+                    # più piccoli. 0.23.19: con 52 nomi su Windows non bastavano più: 13 righe
                     or (lambda shown, ref: shown[:len(ref)] != ref[:len(shown)] or (k <= 112 and len(shown) < len(ref)))(
                         [n for r in r_ for n in r.names()], list(thanks.NAMES))):
                 wide_bad.append((fam, k, [(r.px, len(r.names()), r.alone) for r in r_]))

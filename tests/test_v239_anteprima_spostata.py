@@ -123,11 +123,16 @@ def riquadro_disegno():
 
 # ------------------------------------------------------------------------------------------------ (A) il rapporto
 partenza("absolute")
-contorno()
+w.frame_job("box")  # 0.23.19 (rapporto 4C49): sopra il disegno l'anteprima si guarda durante il giro
+spin(0.05)
 ra, rd = riquadro_anteprima(), riquadro_disegno()
-check("A1 partenza assoluta: dopo il Contorno l'anteprima resta sul piano, esattamente sopra il disegno",
+check("A1 partenza assoluta: durante il Contorno l'anteprima sta esattamente sopra il disegno",
       ra is not None and all(abs(a - b) < 3 for a, b in zip(ra, rd)), (ra, rd))
 check("A2 …e non ha cartellino: non c'è niente da spiegare", cv.preview_note == "")
+until(lambda: w.ctl.last_status.get("state") == "Idle" and not w.ctl.busy, 30)
+spin(0.4)
+check("A2b (0.23.19, rapporto 4C49) a giro finito sopra il disegno non resta: copriva i colori dei livelli",
+      riquadro_anteprima() is None)
 w.ctl.jog(-90, -70, 6000)  # la testa da un'altra parte, come capita lavorando «dalla posizione della testa»
 until(lambda: w.ctl.last_status.get("state") == "Idle" and not w.ctl.busy, 20)
 spin(0.5)
@@ -170,7 +175,16 @@ check("B5 tolta l'anteprima, tolto il cartellino", cv.preview_note == "" and riq
 
 # ------------------------------------------------------------------------------------------------ (C) trascinamento
 partenza("absolute")
-contorno()
+
+
+def anteprima_sul_piano():
+    """0.23.19: dopo il Contorno l'anteprima sopra il disegno si spegne (rapporto 4C49); qui serve accesa, come dopo
+    «Anteprima» o mentre il Contorno gira: la si prepara direttamente."""
+    w.build_job()
+    spin(0.3)
+
+
+anteprima_sul_piano()
 check("C0 anteprima di nuovo sul piano", riquadro_anteprima() is not None)
 sh.apply(QTransform.fromTranslate(15, 0))  # il mouse sposta la forma: solo la tela si aggiorna (refresh_live)
 cv.refresh_live([sh])
@@ -182,7 +196,7 @@ cv.refresh_live([sh])
 spin(0.1)
 check("C2 senza anteprima il trascinamento non fa altro (nessun errore, nessun segnale a vuoto)",
       riquadro_anteprima() is None)
-contorno()
+anteprima_sul_piano()
 vero_attivo = type(w.ctl).job_active
 type(w.ctl).job_active = property(lambda self: True)
 cv.refresh_live([sh])
@@ -199,7 +213,7 @@ try:
 except (RuntimeError, TypeError):
     pass
 w.canvas.live_moved.connect(lambda: mw.MainWindow._live_moved(w))
-contorno()
+anteprima_sul_piano()
 cv.refresh_live([sh])
 spin(0.1)
 check("D1 senza la correzione l'anteprima resterebbe durante il trascinamento: C1 lo vede",
@@ -211,10 +225,10 @@ check("D2 rimesso a posto", riquadro_anteprima() is None)
 vero_set = cv.set_preview
 cv.set_preview = lambda pv, offset=(0.0, 0.0), note="": vero_set(pv, offset, "")  # guasto: cartellino mai messo
 partenza("current")
-contorno()
+anteprima_sul_piano()
 check("D3 senza il cartellino B1 lo vedrebbe", cv.preview_note == "")
 cv.set_preview = vero_set
-contorno()
+anteprima_sul_piano()
 check("D4 rimesso a posto", cv.preview_note == "qui verrà inciso")
 
 w.ctl.disconnect_port()

@@ -5,7 +5,7 @@ K40Serial ha gli stessi metodi della porta seriale (write, readline, reset_input
 GrblController le parla GRBL e non sa che dietro c'è una K40. Il ponte traduce (k40.da_gcode.Traduttore) e manda i
 pacchetti alla scheda con un filo solo («alimentatore»).
 
-Regole di sicurezza (vedi freeburn/ordine-lavoro-0.22.6.md § 2.2):
+Regole di sicurezza (vedi documento di progetto § 2.2):
 - mai un tratto acceso lasciato a metà: alla scheda arrivano solo comandi fino a un punto con il laser spento; un tratto
   acceso parte quando è arrivata la riga che lo spegne. Se il programma tace per 1 s con un tratto acceso in sospeso,
   il ponte lo chiude da solo (U + FNSE);

@@ -402,8 +402,9 @@ SCHEDE = [
         "control the laser from the phone with the webcam", "see the camera on my mobile", "connect the phone",
         "how do I connect my phone"]),
     _s("claude", "Connecting an AI (Claude)",
-       "Help/Tools → «Connect to Claude (MCP)…»: install the extension and you can ask in a chat to draw and prepare "
-       "jobs, also on several plates, and to write the project notes. The laser is always started by a person.",
+       "Help/Tools → «Connect to Claude (MCP)…»: tick «Allow Claude to control FreeLaserCut from this PC» (it is off "
+       "by default), install the extension and you can ask in a chat to draw and prepare jobs, also on several "
+       "plates, and to write the project notes. The laser is always started by a person.",
        ["artificial intelligence", "connect claude", "ask the ai to draw", "mcp"]),
     _s("converti", "Convert to path",
        "It turns texts, rectangles, ellipses and parametric shapes into paths you can edit node by node. The "
@@ -1481,7 +1482,7 @@ SCHEDE += [
   'domande': ['how do I add a favourite site', 'open a website from freelasercut', 'my favourite sites', 'import the file downloaded from the site', 'online box generator', 'import automatically from downloads', 'links to the sites i use', 'add a site to the menu', 'add a website i use often', 'websites i use often']},
  {'id': 'riferimento_tutto',
   'titolo': 'Turning a layer off moves the drawing (user origin or from the head)',
-  'risposta': "When starting from the head or from the user origin, the point chosen with the 9 dots is usually taken on what gets engraved: if you turn output off on a layer, for example a jig already cut, the rest moves. In the Laser tab, under «Positioning», tick «The point applies to the whole drawing, including layers turned off»: the point is taken on everything you see on the bed and the text stays in place relative to the jig. Check with «Frame».",
+  'risposta': "When starting from the head or from the user origin, the point chosen with the 9 dots is usually taken on what gets engraved: if you turn output off on a layer, for example a jig already cut, the rest moves. In the Laser tab, under «Positioning», tick «The point applies to the whole drawing, including layers turned off»: the point is taken on everything you see on the bed, the other work plates included, and the text stays in place relative to the jig, even if you move the jig to a separate plate. Check with «Frame».",
   'refs': ['T:Il punto vale per tutto il disegno, anche i livelli spenti', 'H:frame'],
   'domande': ['if i turn off a layer the drawing moves', 'i turn off output on a layer and the job moves', 'with the jig turned off the text goes to zero', 'user origin and layer turned off', 'the text moves when i disable the jig', 'i turn off a layer and everything moves']},
  {'id': 'frecce_bordo',
@@ -1489,4 +1490,172 @@ SCHEDE += [
   'risposta': "After homing, the arrows don't take the head past the edges of the profile's bed: near an edge the step gets shorter and the head stops half a millimetre away; if it is already there nothing moves and a line under the arrows says so. If the machine's bed is larger, fix the area in the Machine tab. If the board restarts by itself, when starting from machine coordinates Frame and Start ask you to home again.",
   'refs': ['H:home'],
   'domande': ['the arrow does not go further', 'already at the edge', 'the head does not reach the edge with the arrows', 'step shortened', 'after the restart it asks me to home']},
+ {'id': 'autocalibrazione',
+  'titolo': 'Auto-calibration: the overhead camera recalibrates itself from your jobs',
+  'risposta': 'Laser → Cameras → «Auto-calibration…»: tick «Turn on auto-calibration». From then on, at the end of a '
+              'job FreeLaserCut compares the engraving seen by the camera with the design and, if they do not match, '
+              'corrects it by itself, area by area: a small job fixes its own area without touching the ones that are '
+              'already accurate. If an accurate area turns out to have moved a lot (camera or piece moved) you decide '
+              'with «Use this one». «Go back to the previous calibration» restores the earlier one (then the button '
+              'becomes «Restore the later calibration») and «Choose a calibration…» lists the saved ones. You need a fixed overhead camera already calibrated once '
+              '(Laser → Cameras → «Camera calibration…»), good light and the head not covering the design at the end of '
+              'the job. For the first jobs use a light material: the engraving shows up better. It does not move the '
+              'head and does not change the job. You can leave it on all the time: if everything is fine it only shows '
+              'a line at the bottom. «Precision and latest measurements…» shows how precise each area is. If the camera '
+              'has never been calibrated, press «Calibrate the camera…» in the same window.',
+  'refs': ['A:autocal', 'A:camera_calib'],
+  'domande': ['auto calibration',
+              'autocalibration',
+              'how do I turn on auto-calibration',
+              'the camera calibrates itself',
+              'calibrate the camera from my jobs',
+              'the design does not match the camera photo',
+              'go back to the previous camera calibration',
+              'automatic camera calibration',
+              'calibrate a camera I just mounted',
+              'calibrate now']},
+ {'id': 'test_passate',
+  'titolo': 'Material test: how many passes to cut through',
+  'risposta': 'Laser → Materials → «Material test…»: tick «Try several passes» and choose from how many to how many, for example 1 to 10. Set the power and speed you want and, under «Type», the cutting line: each row repeats the square with one more pass and the number is written next to it (x1, x2…). The first square that comes loose tells you how many you need. With more columns you try several speeds at once.',
+  'refs': ['H:material_test', 'T:Prova più passate'],
+  'domande': ['how many passes do I need to cut', 'test with several passes', 'try passes at the same power and speed', 'material test from 1 to 10 passes', 'find the number of passes']}
 ]
+
+# 0.23.19 (lotti del 21 e 22/12): domande rimaste senza la risposta giusta
+SCHEDE += [{'id': 'misura_strumento',
+  'titolo': 'Measuring an object or a distance (dimensions)',
+  'risposta': '«Measure» tool (M): move over a shape to read its width and height, over a side to read its length; '
+              'drag from one point to another to measure a distance (the ends snap to nodes, corners and centres). '
+              'The measurements are shown on screen and are not left written on the design. To keep two objects at a '
+              'precise distance use Arrange → «Exact distance…».',
+  'refs': ['H:tool:measure', 'H:distance'],
+  'domande': ['can i dimension an object',
+              'add dimensions to the drawing',
+              'how do i measure an object',
+              'measure a distance',
+              'measure tool',
+              'how long is a side',
+              'ruler',
+              'measure the distance between two points',
+              'see the size of a part']},
+ {'id': 'apri_ricevuto',
+  'titolo': 'Opening a project or file someone sent me',
+  'risposta': 'First save the file on the computer: in the chat or email choose Download or Save (it usually ends up '
+              'in the Downloads folder). Then in FreeLaserCut: File → «Open…» (Ctrl+O) for a .flcut project; File → '
+              '«Import…» for a drawing or an image (SVG, DXF, PNG, JPG). You can also drag the file onto the canvas. '
+              'If it was sent to your phone, forward it to the computer (by email, for example) and download it '
+              'there.',
+  'refs': ['A:open', 'H:import'],
+  'domande': ['open a project someone sent me on messenger',
+              'open a file received on whatsapp',
+              'how do i open a file i was sent',
+              'open an attachment',
+              'open a project received by email',
+              'how do i open a project',
+              'open a flcut file',
+              'how do i open a downloaded file',
+              'a friend gave me a project']},
+ {'id': 'camera_risoluzione',
+  'titolo': 'Camera resolution',
+  'risposta': 'The resolution is not set by hand: FreeLaserCut asks the camera for 1920 × 1080 by itself and, if the '
+              'camera does not give it, uses what it sends. If the resolution changes after calibration, the Camera '
+              'panel shows «The camera resolution has changed: recalibrate»: calibrate again. If the picture stays '
+              'small or grainy, open the camera and send us a report (Help → Send a report): it says how the camera '
+              'was opened.',
+  'refs': ['T:La risoluzione della camera è cambiata: ricalibra', 'H:send_report'],
+  'domande': ["i can't set the camera resolution",
+              'set the camera resolution',
+              'maximum camera resolution',
+              'change the webcam resolution',
+              'the camera has a low resolution',
+              'the camera image is grainy',
+              'the camera resolution has changed',
+              'camera in full hd']},
+ {'id': 'unita_velocita',
+  'titolo': 'Speed in mm/s or mm/min',
+  'risposta': 'Settings → «Units»: choose «Speed in mm/s (millimetres per second)» or «Speed in mm/min (millimetres '
+              'per minute)». It only changes how speeds are written in the program: the job stays the same. 100 mm/s '
+              'is 6000 mm/min.',
+  'refs': ['T:Unità di misura', 'T:Velocità in mm/s (millimetri al secondo)'],
+  'domande': ['can i use speed in mm/s',
+              'speed in millimetres per second',
+              'change the speed units',
+              'mm per second instead of mm per minute',
+              'convert mm/min to mm/s',
+              'units',
+              'speed is in mm/min i want mm/s']},
+ {'id': 'salva_progetto',
+  'titolo': 'Saving the project',
+  'risposta': 'File → «Save» (Ctrl+S) saves the whole project in a .flcut file, with shapes, layers and settings; '
+              '«Save as…» makes a copy under another name. The ● dot in the window title means there are unsaved '
+              'changes. To give it to someone, just send them that file.',
+  'refs': ['A:save', 'A:save_as'],
+  'domande': ['how do i save the project',
+              'save my work',
+              'save as',
+              'where are projects saved',
+              'save a copy of the project',
+              'what format does it save in',
+              'send the project to a friend',
+              'save the drawing']},
+ {'id': 'antivirus',
+  'titolo': 'The antivirus flags FreeLaserCut',
+  'risposta': "Download FreeLaserCut only from the official website, the project's Releases page or the Microsoft "
+              'Store. The Windows installer is not digitally signed yet, and some antivirus programs flag it for '
+              'that reason even though it is clean. To be sure, compare the SHA-256 of the file you downloaded with '
+              'the one in SHA256SUMS.txt published in the same Release: if they match, the file is the original. If '
+              'you got it from another site, delete it and download it again from there.',
+  'refs': ['H:updates'],
+  'domande': ['the antivirus says there is a virus',
+              'the antivirus blocks freelasercut',
+              'is it safe to install',
+              'windows defender flags it',
+              'trojan',
+              'does the program contain a virus',
+              'malware',
+              'the antivirus deleted the program',
+              'antivirus false positive',
+              'is the download safe']}]
+_RISPOSTE_2212 = {'telefono': 'Laser → «Phone control…»: turn it on and point your phone at the QR code shown in the window. Do not '
+             'open the FreeLaserCut website: the code leads to a page that lives on your computer, which is why '
+             'phone and computer must be on the same Wi-Fi. There you find progress, camera, Pause and Stop.'}
+_CODE_2212 = {'solo_una_parte': ' The tick is not remembered: every time the program starts it is off again, so you never engrave '
+                   'only a part without noticing.'}
+_IN_PIU_2212 = {'telefono': ['connect the phone',
+              'how do i connect my mobile',
+              'on the phone i see the website not the program',
+              'use freelasercut from the phone',
+              'phone qr code'],
+ 'forbici': ['eraser tool',
+             'eraser',
+             'erase only part of a curve',
+             'erase a piece of a line',
+             'remove a piece of a path'],
+ 'solo_una_parte': ['keep selected objects only always on', 'selected objects only turns off by itself'],
+ 'sistema_proprio': ['does it work with xtool',
+                     'xtool m1',
+                     'xtool s1',
+                     '3d printer with a marlin laser module',
+                     'ender 3 with a laser',
+                     'marlin board',
+                     'snapmaker',
+                     'laserpecker'],
+ 'gratis': ['how can i donate',
+            'i want to donate',
+            'support the project',
+            'buy you a coffee',
+            'which version do i have installed',
+            'where do i see the version number'],
+ 'recupero': ['i lost my work after a crash', 'the program crashed and i lost everything'],
+ 'wifi': ['the wifi gives an error at the end',
+          'is my laser compatible with wifi',
+          'wifi connection error',
+          "the laser won't join my home network"],
+ 'rapporto': ['how do i send a file to support', 'my report arrived empty', 'what do i write in the report']}
+for _sc in SCHEDE:
+    if _sc['id'] in _RISPOSTE_2212:
+        _sc['risposta'] = _RISPOSTE_2212[_sc['id']]
+    if _sc['id'] in _CODE_2212:
+        _sc['risposta'] = _sc['risposta'] + _CODE_2212[_sc['id']]
+    if _sc['id'] in _IN_PIU_2212:
+        _sc['domande'] = _sc['domande'] + [_d for _d in _IN_PIU_2212[_sc['id']] if _d not in _sc['domande']]

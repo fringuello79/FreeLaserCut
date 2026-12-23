@@ -422,6 +422,35 @@ d._on_board_line("[MSG:WiFi Off]")
 until(lambda: False, 2.0)
 check("D1 …e a procedura finita un «WiFi Off» non fa mandare niente", radio_count(wf) == 1, radio_count(wf))
 d.close()
+
+# ================================================================== M. Mecpow X5 (rapporto FLC-20261220-1539-AFAA)
+# Scheda MKS DLC32 firmware V4.00: «[ESP100]» error:3, rete in $53/$54, «[ESP110]STA» ok senza effetto. Sul vero
+# la procedura si fermava con la scheda sulla sua rete («$ESP110=AP» dopo il riavvio).
+wf = usb("mks4", nets={HOME_NET: GOOD}, join_ip="127.0.0.1")
+d, okb, secs = procedure(wf, t=30.0, port=L.port)
+scritti = [x for x in wf["log"] if x.startswith(("$5", "[ESP1", "[ESP4"))]
+check("M1 Mecpow X5 (MKS DLC32 V4.00): rete in $53/$54, poi «$50=STA» prima di «[ESP110]STA»; al riavvio entra nella "
+      "rete di casa e la procedura arriva in fondo",
+      d.state == "ok" and wf["mode"] == "STA" and "$50=STA" in scritti
+      and scritti.index("$53=" + HOME_NET) < scritti.index("$50=STA") < scritti.index("[ESP444]RESTART"),
+      (d.state, wf["mode"], scritti))
+d.close()
+wf = usb("mks", nets={HOME_NET: GOOD}, join_ip="127.0.0.1")
+d, okb, secs = procedure(wf, t=30.0, port=L.port)
+check("M2 scheda MKS che accetta «[ESP100]»: «$50=STA» non viene mandato (niente cambia per chi funzionava già)",
+      d.state == "ok" and not any(x.startswith("$50") for x in wf["log"]), (d.state, wf["log"][-12:]))
+d.close()
+vero_sta = ws.sta_dopo_53
+ws.sta_dopo_53 = lambda family, lgt, cands: tuple(cands)  # guasto: come la 0.23.18
+wf = usb("mks4", nets={HOME_NET: GOOD}, join_ip="127.0.0.1")
+d, okb, secs = procedure(wf, t=30.0, port=L.port)
+ws.sta_dopo_53 = vero_sta
+check("M3 guasto: senza «$50=STA» la stessa scheda resta sulla sua rete e la procedura non arriva in fondo (il "
+      "difetto del rapporto)", d.state != "ok" and wf["mode"] == "AP", (d.state, wf["mode"]))
+d.close()
+check("M4 Longer: «$50=STA» mai (lì «$50» vale 0/2 e si scrive a parte)",
+      ws.sta_dopo_53("esp", True, ("[ESP110]STA",)) == ("[ESP110]STA",)
+      and ws.sta_dopo_53("named", False, ("$WiFi/Mode=STA",)) == ("$WiFi/Mode=STA",))
 dw.WAIT_S = real_wait
 
 # ================================================================== traduzioni

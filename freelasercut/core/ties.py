@@ -11,7 +11,7 @@ Un legame è un dizionario:
   (uno dei 9 punti dell'ingombro per parte); vale  punto(S) = punto(R) + d · u, con u lungo 1 fissato alla creazione.
 - "on": False solo se il legame è spento (non guida, resta salvato).
 
-Regole (progetto in freeburn/coda-0.23.0.md): un legame per asse per ogni forma che segue (punto-punto occupa X e Y),
+Regole (documento di progetto): un legame per asse per ogni forma che segue (punto-punto occupa X e Y),
 niente giri, chi segue si sposta e basta (mai forma, misure, rotazione), una forma bloccata non si sposta. Un legame
 il cui riferimento non è fra le forme di primo livello del piano (eliminato, raggruppato, su un altro piano) dorme:
 non guida e non si disegna, e si risveglia se il riferimento torna (Annulla, Separa).

@@ -90,6 +90,17 @@ class SimSerial:
         # L'homing rimette a zero lo spostamento. Di serie spento.
         self.refuse_settings = set()  # numeri di «$n=» che la scheda rifiuta (error:3)
         self.setting_writes = []  # (numero, valore, accettata) nell'ordine in cui sono arrivate
+        # 0.23.19 («Calibra gli assi», prove). Tutto spento di serie: il simulatore fa esattamente come prima.
+        # mech = [passi veri per mm di X, di Y]: la meccanica vera. La testa va davvero a posizione × $100 / passi veri
+        # (+ lo spostamento lasciato da una scrittura in modo «hal»): i segni (burn_marks) sono dove va davvero.
+        # steps_mode, quando si scrive $100/$101: "classico" = GRBL 1.1 tiene il contatore dei passi (la posizione in
+        # mm cambia da sola, system.c:297-304); "hal" = grblHAL riscala il contatore (i mm restano, la testa no:
+        # settings.c:1520-1530); None = come prima (niente). steps_write: "ok" | "errore12" (error:12) | "ignora" (ok ma
+        # il valore non cambia) | "muta" (nessuna risposta)
+        self.mech = None
+        self.steps_mode = None
+        self.steps_write = "ok"
+        self._phys_off = [0.0, 0.0]
         self.idle_slip = None
         self.idle_slip_zone = None
         self.slip_xy = [0.0, 0.0]
@@ -537,8 +548,11 @@ class SimSerial:
             sub = max(int(dist / 0.3), 1)  # traccia fitta per l'incisione simulata
             for i in range(sub + 1):
                 t = i / sub
-                self.burn_marks.append((start[0] + (target[0] - start[0]) * t + self.slip_xy[0],
-                                        start[1] + (target[1] - start[1]) * t + self.slip_xy[1]))
+                px = start[0] + (target[0] - start[0]) * t
+                py = start[1] + (target[1] - start[1]) * t
+                if self.mech is not None:  # 0.23.19: dove va davvero la testa con quei passi
+                    px, py = self.fisica(px, py)
+                self.burn_marks.append((px + self.slip_xy[0], py + self.slip_xy[1]))
         for i in range(1, steps + 1):
             if self._cancel.is_set() or gen != self._generation:
                 break
@@ -550,6 +564,31 @@ class SimSerial:
                 time.sleep(duration / steps)
         if not self._planner:  # 0.23.12: movimento diretto (jog) finito: da qui la testa è ferma (vedi idle_slip)
             self._idle_since = time.monotonic()
+
+    def fisica(self, x, y):
+        """0.23.19: posizione vera della testa (mm veri) per una posizione della scheda, con la meccanica `mech`."""
+        if self.mech is None:
+            return x, y
+        sx, sy = float(self.settings[100]), float(self.settings[101])
+        return (x * sx / float(self.mech[0]) + self._phys_off[0], y * sy / float(self.mech[1]) + self._phys_off[1])
+
+    def _scrivi_passi(self, n, v):
+        """0.23.19: scrittura di $100/$101 con steps_mode (vedi __init__). -> True se il valore è stato preso."""
+        k = n - 100
+        try:
+            nuovo, vecchio = float(v), float(self.settings[n])
+        except (TypeError, ValueError):
+            return False
+        if nuovo <= 0:
+            return False
+        if self.steps_mode == "classico":  # il contatore dei passi resta: la posizione in mm cambia
+            self.pos[k] = self.pos[k] * vecchio / nuovo
+        elif self.steps_mode == "hal" and self.mech is not None:  # i mm restano: la testa vera non si è mossa
+            vero = float(self.mech[k])
+            fis = self.pos[k] * vecchio / vero + self._phys_off[k]
+            self._phys_off[k] = fis - self.pos[k] * nuovo / vero
+        self.settings[n] = v
+        return True
 
     def _wait_idle(self, gen):
         while self._planner and gen == self._generation and self.is_open:
@@ -563,6 +602,9 @@ class SimSerial:
         "grbl_esp32": "[VER:1.3a.20210424:Grbl_ESP32]\r\n[OPT:PHS,15,128]\r\n[MSG:Using machine:ESP32 board]\r\n",
         "fluidnc": "[VER:3.7 FluidNC v3.7.8:]\r\n[OPT:PH,15,128]\r\n",
         "numeric": "[VER:1.1h.20190825:]\r\n[OPT:V,15,128]\r\n[MSG:WiFi board]\r\n",
+        # 0.23.19: come il Mecpow X5 del rapporto FLC-20261220-1539-AFAA (MKS DLC32 V4.00: niente «[ESP100]», rete in $53/$54)
+        "mks4": "[V4.00(8M.H35.20231018)]\r\n[VER:1.1h.2023101801:]\r\n[OPT:VMPH,63,256]\r\n"
+                "[MSG:Using machine:MKS DLC32]\r\n",
         "locked": "[VER:1.1f.20230414:]\r\n[OPT:VL,15,254]\r\n[MSG:FW:TOUCH V2|MB:ESP32-S3]\r\n",
         "none": "[VER:1.1h.20190830:]\r\n[OPT:V,15,128]\r\n",
         # 0.19.1: come il Mecpow vero del rapporto FLC-20261112-2153 (interruttore «$wifi», niente $50…$54)
@@ -589,6 +631,8 @@ class SimSerial:
         "mks" con silent=True (0.20.5): come le MKS DLC32 vere dei rapporti del 16/11/2026: al riavvio provano la rete di
         casa senza scrivere niente; se non la trovano riaccendono subito la loro rete e «[ESP110]» resta STA.
         Con keeps_mode=False la modalità torna AP a ogni riavvio (una scheda che non tiene la rete di casa).
+        "mks4" (0.23.19): il Mecpow X5 del rapporto AFAA. «[ESP100]», «[ESP101]» error:3, rete in $53/$54, «[ESP110]»
+        dice la modalità e «[ESP110]STA» risponde ok senza cambiarla; la cambia «$50=STA» (o «$50=AP»). Parte in AP.
         "ray5" (0.23.6): la Longer Ray5 Mini del rapporto 0A95. Tiene accese insieme la sua rete (192.168.0.1) e la rete
         di casa; «[ESP100]», «[ESP101]», «[ESP110]STA» ok, «$53=…» e «$54=…» rifiutati; «[ESP111]» dice sempre
         192.168.0.1; all'avvio «Local access point … 192.168.0.1», «HTTP Started», «TELNET Started 8847», «Client
@@ -602,6 +646,8 @@ class SimSerial:
             w.update(mode="AP", ip="192.168.4.1", ap="MECPOW_SIM")
         if kind == "ray5":
             w.update(mode="STA", ip="0.0.0.0", ap="LongerLaser_4F08", telnet=8847)
+        if kind == "mks4":
+            w.update(mode="AP", ip="192.168.4.1", ap="Mecpow_27810")
         w.update(kw)
         return self._wifi_resume(w, boot=False)
 
@@ -802,7 +848,7 @@ class SimSerial:
         m = re.match(r"^\[ESP(\d+)\](.*)$", s, re.I)
         if m:
             num, arg = m.group(1), m.group(2)
-            if kind not in ("lgt", "mks", "grbl_esp32", "thmg", "ray5"):
+            if kind not in ("lgt", "mks", "grbl_esp32", "thmg", "ray5", "mks4"):
                 return rej()
             if num == "110":
                 if not arg:
@@ -811,14 +857,14 @@ class SimSerial:
                     return ok()
                 if arg.upper() not in ("STA", "AP", "OFF", "BT"):
                     return rej(2)
-                if not w["switch50"]:  # sul B1 vero risponde ok ma non cambia niente: decide «$50»
+                if not w["switch50"] and kind != "mks4":  # sul B1 vero risponde ok ma non cambia niente: decide «$50»
                     w["mode"] = arg.upper()
                 return ok()
             if num == "111":
                 self._emit(("192.168.0.1" if kind == "ray5" else w["ip"]) + "\r\n")
                 return ok()
             if num in ("100", "101"):
-                if kind == "lgt":
+                if kind in ("lgt", "mks4"):
                     return rej()  # sul B1 vero «[ESP100]» risponde error:3
                 if not arg:
                     if kind == "thmg" and num == "100":  # sul Mecpow «[ESP100]» da solo dice la rete salvata
@@ -835,7 +881,13 @@ class SimSerial:
         m = re.match(r"^\$(5[0-4])=(.*)$", s)
         if m and kind == "ray5":
             return rej(3)  # sul vero «error: Invalid $ statement»
-        if m and kind in ("lgt", "mks", "numeric"):
+        if m and kind == "mks4" and m.group(1) == "50":
+            v = m.group(2).strip().upper()
+            if v not in ("STA", "AP"):
+                return rej(2)
+            w["mode"] = v
+            return ok()
+        if m and kind in ("lgt", "mks", "numeric", "mks4"):
             n, v = int(m.group(1)), m.group(2)
             self.settings[n] = v
             if n == 53:
@@ -937,6 +989,9 @@ class SimSerial:
             home = [-bx + pull, -by + pull, 0.0] if self.negative else [0.0, 0.0, 0.0]
             self._move_to(home, 3000, gen)
             self.slip_xy = [0.0, 0.0]  # 0.23.12: l'homing ritrova la posizione vera
+            if self.mech is not None:  # 0.23.19: i finecorsa sono dove sono: la posizione vera torna quella
+                self.pos = list(home)
+                self._phys_off = [home[i] - home[i] * float(self.settings[100 + i]) / float(self.mech[i]) for i in (0, 1)]
             self.state = "Idle"
             return self._ok()
         if up == "$C":
@@ -975,6 +1030,25 @@ class SimSerial:
         if m and int(m.group(1)) in self.refuse_settings:  # 0.23.12 (prove): scheda che non accetta quella scrittura
             self.setting_writes.append((int(m.group(1)), m.group(2), False))
             return self._emit("error:3\r\n")
+        if m and int(m.group(1)) in (100, 101) and (self.steps_write != "ok" or self.steps_mode or self.mech):
+            n = int(m.group(1))  # 0.23.19: modi di scrittura dei passi (vedi __init__)
+            if self.steps_write == "muta":
+                self.setting_writes.append((n, m.group(2), None))
+                return None
+            if self.steps_write == "errore12":
+                self.setting_writes.append((n, m.group(2), False))
+                return self._emit("error:12\r\n")
+            if self.state not in ("Idle", "Alarm"):
+                self.setting_writes.append((n, m.group(2), False))
+                return self._emit("error:8\r\n")  # GRBL: $ solo da ferma (system.c:173)
+            if self.steps_write == "ignora":
+                self.setting_writes.append((n, m.group(2), True))
+                return self._ok()
+            if not self._scrivi_passi(n, m.group(2)):
+                self.setting_writes.append((n, m.group(2), False))
+                return self._emit("error:4\r\n")  # valore negativo (settings.c:194)
+            self.setting_writes.append((n, m.group(2), True))
+            return self._ok()
         if m:
             self.setting_writes.append((int(m.group(1)), m.group(2), True))
             self.settings[int(m.group(1))] = m.group(2)

@@ -51,12 +51,14 @@ OLD = ["connect", "home", "unlock_m", "frame", "verify", "preview", "start", "pa
        "material_test", "learned", "layers_as_default", "layers_factory", "fire_guard", "head_cam", "camera_calib",
        "zones", "phone", "rotary", "hours", "cool", "costs", "identify", "serial_speed", "k40_connect", "scan_offset", "autofocus",
        "board_backup", "profile_export", "profile_import",
-       "materials_export", "materials_import"]  # 0.23.18: esporta e importa la libreria dei materiali
+       "materials_export", "materials_import",  # 0.23.18: esporta e importa la libreria dei materiali
+       "autocal", "calibra_piano",  # 0.23.19: Autocalibrazione, Calibra la telecamera del piano
+       "axis_calib"]  # 0.23.19: Calibra gli assi (in prova)
 GROUPS = {"Materiali": ["materials", "taratura", "material_test", "learned", "materials_export", "materials_import"],
           "Livelli": ["layers_as_default", "layers_factory"], "Sicurezza": ["fire_guard", "zones", "cool"],
-          "Telecamere": ["head_cam", "camera_calib"], "Ore, costi e manutenzione": ["costs", "hours"],
-          "Configurazione della macchina": ["identify", "serial_speed", "k40_connect", "scan_offset", "autofocus",
-                                            "board_backup", "profile_export", "profile_import"]}
+          "Telecamere": ["calibra_piano", "autocal", "head_cam", "camera_calib"], "Ore, costi e manutenzione": ["costs", "hours"],
+          "Configurazione della macchina": ["identify", "serial_speed", "k40_connect", "scan_offset", "axis_calib",
+                                            "autofocus", "board_backup", "profile_export", "profile_import"]}
 
 
 def tree(menu):
@@ -80,7 +82,7 @@ groups = {x[0]: [k for k in x[1] if k != "-"] for x in t if not isinstance(x, st
 check("M2 sei sottomenu per argomento, con le voci giuste nell'ordine di prima", groups == GROUPS, groups)
 flat = [k for k in w.laser_menu_actions() if not k.isSeparator() and k.menu() is None]
 keys = [rev.get(a) for a in flat if rev.get(a) and not rev.get(a, "").startswith("kb_")]
-check("M3 nessuna azione persa o doppia: le 30 di prima più «Pause di raffreddamento…», «Costi e preventivo del lavoro…» ed esporta/importa dei materiali (0.23.18), una volta sola", sorted(keys) == sorted(OLD) and
+check("M3 nessuna azione persa o doppia: le 30 di prima più «Pause di raffreddamento…», «Costi e preventivo del lavoro…» ed esporta/importa dei materiali (0.23.18), «Calibrazione dai lavori…» (0.23.19), una volta sola", sorted(keys) == sorted(OLD) and
       len(keys) == len(set(keys)), sorted(set(OLD) ^ set(keys)))
 vis = sum(1 for a in w.m_laser.actions() if not a.isSeparator() and a.isVisible())
 check("M4 righe visibili nel menu: 18 (erano 31)", vis == 18, vis)

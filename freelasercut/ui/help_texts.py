@@ -441,7 +441,30 @@ HELP = {
                   "scegli il materiale e applicalo al livello."), None),
     "material_test": (tr("Test materiale"), tr("Incide una griglia potenza × velocità con le etichette per trovare i valori giusti. Nei quadrati puoi "
                                                    "mettere anche la forma selezionata sul piano, o il pezzo di una foto con più grigi: "
-                                                   "così vedi subito quali valori rendono meglio proprio quella foto."), None),
+                                                   "così vedi subito quali valori rendono meglio proprio quella foto."
+                                                   " Con «Prova più passate» ogni riga ha un numero di passate diverso: vedi quante ne servono per tagliare."), None),
+    "autocal": (tr("Autocalibrazione"), tr(
+        "Tiene allineata la telecamera dall'alto usando i lavori che fai: a fine lavoro confronta l'incisione vista "
+        "dalla camera con il disegno e, se non coincidono, prepara la calibrazione corretta. Si accende con la spunta "
+        "«Attiva l'autocalibrazione». Serve una telecamera fissa già calibrata una volta e una buona luce. La "
+        "correzione entra da sola, zona per zona, senza toccare le zone già precise; se una zona precisa risulta "
+        "spostata di molto decidi tu con «Usa questa». «Torna alla calibrazione precedente» rimette quella di prima e "
+        "«Scegli una calibrazione…» elenca quelle salvate.") + " " + tr(
+        "Puoi lasciarla sempre accesa: se è tutto a posto dice solo una riga in basso. «Precisione e ultime misure…» fa "
+        "vedere quanto è precisa ogni zona del piano. Telecamera mai calibrata? «Calibra la telecamera…»."), None),
+    "plate_move_new": (tr("Sposta su un piano nuovo"), tr(
+        "Porta le figure selezionate su un piano di lavoro nuovo, creato apposta, nello stesso punto. Si trova anche con il "
+        "tasto destro sulla figura."), None),
+    "calibra_piano": (tr("Calibra la telecamera del piano"), tr(
+        "Tutti i modi in una finestra. Da sola: la testa si muove a laser spento e la telecamera la segue. Con cinque clic: "
+        "indichi tu la testa nella foto. A mano: trascini quattro punti finché la foto combacia con il piano, anche a "
+        "macchina spenta. Questi tre sono approssimati e li perfeziona l'Autocalibrazione dal primo lavoro. Di precisione: "
+        "puntino laser, dischi incisi o punti messi a mano."), None),
+    "axis_calib": (tr("Calibra gli assi (in prova)"), tr(
+        "Per quando un pezzo da 100 mm esce da 99 o da 101. Incidi quattro righe su un cartoncino, misura la distanza "
+        "fra le righe di ogni asse e FreeLaserCut corregge i passi per millimetro della scheda ($100 e $101): prima fa "
+        "una copia delle impostazioni, poi scrive, rilegge e rifà l'homing. Se la correzione è più piccola di quanto "
+        "puoi misurare non cambia niente; «Rimetti i valori di prima» torna indietro."), None),
     "taratura": (tr("Tara il materiale (in prova)"), tr(
         "Trova la potenza giusta del livello sul tuo pezzo. Vale per l'incisione: il livello deve essere in Riempimento "
         "o Immagine (si cambia nel pannello Livelli, «Impostazioni rapide» → Modalità). «In un colpo»: scegli il "
@@ -680,8 +703,8 @@ HELP = {
                       "password; si può rifare se sposti il file AppImage."), None),
     "support": (tr("Sostieni FreeLaserCut"), tr("Mostra come contribuire allo sviluppo con una donazione volontaria "
                 "tramite GitHub Sponsors o PayPal. Il programma resta completo e gratuito: la donazione non sblocca niente."), None),
-    "claude": (tr("Collega a Claude"), tr("Installa l'estensione per Claude: potrai chiedere in chat di disegnare, impostare "
-               "livelli e preparare lavori."), None),
+    "claude": (tr("Collega a Claude"), tr("Accendi il collegamento e installa l'estensione per Claude: potrai chiedere in chat "
+               "di disegnare, impostare livelli e preparare lavori. Di serie il collegamento è spento."), None),
     # ------------------------------------------------------------------ strumenti
     "tool:select": (tr("Selezione (V)"), tr("Clic per scegliere una forma, trascina per selezionare un'area."),
                     [(tr("Da sinistra a destra"), tr("prende solo ciò che è tutto dentro")),

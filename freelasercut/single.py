@@ -256,8 +256,11 @@ class Listener(QObject):
             sock.readyRead.connect(lambda s=sock: self._read(s))
             sock.disconnected.connect(lambda s=sock: self._done(s))
             self._read(sock)
-            if sock.state() == QLocalSocket.LocalSocketState.UnconnectedState:
-                self._done(sock)
+            try:
+                if sock.state() == QLocalSocket.LocalSocketState.UnconnectedState:
+                    self._done(sock)
+            except RuntimeError:  # 0.23.19: collegamento già cancellato da Qt mentre si apriva il file (vedi _read)
+                self._buf.pop(sock, None)
 
     def _read(self, sock):
         if sock not in self._buf:
@@ -270,15 +273,30 @@ class Listener(QObject):
                 self._handle([p for p in lines[1:lines.index(END)] if p])
                 # 0.18.16: rispondo, così chi ha chiesto sa che qui c'è qualcuno di vivo (e se la finestra c'è già)
                 waiting = self.window is None and self.on_request is None
-                sock.write((f"{MAGIC} AVVIO {time.monotonic() - self.born:.0f}\n" if waiting
-                            else f"{MAGIC} OK\n").encode("utf-8"))
-                sock.flush()
-            sock.disconnectFromServer()
+                try:
+                    sock.write((f"{MAGIC} AVVIO {time.monotonic() - self.born:.0f}\n" if waiting
+                                else f"{MAGIC} OK\n").encode("utf-8"))
+                    sock.flush()
+                except RuntimeError:
+                    # 0.23.19 (rapporti 1BAA, 4C49: «QLocalSocket already deleted»): mentre si apriva il file chiesto
+                    # dall'altra copia, quella se ne è andata e Qt ha già cancellato il collegamento. Niente a cui
+                    # rispondere: il file è stato aperto lo stesso
+                    return
+            try:
+                sock.disconnectFromServer()
+            except RuntimeError:
+                pass
 
     def _done(self, sock):
-        self._read(sock)
+        try:
+            self._read(sock)
+        except RuntimeError:  # 0.23.19: già cancellato da Qt
+            pass
         self._buf.pop(sock, None)
-        sock.deleteLater()
+        try:
+            sock.deleteLater()
+        except RuntimeError:
+            pass
 
     def _handle(self, paths):
         if self.on_request is not None:

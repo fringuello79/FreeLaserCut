@@ -466,6 +466,8 @@ class CostiDialog(QDialog):
                 m["watt_presa"] = 0.0
             self.arch.set_macchina(self.key, m)
             self.arch.set_generali(self.generali())
+            if hasattr(self.win, "aggiorna_icona_costi"):
+                self.win.aggiorna_icona_costi(self.arch.generali.get("valuta"))  # 0.23.19 (#38)
             p = self.preventivo()
             if materiale and p["materiale"]:
                 self.arch.ricorda_materiale(p["materiale"], p["prezzo_materiale"], p["unita"])

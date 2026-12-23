@@ -122,6 +122,9 @@ def _dove(nomi):
     return " → ".join(n if i == 0 else "«{0}»".format(n) for i, n in enumerate(nomi))
 
 
+IN_PROVA = ("axis_calib", "calibra_piano")
+
+
 def catalogo(win):
     """Una voce per ogni comando e per ogni scheda della guida, con il posto dove sta adesso nel programma."""
     from .help_texts import HELP
@@ -131,6 +134,9 @@ def catalogo(win):
     azioni = dict(win.acts)
     azioni.update({"tool:" + k: a for k, a in getattr(win, "tool_actions", {}).items()})
     for k, a in azioni.items():
+        if k in IN_PROVA and not a.isVisible():  # chi non ha sbloccato le funzioni in prova non le troverebbe
+            viste.add(k)
+            continue
         testo = a.text().replace("&", "").split("\t")[0]
         h = HELP.get(k)
         via = menu.get(id(a))

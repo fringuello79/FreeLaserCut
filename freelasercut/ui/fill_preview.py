@@ -78,7 +78,7 @@ def regions(entries, layers):
 
 def tones(entries, layers):
     """0.20.7: livelli Riempimento con «Potenza dal grigio delle forme»: la parte che si vede di ogni forma con il suo
-    grigio, come la incide il G-code (gcode.gray_regions). -> [(grigio 0-255, QPainterPath)], da disegnare sopra le
+    grigio, come la incide il G-code (gcode.gray_regions; qui la sua versione veloce, stessa zona). -> [(grigio 0-255, QPainterPath)], da disegnare sopra le
     zone del livello. Le forme senza grigio sono nere (potenza massima)."""
     by_layer = {}
     for leaf, mapped in entries:
@@ -92,9 +92,40 @@ def tones(entries, layers):
     for seq in by_layer.values():
         if not any(g is not None for g, _ in seq):
             continue  # nessuna forma con un grigio: il livello si incide come sempre
-        for gray, polys in gcode.gray_regions(seq):
+        for gray, polys in _toni_livello(seq):
             out.append((0 if gray is None else gray, _poly_path(polys, Qt.WindingFill)))
     return out
+
+
+_TONI_RICORDATI = {}  # impronta delle forme di un livello -> parti che si vedono con il loro grigio
+_TONI_QUANTI = 16
+
+
+def _impronta_toni(seq):
+    """Impronta di ciò da cui dipendono i toni di un livello: ordine, grigio e punti delle forme."""
+    import hashlib
+
+    h = hashlib.sha1()
+    for gray, polys in seq:
+        h.update(b"g%r|" % (gray,))
+        for p in polys:
+            h.update(b"c" if p.closed else b"o")
+            h.update(repr(p.pts).encode())
+    return h.hexdigest()
+
+
+def _toni_livello(seq):
+    """0.23.19 (rapporto 1B3F): i toni si ricalcolano solo se le forme del livello sono cambiate. Prima ogni modifica
+    del progetto, anche la sola velocità cambiata da «Impostazioni rapide», rifaceva il calcolo (4-8 s a ogni clic
+    con una cinquantina di forme in grigio)."""
+    k = _impronta_toni(seq)
+    fatto = _TONI_RICORDATI.get(k)
+    if fatto is None:
+        fatto = gcode.gray_regions_vicine(seq)  # 0.23.19 (rapporto 3C75): prima gray_regions
+        if len(_TONI_RICORDATI) >= _TONI_QUANTI:
+            _TONI_RICORDATI.pop(next(iter(_TONI_RICORDATI)))
+        _TONI_RICORDATI[k] = fatto
+    return fatto
 
 
 def _has_open(path):

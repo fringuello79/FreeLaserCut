@@ -467,9 +467,11 @@ def _collect(doc, opts):
 def riferimento_tutto(doc):
     """0.23.18 (Daniel): ingombro di tutto il disegno che si vede sul piano, anche sui livelli con l'uscita spenta (la
     dima da tagliare una volta sola). Fuori: forme nascoste, livelli nascosti, livelli strumenti (dal 30: contorno del
-    materiale, guide). None se non c'è niente."""
+    materiale, guide). None se non c'è niente.
+    0.23.19 (Daniel, 19/12): anche le forme degli altri piani di lavoro. La dima spostata su un altro piano per non
+    inciderla più spariva dal riferimento e il pezzo finiva sull'origine, cioè sopra la dima."""
     rects = []
-    for s in doc.shapes:
+    for s in doc.all_shapes():
         if s.hidden:
             continue
         for leaf, tf in s.leaves():
@@ -521,6 +523,38 @@ def gray_regions(seq):
             continue
         seen = geom.boolean(region, above, "difference") if above else region
         above = geom.boolean(above + region, [], "union")
+        if seen:
+            out.append((gray, seen))
+    return out
+
+
+def gray_regions_vicine(seq):
+    """0.23.19 (rapporto FLC-20261218-2325-3C75): come gray_regions, ma senza tenere una sola unione di tutte le forme
+    sopra (che cresce a ogni forma: con cento nomi trasformati in tracciato erano 12-18 secondi a ogni spostamento).
+    Le forme già viste stanno in gruppi, ognuno con il suo riquadro e l'unione delle sue forme: una forma nuova si
+    confronta solo con i gruppi il cui riquadro tocca il suo, poi quei gruppi e la forma diventano un gruppo solo.
+    Forme sparse = tanti gruppi piccoli; forme una sopra l'altra = un gruppo solo (rapporto 1B3F: confrontarle una per
+    una era 16 volte più lento di prima). Stessa parte che si vede, stesso ordine. Per ora la usa solo l'anteprima sul
+    piano: il G-code resta su gray_regions, riga per riga come prima."""
+    gruppi = []  # [[x0, y0, x1, y1, unione dei contorni]] delle forme già viste, cioè più in alto
+    out = []
+    for gray, polys in reversed(seq):
+        region = geom.union_evenodd([p for p in polys if p.closed and len(p.pts) >= 3])
+        if not region:
+            continue
+        xs = [x for p in region for x, _ in p.pts]
+        ys = [y for p in region for _, y in p.pts]
+        x0, y0, x1, y1 = min(xs), min(ys), max(xs), max(ys)
+        tocca = [g for g in gruppi if g[0] <= x1 and x0 <= g[2] and g[1] <= y1 and y0 <= g[3]]
+        vicine = [p for g in tocca for p in g[4]]
+        seen = geom.boolean(region, vicine, "difference") if vicine else region
+        if tocca:
+            gruppi = [g for g in gruppi if not any(g is t for t in tocca)]
+            unione = geom.boolean(vicine + region, [], "union")
+            gruppi.append([min([x0] + [g[0] for g in tocca]), min([y0] + [g[1] for g in tocca]),
+                           max([x1] + [g[2] for g in tocca]), max([y1] + [g[3] for g in tocca]), unione])
+        else:
+            gruppi.append([x0, y0, x1, y1, region])
         if seen:
             out.append((gray, seen))
     return out

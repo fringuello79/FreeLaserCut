@@ -1,5 +1,5 @@
 # FreeLaserCut — © 2026 fringuello79 — GPL-3.0-or-later
-"""0.18.17: Impostazioni → Collegamento Wi-Fi del laser (procedura guidata). Specifica: freeburn/configuratore-wifi.
+"""0.18.17: Impostazioni → Collegamento Wi-Fi del laser (procedura guidata). Specifica: documento di progetto.
 
 Il dato: (collegamento del momento, stato della macchina, tipo di scheda e stato del suo Wi-Fi, rete del PC) →
 un caso (A già in Wi-Fi, B cavo e scheda con il Wi-Fi, C senza Wi-Fi, D comandi rifiutati, E scollegato) →

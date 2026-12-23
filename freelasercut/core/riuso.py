@@ -315,6 +315,12 @@ def impronta(doc, profile, opts):
         immagini = campi.pop("images")
         im.metti((len(piani), int(doc.current)))
         im.metti(piani[doc.current], guarda_orologio=True)
+        if getattr(opts, "anchor_all", False):
+            # 0.23.19: con «Il punto vale per tutto il disegno» il riferimento comprende anche gli altri piani
+            # (gcode.riferimento_tutto): spostare la dima su un altro piano cambia dove va il lavoro
+            for i, p in enumerate(piani):
+                if i != doc.current:
+                    im.metti(p, guarda_orologio=True)
         im.metti(campi, guarda_orologio=True)
         usate = set()
         for s in doc.shapes:

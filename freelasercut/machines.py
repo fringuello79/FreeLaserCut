@@ -109,6 +109,12 @@ CATALOG = (
     ("Creality Falcon 10W", "Creality", 400, 415, "10 W", 10000),
     ("Creality Falcon2 22W / 40W", "Creality", 400, 415, "22–40 W", 25000),
     ("Two Trees TS2", "Two Trees", 450, 450, "10–20 W", 10000),
+    # 0.23.19 (LASER-20261219-0910-CA17): la TS2 da 20 W ha un'area diversa da quella da 10 W. L'utente, sulla sua
+    # macchina, 410 × 410 mm; così anche le schede dei rivenditori (TS2-20W «410*410mm»). La tabella della pagina
+    # ufficiale TwoTrees UK (SOURCES, letta il 20/12/2026) scrive invece «Engraving Area 450*410mm» per la TS2-20W:
+    # qui 410 × 410, la più prudente fra le due (un'area più piccola del vero non porta la testa contro i bordi);
+    # «Leggi dalla macchina» legge quella vera. 10.000 mm/min (stessa tabella). Asse Z motorizzato per il fuoco.
+    ("Two Trees TS2 20W", "Two Trees", 410, 410, "20 W", 10000),
     ("Two Trees TTS-55 Pro", "Two Trees", 300, 300, "5,5 W", 6000),
     ("Comgrow Z1", "Comgrow", 400, 410, "5–10 W", 10000),
     ("Acmer S1 (2,5W / 3,5W / 6W)", "Acmer", 130, 130, "2,5–6 W", 10000),
@@ -124,6 +130,12 @@ CATALOG = (
     ("Creality Falcon A1 10W", "Creality", 381, 305, "10 W", 36000),
     # 0.20.7: Falcon A1 Pro 20W (domanda da YouTube): area 358 × 268 mm, 600 mm/s, stessa famiglia del Falcon A1
     ("Creality Falcon A1 Pro 20W", "Creality", 358, 268, "20 W", 36000),
+    # 0.23.19 (LASER-20261220-2211-F912): Falcon A1C, moduli da 5 W, 10 W e IR 1,2 W. Pagina ufficiale e FAQ della wiki
+    # Creality (SOURCES, lette il 20/12/2026): area 150 × 150 mm, altezza 148 mm, fino a 15.000 mm/min. La scheda vera
+    # del rapporto risponde $130 = $131 = 150, $110 = $111 = 20000, $32 = 1, e non scrive la marca ([VER:1.1f.20220810:]):
+    # con quella scheda prima veniva presa per una Sculpfun iCube Ultra (stessa area); ora le due si propongono insieme
+    # e si sceglie. Velocità: quella dichiarata, più bassa di quella della scheda.
+    ("Creality Falcon A1C (5W / 10W)", "Creality", 150, 150, "5–10 W", 15000),
     ("Creality Falcon2 Pro 22W / 40W", "Creality", 400, 415, "22–40 W", 20000),
     ("Creality Falcon2 Pro 60W", "Creality", 400, 400, "60 W", 20000),
     ("Two Trees TTS-10 Pro", "Two Trees", 300, 300, "10 W", 30000),
@@ -181,6 +193,12 @@ CATALOG = (
     # 0,1 × 0,15 mm (48 W), fino a 900 mm/s. Velocità = la più bassa fra X e Y della scheda (20000), accelerazione =
     # la più bassa ($121 = 1000). La scheda non scrive la marca: solo dall'elenco (SOLO_ELENCO).
     ("iKier K1 Pro Max 48W", "iKier", 410, 410, "44–48 W", 20000),
+    # 0.23.19 (LASER-20261219-1011-EB74, «dati del produttore»): iKier K1 Pro 24W. Pagina ufficiale ikier.com (SOURCES,
+    # letta il 19/12/2026), «Tech Specs»: «Model: K1 Pro 24W», «Engraving Size: 410mm*410mm», «Laser Power: 22-24W»,
+    # «Spot Size: 0.08mm*0.06mm», fino a 800 mm/s (l'utente scrive 400 × 400). Stesse misure esterne della K1 Pro Max
+    # (650 × 750 × 222 mm). Nessun dato di una scheda vera: velocità come quella letta sulla scheda della K1 Pro Max
+    # (20000, la più bassa fra X e Y), più prudente degli 800 mm/s dichiarati. SOLO_ELENCO.
+    ("iKier K1 Pro 24W", "iKier", 410, 410, "22–24 W", 20000),
     # 0.23.17 (LASER-20261213-1438-AB51, «dati del produttore»): Atomstack A12 Pro 12W, venduta anche come X12 Pro
     # (stessa pagina «A12/X12 PRO»). Pagina del produttore dell'X12 Pro (SOURCES, letta il 14/12/2026): area
     # 365 × 305 mm, 10–12 W, punto 0,06 × 0,06 mm; manuale d'uso (copia su manuals.plus): fino a 600 mm/s. Attenzione:
@@ -205,6 +223,10 @@ CATALOG = (
     # 115200 baud, scala S 1000, accelerazione 3000 mm/s², aria assistita comandata con M7 (AIR_ON), niente
     # correzione della scansione. Dalla pagina ufficiale del P2 (SOURCES): versioni da 10, 20 e 33 W, fino a
     # 30.000 mm/min, spot 0,06 × 0,08 mm (10 W) e 0,08 × 0,10 mm (20 e 33 W), area 420 × 800 con il kit di estensione.
+    # 0.23.19 (LASER-20261218-2024-1F2A, «dati del produttore»): Acmer P1 S Pro 6W. Pagina ufficiale (SOURCES, letta il
+    # 19/12/2026): «6W Laser output», «10000mm/min Engraving speed», «380*370 Large engraving area», «Spot Size: 0.06mm».
+    # Nessun dato di una scheda vera: SOLO_ELENCO.
+    ("Acmer P1 S Pro 6W", "Acmer", 380, 370, "6 W", 10000),
     ("Acmer P2 10W", "Acmer", 420, 400, "10 W", 30000),
     ("Acmer P2 20W", "Acmer", 420, 400, "20 W", 30000),
     ("Acmer P2 33W", "Acmer", 420, 400, "33 W", 30000),
@@ -224,6 +246,11 @@ CATALOG = (
     # all'avvio. La velocità massima Atomstack non la dichiara: 10.000 è il valore generico, e la nota lo dice.
     ("Atomstack Swift 7W", "Atomstack", 300, 300, "7 W", 10000),
     ("Atomstack Swift 12W", "Atomstack", 300, 300, "12 W", 10000),
+    # 0.23.19: chiesto da un utente (LASER-20261218-1239-734A), con le impostazioni lette dalla sua scheda
+    # («AAS11A0090-CM-V1.01», Machine: SWIFT_MINI): $130=135, $131=145, $110=$111=10000, $120=$121=1000, $32=1.
+    # Pagina ufficiale Atomstack (SOURCES, letta il 18/12/2026): area 135 × 145 mm, diodo da 3,5 W (l'utente scrive 3 W).
+    # Nessuna velocità dichiarata dalla pagina: 10000 è quella della scheda.
+    ("Atomstack Swift Mini 3,5W", "Atomstack", 135, 145, "3,5 W", 10000),
     # 0.22.9: chiesto da Ale. Atomstack Hurricane (K60), laser CO2 chiuso da 55 W. Dalla pagina ufficiale Atomstack
     # (SOURCES, letta il 25/11/2026): tubo CO2 da 55 W a 10,6 µm, area 500 × 300 mm, fino a 600 mm/s. Dalle istruzioni
     # ufficiali per i programmi laser (pagina «Product Support» di atomstack.com, PDF «Instructions for Using … on
@@ -261,6 +288,10 @@ CATALOG = (
     # A7 su Best Buy). Con lo stesso nome «A7» VEVOR vende anche 380 × 400 mm (5 e 10 W) e 400 × 400 mm (10 W):
     # «Leggi dalla macchina» legge quella vera.
     ("VEVOR A7 5W", "VEVOR", 410, 400, "5–6 W", 10000),
+    # 0.23.19 (LASER-20261220-1408-4C2C): la A7 da 10 W. Pagina ufficiale vevor.com (SOURCES, letta il 20/12/2026):
+    # «Item Model Number A7», 10 W, «40x40cm working area», 10000 mm/min, compatibile con i programmi GRBL via USB.
+    # Con lo stesso nome VEVOR vende anche 380 × 400 mm: «Leggi dalla macchina» legge quella vera. SOLO_ELENCO.
+    ("VEVOR A7 10W", "VEVOR", 400, 400, "10 W", 10000),
     # 0.21.2: chiesta da un utente (Ale 21/11). Sculpfun iCube Ultra Dual: diodo da 12 W a 455 nm più un modulo
     # infrarosso da 1,2 W a 1064 nm, da cambiare a mano; area 150 × 135 mm (pagina ufficiale Sculpfun EU e manuale), qui
     # 135 × 135 per prudenza perché nessuna fonte dice quale asse è il corto (stessa regola dei C1, vedi AREA_NOTE). Il
@@ -390,7 +421,9 @@ SOLO_ELENCO = frozenset({"AlgoLaser DIY KIT MK3 15W", "Artilume U1", "Acmer K1 (
                          "Elegoo Phecda 10W", "Elegoo Phecda 20W", "AlgoLaser DIY KIT 5W", "AlgoLaser DIY KIT 10W",
                          "BlazeX M3", "iKier K1 Pro Max 48W", "Atomstack A12 Pro 12W",
                          # 0.23.18
-                         "LUNYEE 4040 (5,5W / 10W)"})
+                         "LUNYEE 4040 (5,5W / 10W)",
+                         # 0.23.19
+                         "iKier K1 Pro 24W", "Acmer P1 S Pro 6W", "Two Trees TS2 20W", "VEVOR A7 10W"})
 
 AREA_NOTE = {
     "Mecpow X3 5W": (410, 400), "Mecpow X3 Pro 10W": (410, 400), "Mecpow X4 22W / X4 Pro 22W": (410, 400),
@@ -406,6 +439,13 @@ AREA_NOTE = {
 SOURCES = {
     # 0.23.17
     "iKier K1 Pro Max 48W": "https://www.ikier.com/products/ikier-k1-pro-max-48w",
+    "iKier K1 Pro 24W": "https://www.ikier.com/products/ikier-k1-pro-24w",  # 0.23.19
+    "Acmer P1 S Pro 6W": "https://acmerlaser.com/products/acmer-p1-s-pro-6w-laser-engraving-machine",  # 0.23.19
+    "Two Trees TS2 20W": "https://uk.twotrees3d.com/products/twotrees-ts2-20w-laser-engraver",  # 0.23.19
+    "Creality Falcon A1C (5W / 10W)": "https://wiki.creality.com/en/laser-engraver/falcon-a1c/a1c-faq",  # 0.23.19
+    "VEVOR A7 10W": ("https://vevor.com/laser-engraving-machine-c_11141/vevor-laser-engraver-10w-output-laser-engraving-"
+                     "machine-15-7-x-15-7-large-working-area-10000mm-min-movement-speed-compressed-spot-with-rotary-"
+                     "roller-laser-cutter-for-wood-metal-acrylic-p_010188542563"),  # 0.23.19
     "Atomstack A12 Pro 12W": "https://atomstack.com/products/atomstack-x12-pro",
     # 0.23.16
     "TOOCAA L2 10W": "https://www.toocaa.com/blogs/user-guide/toocaa-l2-specification",
@@ -484,6 +524,7 @@ SOURCES = {
                        "the-all-new-ray5-40w-ultra-fine-laser-engraver-smarter-control-full-upgrade",
     "Atomstack Swift 7W": "https://atomstack.com/products/atomstack-swift-laser-engraver",
     "Atomstack Swift 12W": "https://atomstack.com/products/atomstack-swift-laser-engraver",
+    "Atomstack Swift Mini 3,5W": "https://atomstack.com/en-eu/products/atomstack-swift-mini-laser-engraver",
     "Atomstack Hurricane 55W CO2": "https://atomstack.com/products/atomstack-hurricane",
     "Genmitsu CNC 3018-PRO con modulo laser": "https://www.sainsmart.com/products/sainsmart-genmitsu-cnc-router-3018-pro-diy-kit",
     "Sculpfun E1 12W": "https://www.sculpfun.com/products/sculpfun-e1-enclosed-dual-laser-engraving-machine",
@@ -660,6 +701,8 @@ NOTES["Atomstack X30 Pro / S30 Pro / A30 Pro"] = tr(
 SPOTS = {"Mecpow X3 5W": (0.05, 0.07), "Mecpow X3 Pro 10W": (0.06, 0.08), "Mecpow X4 22W / X4 Pro 22W": (0.08, 0.10),
          "Mecpow X4 Pro 40W": (0.10, 0.15), "Mecpow X5 Pro 33W": (0.08, 0.10), "Mecpow X5 22W": (0.08, 0.10), "iKier X5 Pro 5W": (0.06, 0.06),
          "ATEZR P20 Plus 20W": (0.08, 0.06), "iKier K1 Pro Max 48W": (0.10, 0.15),
+         "iKier K1 Pro 24W": (0.08, 0.06), "Acmer P1 S Pro 6W": (0.06, 0.06),  # 0.23.19: pagine ufficiali
+         "Creality Falcon A1C (5W / 10W)": (0.08, 0.20),  # 0.23.19: dati di Creality all'uscita (3dprintingindustry.com), «circa 0,08 × 0,20»
          "Atomstack A12 Pro 12W": (0.06, 0.06),
          "LUNYEE 4040 (5,5W / 10W)": (0.07, 0.07),  # 0.23.18: tabella della pagina ufficiale
          "Longer Ray5 Mini": (0.04, 0.04),
@@ -734,6 +777,11 @@ _ATOM_OPT = re.compile(r"\[OPT:VZ,15,128\]")
 # l'area letta porta a tutta la famiglia e a nient'altro, il riconoscimento propone la prima voce e lo dice (0.19.4)
 MECPOW_X5 = ("Mecpow X5 Pro 33W", "Mecpow X5 22W")  # 0.23.12: stesso telaio e stessa scheda, testa da 33 o 22 W
 FAMILIES = (E1, ICUBE_DUAL, S30U, MECPOW_X5)
+# 0.23.19 («Calibra gli assi»): modelli a struttura CoreXY, solo quelli per cui qui sopra c'è già una fonte ufficiale
+# (Sculpfun E1: pagine ufficiali; Acmer P3: profilo ufficiale Acmer; Laservii M1s: pagina ufficiale). Su una CoreXY
+# $100 e $101 sono dei due motori, non degli assi: la calibrazione li cambia sempre insieme e dello stesso fattore.
+COREXY = frozenset(E1 + ("Acmer P3 24W", "Acmer P3 48W", "Acmer P3 2W IR", "Acmer P3 2-in-1 (diodo + IR)",
+                         "Laservii M1s 12W", "Laservii M1s 24W"))
 # comando che accende l'aria assistita, dove il profilo ufficiale del produttore non usa il solito M8 (0.19.2)
 AIR_ON = {n: "M7" for n in _P2}
 # 0.20.1: le schede Makerbase MKS DLC32 accendono l'uscita dell'aria con M7 (rapporti del 15/11/2026 da una DLC32

@@ -9,7 +9,7 @@ import cv2
 from PySide6.QtCore import QSize, Qt, QTimer, Signal
 from PySide6.QtGui import QIcon, QImage, QPixmap
 from PySide6.QtWidgets import (
-    QCheckBox, QComboBox, QDialog, QHBoxLayout, QLabel, QMessageBox, QProgressBar, QPushButton, QSlider,
+    QCheckBox, QComboBox, QDialog, QDoubleSpinBox, QHBoxLayout, QLabel, QMessageBox, QProgressBar, QPushButton, QSlider,
     QSpinBox, QToolButton, QVBoxLayout, QWidget,
 )
 
@@ -137,6 +137,22 @@ class CameraPanel(QWidget):
         orow.addWidget(self.btn_shot)
         fl.addLayout(orow)
         fl.addWidget(muted(tr("Con la foto attiva, fai doppio clic sul tuo pezzo: la testa va esattamente lì.")))
+        # 0.23.19: un pezzo più alto si vede spostato: con l'altezza della telecamera nota la foto si adatta
+        self.riga_spessore = QWidget()
+        rs = QHBoxLayout(self.riga_spessore)
+        rs.setContentsMargins(0, 0, 0, 0)
+        rs.addWidget(QLabel(tr("Spessore del pezzo:")))
+        self.spessore = QDoubleSpinBox()
+        self.spessore.setRange(0.0, 100.0)
+        self.spessore.setDecimals(1)
+        self.spessore.setSuffix(" mm")
+        self.spessore.setToolTip(tr("Quanto è alto il pezzo che stai lavorando: un pezzo più alto si vede spostato "
+                                    "nella foto"))
+        self.spessore.valueChanged.connect(self._spessore_cambiato)
+        rs.addWidget(self.spessore)
+        rs.addStretch(1)
+        self.riga_spessore.hide()
+        fl.addWidget(self.riga_spessore)
         # 0.20.2: correzione con la camera della testa (si vede solo quando c'è): accesa e spenta per confrontare
         self.chk_align = QCheckBox(tr("Correzione dalla camera della testa"))
         self.chk_align.setToolTip(tr("La foto del piano corretta con i punti misurati dalla camera della testa (vale "
@@ -588,8 +604,10 @@ class CameraPanel(QWidget):
                     self.model, self.saved = CameraModel.load(camera_file())
                 self.saved["camera_index"] = idx
                 try:
-                    self.model.save(camera_file(), {k: v for k, v in self.saved.items()
-                                                    if k in ("camera_index", "method")})
+                    # tutto quello che il file dice in più (metodo, calibrazione approssimata, spessore, altezza)
+                    # resta: prima si teneva solo il metodo, e una calibrazione approssimata sembrava precisa
+                    suoi = self.model.to_dict()
+                    self.model.save(camera_file(), {k: v for k, v in self.saved.items() if k not in suoi})
                 except OSError:
                     pass
             else:
@@ -722,6 +740,7 @@ class CameraPanel(QWidget):
 
     def update_state(self):
         self._head_line()
+        self.mostra_spessore()
         self.bg_changed.emit()
         cam_ok = self.src is not None
         cal_ok = self.model is not None
@@ -733,7 +752,7 @@ class CameraPanel(QWidget):
         self.btn_cal.setEnabled(self.autocam is None and not phone and not raw)
         self.btn_manual.setEnabled(self.autocam is None and not phone and not raw)
         self.btn_cal.setText(tr("◎  Calibra di nuovo automaticamente") if cal_ok else tr("◎  Calibra automaticamente"))
-        self.method.setEnabled(not phone)
+        self.method.setEnabled(not phone and self.autocam is None)
         self.phone_link.setVisible(phone)
         self.b_again.setVisible(phone and self.src.get() is not None)
         if phone:
@@ -760,7 +779,14 @@ class CameraPanel(QWidget):
         elif cal_ok:
             m = self.model
             how = (self.saved or {}).get("method", "")
-            if not camera_mod.spot_usable(m):  # 0.23.13: una calibrazione salvata con un errore enorme si dice
+            from .ui import autocal_ui as AU
+
+            if AU.grossolana_di(self):  # 0.23.19: approssimata per sua natura, non rotta (diceva «sbaglia di 9999 mm»)
+                self.state.setText(tr("Calibrazione approssimata") + ": " + tr(
+                    "può sbagliare di qualche centimetro. Si sistema da sola con il primo lavoro misurato: usa un "
+                    "materiale chiaro."))
+                self.state.setStyleSheet(f"color:{C['warn']};")
+            elif not camera_mod.spot_usable(m):  # 0.23.13: una calibrazione salvata con un errore enorme si dice
                 self.state.setText(tr("La calibrazione salvata il {0} sbaglia di circa {1:.0f} mm: non è affidabile. "
                                       "Rifalla con «Calibra automaticamente».", m.created, camera_mod.shown_error_mm(m)))
                 self.state.setStyleSheet(f"color:{C['warn']};")
@@ -807,7 +833,7 @@ class CameraPanel(QWidget):
             self.cal_text.setText(tr("Il coperchio della macchina è aperto: chiudilo, con il coperchio aperto la "
                                      "scheda non accende il laser."))
             return
-        if self.ctl.job_active or self.autocam is not None or self.ctl.last_status.get("state") not in ("Idle", None):
+        if self.ctl.job_active or self.win.calibrazione_in_corso() or self.ctl.last_status.get("state") not in ("Idle", None):
             self.cal_text.setText(tr("La macchina deve essere ferma e senza lavori."))
             return
         p = self.win.profile
@@ -919,6 +945,13 @@ class CameraPanel(QWidget):
         if self.chk_live.isChecked() and self.can_show():
             self._show_on_bed(frame)
 
+    def _devices_busy(self):
+        """Momenti in cui le telecamere del sistema non si contano e la ricerca non riparte da sola."""
+        from PySide6.QtWidgets import QApplication
+
+        return bool(self._searching or self.autocam is not None or self.ctl.job_active or self.head.cal is not None
+                    or self.head.job is not None or QApplication.activeModalWidget() is not None)
+
     def _watch_devices(self):
         """0.20.0: una telecamera collegata (o tolta) mentre FreeLaserCut è aperto: si rifà la ricerca da sola. Il
         conto delle telecamere del sistema si fa in un thread, ogni DEVICES_EVERY secondi, e mai durante un lavoro, una
@@ -927,16 +960,20 @@ class CameraPanel(QWidget):
         if now - getattr(self, "_dev_t", 0.0) < DEVICES_EVERY or getattr(self, "_dev_busy", False):
             return
         self._dev_t = now
+        busy = self._devices_busy()
         n_new = getattr(self, "_dev_n", None)
         if getattr(self, "_dev_seen", None) is not None and n_new is not None and n_new != self._dev_seen:
-            busy = self._searching or self.autocam is not None or self.ctl.job_active \
-                or self.head.cal is not None or self.head.job is not None
             if not busy:
                 self._dev_seen = n_new
                 camera_mod.cam_log(f"telecamere del sistema cambiate: ora {n_new}")
                 self.search(manual=True)
         elif n_new is not None:
             self._dev_seen = n_new
+        if busy:
+            # 0.23.19 (B1 del 22/12): durante un lavoro, una calibrazione, una ricerca o con una finestra a domanda
+            # aperta il conto non si fa proprio (prima si faceva e si ignorava): un filo in meno mentre la macchina
+            # lavora. Una telecamera collegata intanto si vede al primo conto dopo
+            return
         self._dev_busy = True
 
         def work():
@@ -956,13 +993,55 @@ class CameraPanel(QWidget):
         h = int(view.shape[0] * w / view.shape[1])
         self.preview.setPixmap(QPixmap.fromImage(to_qimage(cv2.resize(view, (w, h)))))
 
+    def modello_ora(self):
+        """La calibrazione allo spessore del pezzo di adesso (0.23.19); quella salvata, se l'altezza della telecamera
+        non è nota o lo spessore è lo stesso. Il conto si rifà solo quando cambia qualcosa."""
+        from .ui import autocal_ui as AU
+
+        if self.model is None:
+            return None
+        ref, h = AU.spessore_ref(self), AU.altezza(self)
+        if h is None:
+            return self.model
+        t = AU.spessore_ora(self.win)
+        chiave = (round(ref, 3), round(h, 2), round(t, 3))
+        if getattr(self, "_ora_k", None) != chiave or getattr(self, "_ora_di", None) is not self.model:
+            self._ora, self._ora_k, self._ora_di = AU.a_spessore(self, self.model, ref, t), chiave, self.model
+        return self._ora
+
+    def _spessore_cambiato(self, v):
+        from .ui import autocal_ui as AU
+
+        AU.cambia_spessore(self.win, v)
+
+    def mostra_spessore(self):
+        """La casella «Spessore del pezzo» si vede solo quando serve: con l'altezza della telecamera nota."""
+        from .ui import autocal_ui as AU
+
+        serve = AU.altezza(self) is not None
+        self.riga_spessore.setVisible(serve)
+        v = AU.spessore_ora(self.win)
+        if serve and abs(self.spessore.value() - v) > 1e-6:
+            self.spessore.blockSignals(True)
+            self.spessore.setValue(v)
+            self.spessore.blockSignals(False)
+
+    def _autocal_dopo(self, msg=""):
+        """Dopo una calibrazione riuscita con i metodi di precisione: l'Autocalibrazione si accende, e lo si dice."""
+        from .ui import autocal_ui as AU
+
+        if not AU.accendi(self.win, solo_se_mai_tolta=True):
+            return msg
+        return msg + "\n\n" + tr("Ho acceso l'Autocalibrazione: a ogni lavoro controlla la precisione e, se serve, la "
+                                 "corregge (Laser → Telecamere → Autocalibrazione…).")
+
     def _show_on_bed(self, frame):
         if self.is_phone():
             top = self.phone_top  # raddrizzata sui 4 angoli indicati a mano
         elif self.is_raw():
             top = plate_photo.fit_raw(frame, self.bed_size(), PPM)  # così com'è, intera, non allineata
         else:
-            top = self.model.rectify(frame, PPM)
+            top = self.modello_ora().rectify(frame, PPM)
             if self.align is not None and self.chk_align.isChecked():
                 from . import head_grid
 
@@ -998,6 +1077,17 @@ class CameraPanel(QWidget):
         self.mosaic_on = True
         self.win.bed.set_camera_image(to_qimage(img), ppm, self.opacity.value() / 100)
         self.bg_changed.emit()
+
+    @staticmethod
+    def _salva_calibrazione(model, extra):
+        """La calibrazione nuova prende il posto di quella di adesso, che resta da parte e nella storia (0.23.19: come
+        gli altri modi di calibrare; prima si perdeva)."""
+        from .core import autocal_lavori as AL
+
+        try:
+            AL.sostituisci(camera_file(), model, extra)
+        except (OSError, ValueError):
+            model.save(camera_file(), extra)
 
     def set_align(self, corr):
         """0.20.2: correzione della foto del piano dalla camera della testa (None = nessuna)."""
@@ -1088,7 +1178,7 @@ class CameraPanel(QWidget):
         if why:
             self.cal_text.setText(why)
             return False
-        if self.ctl.job_active:
+        if self.ctl.job_active or self.ctl.checking:  # anche durante la verifica: dopo, il lavoro parte da solo
             QMessageBox.warning(self, tr("AutoCam"), tr("C'è un lavoro in corso."))
             return False
         if not self.ctl.homed:
@@ -1118,9 +1208,43 @@ class CameraPanel(QWidget):
             return
         self._start_autocam("photo")
 
+    def _camera_del_piano_ok(self):
+        """0.23.19 (rapporto EF6B): calibrare con la webcam del portatile non può riuscire. Se la camera aperta ha il
+        nome di una webcam integrata e ce n'è un'altra, lo dico prima di muovere la macchina e propongo l'altra."""
+        idx = getattr(self.src, "index", None)
+        altra = camera_mod.altra_camera_esterna(idx)
+        if altra is None:
+            return True
+        box = QMessageBox(QMessageBox.Warning, tr("Calibrazione della camera"),
+                          tr("La camera scelta è «{0}»: dal nome sembra la webcam del computer, che non vede il piano del "
+                             "laser. Con questa la calibrazione non può riuscire.\n\nC'è anche «{1}»: è probabilmente "
+                             "quella del laser.", camera_mod.NAMES.get(idx, ""), altra[1]), parent=self)
+        usa = box.addButton(tr("Usa «{0}»", altra[1]), QMessageBox.AcceptRole)
+        box.addButton(tr("Continua con questa"), QMessageBox.DestructiveRole)
+        annulla = box.addButton(tr("Annulla"), QMessageBox.RejectRole)
+        box.setDefaultButton(usa)
+        box.exec()
+        if box.clickedButton() is usa:
+            i = self.combo.findData(altra[0])
+            if i >= 0:
+                self.combo.setCurrentIndex(i)
+                self._remember_choice(i)
+            self.state.setText(tr("Aperta «{0}»: controlla che si veda il piano, poi rifai la calibrazione.", altra[1]))
+            return False
+        return box.clickedButton() is not annulla
+
     def _start_autocam(self, method):
         from .ui import area_gate
 
+        if self.win.calibrazione_in_corso():  # 0.23.19: una procedura per volta, da qualunque strada arrivi la seconda
+            self.cal_text.setText(tr("C'è una calibrazione in corso: aspetta che finisca, o fermala."))
+            return
+        if not self._camera_del_piano_ok():
+            return
+
+        if self.ctl.job_active or self.ctl.checking:  # partito mentre si rispondeva alle domande
+            self.cal_text.setText(tr("C'è un lavoro in corso."))
+            return
         # 0.23.17 (rapporto 9317): con l'area del profilo più grande della macchina la testa va a sbattere
         if not area_gate.check(self, self.win, "calibrazione della camera del piano"):
             return
@@ -1164,13 +1288,13 @@ class CameraPanel(QWidget):
         extra = {"camera_index": self.combo.currentData(), "method": "punti a mano"}
         if ac.park is not None:
             extra["park"] = [float(v) for v in ac.park]
-        model.save(camera_file(), extra)
+        self._salva_calibrazione(model, extra)
         self.model, self.saved = CameraModel.load(camera_file())
         self.set_align(None)  # 0.20.2: la correzione apparteneva alla calibrazione di prima
         self.chk_live.setChecked(True)
         msg = tr("Calibrazione con i punti a mano: {0} punti, precisione ±{1:.2f} mm (peggiore {2:.2f} mm)",
                  model.n_points or len(dlg.pairs()), model.rms_mm, model.max_mm)
-        self.cal_text.setText(msg)
+        self.cal_text.setText(self._autocal_dopo(msg))
         self.update_state()
         QMessageBox.information(self, tr("AutoCam"), msg + tr("\n\nLa foto del piano ora è raddrizzata e in scala 1:1."))
         return model
@@ -1180,8 +1304,11 @@ class CameraPanel(QWidget):
         if why:
             self.cal_text.setText(why)
             return
-        if self.ctl.job_active:
+        if self.ctl.job_active or self.ctl.checking:  # anche durante la verifica: dopo, il lavoro parte da solo
             QMessageBox.warning(self, tr("AutoCam"), tr("C'è un lavoro in corso."))
+            return
+        if self.win.calibrazione_in_corso():
+            self.cal_text.setText(tr("C'è una calibrazione in corso: aspetta che finisca, o fermala."))
             return
         st = self.ctl.last_status.get("state")
         if not self.ctl.homed:
@@ -1265,7 +1392,7 @@ class CameraPanel(QWidget):
             extra = {"camera_index": self.combo.currentData(), "method": ac.used_method}
             if ac.park is not None:
                 extra["park"] = [float(v) for v in ac.park]
-            model.save(camera_file(), extra)
+            self._salva_calibrazione(model, extra)
             self.model, self.saved = CameraModel.load(camera_file())
             self.set_align(None)  # 0.20.2: la correzione apparteneva alla calibrazione di prima
             self.cal_bar.setValue(self.cal_bar.maximum())
@@ -1273,7 +1400,7 @@ class CameraPanel(QWidget):
             box = QMessageBox(self)
             box.setWindowTitle(tr("AutoCam"))
             box.setIcon(QMessageBox.Information)
-            box.setText(msg + tr("\n\nLa foto del piano ora è raddrizzata e in scala 1:1."))
+            box.setText(self._autocal_dopo(msg + tr("\n\nLa foto del piano ora è raddrizzata e in scala 1:1.")))
             fix = None
             if can_fix:
                 box.setInformativeText(tr("Se sulla foto del piano qualcosa non torna (per esempio macchie fuori dal "

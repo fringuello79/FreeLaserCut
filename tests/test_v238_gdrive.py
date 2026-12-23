@@ -5,7 +5,7 @@ ui/dialogs_gdrive.py).
 Google vero non si tocca: le prove parlano con un Google finto su 127.0.0.1 (tests/google_finto.py), che segue le
 stesse regole essenziali (codice del consenso usabile una volta con la prova di chi l'ha chiesto, file visibili solo se
 creati dal programma o scelti nel selettore, invio in due passi) e registra tutto quello che riceve.
-Una prova per ogni riga della tabella dei casi (freeburn/google-drive.md): nomi dei file, client, collegamento,
+Una prova per ogni riga della tabella dei casi (documento di progetto): nomi dei file, client, collegamento,
 vita delle chiavi, elenco, scaricare, salvare, risposte ostili, finestre (Classica e Banco), che cosa resta sul disco.
 
 Uso: python tests/test_v238_gdrive.py [classica|banco]

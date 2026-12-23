@@ -48,7 +48,7 @@ DOMANDE = {os.path.join("freelasercut", "lucio", "schede_it.py"): ("stop di emer
            os.path.join("freelasercut", "lucio", "schede_en.py"): ("emergency stop", 2),
            os.path.join("freelasercut", "lucio", "schede_de.py"): ("nothalt", 2)}
 TESTI = (".py", ".md", ".txt", ".json", ".html", ".css", ".js", ".bat", ".sh", ".iss", ".nsi", ".xml", ".yml", ".yaml")
-FUORI = ("tests" + os.sep, "licenze-terze-parti" + os.sep, ".git" + os.sep, "Claude outputs" + os.sep)
+FUORI = ("tests" + os.sep, "licenze-terze-parti" + os.sep, ".git" + os.sep)
 
 
 def guarda(testo, rel, domande=DOMANDE):
@@ -74,7 +74,8 @@ def tutto(radice=ROOT, domande=DOMANDE):
         sotto[:] = [d for d in sotto if d not in (".git", "__pycache__")]
         for f in files:
             rel = os.path.normpath(os.path.join(os.path.relpath(cartella, radice), f))
-            if rel.startswith(FUORI) or not f.lower().endswith(TESTI):
+            # le cartelle del progetto non hanno spazi nel nome: una cartella con spazi è roba personale di chi prova
+            if rel.startswith(FUORI) or (os.sep in rel and " " in rel.split(os.sep)[0]) or not f.lower().endswith(TESTI):
                 continue
             t = open(os.path.join(cartella, f), encoding="utf-8", errors="replace").read()
             if f.endswith(".py"):  # frasi spezzate su più righe: «fungo di " "emergenza» è una frase sola

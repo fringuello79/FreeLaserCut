@@ -799,6 +799,8 @@ class WifiWizard(QDialog):
                 return self._restart(self._wait)
             what, val = steps[i]
             cands = wifi_setup.commands(self.family, what, self.lgt)
+            if what == "sta" and getattr(self, "_rete_in_53", False):
+                cands = wifi_setup.sta_dopo_53(self.family, self.lgt, cands)
             if k >= len(cands):  # la scheda ha rifiutato tutte le forme di questo comando: niente riavvio a metà
                 return self._case_d()
             cmd = cands[k] if val is None else cands[k].format(val)
@@ -812,8 +814,11 @@ class WifiWizard(QDialog):
                                       tr("Ha smesso di rispondere mentre scrivevo la rete. Non l'ho riavviata. Controlla "
                                          "il collegamento e riprova."),
                                       [self._close_btn(), ("retry", tr("Riprova"), self.detect)])
+                if ok and what == "ssid":
+                    self._rete_in_53 = cands[k].startswith("$53=")
                 step(i + 1) if ok else step(i, k + 1)
             self.talk.ask(cmd, got)
+        self._rete_in_53 = False
         step(0)
 
     def _restart(self, then):

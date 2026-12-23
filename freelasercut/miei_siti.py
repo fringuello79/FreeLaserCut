@@ -1,7 +1,7 @@
 # FreeLaserCut — © 2026 fringuello79 — GPL-3.0-or-later
 """0.23.18 — «I miei siti»: una rubrica di siti scelti dall'utente (generatori di scatole, immagini, caratteri…).
 
-Proposta di universalecinema-boop (issue #42), approvata da Ale il 15/12/2026 (freeburn/coda-0.23.18.md). Qui solo i
+Proposta di universalecinema-boop (issue #42), approvata da Ale il 15/12/2026 (documento di progetto). Qui solo i
 dati e i conti, senza finestre: la rubrica, i controlli sugli indirizzi, il file di scambio e la sorveglianza della
 cartella dei download che propone di importare il file appena scaricato.
 

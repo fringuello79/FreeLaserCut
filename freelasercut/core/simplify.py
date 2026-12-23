@@ -13,7 +13,7 @@ Metodo (scritto da zero dalla descrizione matematica degli algoritmi, nessun cod
    la curva dai punti); rete di sicurezza: tratti dritti di Douglas–Peucker, che stanno sempre nella tolleranza;
 4. «Solo tratti dritti»: solo la semplificazione di Douglas–Peucker.
 
-Invarianti (documento freeburn/aggiornamento-0.19.6.md): scarto ≤ tolleranza nei due sensi, aperto/chiuso invariato,
+Invarianti (documento di progetto): scarto ≤ tolleranza nei due sensi, aperto/chiuso invariato,
 estremi delle linee aperte e punto di partenza dei chiusi fermi, stesso numero e verso dei sottopercorsi, mai più nodi
 di prima (altrimenti il sottopercorso resta identico), niente viene cancellato.
 """

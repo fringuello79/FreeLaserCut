@@ -103,9 +103,10 @@ else:
     right((40, 50))  # bordo sinistro di r1
     k = menu_keys()
     check("clic destro su un oggetto non selezionato: lo seleziona", ed.selection == [r1], [s.id for s in ed.selection])
-    check("…menu dell'oggetto: taglia, copia, incolla, duplica, elimina, rifletti, davanti/dietro, blocca…",
+    check("…menu dell'oggetto: taglia, copia, incolla, duplica, elimina, rifletti, davanti/dietro, blocca… e, dalla "
+          "0.23.19, «Sposta su un piano nuovo»",
           k == ["cut", "copy", "paste", "duplicate", "delete", "-", "flip_h", "flip_v", "front", "back", "-", "lock", "-",
-                "to_path", "offset", "-", "fit_sel"], k)
+                "to_path", "offset", "plate_move_new", "-", "fit_sel"], k)
     close_menu()
     # ---- su uno di più selezionati
     ed.select([r1, r2, r3])

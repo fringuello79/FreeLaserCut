@@ -1,6 +1,6 @@
 # FreeLaserCut — © 2026 fringuello79 — GPL-3.0-or-later
-"""0.20.2: calibrazione completa della camera della testa, una volta per tutte (freeburn/mosaico-preciso.md, parte 1,
-con le correzioni di freeburn/mosaico-revisione.md).
+"""0.20.2: calibrazione completa della camera della testa, una volta per tutte (documento di progetto, parte 1,
+con le correzioni di documento di progetto).
 
 Una sola cosa da fare per la persona: mettere un cartone (o compensato sottile) di circa 15 × 10 cm sotto il laser.
 Poi FreeLaserCut:
@@ -1699,7 +1699,7 @@ class HeadCheckJob(hc.HeadCalibration):
 
 
 # ======================================================================= camera del piano aiutata (parte 2)
-# freeburn/mosaico-preciso.md, parte 2, con le correzioni F1–F7 di mosaico-revisione.md. Una sola funzione, da usare
+# documento di progetto, parte 2, con le correzioni F1–F7 di mosaico-revisione.md. Una sola funzione, da usare
 # con il materiale già sul piano: la camera della testa (calibrata) guarda alcuni punti del materiale, ognuno si
 # ritrova nella foto della camera del piano e dallo spostamento si ricava una correzione della foto del piano. Così si
 # correggono insieme il piccolo errore della lente fra i dischi della calibrazione, lo spessore del materiale (con la

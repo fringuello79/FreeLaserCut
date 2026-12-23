@@ -1,6 +1,6 @@
 # FreeLaserCut — © 2026 fringuello79 — GPL-3.0-or-later
-"""Versione 0.23.16 — Costi e preventivo del lavoro (richiesta di universalecinema-boop, issue #38; riesame di Fable
-5.2, punto E). Modello del dato e formule: in testa a `freelasercut/costi.py`.
+"""Versione 0.23.16 — Costi e preventivo del lavoro (richiesta di universalecinema-boop, issue #38; riesame,
+punto E). Modello del dato e formule: in testa a `freelasercut/costi.py`.
 
 A. Calcoli: casi scritti a mano con il risultato atteso al centesimo; 500 casi a caso contro un conto indipendente
    scritto qui; invarianti (totale = pezzo × quantità, IVA sul netto, guadagno = netto − costo).

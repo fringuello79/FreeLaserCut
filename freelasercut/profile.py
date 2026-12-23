@@ -113,6 +113,9 @@ class MachineProfile:
     # quella scelta (prima ogni lettura di «$$» la riportava a quella della scheda, anche a calibrazione partita).
     # 0 = quell'asse la scheda non l'aveva ancora detto: vale il primo valore che dirà. [] = nessuna scelta
     area_board_ignored: list = field(default_factory=list)
+    # 0.23.19: bordi del piano (come si vede) dove la testa ha toccato un finecorsa in un giro automatico:
+    # {"x0": mm, "y0": mm, "x1": mm, "y1": mm}, solo i lati toccati. I movimenti automatici restano più in qua
+    bordi_toccati: dict = field(default_factory=dict)
     # scansione avanti e indietro: [[velocità mm/min, sfasamento mm fra righe di andata e ritorno], ...]
     scan_offsets: list = field(default_factory=list)
     # la scheda non conosce G55 (es. firmware Acmer): il sistema «assoluto» si fa in G54 togliendo il suo offset
@@ -193,6 +196,14 @@ class MachineProfile:
     cool_auto: bool = True
     cool_air_off: bool = True
     cool_park: bool = False
+    # 0.23.19 («Calibra gli assi», funzione in prova). Valori vuoti di serie: un profilo di prima si carica uguale.
+    # kinematics: struttura detta dalla persona ("" non detta, "cartesiana", "corexy"); axis_cal: l'ultima calibrazione
+    # scritta {"quando", "prima": [x, y], "dopo": [x, y], "correzione": [cx, cy]} (per «Rimetti i valori di prima» e per
+    # accorgersi di una scheda che non la conserva); axis_redo: cose da ricontrollare dopo (camera_piano, camera_testa,
+    # rilevatore, zone, origine, area, scansione). Legati a questa macchina: non vanno nei profili condivisi
+    kinematics: str = ""
+    axis_cal: dict = field(default_factory=dict)
+    axis_redo: list = field(default_factory=list)
 
     def park_point(self, margin=10.0):
         """0.23.11: il punto del piano (mm) del parcheggio dopo l'homing, o None."""

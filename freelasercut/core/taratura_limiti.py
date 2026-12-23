@@ -8,7 +8,7 @@ macchina è andata in protezione. La percentuale da sola non dice quanta energia
 Il dato: energia per superficie di un riempimento, J/mm² = watt ottici × potenza% / 100 / (velocità in mm/s ×
 interlinea in mm) × passate. È la grandezza con cui si confrontano macchine diverse.
 
-Da dove vengono i numeri: dalle tabelle ufficiali dei produttori (freeburn/tabelle-ufficiali-dati.md nel progetto,
+Da dove vengono i numeri: dalle tabelle ufficiali dei produttori (documento di progetto,
 lette il 1/12/2026), riga per riga qui sotto con la fonte. Solo le righe di incisione che dichiarano l'interlinea
 (senza, l'energia non si può calcolare).
 - Riferimento del materiale = il 75° percentile delle energie ufficiali di incisione (la parte alta di quello che i

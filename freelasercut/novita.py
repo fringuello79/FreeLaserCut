@@ -14,6 +14,9 @@ Forma del file (è diventata un'interfaccia: le regole sono nell'elenco di chius
 Credito: la parentesi subito dopo il titolo, solo se comincia con una formula dell'elenco chiuso FORMULE (esistono
 parentesi che non sono crediti: «(intervallo zero, velocità zero…)»).
 Sicurezza: titolo che comincia con «Sicurezza:».
+In evidenza (0.23.19): titolo che comincia con «★» (`- **★ Titolo.** …`): la funzione principale della versione. La
+stella resta nelle note della Release (le legge anche la finestra dell'aggiornamento delle versioni vecchie); la
+finestra Novità la toglie dal titolo e mette la voce in risalto, già aperta.
 
 Invarianti: `leggi` e `carica` non sollevano mai eccezioni; un file mancante, vuoto, rovinato, enorme o con byte non
 validi dà un elenco vuoto o parziale e un motivo, mai un errore all'utente.
@@ -25,6 +28,7 @@ from dataclasses import dataclass, field
 
 TETTO_BYTE = 8 * 1024 * 1024  # oltre, il file non è il nostro (oggi 0,3 MB): si legge solo l'inizio
 TITOLO_MAX = 90
+STELLA = "★"  # davanti al titolo: voce in evidenza
 INTESTAZIONE = "# Novità di FreeLaserCut"
 # formule dei crediti (minuscole): come è scritto nel file -> frase del programma, tradotta, con {0} = chi
 FORMULE = (
@@ -51,6 +55,7 @@ class Voce:
     credito: tuple = None  # (frase con {0}, chi) oppure None
     ha_titolo: bool = True  # False: voce senza grassetto, il titolo è la prima frase
     sicurezza: bool = False
+    evidenza: bool = False  # «★» davanti al titolo: la funzione principale della versione
 
     def credito_it(self):
         return self.credito[0].format(self.credito[1]) if self.credito else ""
@@ -137,9 +142,13 @@ def _voce(righe):
             frase = _prima_frase(corpo)
             if frase:
                 mostrato = _accorcia(_senza_markdown(con_punteggiatura) + segno + " " + frase)
+    evidenza = ha_titolo and titolo.startswith(STELLA)
+    if evidenza:
+        titolo = titolo[len(STELLA):].strip()
+        mostrato = mostrato[len(STELLA):].strip()
     sicurezza = titolo.lower().startswith("sicurezza:")
     return Voce(titolo=_accorcia(titolo, 200), mostrato=_accorcia(mostrato), testo=testo, credito=credito,
-                ha_titolo=ha_titolo, sicurezza=sicurezza)
+                ha_titolo=ha_titolo, sicurezza=sicurezza, evidenza=evidenza)
 
 
 def _voci(righe):
@@ -273,8 +282,9 @@ def nuove_per(versioni, ultima_vista, attuale):
 
 
 def principali(versione):
-    """«Solo le principali»: le prime due voci della versione più quelle di sicurezza, nell'ordine del file."""
-    return [v for i, v in enumerate(versione.voci) if i < 2 or v.sicurezza]
+    """«Solo le principali»: le prime due voci della versione più quelle in evidenza e di sicurezza, nell'ordine del
+    file."""
+    return [v for i, v in enumerate(versione.voci) if i < 2 or v.sicurezza or v.evidenza]
 
 
 def senza_accenti(s):

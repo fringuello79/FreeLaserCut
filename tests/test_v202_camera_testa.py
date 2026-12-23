@@ -1,5 +1,5 @@
 # FreeLaserCut — © 2026 fringuello79 — GPL-3.0-or-later
-"""0.20.2: calibrazione completa della camera della testa (freeburn/mosaico-preciso.md e mosaico-revisione.md),
+"""0.20.2: calibrazione completa della camera della testa (documento di progetto e mosaico-revisione.md),
 foto a mosaico precisa e richieste di Leone (vista raddrizzata, zoom, crocetta dal centro camera, foto tolta dal piano).
 
 Matrice dei casi:

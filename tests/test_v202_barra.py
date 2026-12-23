@@ -53,13 +53,19 @@ with open(P, "w", encoding="utf-8") as fh:
     fh.write('<svg xmlns="http://www.w3.org/2000/svg" width="100mm" height="100mm" viewBox="0 0 100 100">'
              '<rect x="10" y="10" width="30" height="20" fill="none" stroke="black"/></svg>')
 
-HEAD = "testa  123.45,   67.89  ·  lavoro 10.00, 20.00"
-FS = "F 6000 mm/min · potenza 35%"
+# 0.23.19: posizione e velocità stanno su due righe «nome<TAB>valore» (le scrive la finestra: vedi più sotto)
+HEAD = FS = HEAD_CORTA = ""
+
+
+def larga_testo(lab, testo):
+    """Larghezza che serve al testo: per le scritte su due righe è quella della riga più lunga."""
+    if hasattr(lab, "_larga"):
+        return lab._larga(testo)
+    return max(lab.fontMetrics().horizontalAdvance(r) for r in (testo or "").split("\n"))
 
 
 def shows_all(lab):
-    return lab.isVisible() and lab.text() == lab.fullText() and \
-        lab.width() >= lab.fontMetrics().horizontalAdvance(lab.fullText())
+    return lab.isVisible() and lab.text() == lab.fullText() and lab.width() >= larga_testo(lab, lab.fullText())
 
 
 for tag, scale in (("caratteri normali", 1.0), ("caratteri più larghi (come Windows)", 1.3)):
@@ -72,6 +78,8 @@ for tag, scale in (("caratteri normali", 1.0), ("caratteri più larghi (come Win
     w.resize(1366, 800)
     w.show()
     spin()
+    HEAD, FS = w._testo_posizione(123.45, 67.89, 10.0, 20.0), w._testo_velocita(6000, 35)
+    HEAD_CORTA = w._testo_posizione(1.0, 2.0, 0.0, 0.0)
     sb = w.statusBar()
     start_sb = sb.minimumSizeHint().width()
     base = w.width()
@@ -128,7 +136,7 @@ for tag, scale in (("caratteri normali", 1.0), ("caratteri più larghi (come Win
     check_room(f"[{tag}] 3 la posizione tiene la sua larghezza (i numeri che cambiano non spostano il resto)",
           w.lbl_head.width() >= w.lbl_head.sizeHint().width() - 1, (w.lbl_head.width(), w.lbl_head.sizeHint().width()))
     x0, w0 = w.lbl_head.x(), w.lbl_head.width()
-    w.lbl_head.setText("testa 1.0, 2.0 · lavoro 0, 0")
+    w.lbl_head.setText(HEAD_CORTA)
     spin()
     check_room(f"[{tag}] 3 numeri più corti: la scritta resta larga uguale e le altre non si spostano",
           (w.lbl_head.x(), w.lbl_head.width()) == (x0, w0), (x0, w0, w.lbl_head.x(), w.lbl_head.width()))
@@ -143,7 +151,7 @@ for tag, scale in (("caratteri normali", 1.0), ("caratteri più larghi (come Win
     check(f"[{tag}] 4 laser collegato, finestra alla larghezza minima: la finestra non si allarga",
           w.width() == narrow and sb.minimumSizeHint().width() <= start_sb, (narrow, w.width()))
     check(f"[{tag}] 4 …le scritte accorciate stanno nel loro spazio, il testo intero resta",
-          all(x.fontMetrics().horizontalAdvance(x.text()) <= max(x.width(), 0) or not x.text()
+          all(larga_testo(x, x.text()) <= max(x.width(), 0) or not x.text()
               for x in (w.lbl_head, w.lbl_fs, lab)) and w.lbl_head.fullText() == HEAD + " ")
 
     # 5 scollegato

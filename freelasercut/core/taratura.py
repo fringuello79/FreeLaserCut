@@ -1,7 +1,7 @@
 # FreeLaserCut — © 2026 fringuello79 — GPL-3.0-or-later
 """0.23.11 (funzione in prova) — «Taratura in un colpo»: il materiale si tara sul pezzo, con la camera del piano.
 
-Progetto: freeburn/proposta-taratura-in-un-colpo.md (v3, dopo la revisione critica). Qui c'è la fase F2: incisione,
+Progetto: documento interno (v3, dopo la revisione critica). Qui c'è la fase F2: incisione,
 un livello alla volta, alle condizioni di quel livello. Niente Qt (salvo il generatore del G-code che usa i suoi
 tipi): si prova tutto con immagini sintetiche.
 

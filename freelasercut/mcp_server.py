@@ -227,7 +227,25 @@ def _launch():
                      stderr=subprocess.DEVNULL, **kw)
 
 
+SPENTO = ("Il collegamento con Claude è spento in FreeLaserCut. Chiedi alla persona di accenderlo: in FreeLaserCut, "
+          "Aiuto → Collega a Claude (MCP) → «Permetti a Claude di comandare FreeLaserCut da questo PC». Poi riprova.")
+
+
+def _scelta():
+    """0.23.19: la scelta della persona in mcp.json -> True, False o None (non ancora scelto: vale come spento)."""
+    try:
+        with open(os.path.join(config_dir(), "mcp.json"), encoding="utf-8") as fh:
+            v = json.load(fh)
+    except (OSError, ValueError):
+        return None
+    return v.get("on") is True if isinstance(v, dict) else None
+
+
 def call(cmd, args, timeout=120.0, launch=True):
+    if _scelta() is not True and _info() is None:
+        # spento (o mai acceso) e FreeLaserCut non in ascolto: non lo apro, la scelta è della persona
+        log(f"collegamento spento: comando {cmd} non inviato")
+        return {"ok": False, "error": SPENTO}
     info = _info()
     for attempt in range(2):
         try:
@@ -244,7 +262,7 @@ def call(cmd, args, timeout=120.0, launch=True):
                     buf += chunk
             return json.loads(buf.decode("utf-8"))
         except (OSError, ValueError):
-            if attempt or not launch:
+            if attempt or not launch or _scelta() is not True:
                 break
             _launch()  # FreeLaserCut chiuso: lo apro e aspetto che sia pronto
             t0 = time.time()
@@ -259,6 +277,8 @@ def call(cmd, args, timeout=120.0, launch=True):
                     except OSError:
                         continue
     log(f"FreeLaserCut non risponde al comando {cmd}")
+    if _scelta() is not True:  # un remote.json rimasto da una copia chiusa male, con il collegamento spento
+        return {"ok": False, "error": SPENTO}
     return {"ok": False, "error": "FreeLaserCut non risponde: aprilo sul PC (collegamento FreeLaserCut sul Desktop) e riprova."}
 
 

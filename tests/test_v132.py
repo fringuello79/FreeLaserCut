@@ -222,6 +222,31 @@ until(lambda: c.job_active and c.last_status.get("state") == "Run", 5)
 c.sim._reset()  # calo di tensione / watchdog: la scheda riparte da sola e manda il banner
 check("scheda riavviata durante il lavoro: il lavoro risulta interrotto (prima restava «in lavoro» per sempre)",
       until(lambda: fin, 5) and fin[-1][0] is False and not c.job_active, fin[-1:])
+
+
+def _riavvio_dopo_allarme(quando):
+    """Lavoro in corso, allarme 1 (finecorsa) arrivato «quando» secondi rispetto all'inizio del lavoro, poi la scheda
+    si riavvia da sola. Ritorna il messaggio di fine lavoro."""
+    until(lambda: c.last_status.get("state") == "Idle" and not c.busy and not c.checking and not c.job_active, 15)
+    fin.clear()
+    c.stream_job(["G90 G21", "M4 S0"] + [f"G1 X{10 + i} Y10 S100 F600" for i in range(40)] + ["M5 S0"])
+    until(lambda: c.job_active and c.last_status.get("state") == "Run", 5)
+    c._last_alarm, c._last_alarm_txt = (1, c._job_t0 + quando), None
+    c._job_t0 -= 10.0  # il lavoro va avanti da dieci secondi: il riavvio arriva ben oltre i tre secondi dall'allarme
+    if quando >= 0:
+        c._last_alarm = (1, c._job_t0 + quando)
+    c.sim._reset()
+    until(lambda: fin, 5)
+    return fin[-1][1] if fin else ""
+
+
+m_dentro, m_prima = _riavvio_dopo_allarme(2.0), _riavvio_dopo_allarme(-30.0)
+check("0.23.19 finecorsa toccato durante il lavoro e scheda riavviata più di tre secondi dopo (B1 del 20/12): il "
+      "messaggio dice l'allarme, non solo «si è riavviata»", "allarme 1" in m_dentro and "riavviata" not in m_dentro,
+      m_dentro)
+check("0.23.19 …un allarme vecchio, di prima del lavoro, non c'entra: resta «la scheda si è riavviata»",
+      "riavviata" in m_prima and "allarme" not in m_prima.lower(), m_prima)
+until(lambda: c.last_status.get("state") == "Idle" and not c.busy and not c.checking, 15)
 c.disconnect_port()
 
 # ------------------------------------------------------------------ copie delle impostazioni con codifica diversa

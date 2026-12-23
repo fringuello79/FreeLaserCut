@@ -672,7 +672,8 @@ class HeadCameraCard(QWidget):
         park = (self.panel.saved or {}).get("park")
         park = tuple(float(v) for v in park) if isinstance(park, (list, tuple)) and len(park) == 2 else None
         self.align_job = hg.BedAlignJob(self.ctl, self.src, self.win.profile, self.model, self.panel.src,
-                                        self.panel.model, park)
+                                        self.panel.modello_ora(), park)  # la correzione si somma alla foto già
+        #                                 portata allo spessore del pezzo: si misura su quella
         self.job = self.align_job  # occupa la testa come la foto a mosaico
         self.align_job.progress.connect(self._cal_progress)
         self.align_job.finished.connect(self._align_finished)

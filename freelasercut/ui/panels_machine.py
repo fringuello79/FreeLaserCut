@@ -164,8 +164,9 @@ class LaserPanel(QWidget):
         self.anchor_all = QCheckBox(tr("Il punto vale per tutto il disegno, anche i livelli spenti"))
         self.anchor_all.setToolTip(tr(
             "Con la partenza dalla testa o dall'origine utente il punto scelto con i 9 pallini si prende su tutto "
-            "quello che vedi sul piano, anche sui livelli con «Incidi» spento (per esempio una dima già tagliata): "
-            "spegnendo un livello il resto non si sposta. Senza la spunta vale solo quello che si incide."))
+            "quello che vedi sul piano, anche sui livelli con «Incidi» spento e sugli altri piani di lavoro (per "
+            "esempio una dima già tagliata): spegnendo un livello o spostando la dima su un altro piano il resto non "
+            "si sposta. Senza la spunta vale solo quello che si incide."))
         self.anchor_all.setChecked(self.qs.value("anchor_all", "false") == "true")
         self.anchor_all.toggled.connect(lambda x: self.qs.setValue("anchor_all", "true" if x else "false"))
         v.addWidget(self.anchor_all)

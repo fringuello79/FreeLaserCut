@@ -60,6 +60,10 @@ class CameraModel:
         self._maps = {}
         self.H_inv = np.linalg.inv(self.H)
         self.valid = None  # (x, y, w, h) in mm: zona del piano calibrata e vista dalla camera (None = tutto)
+        # 0.23.19 reticolato: correzioni locali su una griglia del piano. None oppure {"passo": mm, "d": (ny, nx, 2)
+        # spostamenti in mm, "q": (ny, nx) precisione in mm di ogni nodo (999 = mai misurato)}. Il punto b del piano
+        # si vede dove il resto del modello mette b + campo(b). I nodi stanno in x = i·passo, y = j·passo
+        self.campo = None
 
     # ---------------------------------------------------------------- mappe
     def _corr(self, bed_pts):
@@ -68,8 +72,27 @@ class CameraModel:
         st = (bed_pts - self.center) / self.scale
         return _basis(st[:, 0], st[:, 1], self.order) @ self.coef
 
+    def campo_in(self, bed_pts):
+        """Correzione locale (mm) nei punti del piano: fra i nodi si passa in modo graduale (bilineare), fuori dalla
+        griglia vale il nodo più vicino. Zero senza reticolato."""
+        bed_pts = np.atleast_2d(np.asarray(bed_pts, dtype=float))
+        if self.campo is None:
+            return np.zeros_like(bed_pts)
+        d, passo = self.campo["d"], float(self.campo["passo"])
+        ny, nx = d.shape[:2]
+        fx = np.clip(bed_pts[:, 0] / passo, 0.0, nx - 1.0)
+        fy = np.clip(bed_pts[:, 1] / passo, 0.0, ny - 1.0)
+        i0 = np.minimum(fx.astype(int), max(nx - 2, 0))
+        j0 = np.minimum(fy.astype(int), max(ny - 2, 0))
+        i1, j1 = np.minimum(i0 + 1, nx - 1), np.minimum(j0 + 1, ny - 1)
+        tx, ty = (fx - i0)[:, None], (fy - j0)[:, None]
+        return (d[j0, i0] * (1 - tx) * (1 - ty) + d[j0, i1] * tx * (1 - ty) + d[j1, i0] * (1 - tx) * ty
+                + d[j1, i1] * tx * ty)
+
     def bed_to_img(self, bed_pts):
         bed_pts = np.atleast_2d(np.asarray(bed_pts, dtype=float))
+        if self.campo is not None:
+            bed_pts = bed_pts + self.campo_in(bed_pts)
         p = cv2.perspectiveTransform(bed_pts.reshape(-1, 1, 2), self.H).reshape(-1, 2)
         return _distort(p + self._corr(bed_pts), self.c, self.f, self.k)
 
@@ -79,6 +102,13 @@ class CameraModel:
         for _ in range(iters):
             target = img_pts - self._corr(b)
             b = cv2.perspectiveTransform(target.reshape(-1, 1, 2), self.H_inv).reshape(-1, 2)
+        if self.campo is not None:
+            # b è il punto «spostato»: il punto del piano p è quello con p + campo(p) = b (il campo cambia piano,
+            # poche ripetizioni bastano)
+            p = b - self.campo_in(b)
+            for _ in range(iters):
+                p = b - self.campo_in(p)
+            b = p
         return b
 
     def rectify(self, frame, px_per_mm=2.0):
@@ -114,6 +144,10 @@ class CameraModel:
         }
         if PLANE_ROT:  # solo se il piano è ruotato: i file di prima restano identici
             d["plane_rot"] = PLANE_ROT
+        if self.campo is not None:  # solo con il reticolato: i file di prima restano identici
+            d["campo"] = {"passo": float(self.campo["passo"]),
+                          "d": np.round(np.asarray(self.campo["d"], float), 3).tolist(),
+                          "q": np.round(np.asarray(self.campo["q"], float), 3).tolist()}
         return d
 
     @classmethod
@@ -122,6 +156,15 @@ class CameraModel:
                 d.get("rms_mm"), d.get("max_mm"), d.get("n_points", 0), d.get("k", (0.0, 0.0)))
         m.created = d.get("created", m.created)
         m.valid = tuple(d["valid"]) if d.get("valid") else None
+        c = d.get("campo")
+        if isinstance(c, dict):
+            try:
+                dd, qq = np.asarray(c["d"], float), np.asarray(c["q"], float)
+                if dd.ndim == 3 and dd.shape[2] == 2 and qq.shape == dd.shape[:2] and float(c["passo"]) > 0 \
+                        and min(dd.shape[:2]) >= 2 and np.isfinite(dd).all():
+                    m.campo = {"passo": float(c["passo"]), "d": dd, "q": qq}
+            except (KeyError, TypeError, ValueError):
+                m.campo = None  # reticolato rovinato nel file: si usa la calibrazione senza
         return m
 
     def save(self, path, extra=None):

@@ -1,6 +1,6 @@
 # FreeLaserCut — © 2026 fringuello79 — GPL-3.0-or-later
 """Versione 0.23.16 — Pause di raffreddamento: la riga nei pannelli del lavoro e le pause che restano (riesame di
-Fable 5.2, punto D; rifiniture dopo il secondo riesame).
+punto D; rifiniture dopo il secondo riesame).
 
 A. Riga di sola lettura «Pause di raffreddamento: ogni 30 min per 10 min · Cambia…» nel pannello Laser (Classica) e
    nel percorso del lavoro (Banco): nascosta con le pause spente o su un galvo, aggiornata cambiando le regolazioni e

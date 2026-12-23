@@ -2,7 +2,7 @@
 """0.22.0: la Galleria dei lavori condivisi (freelasercut/galleria.py, ui/dialogs_galleria.py).
 
 Il servizio vero non si tocca: le prove parlano con un servizio finto su 127.0.0.1 (tests/galleria_finta.py), che
-registra tutto quello che riceve. Una prova per ogni riga della tabella dei casi (freeburn/galleria.md):
+registra tutto quello che riceve. Una prova per ogni riga della tabella dei casi (documento di progetto):
 controlli sui testi e sul modulo, pacchetto ripulito, che cosa parte davvero, risposte ostili del servizio,
 file scaricati ostili, finestre (Classica e Banco).
 

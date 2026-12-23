@@ -2,7 +2,7 @@
 """0.23.11 (funzione in prova): «Tara il materiale…» — una finestra con i quattro modi di tarare.
 
 In un colpo (camera) · Con il telefono · A occhio · Dalla tabella. I tre ultimi aprono le finestre di sempre; «In un
-colpo» è nuovo (core/taratura.py, progetto in freeburn/proposta-taratura-in-un-colpo.md): una tessera piccola incisa
+colpo» è nuovo (core/taratura.py, documento di progetto): una tessera piccola incisa
 sul pezzo, con le impostazioni del livello scelto, letta dalla camera del piano prima e dopo ogni giro.
 
 Sicurezza: ogni giro è un lavoro normale (verifica, zone vietate, guardia antincendio, Pausa/Stop) che parte solo con
@@ -397,7 +397,7 @@ class TaraturaDialog(QDialog):
         if cam.is_phone() or cam.is_raw() or getattr(cam, "model", None) is None:
             return tr("La camera del piano non è calibrata: calibrala (Laser → Telecamere → Calibrazione delle telecamere…) o usa «Con il "
                       "telefono».")
-        return cam.model, cam.src
+        return cam.modello_ora() if hasattr(cam, "modello_ora") else cam.model, cam.src
 
     def _problemi(self, per_partire=True):
         """Il primo motivo per cui non si può partire, o None."""

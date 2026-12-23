@@ -162,6 +162,18 @@ def parse_switch(lines):
     return None
 
 
+def sta_dopo_53(family, lgt, cands):
+    """0.23.19 (rapporto FLC-20261220-1539-AFAA, Mecpow X5 22W con scheda MKS DLC32 firmware V4.00 8M.H35.20231018):
+    «[ESP100]» e «[ESP101]» rifiutati (error:3), la rete entra in $53 e $54, «[ESP110]STA» risponde ok ma al riavvio la
+    scheda resta sulla sua rete («$ESP110=AP»). Sulle schede che tengono la rete in $50…$54 la modalità «collegati
+    alla rete di casa» si scrive «$50=STA» (guida pubblica al collegamento di rete delle schede GRBL con il Wi-Fi). Si
+    prova per primo: se la scheda lo rifiuta non cambia niente e resta «[ESP110]STA». Le Longer no: lì «$50» vale
+    0/2 e si scrive a parte (LGT_ORDER, «radio»)."""
+    if lgt or family != "esp":
+        return tuple(cands)
+    return ("$50=STA",) + tuple(c for c in cands if c != "$50=STA")
+
+
 def commands(family, what, lgt=False):
     """I comandi da provare, in ordine, per fare `what` ("ssid", "password", "sta", "off", "restart"; "radio" =
     accendere l'interruttore del Wi-Fi, che esiste solo sulle Longer: per le altre schede non c'è niente da mandare)."""

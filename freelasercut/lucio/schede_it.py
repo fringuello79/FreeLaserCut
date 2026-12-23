@@ -796,7 +796,8 @@ SCHEDE = [{'id': 'livello_spento',
               'vedere la camera dal cellulare']},
  {'id': 'claude',
   'titolo': "Collegare un'IA (Claude)",
-  'risposta': "Aiuto/Strumenti → «Collega a Claude (MCP)…»: installa l'estensione e potrai chiedere in chat di "
+  'risposta': "Aiuto/Strumenti → «Collega a Claude (MCP)…»: spunta «Permetti a Claude di comandare "
+              "FreeLaserCut da questo PC» (di serie è spento), installa l'estensione e potrai chiedere in chat di "
               'disegnare e preparare lavori, anche su più piani di lavoro, e di scrivere le note del progetto. Il '
               'laser lo avvia sempre una persona.',
   'refs': ['H:claude'],
@@ -2104,7 +2105,7 @@ SCHEDE += [
   'domande': ['come aggiungo un sito preferito', 'aprire un sito da freelasercut', 'i miei siti preferiti', 'importare il file scaricato dal sito', 'generatore di scatole online', 'importare in automatico dai download', 'link ai siti che uso', 'aggiungere un sito al menu', 'aggiungo un sito che uso spesso', 'siti che uso spesso']},
  {'id': 'riferimento_tutto',
   'titolo': 'Spegnendo un livello il disegno si sposta (origine utente o dalla testa)',
-  'risposta': "Con la partenza dalla testa o dall'origine utente il punto scelto con i 9 pallini si prende di solito su quello che si incide: se spegni «Incidi» su un livello, per esempio la dima già tagliata, il resto si sposta. Nella scheda Laser, in «Posizionamento», accendi «Il punto vale per tutto il disegno, anche i livelli spenti»: il punto si prende su tutto quello che vedi sul piano e la scritta resta al suo posto rispetto alla dima. Controlla con «Contorno».",
+  'risposta': "Con la partenza dalla testa o dall'origine utente il punto scelto con i 9 pallini si prende di solito su quello che si incide: se spegni «Incidi» su un livello, per esempio la dima già tagliata, il resto si sposta. Nella scheda Laser, in «Posizionamento», accendi «Il punto vale per tutto il disegno, anche i livelli spenti»: il punto si prende su tutto quello che vedi sul piano, anche sugli altri piani di lavoro, e la scritta resta al suo posto rispetto alla dima, anche se sposti la dima su un piano a parte. Controlla con «Contorno».",
   'refs': ['T:Il punto vale per tutto il disegno, anche i livelli spenti', 'H:frame'],
   'domande': ['se spengo un livello il disegno si sposta', 'tolgo incidi da un livello e il lavoro si sposta', 'con la dima spenta la scritta va a zero', 'origine utente e livello spento', 'il testo si sposta quando disattivo la dima', 'spegnendo il taglio si sposta tutto il tracciato', 'con l origine utente spengo un livello e si sposta tutto', 'spengo un livello e mi sposta tutto']},
  {'id': 'frecce_bordo',
@@ -2112,4 +2113,193 @@ SCHEDE += [
   'risposta': "Dopo l'homing le frecce non portano la testa oltre i bordi del piano del profilo: vicino a un bordo il passo si accorcia e la testa si ferma a mezzo millimetro; se è già lì non parte niente e sotto le frecce compare «Già al bordo». Se il piano della macchina è più grande, correggi l'area nella scheda Macchina. Se la scheda si riavvia da sola, con la partenza dalle coordinate della macchina Contorno e Avvio chiedono di rifare l'homing.",
   'refs': ['H:home'],
   'domande': ['la freccia non va più avanti', 'già al bordo', 'la testa non arriva al bordo con le frecce', 'passo accorciato', 'dopo il riavvio mi chiede di fare l homing', 'la scheda si è riavviata da sola e chiede l homing']},
+ {'id': 'autocalibrazione',
+  'titolo': "Autocalibrazione: la telecamera dall'alto si ricalibra con i lavori",
+  'risposta': "Laser → Telecamere → «Autocalibrazione…»: metti la spunta «Attiva l'autocalibrazione». Da allora, a fine "
+              "lavoro FreeLaserCut confronta l'incisione vista dalla telecamera con il disegno e, se non coincidono, "
+              'la corregge da solo, zona per zona: un lavoro piccolo sistema la sua zona senza toccare quelle già '
+              'precise. Se una zona già precisa risulta spostata di molto (telecamera o pezzo mossi) decidi tu con '
+              '«Usa questa». «Torna alla calibrazione precedente» rimette quella di prima (poi il pulsante diventa '
+              "«Recupera la calibrazione successiva») e «Scegli una calibrazione…» elenca quelle salvate. Serve una telecamera dall'alto fissa, già calibrata una volta "
+              '(Laser → Telecamere → «Calibrazione delle telecamere…»), buona luce e la testa che a fine lavoro non '
+              'copre il disegno. Nei primi lavori usa un materiale chiaro: le incisioni si vedono meglio. Non muove la '
+              'testa e non cambia il lavoro. Puoi lasciarla sempre accesa: se è tutto a posto dice solo una riga in '
+              'basso. «Precisione e ultime misure…» fa vedere quanto è precisa ogni zona. Se la telecamera non è mai '
+              'stata calibrata, nella stessa finestra premi «Calibra la telecamera…».',
+  'refs': ['A:autocal', 'A:camera_calib'],
+  'domande': ['autocalibrazione',
+              "come attivo l'autocalibrazione",
+              'la camera si calibra da sola',
+              'calibrare la camera con i lavori fatti',
+              'il disegno non coincide con la foto della camera',
+              "l'anteprima della camera è spostata rispetto all'incisione",
+              'tornare alla calibrazione precedente della camera',
+              'la calibrazione automatica della camera ha sbagliato',
+              'calibrazione automatica della telecamera',
+              'calibrare la camera appena montata',
+              'la camera non è calibrata',
+              'calibra adesso']},
+ {'id': 'test_passate',
+  'titolo': 'Test materiale: quante passate servono per tagliare',
+  'risposta': "Laser → Materiali → «Test materiale…»: metti la spunta «Prova più passate» e scegli da quante a quante, per esempio da 1 a 10. Imposta la potenza e la velocità che vuoi e, in «Tipo», la linea di taglio: ogni riga ripete il quadrato con una passata in più e accanto c'è scritto quante (x1, x2…). Il primo quadrato che si stacca ti dice quante ne servono. Con più colonne provi insieme anche più velocità.",
+  'refs': ['H:material_test', 'T:Prova più passate'],
+  'domande': ['quante passate servono per tagliare', 'test con più passate', 'provare le passate con la stessa potenza e velocità', 'test materiale da 1 a 10 passate', 'trovare il numero di passate']}
 ]
+
+# 0.23.19 (lotti del 21 e 22/12): domande rimaste senza la risposta giusta
+SCHEDE += [{'id': 'misura_strumento',
+  'titolo': 'Misurare un oggetto o una distanza (quote)',
+  'risposta': 'Strumento Misura (M): passa sopra una forma per leggerne larghezza e altezza, sopra un lato per la '
+              'sua lunghezza; trascina da un punto a un altro per misurare una distanza (i capi si attaccano a nodi, '
+              'angoli e centri). Le misure si leggono sullo schermo e non restano scritte sul disegno. Per tenere '
+              "due oggetti a una distanza precisa c'è Disponi → «Distanza esatta…».",
+  'refs': ['H:tool:measure', 'H:distance'],
+  'domande': ["quotare l'oggetto è possibile",
+              'quotare un oggetto',
+              'come metto le quote',
+              'mettere le quote sul disegno',
+              'come si misura un oggetto',
+              'misurare una distanza',
+              'strumento misura',
+              'quanto è lungo un lato',
+              'sapere quanto misura una forma',
+              'righello',
+              'misurare la distanza tra due punti',
+              'vedere le dimensioni di un pezzo']},
+ {'id': 'apri_ricevuto',
+  'titolo': 'Aprire un progetto o un file che mi hanno mandato',
+  'risposta': "Prima salva il file sul computer: nella chat o nell'email scegli Scarica o Salva (di solito finisce "
+              'nella cartella Download). Poi in FreeLaserCut: File → «Apri…» (Ctrl+O) se è un progetto .flcut; File '
+              "→ «Importa…» se è un disegno o un'immagine (SVG, DXF, PNG, JPG). Puoi anche trascinare il file sul "
+              "piano. Se te l'hanno mandato sul telefono, giralo al computer (per esempio per email) e scaricalo lì.",
+  'refs': ['A:open', 'H:import'],
+  'domande': ['vorrei aprire un progetto che mi hanno inviato su messenger',
+              'aprire un file ricevuto su whatsapp',
+              'aprire un progetto che mi hanno mandato',
+              'come apro un file che mi hanno inviato',
+              'mi hanno mandato un file come lo apro',
+              'aprire un allegato',
+              'aprire un progetto ricevuto per email',
+              'come apro un progetto',
+              'aprire un file flcut',
+              'file ricevuto su telegram',
+              'come apro un file scaricato',
+              'un amico mi ha passato un progetto']},
+ {'id': 'camera_risoluzione',
+  'titolo': 'Risoluzione della telecamera',
+  'risposta': 'La risoluzione non si imposta a mano: FreeLaserCut chiede da solo alla telecamera 1920 × 1080 e, se '
+              'lei non la dà, usa quella che manda. Se la risoluzione cambia dopo la calibrazione, nel pannello '
+              'Camera compare «La risoluzione della camera è cambiata: ricalibra»: rifai la calibrazione. Se '
+              "l'immagine resta piccola o sgranata, apri la camera e mandaci un rapporto (Aiuto → Invia un "
+              "rapporto): dentro c'è come la camera è stata aperta.",
+  'refs': ['T:La risoluzione della camera è cambiata: ricalibra', 'H:send_report'],
+  'domande': ['non riesco a impostare la risoluzione della fotocamera',
+              'impostare la risoluzione della camera',
+              'risoluzione massima della telecamera',
+              'cambiare la risoluzione della webcam',
+              'la camera ha una risoluzione bassa',
+              'fotocamera integrata in modalità massima',
+              "l'immagine della camera è sgranata",
+              'la risoluzione della camera è cambiata',
+              'camera in full hd',
+              'la telecamera si vede piccola']},
+ {'id': 'unita_velocita',
+  'titolo': 'Velocità in mm/s o in mm/min',
+  'risposta': 'Impostazioni → «Unità di misura»: scegli «Velocità in mm/s (millimetri al secondo)» oppure «Velocità '
+              'in mm/min (millimetri al minuto)». Cambia solo come le velocità sono scritte nel programma: il lavoro '
+              'resta uguale. 100 mm/s sono 6000 mm/min.',
+  'refs': ['T:Unità di misura', 'T:Velocità in mm/s (millimetri al secondo)'],
+  'domande': ['posso usare la velocità in mm/s',
+              'velocità in millimetri al secondo',
+              'cambiare unità di misura della velocità',
+              'mm al secondo invece di mm al minuto',
+              'io lavoro in mm/s',
+              'convertire mm/min in mm/s',
+              'unità di misura',
+              'la velocità è in mm/min la voglio in mm/s']},
+ {'id': 'salva_progetto',
+  'titolo': 'Salvare il progetto',
+  'risposta': 'File → «Salva» (Ctrl+S) salva il progetto completo in un file .flcut, con forme, livelli e '
+              'impostazioni; «Salva con nome…» ne fa una copia con un altro nome. Il pallino ● nel titolo della '
+              'finestra dice che ci sono modifiche non salvate. Per darlo a qualcuno basta mandargli quel file.',
+  'refs': ['A:save', 'A:save_as'],
+  'domande': ['come salvo il progetto',
+              'salvare il lavoro',
+              'salva con nome',
+              'dove salva i progetti',
+              'salvare una copia del progetto',
+              'in che formato salva',
+              'come mando il progetto a un amico',
+              'salvare il disegno']},
+ {'id': 'antivirus',
+  'titolo': "L'antivirus segnala FreeLaserCut",
+  'risposta': 'Scarica FreeLaserCut solo dal sito ufficiale, dalla pagina Releases del progetto o dal Microsoft '
+              "Store. L'installatore per Windows non ha ancora la firma digitale e alcuni antivirus per questo lo "
+              "segnalano anche se è pulito. Per stare tranquillo confronta l'impronta SHA-256 del file scaricato con "
+              'quella del file SHA256SUMS.txt pubblicato nella stessa Release: se coincidono, il file è quello '
+              "originale. Se l'hai preso da un altro sito, cancellalo e riscaricalo da lì.",
+  'refs': ['H:updates'],
+  'domande': ["l'antivirus dice che c'è un virus",
+              "l'antivirus blocca freelasercut",
+              'è sicuro da installare',
+              'windows defender lo segnala',
+              'trojan',
+              'il programma contiene un virus',
+              'malware',
+              "l'antivirus ha cancellato il programma",
+              'falso positivo antivirus',
+              'è sicuro il download']}]
+_RISPOSTE_2212 = {'telefono': 'Laser → «Controllo dal telefono…»: accendilo e inquadra con il telefono il codice QR che compare nella '
+             'finestra. Non devi aprire il sito di FreeLaserCut: il codice porta a una pagina che sta sul tuo '
+             'computer, per questo telefono e computer devono essere sullo stesso Wi-Fi. Lì trovi avanzamento, '
+             'camera, Pausa e Stop.'}
+_CODE_2212 = {'solo_una_parte': ' La spunta non viene ricordata: a ogni avvio del programma riparte spenta, così non capita di '
+                   'incidere solo una parte senza accorgersene.'}
+_IN_PIU_2212 = {'telefono': ['collegare il telefono',
+              'sto provando a collegare il telefono',
+              'come collego il cellulare',
+              'sul telefono mi fa vedere il sito e non il programma',
+              'apro la pagina dal telefono ma vedo il sito',
+              'usare freelasercut dal telefono',
+              'codice qr del telefono',
+              'collegamento con lo smartphone'],
+ 'forbici': ['strumento gomma',
+             'gomma per cancellare',
+             'manca lo strumento gomma',
+             'cancellare solo una parte di curva',
+             'cancellare un pezzo di curva',
+             'cancellare un pezzo di linea',
+             'gomma come in gimp',
+             'togliere un pezzo di tracciato'],
+ 'solo_una_parte': ['il pulsante solo gli oggetti selezionati resti sempre attivo',
+                    'solo gli oggetti selezionati si spegne da solo',
+                    'tenere sempre attivo solo gli oggetti selezionati',
+                    'solo gli oggetti selezionati non resta acceso'],
+ 'sistema_proprio': ['funziona con xtool',
+                     'xtool m1',
+                     'xtool s1',
+                     'non trovo la mia xtool',
+                     'stampante 3d con modulo laser marlin',
+                     'ender 3 con il laser',
+                     'scheda marlin',
+                     'snapmaker',
+                     'laserpecker'],
+ 'gratis': ['come posso fare una donazione',
+            'voglio donare',
+            'sostenere il progetto',
+            'offrire un caffè',
+            'quale versione ho installato',
+            'dove vedo il numero della versione'],
+ 'recupero': ['ho perso il lavoro dopo un crash', 'il programma è crashato e ho perso tutto'],
+ 'wifi': ['il wifi mi dà errore alla fine',
+          'il mio laser è compatibile con il wifi',
+          'errore nel collegamento wifi',
+          'il laser non entra nella rete di casa'],
+ 'rapporto': ["come mando un file all'assistenza", 'il mio rapporto è arrivato vuoto', 'cosa scrivo nel rapporto']}
+for _sc in SCHEDE:
+    if _sc['id'] in _RISPOSTE_2212:
+        _sc['risposta'] = _RISPOSTE_2212[_sc['id']]
+    if _sc['id'] in _CODE_2212:
+        _sc['risposta'] = _sc['risposta'] + _CODE_2212[_sc['id']]
+    if _sc['id'] in _IN_PIU_2212:
+        _sc['domande'] = _sc['domande'] + [_d for _d in _IN_PIU_2212[_sc['id']] if _d not in _sc['domande']]

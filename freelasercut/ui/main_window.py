@@ -11,7 +11,7 @@ from PySide6.QtCore import QPointF, QRectF, QSettings, QSize, Qt, QTimer
 from PySide6.QtGui import QAction, QActionGroup, QColor, QGuiApplication, QIcon, QKeySequence, QTransform
 from PySide6.QtWidgets import (
     QApplication, QComboBox, QDialog, QDockWidget, QFileDialog, QFrame, QHBoxLayout, QInputDialog, QLabel,
-    QMainWindow, QMenu, QMessageBox, QPushButton, QScrollArea, QSizePolicy, QStatusBar, QToolBar, QToolButton, QVBoxLayout, QWidget,
+    QMainWindow, QMenu, QMessageBox, QPushButton, QScrollArea, QSizePolicy, QToolBar, QToolButton, QVBoxLayout, QWidget,
     QWidgetAction,
 )
 
@@ -123,6 +123,81 @@ class ShrinkLabel(QLabel):
 
     def minimumSizeHint(self):
         return QSize(0, super().minimumSizeHint().height())
+
+
+class RigheLabel(ShrinkLabel):
+    """0.23.19 (Ale, 21/12): numeri della barra in basso su due righe, per occupare metà della larghezza. Ogni riga è
+    «nome<TAB>valore»: il nome a sinistra in grigio, il valore a destra in chiaro, così nome e numero stanno sulla
+    stessa riga e non si confondono; le righe sono separate da un «a capo». Come ShrinkLabel: vuota non occupa
+    spazio, tiene la larghezza riservata (i numeri che cambiano non spostano il resto) e non allarga mai la barra."""
+
+    PAD = 7      # spazio ai lati
+    STACCO = 8   # spazio minimo fra il nome e il valore
+
+    def _righe(self, testo):
+        return [(r.split("\t", 1) if "\t" in r else ["", r]) for r in (testo or "").split("\n")]
+
+    def _larga(self, testo):
+        fm = self.fontMetrics()
+        larghe = [fm.horizontalAdvance(n) + (self.STACCO if n else 0) + fm.horizontalAdvance(v)
+                  for n, v in self._righe(testo)]
+        return max(larghe, default=0)
+
+    def riserva(self, campione):
+        """Larghezza da tenere: quella del testo più lungo che potrà comparire."""
+        self.ensurePolished()
+        self._reserve = self._larga(campione) + 2 * self.PAD
+        self.updateGeometry()
+
+    def _elide(self):
+        room = max(self.width() - 2 * self.PAD, 0) if self.isVisible() else self.maximumWidth()
+        if self._larga(self._full) <= room:
+            QLabel.setText(self, self._full)
+            return
+        fm = self.fontMetrics()
+        QLabel.setText(self, "\n".join(fm.elidedText(r.replace("\t", " "), self._elide_mode, room)
+                                       for r in self._full.split("\n")))
+
+    def _passo(self):
+        # distanza fra le due righe: le lettere occupano meno dell'altezza dichiarata dal carattere (sopra le
+        # maiuscole c'è del vuoto), quindi le righe possono stare più vicine senza toccarsi e la barra non cresce
+        fm = self.fontMetrics()
+        return fm.ascent() + 2
+
+    def _alta(self):
+        return 2 * self._passo()
+
+    def sizeHint(self):
+        if not self._full:
+            return QSize(0, self._alta())
+        want = max(self._larga(self._full) + 2 * self.PAD, self._reserve)
+        return QSize(min(want, self.maximumWidth()), self._alta())
+
+    def minimumSizeHint(self):
+        return QSize(0, self._alta())
+
+    def paintEvent(self, _event):
+        from PySide6.QtGui import QPainter
+
+        if not self._full:
+            return
+        p = QPainter(self)
+        p.setFont(self.font())
+        passo = self._passo()
+        righe = self._righe(QLabel.text(self))
+        y0 = (self.height() - passo * len(righe)) // 2
+        x0, x1 = self.PAD, self.width() - self.PAD
+        grigio, chiaro = QColor(style.C["muted"]), QColor(style.C["text"])
+        p.setPen(QColor(style.C["border"]))
+        p.drawLine(0, 4, 0, self.height() - 5)  # filo a sinistra: separa un gruppo di numeri dall'altro
+        for i, (nome, valore) in enumerate(righe):
+            r = QRectF(x0, y0 + i * passo, max(x1 - x0, 0), passo)
+            if nome:
+                p.setPen(grigio)
+                p.drawText(r, int(Qt.AlignLeft | Qt.AlignVCenter), nome)
+            p.setPen(chiaro if nome else grigio)
+            p.drawText(r, int((Qt.AlignRight if nome else Qt.AlignLeft) | Qt.AlignVCenter), valore)
+        p.end()
 
 
 class PortCombo(QComboBox):
@@ -289,9 +364,17 @@ class MainWindow(QMainWindow):
         self.mh_last = None
         QTimer.singleShot(900, self._makerhub_resume)
         try:  # comandi da Claude (MCP): solo da questo PC
-            from ..remote import RemoteServer
+            from .. import remote as _remote
 
-            self.remote = RemoteServer(self)
+            # 0.23.19: spento di serie, si accende da Aiuto → Collega a Claude. Chi l'aveva già usato lo trova acceso
+            # e gli si chiede una volta se tenerlo (non gli si spegne di colpo un collegamento che usa).
+            scelta = _remote.leggi_scelta()
+            da_chiedere = scelta is None and _remote.gia_usato()
+            self.remote = _remote.RemoteServer(self, ascolta=bool(scelta) or da_chiedere)
+            if scelta is None and not da_chiedere:
+                _remote.scrivi_scelta(False)
+            elif da_chiedere:
+                QTimer.singleShot(3000, self._chiedi_collegamento_claude)
         except Exception:  # noqa: BLE001
             self.remote = None
         geom = self.qs.value("win_geom")
@@ -395,6 +478,9 @@ class MainWindow(QMainWindow):
             "plate_new": A(tr("Nuovo piano di lavoro"), lambda: self.plate_bar.new_plate(), "Ctrl+Shift+N", None,
                            tr("Un altro lavoro nello stesso progetto, con la stessa macchina e gli stessi livelli: puoi "
                               "prepararlo mentre il laser incide un altro piano")),
+            # 0.23.19 (Ale, 21/12): dal tasto destro su una figura, anche con un piano solo
+            "plate_move_new": A(tr("Sposta su un piano nuovo"), lambda: self.plate_bar.move_to_new(), None, None,
+                                tr("Crea un piano di lavoro nuovo e ci porta gli oggetti selezionati")),
             "plate_next": A(tr("Piano successivo"), lambda: self.plate_bar.step(1), "Ctrl+PgDown"),
             "plate_prev": A(tr("Piano precedente"), lambda: self.plate_bar.step(-1), "Ctrl+PgUp"),
             "plate_dup": A(tr("Duplica il piano"), lambda: self.plate_bar.duplicate(), None, None,
@@ -661,6 +747,9 @@ class MainWindow(QMainWindow):
             "scan_offset": A(tr("Correzione della scansione avanti e indietro…"), self.scan_offset_dialog, None, None,
                              tr("Allinea le righe incise andando e tornando: bordi dritti e scritte nitide nei "
                                 "riempimenti e nelle foto")),
+            # 0.23.19: funzione in prova (scrive $100/$101 nella scheda): visibile solo con la password
+            "axis_calib": A(tr("Calibra gli assi…"), lambda *_: self.calibra_assi_dialog(), None, None,
+                            tr("Corregge i passi per millimetro quando i pezzi escono più grandi o più piccoli")),
             "phone": A(tr("Controllo dal telefono…"), self.phone_dialog, None, "smartphone",
                        tr("Dal telefono sulla rete di casa: avanzamento, camera, pausa, stop e foto del test")),
             "board_backup": A(tr("Copie delle impostazioni della scheda…"), self.board_backup_dialog, None, None,
@@ -682,6 +771,12 @@ class MainWindow(QMainWindow):
             "camera_calib": A(tr("Calibrazione delle telecamere…"), lambda *_: self.camera_calibration(), None, None,
                               tr("Le due telecamere in una finestra sola, ognuna con i suoi passi: prima quella della "
                                  "testa, poi quella che guarda il piano dall'alto")),
+            # 0.23.19 (Ale): la telecamera dall'alto si ricalibra confrontando il lavoro fatto con il disegno
+            "autocal": A(tr("Autocalibrazione…"), lambda *_: self.autocal_dialog(), None, None,
+                         tr("A ogni lavoro la telecamera dall'alto controlla la sua precisione e, se serve, si corregge "
+                            "da sola nella zona del lavoro")),
+            "calibra_piano": A(tr("Calibra la telecamera del piano…"), lambda *_: self.calibra_piano_dialog(), None, None,
+                               tr("Tutti i modi di calibrare la telecamera che guarda il piano dall'alto")),
             # 0.23.9 (Ale, 30/11): aree del piano dove la testa non deve passare (un perno alto che tiene il pezzo)
             "zones": A(tr("Zone vietate alla testa…"), lambda *_: self.zones_dialog(), None, None,
                        tr("Aree del piano dove la testa non passa: a laser spento ci gira intorno, a laser acceso il "
@@ -965,12 +1060,12 @@ class MainWindow(QMainWindow):
                                "materials_import"]),
             (tr("Livelli"), ["layers_as_default", "layers_factory"]),
             (tr("Sicurezza"), ["fire_guard", "zones", "cool"]),
-            (tr("Telecamere"), ["head_cam", "camera_calib"]),
+            (tr("Telecamere"), ["calibra_piano", "autocal", "head_cam", "camera_calib"]),
             "rotary", "phone",
             (tr("Ore, costi e manutenzione"), ["costs", "hours"]),
             "-",
             (tr("Configurazione della macchina"), ["identify", "serial_speed", "k40_connect", "scan_offset",
-                                                   "autofocus", "board_backup", "profile_export", "profile_import"])])
+                                                   "axis_calib", "autofocus", "board_backup", "profile_export", "profile_import"])])
         self.m_laser_groups = {a.text(): a.menu() for a in self.m_laser.actions() if a.menu() is not None}
         self.m_view = menu(tr("&Visualizza"), ["zoom_in", "zoom_out", "fit", "fit_sel", "-", "filled", "grid", "light_bed",
                                            "snap_grid", "snap_obj", "dither_prev", "show_trail", "-", "guides_show",
@@ -1604,8 +1699,30 @@ class MainWindow(QMainWindow):
             self._alarm_dismissed = True
         self.banner.hide()
 
+    CURSORE_VUOTO = "X\t—\nY\t—"
+
+    def _testo_posizione(self, bx, by, wx, wy):
+        return tr("testa\t{0:8.2f}, {1:8.2f}\nlavoro\t{2:8.2f}, {3:8.2f}", bx, by, wx, wy)
+
+    def _testo_velocita(self, feed, potenza):
+        return tr("F\t{0}\npotenza\t{1:.0f}%", units.fmt(feed), potenza)
+
+    def _testo_cursore(self, x, y):
+        return tr("X\t{0:.2f} mm\nY\t{1:.2f} mm", x, y)
+
+    def _barra_posizione(self, bx, by, wx, wy):
+        self.lbl_head.setText(self._testo_posizione(bx, by, wx, wy))
+
+    def _barra_velocita(self, feed, potenza):
+        self.lbl_fs.setText(self._testo_velocita(feed, potenza))
+
+    def _barra_cursore(self, x, y):
+        self.lbl_cursor.setText(self._testo_cursore(x, y))
+
     def _build_statusbar(self):
-        sb = QStatusBar()
+        from .barra_stato import BarraStato
+
+        sb = BarraStato()  # 0.23.19: i messaggi lunghi vanno a capo e, se serve, scorrono
         self.setStatusBar(sb)
         from PySide6.QtGui import QFontMetrics
 
@@ -1626,19 +1743,26 @@ class MainWindow(QMainWindow):
             lab.setAlignment(Qt.AlignRight | Qt.AlignVCenter)
             return lab
 
-        self.lbl_cursor = fixed(tr("X -0000.00  Y -0000.00 mm"))
-        self.lbl_cursor.setText("X —  Y —")
         self.lbl_zoom = fixed("00000%")
-        def reserved(sample):  # 0.20.2: come fixed(), ma vuota non occupa spazio e, se lo spazio manca, si accorcia
-            lab = ShrinkLabel("", reserve=fm.horizontalAdvance(sample) + 14, elide=Qt.ElideRight)
+
+        def righe(campione, fissa=False):
+            # 0.23.19 (Ale, 21/12): due righe «nome valore» al posto di una riga lunga; la larghezza è quella dei
+            # numeri più lunghi che possono comparire, così niente si sposta e niente si sovrappone
+            lab = RigheLabel("", elide=Qt.ElideRight)
             lab.setStyleSheet(mono)
-            lab._reserve = max(fm.horizontalAdvance(sample), own_fm(lab).horizontalAdvance(sample)) + 14
-            lab.setAlignment(Qt.AlignRight | Qt.AlignVCenter)
+            lab.riserva(campione)
+            if fissa:
+                lab.setFixedWidth(lab._reserve)
             return lab
 
-        self.lbl_head = reserved("testa -000.00, -000.00  ·  lavoro -000.00, -000.00")
-        self.lbl_fs = reserved("F 00000 mm/min · potenza 000%")
-        self.lbl_fs.setObjectName("muted")
+        self.lbl_cursor = righe(self._testo_cursore(-9999.99, -9999.99), fissa=True)
+        self.lbl_cursor.setToolTip(tr("Posizione del puntatore del mouse sul piano"))
+        self.lbl_cursor.setText(self.CURSORE_VUOTO)
+        self.lbl_head = righe(self._testo_posizione(-9999.99, -9999.99, -9999.99, -9999.99))
+        self.lbl_head.setToolTip(tr("testa: posizione della testa sul piano. lavoro: la stessa posizione nelle "
+                                    "coordinate di lavoro della scheda (X, Y)"))
+        self.lbl_fs = righe(self._testo_velocita(60000, 100))
+        self.lbl_fs.setToolTip(tr("Velocità e potenza che la macchina sta usando adesso"))
         self.sb_machine = QPushButton(tr("○  Laser non connesso"))
         self.sb_machine.setFlat(True)
         self.sb_machine.setCursor(Qt.PointingHandCursor)
@@ -1648,11 +1772,12 @@ class MainWindow(QMainWindow):
         self.sb_costs = QToolButton()
         self.sb_costs.setObjectName("sbcosts")
         self.sb_costs.setAutoRaise(True)
-        self.sb_costs.setIcon(style.icon("coin", size=16))
+        self.sb_costs.setIcon(style.icon("coin", size=16))  # al posto giusto subito dopo: aggiorna_icona_costi
         self.sb_costs.setIconSize(QSize(16, 16))
         self.sb_costs.setCursor(Qt.PointingHandCursor)
         self.sb_costs.setToolTip(tr("Costi e preventivo del lavoro"))
         self.sb_costs.clicked.connect(lambda *_: self.acts["costs"].trigger())
+        self.aggiorna_icona_costi()
         # monetina e pulsante del laser in un solo contenitore: le posizioni degli altri pezzi della barra non cambiano
         left = QWidget()
         ll = QHBoxLayout(left)
@@ -1710,7 +1835,7 @@ class MainWindow(QMainWindow):
 
     def _wire(self):
         e, c, ctl = self.editor, self.canvas, self.ctl
-        c.cursor_moved.connect(lambda x, y: self.lbl_cursor.setText(tr("X {0:8.2f}  Y {1:8.2f} mm", x, y)))
+        c.cursor_moved.connect(self._barra_cursore)
         c.zoom_changed.connect(lambda k: self.lbl_zoom.setText(f"{k / 3.78 * 100:5.0f}%"))
         c.status.connect(lambda t: self.statusBar().showMessage(t, 4000))
         c.tool_changed.connect(lambda n: self.tool_actions[n].setChecked(True) if n in self.tool_actions else None)
@@ -1764,6 +1889,10 @@ class MainWindow(QMainWindow):
         ctl.settings_ready.connect(self._auto_identify)
         ctl.settings_ready.connect(self._check_board_travel)  # 0.21.2
         ctl.settings_ready.connect(self._check_fast_travel)  # 0.23.18
+        # 0.23.19: alla PRIMA lettura di «$$» dopo un collegamento: la scheda ha conservato la calibrazione degli assi?
+        # (non a ogni lettura: durante la scrittura di X e poi di Y la scheda ha per un attimo X nuovo e Y vecchio)
+        ctl.connection_changed.connect(lambda on, *_a: setattr(self, "_axis_cal_visto", False) if on else None)
+        ctl.settings_ready.connect(self._axis_cal_alla_connessione)
         # 0.23.12 (Jens, Ortur R2): rimette $1 com'era se una calibrazione non ci è riuscita da sola
         from .motori_ui import Custode
 
@@ -3510,6 +3639,7 @@ class MainWindow(QMainWindow):
             self.sb_machine.setStyleSheet(f"color:{color if state != 'Disconnesso' else C['muted']}; font-weight:600;")
 
     def on_status(self, st):
+        self._fine_contorno()
         state = st.get("state", "")
         self.set_pill(state)
         m = st.get("MPos", [0, 0, 0])
@@ -3530,9 +3660,9 @@ class MainWindow(QMainWindow):
             self.canvas.set_preview_offset(self.job_preview_off)
             self._anchor_head = (bx, by)
             self.canvas.set_anchor_marker(bx, by, tr("partenza: sulla testa"))
-        self.lbl_head.setText(tr("testa {0:7.2f}, {1:7.2f}  ·  lavoro {2:.2f}, {3:.2f}", bx, by, w[0], w[1]))
+        self._barra_posizione(bx, by, w[0], w[1])
         pw = st.get("power", 0) / max(self.profile.s_max, 1) * 100
-        self.lbl_fs.setText(tr("F {0} · potenza {1:.0f}%", units.fmt(st.get('feed', 0) or 0), pw))
+        self._barra_velocita(st.get('feed', 0) or 0, pw)
         if state == "Alarm" and (not self.banner.isVisible() or self._banner_kind == "info") and not self._alarm_dismissed:
             self.show_banner(tr("⚠  La macchina è bloccata (allarme): fai l'homing oppure sblocca."), "alarm",
                              [(tr("Sblocca"), self.ctl.unlock), (tr("Homing"), self.home_user)])
@@ -3987,8 +4117,9 @@ class MainWindow(QMainWindow):
         if any(isinstance(leaf, PathShape) for s in sel for leaf, _ in s.leaves()):
             keys.append("simplify")
         keys += ["-", "fit_sel"]
-        if len(self.editor.doc.plates) > 1:  # 0.19.6: anche dal tasto destro
-            keys[-2:-2] = ["plate_move"]
+        # 0.19.6: «Sposta su un altro piano» anche dal tasto destro, quando un altro piano c'è già;
+        # 0.23.19 (Ale, 21/12): «Sposta su un piano nuovo» sempre, così si trova anche con un piano solo
+        keys[-2:-2] = (["plate_move"] if len(self.editor.doc.plates) > 1 else []) + ["plate_move_new"]
         return keys + head
 
     def _node_cmd(self, key):
@@ -4062,6 +4193,13 @@ class MainWindow(QMainWindow):
         self.acts["usb_recorder"].setVisible(admin.unlocked(self.qs))  # 0.23.6: registratore USB, in prova
         self.acts["rilevatore"].setVisible(admin.unlocked(self.qs))  # 0.23.7: rilevatore in testa, in prova
         self.acts["taratura"].setVisible(admin.unlocked(self.qs))  # 0.23.11: Tara il materiale, in prova
+        self.acts["axis_calib"].setVisible(admin.unlocked(self.qs))  # 0.23.19: Calibra gli assi, in prova
+        from . import autocal_ui
+
+        if not admin.unlocked(self.qs) and getattr(self, "_riordino", None) is not None:
+            self._riordino.spegni()
+            self._riordino = None
+        self.acts["calibra_piano"].setVisible(autocal_ui.calibra_adesso_ok(self))  # 0.23.19: tre modi nuovi, in prova
         from .. import gdrive
 
         for k in ("drive_open", "drive_save"):  # 0.23.8: Google Drive, in prova; 0.23.11: per tutti con l'app verificata
@@ -4959,6 +5097,15 @@ class MainWindow(QMainWindow):
                                 name=self.editor.doc.name, rotary=self.rotary_settings())
         return opts
 
+    def _niente_selezionato(self):
+        """«Solo gli oggetti selezionati» acceso e niente selezionato: non c'è niente da fare."""
+        only = getattr(self.laser, "only_sel", None)
+        return bool(only is not None and only.isChecked() and not self.editor.selection)
+
+    def _testo_niente_selezionato(self):
+        return tr("Niente di selezionato: seleziona gli oggetti da incidere oppure togli la spunta «Solo gli oggetti "
+                  "selezionati».")
+
     def _finish_mode(self):
         """Che cosa fa la testa a fine lavoro: "park" (0.23.18) se è spuntato «va al parcheggio» e il profilo ha un
         parcheggio; altrimenti come sempre: "origin" o "stay"."""
@@ -5244,10 +5391,27 @@ class MainWindow(QMainWindow):
                 n += (r.width() / step) * (r.height() / step)
         return n
 
+    def calibrazione_in_corso(self):
+        """Una procedura delle telecamere sta usando la testa (del piano: AutoCam e i giri dell'Autocalibrazione;
+        della testa: la griglia, il controllo, l'allineamento, la foto a mosaico)."""
+        cam = getattr(self, "camera", None)
+        head = getattr(cam, "head", None)
+        return bool(getattr(cam, "autocam", None) is not None or (head is not None and head.busy()))
+
+    def _ferma_per_calibrazione(self):
+        """True (e lo dice in basso) se una calibrazione sta usando la testa: adesso non deve partire niente."""
+        if not self.calibrazione_in_corso():
+            return False
+        self.statusBar().showMessage(tr("C'è una calibrazione in corso: aspetta che finisca, o fermala."), 8000)
+        return True
+
     def preflight(self, job):
         """Controlli prima di partire. Ritorna (bloccanti, avvisi)."""
         block, warn = [], []
         st = self.ctl.last_status.get("state")
+        if self.calibrazione_in_corso():
+            # 0.23.19: fra uno spostamento e l'altro di una calibrazione la macchina è «ferma» e il lavoro partiva
+            block.append(tr("C'è una calibrazione in corso: aspetta che finisca, o fermala."))
         if not self.ctl.connected:
             block.append(tr("La macchina non è connessa."))
         if st == "Alarm":
@@ -5374,6 +5538,10 @@ class MainWindow(QMainWindow):
             self._job_is_external = False
         # il piano che verrà inciso (un G-code esterno o una prova non vengono da un piano)
         plate = None if isinstance(job, gcode.GcodeJob) else self.editor.doc.plate.uid
+        if plate is not None and self._niente_selezionato():
+            # 0.23.19 (Daniel): prima l'avviso parlava di livelli senza uscita, che non era il motivo
+            QMessageBox.warning(self, tr("Non posso avviare il lavoro"), self._testo_niente_selezionato())
+            return
         job = job if isinstance(job, gcode.GcodeJob) else self.build_job()
         if job is None:
             return
@@ -5383,6 +5551,8 @@ class MainWindow(QMainWindow):
             self._reread_settings(lambda: self.start_job(job if plate is None else None))
             return
         block, warn = self.preflight(job)
+        if not block and not self._zone_dopo_calibrazione(job):  # 0.23.19
+            return
         if block:
             lost = self._lost_after_reboot()
             if lost and lost in block:
@@ -5499,11 +5669,17 @@ class MainWindow(QMainWindow):
         """plate: uid del piano di lavoro da cui viene il lavoro (None: G-code esterno, prove).
         preview: stima delle stesse righe (gcode_preview.parse); se manca si usa quella del lavoro preparato, quando
         le righe sono proprio le sue (0.23.5: tempo che manca pesato riga per riga)."""
+        if self._ferma_per_calibrazione():  # 0.23.19: la porta unica di ogni lavoro (Avvia, ripresa, «Parti da qui», file)
+            self.laser.update_running()
+            return
         self._job_plate = plate
         self.canvas.clear_trail()
         self.canvas.set_job_overlay(True)  # 0.20.7: si parte dal piano che si sta guardando
         self.laser.start_progress("job")
         self._cool_setup()  # 0.23.16: pause di raffreddamento di questa macchina, per questo lavoro
+        from . import autocal_ui  # 0.23.19: foto «prima» per l'Autocalibrazione (se attiva); non tocca l'invio
+
+        autocal_ui.inizio(self, lines)
         self.ctl.stream_job(lines)
         if preview is None:
             job = getattr(self, "job", None)
@@ -5623,7 +5799,7 @@ class MainWindow(QMainWindow):
             lab.setVisible(bool(text))
 
     def verify_job(self):
-        if not self.ctl.connected or self.ctl.job_active:
+        if not self.ctl.connected or self.ctl.job_active or self._ferma_per_calibrazione():
             return
         job = self.build_job()
         if job is None or not job.lines:
@@ -5822,7 +5998,7 @@ class MainWindow(QMainWindow):
                                             "incidere e premi di nuovo Avvia."), 12000)
             return
         job = self.build_job()
-        if job is None or not job.lines or not self.ctl.connected:
+        if job is None or not job.lines or not self.ctl.connected or self._ferma_per_calibrazione():
             return
         self._pending_start = job if then_start else None
         self._pending_plate = ctx[0]
@@ -5940,6 +6116,9 @@ class MainWindow(QMainWindow):
         self.plate_bar.refresh()
         self._update_job_overlay()  # 0.20.7: lavoro finito, anteprima e scia di nuovo come prima
         self._job_save_end(ok)  # 0.21.0
+        from . import autocal_ui  # 0.23.19: Autocalibrazione, a lavoro finito bene foto «dopo» e misura in sottofondo
+
+        autocal_ui.fine(self, ok)
         if getattr(self, "_g55_stop", False) and not ok:
             self._g55_stop = False
             self._interrupted = None
@@ -6034,6 +6213,8 @@ class MainWindow(QMainWindow):
         if self.ctl.job_active or self.ctl.checking:
             QMessageBox.information(self, tr("Parti da qui"), tr("C'è già un lavoro in corso."))
             return None
+        if self._ferma_per_calibrazione():  # 0.23.19
+            return None
         stop = getattr(job, "refused", "") or getattr(job, "out_of_area", "")
         if stop:  # 0.23.7: un lavoro che non si può avviare non parte nemmeno da metà
             QMessageBox.information(self, tr("Parti da qui"), stop)
@@ -6057,6 +6238,8 @@ class MainWindow(QMainWindow):
             line + 1, len(lines), done))
         if r != QMessageBox.Yes:
             return None
+        if self._ferma_per_calibrazione():  # partita mentre la domanda era aperta: il lavoro interrotto non si perde
+            return None
         prog = resume.resume_program(lines, line, 0)
         self.banner.hide()
         self._interrupted = None
@@ -6064,7 +6247,7 @@ class MainWindow(QMainWindow):
         return prog
 
     def resume_job(self):
-        if not self._interrupted or not self.ctl.connected:
+        if not self._interrupted or not self.ctl.connected or self._ferma_per_calibrazione():  # 0.23.19
             return
         lines, at = self._interrupted
         ok, why = resume.can_resume(lines, at)
@@ -6081,6 +6264,8 @@ class MainWindow(QMainWindow):
         back = max(0, min(at, 40))  # rifà qualche riga per sicurezza (sovrapposizione minima)
         r = QMessageBox.question(self, tr("Ripresa del lavoro"), tr("Riprendo dalla riga {0} di {1}.\nIl materiale NON deve essere stato spostato. Procedo?", at - back + 1, len(lines)))
         if r != QMessageBox.Yes:
+            return
+        if self._ferma_per_calibrazione():  # partita mentre la domanda era aperta: resta da riprendere
             return
         prog = resume.resume_program(lines, at, back)
         self.banner.hide()
@@ -6230,6 +6415,8 @@ class MainWindow(QMainWindow):
         """laser_off=True (0.21.2, dal joystick fisico): il Contorno sempre a laser spento."""
         if not self.ctl.connected or self.ctl.job_active:
             return
+        if self._ferma_per_calibrazione():  # 0.23.19: come l'Avvio
+            return
         lost = self._lost_after_reboot()
         if lost and self._lost_blocks():
             # 0.23.18: come l'Avvio. Il Contorno della 0.23.17 partiva: con la posizione persa girava nel posto sbagliato
@@ -6239,10 +6426,18 @@ class MainWindow(QMainWindow):
             laser_off = True  # 0.22.6 (K40): la potenza è sulla manopola, un filo di laser non si può chiedere
             self.statusBar().showMessage(tr("Su questa macchina la potenza si regola con la manopola: contorno a laser "
                                             "spento"), 6000)
+        # 0.23.19 (rapporto FLC-20261218-1051-4C49): il Contorno prepara il lavoro e ne mostra l'anteprima arancione;
+        # se prima non c'era, a giro finito si toglie (prima restava fino alla modifica successiva del disegno)
+        pv_prima = self.canvas.has_preview()
+        if not isinstance(job, gcode.GcodeJob) and self._niente_selezionato():
+            # 0.23.19 (Daniel): prima il Contorno non faceva niente e non diceva niente
+            self.statusBar().showMessage(self._testo_niente_selezionato(), 10000)
+            return
         if isinstance(job, gcode.GcodeJob):
             self.show_external_job(job)
         else:
             job = self.build_job()
+        self._pv_del_contorno = not pv_prima and self.canvas.has_preview()
         if job is not None and getattr(job, "refused", ""):
             self.statusBar().showMessage(job.refused, 10000)  # 0.22.6: perché il contorno non parte
         if job is None or job.bounds is None:
@@ -6296,13 +6491,27 @@ class MainWindow(QMainWindow):
             m = (self.ctl.last_status or {}).get("MPos")
             if m and len(m) >= 2:
                 back = (float(m[0]), float(m[1])) if axes == "XY" else (float(m[0]), float(m[2]))
+        self._contorno_partito = True  # 0.23.19: a giro finito (on_status) si toglie l'anteprima accesa qui
         self.ctl.frame_path(mpts, max(self.move.feed.value(), 3000), laser, self.profile.s_max,
                             travel_feed=self.profile.travel_speed(), back=back, axes=axes,  # 0.21.2
                             approach_feed=self.profile.approach_speed())  # 0.23.9
         self.statusBar().showMessage(tr("Contorno con il puntino al %g%%: Stop per interrompere") % laser if laser
                                      else tr("Contorno a laser spento"), 5000)
 
+    def _fine_contorno(self):
+        """0.23.19 (rapporto 4C49): finito il Contorno (anche con Stop), l'anteprima che ha acceso lui si spegne se sta
+        sopra il disegno (lo copre d'arancione e non dice niente di più). Se sta altrove (partenza dalla testa o
+        dall'origine utente, cartellino «qui verrà inciso») resta: mostra dove inciderà (0.23.9, rapporto 750D)."""
+        if not getattr(self, "_contorno_partito", False) or getattr(self.ctl, "_frame_kind", None):
+            return
+        self._contorno_partito = False
+        if (getattr(self, "_pv_del_contorno", False) and not self.canvas.preview_note
+                and not (self.ctl.job_active or self.ctl.checking)):
+            self.canvas.clear_preview()
+        self._pv_del_contorno = False
+
     def preview_job(self, job=None):
+        self._pv_del_contorno = False  # 0.23.19: l'anteprima chiesta dalla persona resta
         job = job if isinstance(job, gcode.GcodeJob) else self.build_job()
         if job is None or not job.lines:
             return
@@ -6356,6 +6565,8 @@ class MainWindow(QMainWindow):
         self.mostra_anteprima(None, pv, off, "", lines=lines, assoluto=True)
         if not self.ctl.connected:
             self.statusBar().showMessage(tr("Anteprima di {0}: connetti la macchina per eseguirlo", os.path.basename(path)), 6000)
+            return
+        if self._ferma_per_calibrazione():  # 0.23.19
             return
         r = QMessageBox.question(self, tr("Esegui file G-code"), tr("{0}\n{1} righe · tempo stimato {2}\n\nOcchiali indossati, materiale fissato e a fuoco?\nAvvio?", os.path.basename(path), len(lines), _hms(pv.seconds))
                                  + (("\n\n" + plane_note) if plane_note else ""))
@@ -6638,9 +6849,25 @@ class MainWindow(QMainWindow):
             return
         self.editor.run(f"Materiale: {m.name}", materials.apply_to_layer, m, cs)
         msg = f"{cs.label()}: {m.summary()}"
+        if m.thickness > 0:  # 0.23.19: la foto del piano segue lo spessore del pezzo
+            from . import autocal_ui
+
+            autocal_ui.cambia_spessore(self, m.thickness)
         if m.defocus:
             msg += tr(" — ricordati di abbassare il fuoco di {0:g} mm", m.defocus)
         self.statusBar().showMessage(msg, 10000)
+
+    def autocal_dialog(self, *_):
+        """Laser → Telecamere → Autocalibrazione (0.23.19): spunta, spiegazione, ultimo lavoro, torna indietro."""
+        from . import autocal_ui
+
+        return autocal_ui.mostra(self)
+
+    def calibra_piano_dialog(self, *_):
+        """Laser → Telecamere → Calibra la telecamera del piano… (0.23.19): tutti i modi in una finestra."""
+        from . import calibra_piano
+
+        return calibra_piano.mostra(self)
 
     def taratura_dialog(self, *_):
         """0.23.11 (funzione in prova): Tara il materiale (in un colpo con la camera, telefono, a occhio, tabella)."""
@@ -6736,6 +6963,109 @@ class MainWindow(QMainWindow):
         self._so_dlg = dlg
         dlg.show()
         return dlg
+
+    # ================================================================ 0.23.19: Calibra gli assi (in prova)
+    def calibra_assi_dialog(self):
+        """Laser → Configurazione della macchina → Calibra gli assi. Solo con le funzioni in prova sbloccate: la
+        finestra scrive $100/$101 nella scheda. -> la finestra, oppure None."""
+        from .. import admin
+
+        if not admin.unlocked(self.qs):
+            return None
+        if getattr(self, "_ca_dlg", None) is not None:
+            self._ca_dlg.raise_()
+            self._ca_dlg.activateWindow()
+            return self._ca_dlg
+        from .dialogs_calibra_assi import CalibraAssiDialog
+
+        dlg = CalibraAssiDialog(self)
+        dlg.setModal(False)
+        dlg.setAttribute(Qt.WA_DeleteOnClose)
+        dlg.action.connect(lambda kind, job: self._test_job_action(kind, job, "calibra-assi"))
+        dlg.destroyed.connect(lambda *_: setattr(self, "_ca_dlg", None))
+        self._ca_dlg = dlg
+        dlg.show()
+        return dlg
+
+    def calibrazioni_esistenti(self):
+        """Le calibrazioni che dipendono dai passi della macchina e che ci sono su questo PC (per «da ricontrollare»)."""
+        out = set()
+        try:
+            from ..camera import camera_file
+            if os.path.exists(camera_file()):
+                out.add("camera_piano")
+        except Exception:  # noqa: BLE001
+            pass
+        try:
+            from ..head_camera import head_file
+            if os.path.exists(head_file()):
+                out.add("camera_testa")
+        except Exception:  # noqa: BLE001
+            pass
+        return out
+
+    def _axis_cal_alla_connessione(self, settings=None):
+        if getattr(self, "_axis_cal_visto", False):
+            return None
+        self._axis_cal_visto = True
+        return self._check_axis_cal(settings)
+
+    def _check_axis_cal(self, settings=None):
+        """0.23.19: la scheda ha conservato la calibrazione degli assi? -> "persa" | "tenuta" | "altro" |
+        None. Persa: avviso non bloccante. Altri valori ancora: qualcuno li ha cambiati, la memoria si cancella."""
+        cal = getattr(self.profile, "axis_cal", None) or {}
+        if not cal.get("prima") or not cal.get("dopo"):
+            return None
+        s = settings if settings is not None else self.ctl.board_settings
+        try:
+            ora = (float(s[100]), float(s[101]))
+        except (KeyError, TypeError, ValueError):
+            return None
+        toll = 0.0015
+        if all(abs(a - b) <= toll for a, b in zip(ora, cal["dopo"])):
+            return "tenuta"
+        if all(abs(a - b) <= toll for a, b in zip(ora, cal["prima"])):
+            if not self.banner.isVisible():
+                self.show_banner(tr("La scheda non ha conservato la calibrazione degli assi (X è tornato a {0:.3f}).",
+                                    ora[0]), "info", [(tr("Apri Calibra gli assi"), lambda: (self.banner.hide(),
+                                                                                            self.calibra_assi_dialog()))])
+            return "persa"
+        self.profile.axis_cal, self.profile.axis_redo = {}, []
+        if self.ctl.port != SIM_PORT:
+            try:
+                self.profile.save()
+            except OSError:
+                pass
+        return "altro"
+
+    def _zone_dopo_calibrazione(self, job):
+        """0.23.19: zone disegnate prima della calibrazione degli assi: all'avvio di un lavoro lo si dice
+        una volta. -> True per andare avanti."""
+        p = self.profile
+        if "zone" not in (getattr(p, "axis_redo", None) or []) or not getattr(p, "zones", None):
+            return True
+        from .dialogs_calibra_assi import spostamento_mm
+
+        cal = getattr(p, "axis_cal", None) or {}
+        n = spostamento_mm(p, cal.get("correzione") or (0.0, 0.0))
+        box = QMessageBox(QMessageBox.Warning, tr("Zone vietate"), tr(
+            "Le zone vietate sono state disegnate prima della calibrazione degli assi: possono essere spostate fino a "
+            "{0} mm.", f"{n:g}".replace(".", ",")), QMessageBox.NoButton, self)
+        b_zone = box.addButton(tr("Controlla le zone"), QMessageBox.RejectRole)
+        b_ok = box.addButton(tr("Sono giuste, avvia"), QMessageBox.AcceptRole)
+        box.setDefaultButton(b_zone)
+        box.exec()
+        if box.clickedButton() is b_ok:
+            p.axis_redo = [k for k in p.axis_redo if k != "zone"]
+            if self.ctl.port != SIM_PORT:
+                try:
+                    p.save()
+                except OSError:
+                    pass
+            return True
+        if box.clickedButton() is b_zone:
+            self.zones_dialog()
+        return False
 
     HELP_LEVELS = ("principiante", "normale", "esperto")
 
@@ -6891,6 +7221,24 @@ class MainWindow(QMainWindow):
             box.set_note(text)
         self.statusBar().showMessage(text, 10000)
 
+    def aggiorna_icona_costi(self, valuta=None):
+        """0.23.19 (issue #38): la monetina dei costi diventa il simbolo della valuta scelta nella finestra dei costi
+        (€ di serie), in basso a sinistra e nel menu."""
+        try:
+            if valuta is None:
+                from .. import costi
+                from ..profile import config_dir
+
+                arch = getattr(self, "costi", None) or costi.Archivio(config_dir())
+                valuta = arch.generali.get("valuta") or costi.VALUTA_DEF
+            if getattr(self, "sb_costs", None) is not None:
+                self.sb_costs.setIcon(style.icon_valuta(valuta, size=16))
+            act = getattr(self, "acts", {}).get("costs")
+            if act is not None:
+                act.setIcon(style.icon_valuta(valuta, size=20))
+        except Exception:  # noqa: BLE001
+            pass  # un'icona non vale un errore all'avvio
+
     def costs_dialog(self, *_):
         """Laser → Ore, costi e manutenzione → Costi e preventivo del lavoro (0.23.16)."""
         from .costi_ui import apri
@@ -6931,7 +7279,39 @@ class MainWindow(QMainWindow):
     def claude_dialog(self, *_):
         from .dialogs_claude import ClaudeDialog
 
-        ClaudeDialog(self.remote.port if self.remote else None, self).exec()
+        ClaudeDialog(self.remote, self).exec()
+
+    def imposta_collegamento_claude(self, on):
+        """0.23.19: accende o spegne il collegamento con Claude e ricorda la scelta. -> True se ora è come chiesto."""
+        from .. import remote
+
+        if self.remote is None:
+            return not on
+        remote.scrivi_scelta(on)
+        if on:
+            return self.remote.accendi()
+        self.remote.spegni()
+        return True
+
+    def _chiedi_collegamento_claude(self):
+        """0.23.19: una volta sola, per chi aveva già collegato FreeLaserCut a Claude prima di questa versione."""
+        from .. import remote
+
+        if remote.leggi_scelta() is not None:
+            return
+        box = QMessageBox(QMessageBox.Question, tr("Collegamento con Claude"), tr(
+            "Su questo PC FreeLaserCut era collegato a Claude (MCP). Da questa versione il collegamento è spento "
+            "finché non lo accendi tu, così nessun altro programma può comandare FreeLaserCut senza che tu lo "
+            "sappia.\n\nVuoi tenerlo acceso? Puoi cambiare idea quando vuoi da Aiuto → Collega a Claude (MCP)."),
+            QMessageBox.NoButton, self)
+        tieni = box.addButton(tr("Tienilo acceso"), QMessageBox.AcceptRole)
+        box.addButton(tr("Spegnilo"), QMessageBox.RejectRole)
+        box.setDefaultButton(tieni)
+        box.exec()
+        scelto = box.clickedButton()
+        if scelto is None:  # finestra chiusa senza scegliere: resta com'era e lo si richiede al prossimo avvio
+            return
+        self.imposta_collegamento_claude(scelto is tieni)
 
     @staticmethod
     def _real_screen():
@@ -7662,6 +8042,10 @@ def main(app=None, splash=None):
     startup_guard.stage("mostra")  # 0.23.18 (K2): la fase in cui si chiude il Banco sui PC dei rapporti 9A10 e F057
     win.show()
     startup_guard.done()  # 0.18.16: la finestra c'è, l'avvio è finito (il segno dell'avvio in corso si toglie)
+    from .. import memoria
+
+    # 0.23.19, in prova: la memoria si riordina solo nel filo della finestra (chiusure di colpo del 22/12)
+    win._riordino = memoria.attiva(win)
     QTimer.singleShot(_banco.GUARD_OK_MS, _banco.guard_ok)  # 0.22.2: il Banco è aperto e regge: via il suo segno
     if banco_reason:
         win.banco_fallback_banner(banco_reason)
