@@ -1,7 +1,7 @@
 # Prove automatiche di FreeLaserCut, per area
 
 Generato da `tests/run_tests.py` (non modificare a mano): ogni suite sta nell'area della sua descrizione.
-Suite: 623. Lancio completo: `python tests/run_tests.py`; una sola: `python tests/<file> [banco]`.
+Suite: 632. Lancio completo: `python tests/run_tests.py`; una sola: `python tests/<file> [banco]`.
 
 ## Wi-Fi, rete e telefono (33)
 
@@ -90,7 +90,7 @@ Suite: 623. Lancio completo: `python tests/run_tests.py`; una sola: `python test
 - `test_v2319_autocal_accesa.py` (Banco): 0.23.19 Autocalibrazione della telecamera sempre accesa, nell'interfaccia Banco
 - `test_v2319_autocal_mano.py`: 0.23.19 Calibrazione della telecamera del piano, i conti: maniglie, spessore del pezzo e altezza della telecamera su una camera 3D nota, disegno su bianco pieno; guasti voluti
 
-## Nesting e piani di lavoro (17)
+## Nesting e piani di lavoro (19)
 
 - `test_v08.py`: Ottimizza lo spazio (nesting) e modelli di laser pronti
 - `test_v09.py`: QR e codici a barre, testo su tracciato, rotativo, più pannelli e linee comuni
@@ -109,6 +109,8 @@ Suite: 623. Lancio completo: `python tests/run_tests.py`; una sola: `python test
 - `test_v195_varie.py` (Banco): Nesting manuale e scorciatoie nell'interfaccia Banco
 - `test_v2312_importa_progetto.py`: Importare un progetto .flcut dentro quello aperto (Francesco): livelli liberi, uguali, diversi (livello libero con i suoi parametri), nessun livello libero, attrezzi; identificativi, distanze fisse, foto, piani di lavoro; posizioni, trascinamento, annulla e ripeti, variabili dei testi che restano, file rovinato, progetto vuoto che si apre come prima; guasti voluti
 - `test_v2315_mcp_piani.py`: 0.23.15, collegamento con Claude (MCP): piani di lavoro e note del progetto. flc_plate (elenco, nuovo, scegli, rinomina, duplica, elimina solo con conferma se ha forme, mai l'ultimo né quello in incisione, sposta le forme su un altro piano); «plate» negli strumenti che lavorano sulle forme (chi scrive rende attivo il piano, chi legge no; la persona che cambia piano fra un comando e l'altro; il G-code del piano giusto riga per riga); flc_notes (leggi, aggiungi, sostituisci solo con replace); stato, risposte di prima invariate con un piano solo, schemi MCP allineati al programma, trascinamento in corso; guasti voluti
+- `test_v240_piani_ordine.py`: 0.24.0 (Ale): i piani di lavoro si spostano trascinando la linguetta o il piano nella vista d'insieme: ordine, nomi, piano aperto e in incisione, Annulla, file, G-code identico, mouse vero; guasti voluti
+- `test_v240_piani_ordine.py` (Banco): 0.24.0 (Ale): i piani di lavoro si spostano trascinando la linguetta o il piano nella vista d'insieme: ordine, nomi, piano aperto e in incisione, Annulla, file, G-code identico, mouse vero; guasti voluti (Banco)
 
 ## Materiali (27)
 
@@ -205,7 +207,7 @@ Suite: 623. Lancio completo: `python tests/run_tests.py`; una sola: `python test
 - `test_v2317_lucio_schede.py`: 0.23.17: sei schede nuove di Lucio (doppio clic sulla foto, centine della Scultura 3D, K40 con le linee veloci, macro su un altro computer, costi dal disegno e monetina, calibrazione contro il finecorsa) nelle tre lingue; guasto messo apposta
 - `test_v2319_autocal_figure.py`: 0.23.19 Autocalibrazione, il disegno ritrovato dalle righe che si vedono: foto di prima buia e di dopo bianca, calibrazione di partenza sbagliata del 20 %, ruotata o spostata, figure mancanti, righe deboli su bianco pieno; errore in mm con la verità nota, sul lavoro e sul resto del piano; disegni che non c'entrano, specchiati o niente inciso rifiutati; lavori piccolissimi che non peggiorano il resto; guasto messo apposta
 
-## Lavoro e G-code (106)
+## Lavoro e G-code (110)
 
 - `test_gcode.py`: Generatore G-code (eseguito sul simulatore)
 - `test_controller.py`: Controller: verifica, errori, override, ripresa, fire
@@ -313,8 +315,12 @@ Suite: 623. Lancio completo: `python tests/run_tests.py`; una sola: `python test
 - `test_v2318_nodi_barra.py` (Banco): 0.23.18 (Ale, 16/12): barretta dei comandi dei nodi sul pulsante Nodi (compare al passaggio, puntina, comandi grigi con il perché, blocco durante l'incisione nel Banco); comandi nuovi «Togli le maniglie», «Maniglie simmetriche», «Rendi curvo il tratto»; comandi dei tratti fra i nodi selezionati; «Nodo ad angolo» su un nodo morbido ora resta; un Annulla per comando, forme invariate al micron; guasti messi apposta (Banco)
 - `test_v2319_riempimento_veloce.py`: 0.23.19 anteprima dei riempimenti: la zona riempita sul piano si rifà solo quando cambia il disegno (velocità e potenza non la toccano), sempre uguale a quella calcolata da capo; guasti voluti
 - `test_v2319_riempimento_veloce.py` (Banco): 0.23.19 anteprima dei riempimenti: la zona riempita si rifà solo quando cambia il disegno, nell'interfaccia Banco
+- `test_v240_frecce_blocco.py`: 0.24.0 (rapporto di MicheleM): frecce della testa che si bloccavano: una frenata sola per ogni movimento e mai prima della risposta della scheda, frecce tenute premute, clic veloci, Contorno, joystick; avviso e pulsante «Sblocca» se la scheda non risponde; guasti voluti
+- `test_v240_frecce_blocco.py` (Banco): 0.24.0 (rapporto di MicheleM): frecce della testa che si bloccavano: una frenata sola per ogni movimento e mai prima della risposta della scheda, frecce tenute premute, clic veloci, Contorno, joystick; avviso e pulsante «Sblocca» se la scheda non risponde; guasti voluti (Banco)
+- `test_v240_area_scheda.py`: 0.24.0 (Roberto C.): area del profilo più grande della corsa dichiarata dalla scheda: domanda prima di Contorno, Avvio, ripresa, parcheggio e calibrazioni, «Tengo la mia» ricordata finché la scheda non cambia, frecce dentro la corsa; coperchio aperto riconosciuto prima di partire; guasti voluti
+- `test_v240_area_scheda.py` (Banco): 0.24.0 (Roberto C.): area del profilo più grande della corsa dichiarata dalla scheda: domanda prima di Contorno, Avvio, ripresa, parcheggio e calibrazioni, «Tengo la mia» ricordata finché la scheda non cambia, frecce dentro la corsa; coperchio aperto riconosciuto prima di partire; guasti voluti (Banco)
 
-## Macchina, connessione e profili (132)
+## Macchina, connessione e profili (134)
 
 - `test_v104.py`: Rapporto per l'assistenza, registro della comunicazione, installatore
 - `test_v122.py`: Assi invertibili, velocità in mm/s, MKS DLC32
@@ -448,8 +454,10 @@ Suite: 623. Lancio completo: `python tests/run_tests.py`; una sola: `python test
 - `test_v2319_calibra_assi.py`: 0.23.19: Calibra gli assi (in prova): lavoro dei segni, misura sul simulatore con la meccanica vera, scrittura di $100/$101 con rilettura e homing, ritorno ai valori di prima, struttura CoreXY, guasti
 - `test_v2319_calibra_assi.py` (Banco): 0.23.19: Calibra gli assi nell'interfaccia Banco
 - `test_v2319_novita_evidenza.py`: 0.23.19 la funzione principale della versione in evidenza («★» nel CHANGELOG): lettore, riga della finestra Novità (stella, grassetto, cornice, già aperta), titolo tradotto, note della finestra di aggiornamento; scheda di Lucio «Autocalibrazione» in tre lingue; guasti voluti
+- `test_v240_ripresa.py`: 0.24.0 (Deborah): dopo lo Stop l'avviso con «Riprendi» compare subito, Avvia sullo stesso disegno chiede se riprendere, ripresa dalla riga che la testa stava eseguendo senza tratti saltati anche con 127 movimenti in coda, dopo la chiusura del programma, messaggio sul cavo; guasti voluti
+- `test_v240_ripresa.py` (Banco): 0.24.0 (Deborah): dopo lo Stop l'avviso con «Riprendi» compare subito, Avvia sullo stesso disegno chiede se riprendere, ripresa dalla riga che la testa stava eseguendo senza tratti saltati anche con 127 movimenti in coda, dopo la chiusura del programma, messaggio sul cavo; guasti voluti (Banco)
 
-## Disegno e modifica (46)
+## Disegno e modifica (47)
 
 - `test_editor_ui.py`: Editor: mouse e tastiera sulla tela
 - `test_v04.py`: Progetti .lbrn2, galleria forme, comandi da Claude (MCP)
@@ -497,6 +505,7 @@ Suite: 623. Lancio completo: `python tests/run_tests.py`; una sola: `python test
 - `test_v2314_forbici_veloci.py` (Banco): Forbici svelte, nell'interfaccia Banco
 - `test_v2315_linea_guide_bordi.py` (Banco): Guida e bordi dello strumento Linea, nell'interfaccia Banco
 - `test_v2319_lucio_lotto_2212.py`: 0.23.19 Lucio: sei schede nuove (strumento Misura, aprire un file ricevuto, risoluzione, velocità in mm/s, salvare il progetto, antivirus) e domande in più per otto schede che c'erano già, dalle domande rimaste senza risposta, nelle tre lingue di Lucio; guasto voluto
+- `test_mappa.py`: 0.24.0 mappa del codice (ARCHITETTURA.md) completa e strumento d'impatto (tools/impatto.py): ogni modulo citato, niente file inventati; guasti messi apposta
 
 ## Interfaccia (127)
 

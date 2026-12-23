@@ -1,14 +1,16 @@
 # FreeLaserCut — © 2026 fringuello79 — GPL-3.0-or-later
-# Prove automatiche: a ogni Push (e a ogni proposta di modifica) GitHub fa girare tutte le prove di
+# Prove automatiche: a ogni Push su main e a ogni proposta di modifica GitHub fa girare tutte le prove di
 # tests/run_tests.py su Windows e su Linux, senza finestre (Qt "offscreen") e con il simulatore al posto del laser.
 # Se qualcosa si rompe, la spunta del commit diventa rossa e GitHub manda un'email.
 # 0.18.16: una volta sola per versione (il push del tag non le fa ripartire: è lo stesso codice del push su main)
 # e quattro suite insieme invece di una alla volta.
+# 0.24.0: sui rami di lavoro il giro completo non parte a ogni Push, si avvia a mano (Actions → Prove automatiche →
+# Run workflow, scegliendo il ramo) quando la versione è pronta.
 name: Prove automatiche
 
 on:
   push:
-    branches: ["**"]  # solo i rami: un tag (v0.18.16) punta a un commit già provato
+    branches: [main]  # un tag (v0.18.16) punta a un commit già provato
     paths-ignore: ["docs/**", "**.md"]
   pull_request:
     paths-ignore: ["docs/**", "**.md"]
