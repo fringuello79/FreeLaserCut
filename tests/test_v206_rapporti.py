@@ -250,8 +250,9 @@ w._job_error(214, "X170.854 S0", 2, "numero non valido")
 w.ctl.port = "COM4"
 w._job_error(214, "X170.854 S0", 2, "numero non valido")
 QMessageBox.exec = _exec
-check("in Wi-Fi l'avviso spiega che la riga è arrivata rovinata e cosa fare; sul cavo no",
-      len(shown) == 2 and "rovinata" in shown[0][1] and "presa" in shown[0][1] and shown[1][1] == "", shown)
+check("in Wi-Fi l'avviso spiega che la riga è arrivata rovinata e cosa fare; sul cavo (0.24.0) parla del cavo",
+      len(shown) == 2 and "rovinata" in shown[0][1] and "Wi-Fi" in shown[0][1] and "presa" in shown[0][1]
+      and "cavo USB" in shown[1][1] and "Wi-Fi" not in shown[1][1], shown)
 w.ctl.port = None
 w.close()
 
