@@ -790,8 +790,8 @@ class AutoCalDialog(QDialog):
         else:
             col, t, sotto = "#E5484D", "✖ " + tr("Questo lavoro non sono riuscito a misurarlo"), tr(
                 "La calibrazione è rimasta com'era: la foto può essere ancora fuori posto.") + " " + tr("Motivo: {0}.", tr(es.motivo).rstrip("."))
-        self.esito.setText("<div style='font-size:%dpx; font-weight:600; color:%s'>%s</div>%s" % (
-            fontscale.px(19) if hasattr(fontscale, "px") else 19, col, t, "<div>%s</div>" % sotto if sotto else ""))
+        self.esito.setText(fontscale.css("<div style='font-size:19px; font-weight:600; color:%s'>" % col) + t + "</div>"
+                           + ("<div>%s</div>" % sotto if sotto else ""))
         self.esito.show()
 
     def aggiorna(self):
