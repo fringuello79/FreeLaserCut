@@ -542,6 +542,17 @@ check("R7 …e ciò che cambia lontano dal disegno non sposta la misura: con e s
       "entro 0,2 mm", esc.ok and esc0.ok and math.dist(esc.scarto, esc0.scarto) <= 0.2,
       (esc.scarto, esc0.scarto, esc0.motivo))
 
+# Disegno più piccolo dello spostamento cercato: una scritta alta 2 mm (sul B1 vero dava «errore nella misura»)
+minuta = [s_ for k_ in range(14) for s_ in rett(210.0 + 2.8 * k_, 200.0, 1.9, 2.1)]
+es_m = AL.misura(foto(vera, [], seed=71), foto(vera, minuta, seed=72), minuta, BED, vecchia)
+check("R8 scritta alta 2 mm con la calibrazione giusta: misurata, scarto entro 0,3 mm",
+      es_m.prima_mm is not None and es_m.prima_mm <= 0.3, (es_m.ok, es_m.prima_mm, es_m.motivo))
+piccola_urt = camera_vera(sposta=(5.0, 3.0))
+es_m2 = AL.misura(foto(piccola_urt, [], seed=73), foto(piccola_urt, minuta, seed=74), minuta, BED, vecchia)
+ev_m2 = errore_vero(es_m2.proposta, piccola_urt, griglia(210, 200, 249, 202)) if es_m2.proposta is not None else [0.0]
+check("R9 …e con la camera spostata: proposta giusta entro 0,5 mm lì, oppure nessuna proposta",
+      es_m2.prima_mm is not None and float(np.max(ev_m2)) <= 0.5, (es_m2.ok, float(np.max(ev_m2)), es_m2.motivo))
+
 # ------------------------------------------------------------------ 5. guasti messi apposta (le prove li vedono?)
 ver = AL._sposta_grossa
 AL._sposta_grossa = lambda *a, **k: (0.0, 0.0)  # primo aggancio rotto

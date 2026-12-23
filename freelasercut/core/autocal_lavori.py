@@ -960,11 +960,12 @@ def _sposta_grossa(mo, foto, libera, g, max_mm=SPOSTA_MAX_MM, con_picco=False):
     a = a - a.mean()
     b = b - b.mean()
     h, w = a.shape
-    H, W = cv2.getOptimalDFTSize(2 * h), cv2.getOptimalDFTSize(2 * w)
+    lim = int(round(max_mm * g.ppm * f))
+    # disegno più piccolo dello spostamento cercato (una scritta alta 2 mm): la tabella deve contenerli tutti
+    H, W = (cv2.getOptimalDFTSize(max(2 * n, 2 * lim + 2)) for n in (h, w))
     Fa = np.fft.rfft2(a, (H, W))
     Fb = np.fft.rfft2(b, (H, W))
     c = np.fft.irfft2(Fb * np.conj(Fa), (H, W))
-    lim = int(round(max_mm * g.ppm * f))
     yy = np.r_[0:lim + 1, H - lim:H]
     xx = np.r_[0:lim + 1, W - lim:W]
     sub = c[np.ix_(yy, xx)]
