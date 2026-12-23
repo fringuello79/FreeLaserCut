@@ -139,9 +139,11 @@ until(lambda: c2.homed, 20)
 spin(0.5)
 c2.sim.speedup = 40
 asked.clear()
+# 0.24.0: due righe prima di quella che la testa stava eseguendo, se si sa; altrimenti la coda della scheda
+DA = at_disk - (at_disk - w2._interrupted_da + 2 if w2._interrupted_da is not None else w2._righe_da_rifare())
 w2.resume_job()
 check("Riprendi: riparte poco prima della riga raggiunta, con lo stato ricostruito", c2.job_active
-      and asked and "Riprendo dalla riga {0} di".format(at_disk - 40 + 1) in asked[-1]
+      and asked and "Riprendo dalla riga {0} di".format(DA + 1) in asked[-1]
       and len(c2.job_lines) < len(job.lines),
       (c2.job_active, c2.job_lines[:1], asked[-1:]))
 done = {}

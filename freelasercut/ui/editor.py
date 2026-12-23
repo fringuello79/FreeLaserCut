@@ -274,6 +274,7 @@ class Editor(QObject):
             return
         label, before, sel_before, after, sel_after = self.undo_stack.pop()
         self.redo_stack.append((label, before, sel_before, after, sel_after))
+        self._restore_order(before)
         after["_kept"] = self.doc.restore_step(before, after)  # livelli non toccati: neanche il ripeti li tocca
         self._cross_plate(after)
         self._reselect(sel_before)
@@ -287,6 +288,7 @@ class Editor(QObject):
             return
         label, before, sel_before, after, sel_after = self.redo_stack.pop()
         self.undo_stack.append((label, before, sel_before, after, sel_after))
+        self._restore_order(after)
         self.doc.restore_step(after, before, after.pop("_kept", ()))
         self._cross_plate(after)
         self._reselect(sel_after)
@@ -376,6 +378,35 @@ class Editor(QObject):
         self.dirty = True
         self.history_changed.emit()
         self.plates_changed.emit()
+
+    def move_plate(self, i, j):
+        """0.24.0: il piano i va al posto j (linguetta trascinata o piano trascinato nella vista d'insieme). Un passo di
+        Annulla. Il disegno non cambia: niente segnale «changed», così il lavoro preparato o in corso resta valido."""
+        n = len(self.doc.plates)
+        if not (0 <= i < n and 0 <= j < n) or i == j:
+            return False
+        self.commit()
+        nome = self.doc.plate_name(i)
+        prima = self._plate_order()
+        before = self.doc.snapshot()
+        self.doc.move_plate(i, j)
+        after = dict(before)
+        before["order"], after["order"] = prima, self._plate_order()
+        sel = [s.id for s in self.selection]
+        self.undo_stack.append((tr("Sposta «{0}»", nome), before, sel, after, sel))
+        self.redo_stack.clear()
+        self.dirty = True
+        self.history_changed.emit()
+        self.plates_changed.emit()
+        return True
+
+    def _plate_order(self):
+        return [p.uid for p in self.doc.plates], {p.uid: p.name for p in self.doc.plates}
+
+    def _restore_order(self, side):
+        if side.get("order"):
+            self.doc.order_plates(*side["order"])
+            self.plates_changed.emit()
 
     def duplicate_plate(self, i):
         """Un piano nuovo, in fondo, con una copia degli oggetti del piano i (nelle stesse posizioni)."""

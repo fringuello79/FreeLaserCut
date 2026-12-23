@@ -1378,7 +1378,40 @@ class Document:
     def plate_index(self, uid):
         return next((i for i, p in enumerate(self.plates) if p.uid == uid), None)
 
+    def move_plate(self, i, j):
+        """0.24.0 (Ale): il piano i va al posto j, gli altri si stringono. Il piano attivo resta quello che era. I nomi
+        automatici («Piano 2») dipendono dal posto: quelli che cambierebbero diventano nomi veri, così il piano porta con
+        sé il suo nome. L'ordine è quello delle linguette, della vista d'insieme e del file (le versioni vecchie aprono il
+        primo piano). -> True se è cambiato qualcosa."""
+        n = len(self.plates)
+        if not (0 <= i < n and 0 <= j < n) or i == j:
+            return False
+        for k in range(min(i, j), max(i, j) + 1):
+            self.plates[k].name = self.plate_name(k)
+        attivo = self.plates[self.current].uid
+        self.plates.insert(j, self.plates.pop(i))
+        self.current = self.plate_index(attivo)
+        return True
+
+    def order_plates(self, uids, names=None):
+        """0.24.0 (annulla e ripeti): rimette l'ordine e i nomi dati; i piani nati dopo restano in fondo, quelli eliminati
+        si saltano."""
+        attivo = self.plates[self.current].uid
+        posto = {u: k for k, u in enumerate(uids)}
+        self.plates.sort(key=lambda p: posto.get(p.uid, len(posto)))
+        for p in self.plates:
+            if names and p.uid in names:
+                p.name = names[p.uid]
+        self.current = self.plate_index(attivo)
+
     def add_plate(self, name=""):
+        if not name:
+            usati = {self.plate_name(k) for k in range(len(self.plates))}
+            k = len(self.plates) + 1
+            if tr("Piano {0}", k) in usati:  # 0.24.0: dopo uno spostamento quel numero può essere già di un altro piano
+                while tr("Piano {0}", k) in usati:
+                    k += 1
+                name = tr("Piano {0}", k)
         self.plates.append(Plate(name=name))
         return len(self.plates) - 1
 
@@ -1386,7 +1419,12 @@ class Document:
         """Toglie il piano i (con le sue forme). Il primo piano rimasto prende il posto di quello attivo se serve."""
         if len(self.plates) < 2 or not 0 <= i < len(self.plates):
             return False
+        prima = {p.uid: self.plate_name(k) for k, p in enumerate(self.plates)}
         del self.plates[i]
+        dati = {p.name for p in self.plates if p.name}
+        for k, p in enumerate(self.plates):  # 0.24.0: il nuovo nome automatico è già di un altro piano: resta quello di prima
+            if not p.name and self.plate_name(k) in dati:
+                p.name = prima[p.uid]
         if self.current > i or self.current >= len(self.plates):
             self.current = max(0, self.current - 1)
         return True
