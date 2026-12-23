@@ -26,6 +26,10 @@ class SimSerial:
     # appena il jog entra in coda, non quando è finito; 0x85 ferma e svuota la coda dei jog). False = come prima: un jog
     # alla volta, l'«ok» subito e la riga dopo aspetta la fine del movimento.
     jog_planner = False
+    # 0.24.0 (rapporto E8E3): GRBL 1.1 accetta 0x85 in Jog e lo esegue dopo; un secondo 0x85 arrivato mentre la testa frena
+    # si esegue a movimento finito e la scheda resta sospesa: stato Idle, righe non più lette fino al reset o a «~»
+    jog_block = False
+    jog_brake_s = 0.15  # quanto dura la frenata quando jog_block è acceso
 
     def __init__(self, *args, speedup=1.0, negative=None, glitch=None, travel=None, **kwargs):
         self.is_open = True
@@ -47,6 +51,8 @@ class SimSerial:
         self.planner_size = PLANNER_SIZE  # 0.21.1: posti nella coda dei movimenti (15 Longer, 63 MKS, 127 Falcon A1)
         self._pl_cv = threading.Condition()
         self._cancel = threading.Event()
+        self.jog_cancels = []  # 0.24.0: ogni 0x85 arrivato, con lo stato in quel momento
+        self._braking = self._late_cancel = self.blocked = False
         self._generation = 0
         self.pos = [0.0, 0.0, 0.0]
         self.cs_offsets = {n: [0.0, 0.0, 0.0] for n in range(1, 7)}  # G54..G59
@@ -204,7 +210,10 @@ class SimSerial:
             elif b == 0x18:
                 self._reset()
             elif b == 0x85:
+                self.jog_cancels.append((time.monotonic(), self.state))
                 if self.state == "Jog":
+                    if self.jog_block and self._braking:
+                        self._late_cancel = True
                     if self.jog_planner:  # 0.21.1: come GRBL, l'arresto del jog svuota anche la coda dei jog
                         with self._pl_cv:
                             keep = [blk for blk in self._planner if len(blk) < 5]
@@ -216,6 +225,7 @@ class SimSerial:
                 if self.state in ("Run", "Jog", "Idle") and (self._planner or self.state != "Idle"):
                     self.state = "Hold"
             elif b == ord("~"):
+                self.blocked = False
                 if self.state == "Hold":
                     self.state = "Run" if self._planner else "Idle"
             elif b in (0xA0, 0xA1):  # 0.23.0: aria subito (M8 / M7), come GRBL 1.1: a macchina ferma, in lavoro, in pausa
@@ -391,6 +401,7 @@ class SimSerial:
 
     def _reset(self):
         self._generation += 1
+        self._late_cancel = self.blocked = False
         if getattr(self, "coolant", None):  # 0.23.0: come GRBL, il reset spegne l'aria
             self._coolant_set(set())
         self._cancel.set()
@@ -478,8 +489,8 @@ class SimSerial:
     def _processor(self):
         while self.is_open:
             with self._rx_cv:
-                while not self._rx and self.is_open:
-                    self._rx_cv.wait(timeout=0.2)
+                while (not self._rx or self.blocked) and self.is_open:
+                    self._rx_cv.wait(timeout=0.2 if not self.blocked else 0.02)
                 if not self.is_open:
                     return
                 line = self._rx.popleft()
@@ -555,6 +566,12 @@ class SimSerial:
                 self.burn_marks.append((px + self.slip_xy[0], py + self.slip_xy[1]))
         for i in range(1, steps + 1):
             if self._cancel.is_set() or gen != self._generation:
+                if self.jog_block and gen == self._generation and self.state == "Jog":
+                    self._braking = True
+                    time.sleep(self.jog_brake_s)
+                    self._braking = False
+                    if self._late_cancel:
+                        self._late_cancel, self.blocked = False, True
                 break
             while self.state == "Hold" and gen == self._generation and self.is_open:
                 time.sleep(0.02)

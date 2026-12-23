@@ -28,6 +28,7 @@ from .blackbox import BlackBox
 from .job_clock import RIGHE_NEL_BUFFER, JobClock, cumulative_from_preview
 from .sim import SimSerial
 from . import netport
+from .frenata import Frenata
 
 SIM_PORT = "SIMULATORE"
 K40_FRAME_FEED = 1800.0  # mm/min: contorno della K40 (30 mm/s, la velocità delle prove di Evo con i cambi di verso)
@@ -207,6 +208,7 @@ class GrblController(QObject):
     line_sent = Signal(str)
     status_changed = Signal(object)  # dict
     alarm_raised = Signal(int, str)
+    jog_stuck = Signal()  # 0.24.0: scheda in Idle che non risponde più agli spostamenti (vedi frenata.py)
     error_raised = Signal(int, str, str)  # codice, testo, riga che l'ha causato
     message = Signal(str)  # [MSG:...] e banner
     buffer_probed = Signal(str, bool)  # 0.23.15: firma della scheda, prova del buffer superata o no
@@ -261,6 +263,7 @@ class GrblController(QObject):
         self._wco = [0.0, 0.0, 0.0]
         self.last_status = {"state": "Disconnesso"}
         self.status_time = 0.0
+        self.frenata = Frenata(self)  # 0.24.0: arresto degli spostamenti a mano
         self.rx_buffer = RX_BUFFER
         self.homed = False
         # 0.23.5 (rapporto 4A62, Falcon A1): homing fatto almeno una volta da quando la porta è aperta. A differenza di
@@ -617,6 +620,7 @@ class GrblController(QObject):
             self.user_paused = False
             self._cool = None
             self._pause_wait = False
+        self.frenata.azzera()
 
     def send_line(self, line, tag=None):
         line = line.strip()
@@ -858,6 +862,8 @@ class GrblController(QObject):
                     if self._inflight and (self._pending[0].tag in QUERY_TAGS
                                            or any(c.tag in QUERY_TAGS for c in self._inflight)):
                         break
+                    if self.frenata.trattiene(self._pending[0]):
+                        break  # 0.24.0: la testa sta ancora frenando
                     if self._pending[0].tag == "job_pause":
                         break  # 0.20.2: pausa M0: non parte niente finché la macchina non è ferma e la persona riprende
                     if self.user_paused and self._pending[0].tag in JOB_TAGS:
@@ -1082,11 +1088,14 @@ class GrblController(QObject):
     def jog_cancel(self, tag=None):
         """Ferma il jog. Con tag (0.19.5, joystick): prima toglie dalla coda i pezzetti di quel tag non ancora
         mandati, così dopo l'arresto la testa non riparte."""
-        if tag is not None:
-            with self._lock:
-                self._pending = collections.deque(c for c in self._pending if c.tag != tag)
         self._zg_pos = None  # 0.23.9: la testa si ferma dove si trova, non dove sarebbe arrivata
-        self.realtime(0x85)
+        self.frenata.ferma(tag)  # 0.24.0: un arresto solo per ogni movimento vero
+
+    def jog_unblock(self):
+        """0.24.0, «Sblocca» sotto le frecce: la scheda non risponde più agli spostamenti. Reset morbido (le righe
+        rimaste si buttano, il laser si spegne, la testa non si muove). Mai durante un lavoro."""
+        if self.connected and not self._job_active and self._check is None:
+            self.soft_reset()
 
     def queued(self, tag):
         """Quanti comandi con questo tag sono in coda o mandati e in attesa dell'«ok» della scheda."""
@@ -1147,9 +1156,9 @@ class GrblController(QObject):
         for x, y in pts:
             self.send_line(f"$J=G90 G21 X{x:.3f} Y{y:.3f} F{feed:.0f}")
 
-    def goto_machine(self, x, y, feed=6000):
+    def goto_machine(self, x, y, feed=6000, tag=None):
         """Spostamento in coordinate macchina (G53), a laser spento."""
-        self.send_line(f"$J=G53 G21 X{x:.3f} Y{y:.3f} F{feed:.0f}")
+        self.send_line(f"$J=G53 G21 X{x:.3f} Y{y:.3f} F{feed:.0f}", tag=tag)
 
     # ------------------------------------------------------- invio di un lavoro
     def ready_after_check(self):
@@ -2180,20 +2189,8 @@ class GrblController(QObject):
         with self._lock:
             self._pending = collections.deque(c for c in self._pending if c.tag != "frame")
         if kind == "jog":
-            self.realtime(0x85)
-
-            def again():  # una riga $J= già nel buffer della scheda può partire dopo l'arresto: si ferma anche lei
-                end = time.time() + 1.5
-                while time.time() < end and self.connected:
-                    time.sleep(0.05)
-                    with self._lock:
-                        left = any(c.tag == "frame" for c in self._inflight)
-                    if str(self.last_status.get("state", "")).startswith("Jog"):
-                        self.realtime(0x85)
-                    elif not left:
-                        return
-
-            threading.Thread(target=again, daemon=True).start()
+            # 0.24.0: anche le righe $J= già nel buffer della scheda si fermano, ognuna con il suo arresto (frenata.py)
+            self.frenata.ferma("frame")
             return True
         self.feed_hold()
         mine = self._ser
@@ -2471,6 +2468,8 @@ class GrblController(QObject):
                     left = any(c.tag == "frame" for c in self._pending) or any(c.tag == "frame" for c in self._inflight)
                 if not left:
                     self._frame_kind = None  # 0.23.16: contorno finito
+            if self.frenata.stato(st):
+                self._pump()
             self.status_changed.emit(st)
             return
 
@@ -2480,6 +2479,8 @@ class GrblController(QObject):
             self.last_reply = time.time()
             with self._lock:
                 head = self._inflight.popleft() if self._inflight else None
+            if head is not None:
+                self.frenata.risposta(head, is_ok)
             if head is not None and head.tag == "job":
                 self.box.acked(head.data, is_ok, len(self._inflight))
             if head is not None and head.tag not in ("job", "check", "probe") and (head.tag != "joy" or not is_ok):

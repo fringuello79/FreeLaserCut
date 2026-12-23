@@ -24,6 +24,7 @@ from freelasercut.i18n import tr  # noqa: E402
 
 STEPS = (0.1, 1, 10, 50, 100)
 TAG = "joy"
+TAG_CONT = "cont"  # 0.24.0: la freccia tenuta premuta in «Continuo»
 
 
 def rotary_sign(ctl):
@@ -58,6 +59,7 @@ class JoyJog(QObject):
     def __init__(self, ctl, get_profile, get_head, get_feed, parent=None, clock=None):
         super().__init__(parent)
         self.ctl, self.get_profile, self.get_head, self.get_feed = ctl, get_profile, get_head, get_feed
+        self._dopo_frenata = False
         self.clock = clock or time.monotonic
         self.active = False
         self.vec = (0.0, 0.0)
@@ -150,6 +152,15 @@ class JoyJog(QObject):
             self.stop(tr("Joystick fermato: la macchina non è più pronta"))
             return
         now = self.clock()
+        fr = getattr(self.ctl, "frenata", None)
+        if fr is not None and fr.attiva:  # 0.24.0: la testa frena ancora per il rilascio di prima
+            self._dopo_frenata = True
+            return
+        if self._dopo_frenata:
+            self._dopo_frenata = False
+            head = self._head()
+            if head is not None:
+                self.pos, self.plan_end = head, now
         idle_q = self.ctl.queued(TAG) == 0
         if idle_q and now > self.plan_end + self.SETTLE:
             head = self._head()  # tutto finito da un po': si riparte dalla posizione vera, non da quella stimata
@@ -568,6 +579,22 @@ class JogPad(QWidget):
         rv.addWidget(self.b_fix, 0, Qt.AlignLeft)
         self.refusal.setVisible(False)
         v.addWidget(self.refusal)
+        # 0.24.0 (rapporto E8E3, MicheleM): la scheda è ferma ma non risponde più agli spostamenti
+        self.stuck = QWidget()
+        kv = QVBoxLayout(self.stuck)
+        kv.setContentsMargins(0, 0, 0, 0)
+        kv.setSpacing(3)
+        lab = QLabel(tr("La scheda è ferma e non risponde più alle frecce. Premi «Sblocca» per farla ripartire."))
+        lab.setWordWrap(True)
+        kv.addWidget(lab)
+        self.b_unblock = QPushButton(tr("Sblocca"))
+        self.b_unblock.setToolTip(tr("Riavvia la scheda e butta gli spostamenti rimasti in attesa: la testa non si "
+                                     "muove e il laser si spegne"))
+        self.b_unblock.clicked.connect(self._unblock)
+        kv.addWidget(self.b_unblock, 0, Qt.AlignLeft)
+        self.stuck.setVisible(False)
+        v.addWidget(self.stuck)
+        ctl.jog_stuck.connect(self._jog_stuck)
         ctl.error_raised.connect(self._board_error)
         # passi e Continuo
         self.steps_w = QWidget()
@@ -707,7 +734,7 @@ class JogPad(QWidget):
             mx, my = prof.to_machine(hx + ux * t, hy + uy * t)
             self._cont = True
             self._jog_sent = time.monotonic()
-            self.ctl.goto_machine(mx, my, self.get_feed())
+            self.ctl.goto_machine(mx, my, self.get_feed(), tag=TAG_CONT)
         else:
             self._cont = False
             s = self.step()
@@ -778,9 +805,17 @@ class JogPad(QWidget):
             self.travel_fix_requested.emit(float(lim[0]), float(lim[1]))
         self._arrow_note("")
 
+    def _jog_stuck(self):
+        self.stuck.setVisible(True)
+
+    def _unblock(self):
+        self._cont = False
+        self.stuck.setVisible(False)
+        self.ctl.jog_unblock()
+
     def jog_release(self):
         if self._cont:
-            self.ctl.jog_cancel()
+            self.ctl.jog_cancel(tag=TAG_CONT)
             self._cont = False
 
     # ---- Puntino e Lucciola: gli stessi della scheda Laser
