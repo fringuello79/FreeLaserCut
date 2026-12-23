@@ -594,6 +594,7 @@ class JogPad(QWidget):
         self.stuck.setVisible(False)
         v.addWidget(self.stuck)
         ctl.jog_stuck.connect(self._jog_stuck)
+        ctl.status_changed.connect(self._jog_risponde)
         ctl.error_raised.connect(self._board_error)
         # passi e Continuo
         self.steps_w = QWidget()
@@ -806,6 +807,11 @@ class JogPad(QWidget):
 
     def _jog_stuck(self):
         self.stuck.setVisible(True)
+
+    def _jog_risponde(self, *_):
+        """L'avviso va via da solo se la scheda ha ripreso a rispondere (o è stata riavviata, o ricollegata)."""
+        if not self.stuck.isHidden() and not self.ctl.frenata.bloccata:
+            self.stuck.setVisible(False)
 
     def _unblock(self):
         self._cont = False

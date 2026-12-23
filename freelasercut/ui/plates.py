@@ -526,12 +526,17 @@ class PlateOverview(QWidget):
         self._layout_key = None
         self._job_state = None
         win.editor.changed.connect(self.update)
-        win.editor.plates_changed.connect(self.update)
+        win.editor.plates_changed.connect(self._plates_changed)
         win.ctl.job_finished.connect(self._job_finished)  # niente ▶ rimasto dopo la fine o lo Stop (0.21.2: metodo)
         win.canvas.view_changed.connect(self._fit_size)
         self.hide()
 
     def _job_finished(self, *_):
+        self.update()
+
+    def _plates_changed(self):
+        if self._carry is not None:  # piani cambiati da fuori mentre se ne trascina uno: i posti non sono più quelli
+            self._drop_carry(False)
         self.update()
 
     # ---------------------------------------------------------- geometria

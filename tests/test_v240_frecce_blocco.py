@@ -255,6 +255,13 @@ pad.jog_press(1, 0)
 check("F5 le frecce funzionano di nuovo", until(lambda: sim.pos[0] > pos[0] + 5, 3))
 pad.jog_release()
 fermo()
+sim.blocked = True
+pad.jog_press(1, 0)
+until(lambda: pad.stuck.isVisibleTo(pad), 5)
+ctl.soft_reset()  # riavviata da un'altra parte del programma
+check("F5b riavviata altrove (Stop, spegnimento): l'avviso va via da solo", until(lambda: not pad.stuck.isVisibleTo(pad), 3))
+avvisi.clear()
+fermo()
 centro()
 ctl.goto_machine(300, 100, 3000)
 spin(3.0)

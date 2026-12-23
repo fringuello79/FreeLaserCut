@@ -47,7 +47,7 @@ class Frenata:
             self._feed = None
             self._pos = None
             self._ferma = False  # due stati di fila in Idle nella stessa posizione, dopo l'ultimo «ok»
-            self._detto = False
+            self.bloccata = False  # detto alla persona che la scheda non risponde
             self._giro = getattr(self, "_giro", 0) + 1
 
     # ------------------------------------------------------------- chiesto da chi muove
@@ -92,7 +92,7 @@ class Frenata:
         if not is_jog(cmd):
             return
         with self._lock:
-            self._detto = False
+            self.bloccata = False
             if ok:
                 self._t_ok = time.time()
                 self._ferma, self._pos = False, None
@@ -129,13 +129,13 @@ class Frenata:
             return libera
 
     def _bloccata(self, s, now):
-        if s != "Idle" or self._detto:
+        if s != "Idle" or self.bloccata:
             return
         ctl = self.ctl
         with ctl._lock:
             c = ctl._inflight[0] if ctl._inflight else None
             if c is None or not is_jog(c) or not c.t or now - max(c.t, ctl.last_reply) < self.BLOCCATA_S:
                 return
-        self._detto = True
+        self.bloccata = True
         ctl.note.emit("la scheda è in Idle ma non risponde più agli spostamenti ($J= senza «ok»)")
         ctl.jog_stuck.emit()
