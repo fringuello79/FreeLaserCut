@@ -188,6 +188,15 @@ ed.undo()
 ed.undo()
 check("B7 dopo l'ordine si annulla anche il disegno", ordine() == u and foto(ed.doc) == f7)
 
+u = nuovo(3)
+ed.move_plate(0, 2)
+ed.rename_plate(2, "Coperchio")
+ed.undo()
+check("B8 rinominato dopo lo spostamento: annullando l'ordine il nome scelto resta", ordine() == u
+      and nomi(ed.doc) == ["Coperchio", "Piano 2", "Piano 3"], nomi(ed.doc))
+ed.redo()
+check("B9 …e anche ripetendo", nomi(ed.doc) == ["Piano 2", "Piano 3", "Coperchio"], nomi(ed.doc))
+
 print("--- C vista d'insieme")
 
 

@@ -274,7 +274,7 @@ class Editor(QObject):
             return
         label, before, sel_before, after, sel_after = self.undo_stack.pop()
         self.redo_stack.append((label, before, sel_before, after, sel_after))
-        self._restore_order(before)
+        self._restore_order(before, after)
         after["_kept"] = self.doc.restore_step(before, after)  # livelli non toccati: neanche il ripeti li tocca
         self._cross_plate(after)
         self._reselect(sel_before)
@@ -288,7 +288,7 @@ class Editor(QObject):
             return
         label, before, sel_before, after, sel_after = self.redo_stack.pop()
         self.undo_stack.append((label, before, sel_before, after, sel_after))
-        self._restore_order(after)
+        self._restore_order(after, before)
         self.doc.restore_step(after, before, after.pop("_kept", ()))
         self._cross_plate(after)
         self._reselect(sel_after)
@@ -403,9 +403,9 @@ class Editor(QObject):
     def _plate_order(self):
         return [p.uid for p in self.doc.plates], {p.uid: p.name for p in self.doc.plates}
 
-    def _restore_order(self, side):
+    def _restore_order(self, side, other):
         if side.get("order"):
-            self.doc.order_plates(*side["order"])
+            self.doc.order_plates(*side["order"], da=other["order"][1])
             self.plates_changed.emit()
 
     def duplicate_plate(self, i):

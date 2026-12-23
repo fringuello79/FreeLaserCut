@@ -1393,14 +1393,14 @@ class Document:
         self.current = self.plate_index(attivo)
         return True
 
-    def order_plates(self, uids, names=None):
+    def order_plates(self, uids, names=None, da=None):
         """0.24.0 (annulla e ripeti): rimette l'ordine e i nomi dati; i piani nati dopo restano in fondo, quelli eliminati
-        si saltano."""
+        si saltano. `da`: i nomi lasciati dallo spostamento; un piano rinominato dopo a mano tiene il suo nome."""
         attivo = self.plates[self.current].uid
         posto = {u: k for k, u in enumerate(uids)}
         self.plates.sort(key=lambda p: posto.get(p.uid, len(posto)))
         for p in self.plates:
-            if names and p.uid in names:
+            if names and p.uid in names and (da is None or p.name == da.get(p.uid)):
                 p.name = names[p.uid]
         self.current = self.plate_index(attivo)
 
