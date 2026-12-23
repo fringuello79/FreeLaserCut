@@ -299,6 +299,7 @@ class GrblController(QObject):
         self.job_acked = 0  # righe confermate dalla scheda
         # 0.23.5 (Deborah K.): tempo che manca, pesato con la stima di ogni riga e senza le pause (job_clock.py)
         self.job_clock = None
+        self._job_path = collections.deque(maxlen=700)  # 0.24.0: (riga, dove porta la testa) delle ultime righe mandate
         self._job_raw_index = None  # per ogni riga mandata, la sua posizione fra le righe ricevute
         self.planner_blocks = None  # 0.23.12: posti nella coda dei movimenti dichiarati dalla scheda in [OPT:…]
         self.pause_on_error = True
@@ -1263,6 +1264,7 @@ class GrblController(QObject):
         self._job_sent = clean
         self._job_origin = origin
         self._job_let = track
+        self._job_path = collections.deque([(-1, track.pos if track is not None else None)], maxlen=700)
         self._job_sent_pos = track.pos if track is not None else None
         self._stall_idle, self._stall_told, self.stall_recoveries = 0, False, 0
         self._job_acked_pos, self._stall_blind = self._job_sent_pos, False
@@ -1365,9 +1367,35 @@ class GrblController(QObject):
             if let.veloce(cmd.line) is None:
                 let.passo(cmd.line)
             cmd.pos = self._job_sent_pos = let.pos
+            self._job_path.append((cmd.data, cmd.pos))
         except Exception:  # noqa: BLE001 — riga che porta non si sa dove (G28…): da qui la posizione non si conosce
             self._job_let = None
             self._job_sent_pos = None
+
+    def job_stop_line(self):
+        """0.24.0: la riga (indice in job_lines) che la testa stava eseguendo quando il lavoro si è fermato, cercata fra le
+        ultime mandate guardando su quale tratto si trova la posizione letta. Le righe confermate dopo quella erano solo
+        nella coda dei movimenti della scheda, che uno Stop butta. None se non si sa (posizione non nota, nessun tratto).
+        Con più tratti possibili vale il primo: meglio rifare qualche riga che saltarla."""
+        mp = self.last_status.get("MPos")
+        at = self.job_acked
+        if not mp or len(mp) < 2 or not self.job_lines:
+            return None
+        px, py = float(mp[0]), float(mp[1])
+        tail = min(max(int(self.planner_blocks or RIGHE_NEL_BUFFER), 15), 512) + 10
+        path = list(self._job_path)
+        for (_i, a), (i, b) in zip(path, path[1:]):
+            k = i if self._job_origin is None or not 0 <= i < len(self._job_origin) else self._job_origin[i]
+            if a is None or b is None or k < at - tail or k > at:
+                continue
+            dx, dy = b[0] - a[0], b[1] - a[1]
+            L2 = dx * dx + dy * dy
+            if L2 < 1e-12:
+                continue
+            t = min(1.0, max(0.0, ((px - a[0]) * dx + (py - a[1]) * dy) / L2))
+            if abs(a[0] + t * dx - px) <= STALL_POS_MM and abs(a[1] + t * dy - py) <= STALL_POS_MM:
+                return max(0, min(k, at))
+        return None
 
     def _at_sent_pos(self, st):
         """Le righe in viaggio sono state eseguite, a giudicare da dov'è la testa?

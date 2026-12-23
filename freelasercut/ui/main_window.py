@@ -247,6 +247,9 @@ KB_JOG = {"left": "Alt+Shift+Left", "right": "Alt+Shift+Right", "up": "Alt+Shift
 KB_STEPS = (0.1, 1.0, 10.0, 50.0, 100.0)  # Alt+1 … Alt+5, gli stessi passi della scheda Movimento
 
 
+RIPRESA_ANSWER = None  # solo per le prove: "riprendi", "capo" o "annulla" alla domanda di _chiedi_ripresa
+
+
 class MainWindow(QMainWindow):
     # dopo la connessione: se la scheda non ha ancora risposto, avviso (velocità della porta). 0.17.3: 9 s, perché prima
     # FreeLaserCut prova da solo Ctrl+X (2,5 s) e il riavvio dalla porta USB (4 s, poi 3 s per l'avvio della scheda)
@@ -289,6 +292,9 @@ class MainWindow(QMainWindow):
         self.job_preview_off = None
         self._pending_start = None
         self._interrupted = None  # (righe, riga raggiunta) per la ripresa
+        self._interrupted_raw = None  # 0.24.0: le righe del disegno da cui veniva quel lavoro (per riconoscerlo)
+        self._run_raw = None  # …e quelle del lavoro in corso
+        self._interrupted_da = None  # la riga che la testa stava eseguendo, se si sa (ctl.job_stop_line)
         self.setWindowTitle(tr("FreeLaserCut"))
         self.setWindowIcon(style.app_icon())
         self.setDockNestingEnabled(True)
@@ -3551,6 +3557,9 @@ class MainWindow(QMainWindow):
             self._tell_profile_fallback()
         if not ok and self.ctl.job_active is False and self.ctl.job_lines and 0 < self.ctl.job_acked < len(self.ctl.job_lines):
             self._interrupted = (list(self.ctl.job_lines), self.ctl.job_acked)
+            self._interrupted_raw = self._run_raw
+            if self._interrupted_da is None:
+                self._interrupted_da = self.ctl.job_stop_line()
             if self._job_plate is not None:  # la ripresa è del piano che si stava incidendo
                 self._interrupted_plate = self._job_plate
         self.btn_connect.setText(tr("Disconnetti") if ok else tr("Connetti"))
@@ -3733,7 +3742,8 @@ class MainWindow(QMainWindow):
                 self.banner.hide()
             self.machine.refresh_profile()
             self.statusBar().showMessage(tr("Homing completato: piano e macchina allineati"), 5000)
-            self._corner_check()
+            if not self._corner_check():
+                self._avviso_ripresa()  # 0.24.0
         self.camera.update_state()
 
     # ---- 0.21.1: angolo dello 0 e assi in contrasto (rapporto 2E95, Creality Falcon A1) --------------------------------
@@ -5581,6 +5591,12 @@ class MainWindow(QMainWindow):
         job = job if isinstance(job, gcode.GcodeJob) else self.build_job()
         if job is None:
             return
+        scelta = self._chiedi_ripresa(job) if self._interrupted is not None and self.ctl.connected else "capo"
+        if scelta == "riprendi":
+            self.resume_job()
+            return
+        if scelta == "annulla":
+            return
         if (getattr(job, "rotary_axis", "") == "Z" and self.ctl.connected
                 and time.time() - getattr(self, "_rz_settings_t", 0.0) > 3.0):
             # 0.22.6: i passi della Z si rileggono adesso dalla scheda (possono essere cambiati da un altro programma)
@@ -5701,7 +5717,7 @@ class MainWindow(QMainWindow):
         ctl.request_settings()
         QTimer.singleShot(wait_ms, lambda: finish(False))
 
-    def _run(self, lines, plate=None, preview=None):
+    def _run(self, lines, plate=None, preview=None, raw=None):
         """plate: uid del piano di lavoro da cui viene il lavoro (None: G-code esterno, prove).
         preview: stima delle stesse righe (gcode_preview.parse); se manca si usa quella del lavoro preparato, quando
         le righe sono proprio le sue (0.23.5: tempo che manca pesato riga per riga)."""
@@ -5709,6 +5725,13 @@ class MainWindow(QMainWindow):
             self.laser.update_running()
             return
         self._job_plate = plate
+        # 0.24.0: una ripresa o un «Parti da qui» vengono dallo stesso disegno del lavoro intero
+        self._run_raw = raw if raw is not None else lines
+        self._interrupted_da = None
+        if self._interrupted is not None:
+            self._interrupted = None
+            if self._banner_kind != "alarm":
+                self.banner.hide()
         self.canvas.clear_trail()
         self.canvas.set_job_overlay(True)  # 0.20.7: si parte dal piano che si sta guardando
         self.laser.start_progress("job")
@@ -6063,6 +6086,12 @@ class MainWindow(QMainWindow):
                 "una riga per volta, più lentamente. Controlla il pezzo: la riga saltata può aver lasciato un segno "
                 "sbagliato. Se succede ancora, prova con il cavo USB e alimenta pompa e compressore da un'altra "
                 "presa."))
+        elif code in grbl.NET_GARBLED and not getattr(self, "_job_is_external", False):
+            # 0.24.0 (rapporto 2BCD, Deborah): lo stesso con il cavo
+            box.setInformativeText(tr(
+                "La riga è giusta: si è rovinata lungo il cavo USB. Se continui e succede ancora, la macchina può fermarsi "
+                "o lasciare un segno sbagliato. Usa un cavo corto e buono attaccato direttamente al computer, senza hub, "
+                "lontano dall'alimentatore del laser e dal compressore."))
         stop = box.addButton(tr("Ferma il lavoro"), QMessageBox.RejectRole)
         box.addButton(tr("Continua comunque"), QMessageBox.AcceptRole)
         box.exec()
@@ -6151,7 +6180,8 @@ class MainWindow(QMainWindow):
         plate, self._job_plate = self._job_plate, None
         self.plate_bar.refresh()
         self._update_job_overlay()  # 0.20.7: lavoro finito, anteprima e scia di nuovo come prima
-        self._job_save_end(ok)  # 0.21.0
+        da = None if ok else self.ctl.job_stop_line()  # 0.24.0: dove si è fermata davvero la testa
+        self._job_save_end(ok, da)  # 0.21.0
         from . import autocal_ui  # 0.23.19: Autocalibrazione, a lavoro finito bene foto «dopo» e misura in sottofondo
 
         autocal_ui.fine(self, ok)
@@ -6169,9 +6199,19 @@ class MainWindow(QMainWindow):
             self.canvas.clear_preview()
             self.canvas.clear_trail()
             self._advance_variables(plate)
-        elif self.ctl.job_lines and 0 < self.ctl.job_acked < len(self.ctl.job_lines):
-            self._interrupted = (list(self.ctl.job_lines), self.ctl.job_acked)
+        elif self._a_meta(da):
+            self._interrupted = (list(self.ctl.job_lines), self._a_meta(da))
             self._interrupted_plate = plate
+            self._interrupted_raw, self._interrupted_da = self._run_raw, da
+            QTimer.singleShot(400, self._avviso_ripresa)  # 0.24.0
+
+    def _a_meta(self, da=None):
+        """La riga raggiunta da un lavoro fermato, o 0 se non c'è niente da riprendere. 0.24.0: anche quando la scheda aveva
+        già confermato tutto ma la testa stava ancora incidendo (lavori corti, schede con tanti posti in coda)."""
+        n, at = len(self.ctl.job_lines or []), int(self.ctl.job_acked or 0)
+        if 0 < at < n:
+            return at
+        return n - 1 if n > 2 and at >= n and da is not None and da < n - 1 else 0
 
     # ------------------------------------------------------------- 0.21.0: il lavoro in corso sul disco
     JOB_SAVE_MS = 2000
@@ -6205,7 +6245,7 @@ class MainWindow(QMainWindow):
         if not self.ctl.job_active:
             self._job_save_timer.stop()
 
-    def _job_save_end(self, ok):
+    def _job_save_end(self, ok, da=None):
         """Finito bene: il lavoro salvato si cancella. Fermato o interrotto: resta, con la riga raggiunta."""
         from ..core import job_save
 
@@ -6217,7 +6257,9 @@ class MainWindow(QMainWindow):
             job_save.clear(config_dir())
             self._job_card = None
         elif card is not None:
-            job_save.progress(config_dir(), card, int(self.ctl.job_acked or 0))
+            if da is not None:
+                card["da"] = int(da)
+            job_save.progress(config_dir(), card, self._a_meta(da) or int(self.ctl.job_acked or 0))
 
     def _offer_saved_job(self):
         """All'avvio: un lavoro rimasto a metà (corrente mancata anche al PC, programma chiuso di colpo)."""
@@ -6228,6 +6270,8 @@ class MainWindow(QMainWindow):
             return None
         lines, at, card = got
         self._interrupted = (lines, at)
+        self._interrupted_raw = None
+        self._interrupted_da = card.get("da") if isinstance(card.get("da"), int) else None
         plate = card.get("plate")
         self._interrupted_plate = plate if self.editor.doc.plate_index(plate) is not None else None
         self._job_card = card
@@ -6281,8 +6325,79 @@ class MainWindow(QMainWindow):
         prog = resume.resume_program(lines, line, 0)
         self.banner.hide()
         self._interrupted = None
-        self._run(prog, plate)
+        self._run(prog, plate, raw=job.lines)
         return prog
+
+    def _righe_da_rifare(self):
+        """Quante righe prima dell'ultima confermata rifà la ripresa. Almeno 40; 0.24.0: e almeno quante ne tiene la
+        scheda nella coda dei movimenti. Sono confermate ma non ancora incise, e uno Stop le butta: sulle schede con 127
+        posti (Falcon A1) ne restavano fuori un'ottantina."""
+        try:
+            return max(40, min(int(self.ctl.planner_blocks or 0), 512) + 10)
+        except (TypeError, ValueError):
+            return 40
+
+    def _stesso_lavoro(self, job):
+        """0.24.0: il lavoro preparato è quello rimasto a metà (stesso disegno, stesse impostazioni)?"""
+        if self._interrupted is None or job is None or not getattr(job, "lines", None):
+            return False
+        raw = self._interrupted_raw
+        if raw is not None:
+            return raw is job.lines or (len(raw) == len(job.lines) and list(raw) == list(job.lines))
+        lines = self._interrupted[0]  # ritrovato sul disco all'avvio: ci sono solo le righe pulite
+        if not len(lines) <= len(job.lines) <= len(lines) + 5000:
+            return False
+        from ..grbl import _clean_lines
+
+        return list(_clean_lines(job.lines)) == list(lines)
+
+    def _chiedi_ripresa(self, job):
+        """0.24.0 (rapporto 2BCD, Deborah): Avvia dopo un lavoro interrotto dello stesso disegno ricominciava da capo sul pezzo
+        già inciso, e il punto raggiunto andava perso. -> "riprendi", "capo" o "annulla"."""
+        if not self._stesso_lavoro(job) or not self.profile.homing:
+            return "capo"
+        lines, at = self._interrupted
+        if not resume.can_resume(lines, at)[0]:
+            return "capo"
+        if RIPRESA_ANSWER is not None or os.environ.get("FLC_NO_DIALOGS"):
+            return RIPRESA_ANSWER or "capo"
+        box = QMessageBox(self)
+        box.setIcon(QMessageBox.Question)
+        box.setWindowTitle(tr("Lavoro rimasto a metà"))
+        box.setText(tr("<b>Questo lavoro si era fermato al {0} %.</b><br><br>Vuoi riprenderlo da lì o ricominciare da capo?",
+                       self._percento(at, len(lines))))
+        box.setInformativeText(tr("Per riprendere, il materiale deve essere rimasto fermo. Da capo ripassa anche dove ha già "
+                                  "inciso."))
+        go = box.addButton(tr("Riprendi"), QMessageBox.AcceptRole)
+        new = box.addButton(tr("Da capo"), QMessageBox.DestructiveRole)
+        box.addButton(QMessageBox.Cancel)
+        box.setDefaultButton(go)
+        box.exec()
+        b = box.clickedButton()
+        return "riprendi" if b is go else "capo" if b is new else "annulla"
+
+    @staticmethod
+    def _percento(at, n):
+        return max(1, min(99, int(100 * at / max(1, n))))
+
+    def _avviso_ripresa(self):
+        """0.24.0: dopo uno Stop o un'interruzione «Riprendi» si vede subito, senza ricollegare la macchina."""
+        if self._interrupted is None or not self.ctl.connected or self.ctl.job_active or not self.profile.homing:
+            return False
+        if self.banner.isVisible() and self._banner_kind == "alarm":
+            return False  # prima l'allarme: dopo l'homing l'avviso compare
+        lines, at = self._interrupted
+        if not resume.can_resume(lines, at)[0]:
+            return False
+        pct = self._percento(at, len(lines))
+        if self.ctl.homed:
+            text = tr("Il lavoro si è fermato al {0} %. Se il materiale non si è mosso puoi riprenderlo da lì.", pct)
+            buttons = [(tr("Riprendi"), self.resume_job), (tr("Scarta"), self._drop_interrupted)]
+        else:
+            text = tr("Il lavoro si è fermato al {0} %. Fai l'homing, poi puoi riprenderlo da lì.", pct)
+            buttons = [(tr("Homing"), self.home_user), (tr("Scarta"), self._drop_interrupted)]
+        self.show_banner(text, "warn", buttons)
+        return True
 
     def _area_per_ripresa(self, title):
         """0.24.0: coperchio e area prima di riprendere un lavoro. Se l'area viene corretta il lavoro non riparte: le sue
@@ -6316,17 +6431,21 @@ class MainWindow(QMainWindow):
         if not self.ctl.homed:
             QMessageBox.information(self, tr("Ripresa"), tr("Prima fai l'homing: serve a ritrovare la posizione esatta della testa."))
             return
-        back = max(0, min(at, 40))  # rifà qualche riga per sicurezza (sovrapposizione minima)
+        da = self._interrupted_da
+        # 0.24.0: dalla riga che la testa stava facendo (e un paio prima); se non si sa, un numero fisso di righe
+        back = at - da + 2 if da is not None and 0 <= da <= at else self._righe_da_rifare()
+        back = max(0, min(at, back))
         r = QMessageBox.question(self, tr("Ripresa del lavoro"), tr("Riprendo dalla riga {0} di {1}.\nIl materiale NON deve essere stato spostato. Procedo?", at - back + 1, len(lines)))
         if r != QMessageBox.Yes:
             return
         if self._ferma_per_calibrazione():  # partita mentre la domanda era aperta: resta da riprendere
             return
         prog = resume.resume_program(lines, at, back)
+        raw = self._interrupted_raw if self._interrupted_raw is not None else lines
         self.banner.hide()
         self._interrupted = None
         stima = self._stima_per_ripresa(prog, lines)
-        self._run(prog, self._interrupted_plate)
+        self._run(prog, self._interrupted_plate, raw=raw)
         if stima is not None and self.ctl.job_clock is not None and not self.ctl.job_clock.has_estimate:
             self.ctl.set_job_estimate(*stima)  # tempo che manca pesato riga per riga, come per un lavoro intero
 

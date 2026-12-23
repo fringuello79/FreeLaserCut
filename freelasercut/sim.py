@@ -1172,6 +1172,8 @@ class SimSerial:
                 self.f_word = v
             else:
                 d[letter] = v
+        if motion is not None and not any(ax in d for ax in "XYZ"):
+            self.motion = motion  # 0.24.0: come GRBL, «G1 S500 F6000» senza assi cambia il movimento in vigore
         if re.search(r"G10(?!\d)", up):
             self._wait_idle(gen)
             n = int(d.get("P", 1)) or self.active_cs
@@ -1236,7 +1238,7 @@ class SimSerial:
                 targets = [[px, py, target[2]] for px, py in pts]
             for tg in targets:
                 with self._pl_cv:
-                    while len(self._planner) >= PLANNER_SIZE and gen == self._generation and self.is_open:
+                    while len(self._planner) >= self.planner_size and gen == self._generation and self.is_open:
                         self._pl_cv.wait(timeout=0.1)
                     if gen != self._generation:
                         return
