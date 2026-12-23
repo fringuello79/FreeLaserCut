@@ -211,5 +211,11 @@
  "Wi-Fi sulle schede MKS: rete salvata e modalità giusta": "WLAN auf MKS-Platinen: Netz gespeichert und richtiger Modus",
  "Per i tester: prima calibrazione della telecamera dall'alto": "Für Tester: erste Kalibrierung der Kamera von oben",
  "Test materiale: quante passate servono per tagliare": "Materialtest: wie viele Durchgänge zum Schneiden nötig sind",
- "Durante una calibrazione delle telecamere i lavori non partono": "Während einer Kamerakalibrierung starten keine Aufträge"
+ "Durante una calibrazione delle telecamere i lavori non partono": "Während einer Kamerakalibrierung starten keine Aufträge",
+ "Piani di lavoro: l'ordine si cambia trascinandoli": "Arbeitsplatten: Reihenfolge durch Ziehen ändern",
+ "Le frecce non si bloccano più": "Die Pfeile bleiben nicht mehr hängen",
+ "Sicurezza: area del profilo più grande di quella della scheda": "Sicherheit: Profilbereich größer als der der Steuerung",
+ "Coperchio aperto: il programma lo dice prima di partire": "Deckel offen: Das Programm sagt es vor dem Start",
+ "Lavoro fermato a metà: Riprendi o Da capo": "Auftrag mittendrin angehalten: Fortsetzen oder Von vorn",
+ "Errori dal cavo USB spiegati meglio": "Fehler vom USB-Kabel besser erklärt"
 }

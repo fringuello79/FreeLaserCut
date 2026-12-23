@@ -359,9 +359,10 @@ HELP = {
                        (tr("Galleria"), tr("le note non vengono pubblicate"))]),
     "plate_overview": (tr("Vista d'insieme dei piani"), tr("Mostra tutti i piani di lavoro affiancati, nell'ordine "
                        "(Piano 1, Piano 2…), ognuno con il suo piano, il nome, il numero di oggetti e, se è in "
-                       "incisione, l'avanzamento e il punto in cui passa il laser. Serve per guardarli insieme: rotella "
-                       "= zoom, trascina = sposta, doppio clic sul vuoto = tutti in vista. Un clic su un piano lo apre "
-                       "per modificarlo; Esc torna alla vista normale."), None),
+                       "incisione, l'avanzamento e il punto in cui passa il laser. Un clic su un piano lo apre per "
+                       "modificarlo; trascinandolo cambi l'ordine dei piani, come trascinando le linguette (Esc mentre "
+                       "trascini rinuncia, Ctrl+Z annulla). Rotella = zoom, trascina il vuoto = sposta la vista, doppio "
+                       "clic sul vuoto = tutti in vista. Esc torna alla vista normale."), None),
     "plate_ghosts": (tr("Mostra gli altri piani"), tr("Gli oggetti degli altri piani di lavoro in grigio sotto il piano "
                      "attivo, come riferimento: non si selezionano e non vengono incisi con questo piano."), None),
     "filled": (tr("Vista riempita"), tr("Mostra i riempimenti pieni invece del solo contorno."), None),

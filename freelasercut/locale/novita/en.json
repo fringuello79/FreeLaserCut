@@ -211,5 +211,11 @@
  "Wi-Fi sulle schede MKS: rete salvata e modalità giusta": "Wi-Fi on MKS boards: network saved and the right mode",
  "Per i tester: prima calibrazione della telecamera dall'alto": "For testers: first calibration of the overhead camera",
  "Test materiale: quante passate servono per tagliare": "Material test: how many passes to cut through",
- "Durante una calibrazione delle telecamere i lavori non partono": "Jobs do not start during a camera calibration"
+ "Durante una calibrazione delle telecamere i lavori non partono": "Jobs do not start during a camera calibration",
+ "Piani di lavoro: l'ordine si cambia trascinandoli": "Work plates: drag them to change the order",
+ "Le frecce non si bloccano più": "The arrows no longer get stuck",
+ "Sicurezza: area del profilo più grande di quella della scheda": "Safety: profile area larger than the board's",
+ "Coperchio aperto: il programma lo dice prima di partire": "Lid open: the program says so before starting",
+ "Lavoro fermato a metà: Riprendi o Da capo": "Job stopped halfway: Resume or Start over",
+ "Errori dal cavo USB spiegati meglio": "USB cable errors explained better"
 }

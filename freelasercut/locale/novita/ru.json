@@ -211,5 +211,11 @@
  "Wi-Fi sulle schede MKS: rete salvata e modalità giusta": "Wi-Fi на платах MKS: сеть сохранена и нужный режим",
  "Per i tester: prima calibrazione della telecamera dall'alto": "Для тестировщиков: первая калибровка верхней камеры",
  "Test materiale: quante passate servono per tagliare": "Тест материала: сколько проходов нужно для реза",
- "Durante una calibrazione delle telecamere i lavori non partono": "Во время калибровки камер работы не запускаются"
+ "Durante una calibrazione delle telecamere i lavori non partono": "Во время калибровки камер работы не запускаются",
+ "Piani di lavoro: l'ordine si cambia trascinandoli": "Рабочие пластины: порядок меняется перетаскиванием",
+ "Le frecce non si bloccano più": "Стрелки больше не зависают",
+ "Sicurezza: area del profilo più grande di quella della scheda": "Безопасность: зона профиля больше зоны платы",
+ "Coperchio aperto: il programma lo dice prima di partire": "Крышка открыта: программа сообщает до запуска",
+ "Lavoro fermato a metà: Riprendi o Da capo": "Задание остановлено на середине: продолжить или сначала",
+ "Errori dal cavo USB spiegati meglio": "Ошибки USB-кабеля объяснены понятнее"
 }

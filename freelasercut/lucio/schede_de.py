@@ -1724,3 +1724,61 @@ for _sc in SCHEDE:
         _sc['risposta'] = _sc['risposta'] + _CODE_2212[_sc['id']]
     if _sc['id'] in _IN_PIU_2212:
         _sc['domande'] = _sc['domande'] + [_d for _d in _IN_PIU_2212[_sc['id']] if _d not in _sc['domande']]
+
+# 0.24.0: ripresa dopo lo Stop, frecce bloccate, area della scheda, coperchio, ordine dei piani
+SCHEDE += [{'id': 'frecce_sblocca',
+  'titolo': 'Die Pfeile bewegen den Kopf nicht mehr: «Entsperren»',
+  'risposta': 'Wenn die Steuerung nicht mehr auf die Pfeile reagiert, erscheint darunter ein Hinweis mit dem Knopf '
+              '«Entsperren»: Er startet die Steuerung neu und verwirft die wartenden Bewegungen; der Kopf bewegt '
+              'sich nicht und der Laser geht aus. Mache danach die Referenzfahrt, wenn die Maschine sie verlangt.',
+  'refs': ['H:home'],
+  'domande': ['die pfeile sind blockiert',
+              'der kopf reagiert nicht mehr auf die pfeile',
+              'wozu ist der knopf entsperren',
+              'die steuerung steht und reagiert nicht auf die pfeile',
+              'nach ein paar pfeilklicks bewegt sich der kopf nicht mehr']},
+ {'id': 'area_scheda',
+  'titolo': 'Das Profil ist größer als der Bereich der Steuerung',
+  'risposta': 'Ist der Bereich des Profils größer als der von der Steuerung gemeldete, zeigt vor Rahmen, Start, '
+              'Parken und Kalibrierungen ein Fenster beide Maße: der erste Knopf übernimmt das der Steuerung, «Meinen '
+              'Bereich behalten» lässt deines und fragt nicht mehr. Behalte deines nur, wenn der Kopf sicher dorthin '
+              'kommt: Jenseits des echten Verfahrwegs stößt er an. Ändern kannst du es im Reiter Maschine.',
+  'refs': ['H:home'],
+  'domande': ['das profil sagt ein maß und die steuerung ein anderes',
+              'profilbereich größer als der bereich der steuerung',
+              'was bedeutet meinen bereich behalten',
+              'der kopf stößt beim rahmen an',
+              'die steuerung meldet einen kleineren bereich']},
+ {'id': 'coperchio_aperto',
+  'titolo': '«Deckel offen»: Der Auftrag startet nicht',
+  'risposta': 'Manche geschlossenen Maschinen melden dem Programm, wenn der Deckel oder die Schublade offen ist: '
+              'Dann warten Rahmen und Start. Schließe sie, mache die Referenzfahrt neu, falls die Steuerung neu '
+              'gestartet hat, und versuche es noch einmal. Ist alles zu und die Meldung kommt wieder, prüfe den '
+              'Deckelschalter: «Er ist zu, weiter» macht trotzdem weiter.',
+  'refs': [],
+  'domande': ['es sagt deckel offen aber er ist zu',
+              'der auftrag startet nicht weil der deckel offen ist',
+              'schublade offen',
+              'deckelsensor']}]
+_RISPOSTE_240 = {'pausa_stop': '«Pause / Fortsetzen» hält den Kopf an und lässt ihn an derselben Stelle weiterlaufen; «Stopp» bricht '
+               'den Auftrag ab und schaltet den Laser aus. Nach einem Stopp oder Stromausfall erscheint oben '
+               '«Fortsetzen» (falls nötig, zuerst die Referenzfahrt); drückst du stattdessen Start bei derselben '
+               'Zeichnung, fragt FreeLaserCut, ob es dort weitergehen oder von vorn beginnen soll. Zum Fortsetzen '
+               'darf sich das Material nicht bewegt haben. Der «Stopp» des Programms läuft über Computer und Kabel: '
+               'Er ersetzt nicht den Not-Aus-Taster der Maschine.'}
+_CODE_240 = {'piani': ' Die Reihenfolge änderst du, indem du den Reiter einer Platte ziehst oder die Platte selbst in der '
+          '«Gesamtübersicht der Platten».',
+ 'frecce_bordo': ' Dasselbe gilt, wenn das Profil größer ist als der von der Steuerung gemeldete Bereich: Die Pfeile '
+                 'halten früher an.'}
+_IN_PIU_240 = {'piani': ['die reihenfolge der platten ändern',
+           'eine platte vor eine andere verschieben',
+           'die plattenreiter ziehen',
+           'arbeitsplatten umsortieren'],
+ 'pausa_stop': ['nach dem stopp beginnt der auftrag von vorn',
+                'ich habe stopp gedrückt wie setze ich den auftrag fort',
+                'die gravur dort fortsetzen wo sie aufgehört hat',
+                'start fragt ob fortsetzen oder von vorn']}
+for _sc in SCHEDE:
+    _sc['risposta'] = _RISPOSTE_240.get(_sc['id'], _sc['risposta']) + _CODE_240.get(_sc['id'], '')
+    if _sc['id'] in _IN_PIU_240:
+        _sc['domande'] = _sc['domande'] + _IN_PIU_240[_sc['id']]
