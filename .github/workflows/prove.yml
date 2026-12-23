@@ -30,11 +30,12 @@ jobs:
       matrix:
         os: [windows-latest, ubuntu-24.04]
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 90  # 0.21.2: il giro di Windows è arrivato a 51 minuti su 60 (vedi in fondo al registro le più lente)
+    timeout-minutes: 130  # 0.24.0: Windows ne usa fino a 87, più 17 se si riprova la suite più lunga (vedi in fondo al registro)
     env:
       QT_QPA_PLATFORM: offscreen
       PYTHONIOENCODING: utf-8
       PYTHONUTF8: "1"
+      PYTHONUNBUFFERED: "1"  # 0.24.0: se il giro si ferma, il registro dice a che punto era
       FLC_NO_FIRST_RUN: "1"
       FLC_PROVE_INSIEME: "4"  # quattro suite insieme; una che fallisce così viene riprovata da sola (tests/run_tests.py)
     steps:

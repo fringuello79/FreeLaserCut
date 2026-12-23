@@ -382,6 +382,9 @@ def flush(runner=None):
     for i, (name, label, args) in enumerate(todo):
         rc, out, err = outs[i]
         if _failed(rc, out):
+            # 0.24.0: perché la prima volta era fallita; altrimenti di una prova instabile non resta traccia
+            motivo = [r.strip()[2:].strip() for r in out.splitlines() if r.strip().startswith("KO")][:3] or [f"codice {rc}: " + (err or "")[-300:].strip()]
+            print(f"  riprovo da sola {' '.join((name, *args))}, la prima volta: " + " | ".join(motivo)[:900], flush=True)
             rc, out, err = _timed(runner, name, args)
             RETRIED.append((" ".join((name, *args)), not _failed(rc, out)))
             label += "  [fallita insieme alle altre, riprovata da sola: " + ("fallita di nuovo]" if _failed(rc, out)
