@@ -1039,6 +1039,7 @@ if __name__ == "__main__":
     run_suite("test_v240_piani_ordine.py", "0.24.0 (Ale): i piani di lavoro si spostano trascinando la linguetta o il piano nella vista d'insieme: ordine, nomi, piano aperto e in incisione, Annulla, file, G-code identico, mouse vero; guasti voluti (Banco)", "banco")
     run_suite("test_v240_riavvio_scheda.py", "0.24.0 (rapporto 625F, Acmer S2 PRO): riavvio della scheda riconosciuto anche se non saluta con «Grbl» e quando va in errore dopo lo Stop: posizione persa, lavoro mai dato per completato, Contorno, Avvio e ripresa chiedono l'homing; Acmer S2 Pro e AlgoLaser Pixi nel catalogo; guasti voluti")
     run_suite("test_v240_riavvio_scheda.py", "0.24.0 (rapporto 625F, Acmer S2 PRO): riavvio della scheda riconosciuto anche se non saluta con «Grbl» e quando va in errore dopo lo Stop: posizione persa, lavoro mai dato per completato, Contorno, Avvio e ripresa chiedono l'homing; Acmer S2 Pro e AlgoLaser Pixi nel catalogo; guasti voluti (Banco)", "banco")
+    run_suite("test_v240_telefono_rifiuti.py", "0.24.0: una richiesta del telefono rifiutata riceve sempre il motivo, anche con una foto grande, e la connessione non cade; tetto a ciò che si legge; guasto voluto")
     if "--camera" in sys.argv:
         print("Camera AutoCam (circa 6 minuti)");  test_camera()
     flush()
