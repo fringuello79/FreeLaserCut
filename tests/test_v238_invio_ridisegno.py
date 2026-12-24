@@ -164,6 +164,9 @@ cv.set_preview(pv, (0.0, 0.0))
 items = [it for it in cv._preview_items if isinstance(it, QGraphicsPathItem)]
 
 # ------------------------------------------------------------------ D. la misura dei disegni c'è ancora
+# 0.24.0: poco dopo uno Stop compare l'avviso «Il lavoro si è fermato al…», che cambia la misura della tela
+until(w.banner.isVisible, 3)
+until(lambda: False, 0.3)
 n0 = perfstats.DRAG["paints"]
 cv.touch_burst()
 cv.viewport().update()
