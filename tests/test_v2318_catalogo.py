@@ -5,7 +5,7 @@ Entra solo ciò che ha una fonte del produttore: LUNYEE 4040 (pagina ufficiale l
 caratteristiche: 400 × 400 mm, 5,5 e 10 W, 0,07 × 0,07 mm, 10 000 mm/min, GRBL 1.1f). Solo elenco: senza i dati di una
 scheda vera non toglie il posto ad altri modelli nel riconoscimento automatico.
 Restano fuori (niente fonte ufficiale o non GRBL certo): NEJE E40 (è un modulo, la macchina del rapporto ha una MKS
-DLC32), Acmer S2 Pro (pagina ufficiale senza dati), LaserPecker LX2 (firmware non dichiarato), LDHTHOPI DM1, Elidor
+DLC32), LaserPecker LX2 (firmware non dichiarato), LDHTHOPI DM1, Elidor
 Z6, Creality «Laser Module» per Ender (Marlin), «TTS 80 W» (modello non scritto).
 Uso: python tests/test_v2318_catalogo.py
 """
@@ -49,8 +49,9 @@ check("L6 una scheda GRBL 400 × 400 senza marca scritta non viene presa per una
 with open(os.path.join(ROOT, "docs", "index.html"), encoding="utf-8") as fh:
     sito = fh.read()
 check("L7 il sito la elenca fra i laser compatibili", "<b>LUNYEE</b><span>4040 5,5W / 10W</span>" in sito)
-FUORI = ("E40", "S2 Pro", "LX2", "LDHTHOPI", "Elidor", "Ender", "TTS 80")
-check("L8 nessuna voce per le richieste senza fonte ufficiale (NEJE E40, Acmer S2 Pro, LaserPecker LX2, LDHTHOPI, "
+# 0.24.0: l'Acmer S2 Pro è entrata: la pagina del produttore ora dà i dati e un rapporto (625F) ha la scheda vera
+FUORI = ("E40", "LX2", "LDHTHOPI", "Elidor", "Ender", "TTS 80")
+check("L8 nessuna voce per le richieste senza fonte ufficiale (NEJE E40, LaserPecker LX2, LDHTHOPI, "
       "Elidor Z6, modulo per Ender, TTS 80 W)", not [c[0] for c in machines.CATALOG if any(f.lower() in c[0].lower()
                                                                                           for f in FUORI)])
 
