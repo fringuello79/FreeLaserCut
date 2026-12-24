@@ -14,7 +14,7 @@ per tutto il resto la scheda si compone dal suggerimento del controllo e dalle s
 import html
 
 from freelasercut import heartbeat  # noqa: E402
-from PySide6.QtCore import QEvent, QObject, QPoint, Qt, QTimer, Signal
+from PySide6.QtCore import QEvent, QObject, Qt, QTimer, Signal
 from PySide6.QtGui import QCursor, QGuiApplication, QKeySequence
 from PySide6.QtWidgets import (
     QAbstractButton, QAbstractItemView, QAbstractSlider, QAbstractSpinBox, QApplication, QCheckBox, QComboBox,
