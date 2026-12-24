@@ -264,6 +264,7 @@ class GrblController(QObject):
         self._lock = threading.Lock()
         self._wlock = threading.Lock()
         self._epoch = 0  # 0.23.7: cresce ogni volta che le code vengono svuotate (vedi _pump)
+        self._stopping = False  # 0.24.0: Stop premuto, reset non ancora mandato
         self._gate = threading.RLock()  # 0.23.7: una riga della coda e un reset non si scavalcano (vedi soft_reset)
         # un solo _pump per volta (finestra e lettura della scheda lo chiamano da thread diversi): altrimenti due
         # gruppi di righe potevano partire in ordine diverso da quello delle risposte attese
@@ -879,6 +880,8 @@ class GrblController(QObject):
                     if self._inflight and (self._pending[0].tag in QUERY_TAGS
                                            or any(c.tag in QUERY_TAGS for c in self._inflight)):
                         break
+                    if self._stopping:
+                        break  # 0.24.0: Stop premuto: fino al reset non parte più niente
                     if self.frenata.trattiene(self._pending[0]):
                         break  # 0.24.0: la testa sta ancora frenando
                     if self._pending[0].tag == "job_pause":
@@ -910,7 +913,7 @@ class GrblController(QObject):
                 # staccato): la riga appartiene a un lavoro che non c'è più e non va mandata a una scheda appena
                 # ripartita. Il controllo e la scrittura stanno sotto lo stesso lucchetto del reset (_gate)
                 with self._gate:
-                    if epoch != self._epoch:
+                    if epoch != self._epoch or self._stopping:
                         break
                     self._write_raw((cmd.line + "\n").encode())
                 if cmd.tag == "job":
@@ -2213,9 +2216,14 @@ class GrblController(QObject):
         """Arresto sicuro: pausa immediata, poi reset (svuota il buffer), laser spento."""
         if self._stop_frame():
             return
-        self.feed_hold()
-        time.sleep(0.15)
-        self.soft_reset()
+        with self._gate:  # 0.24.0: una conferma arrivata fra la pausa e il reset non fa più partire la riga dopo
+            self._stopping = True
+            self.feed_hold()
+        try:
+            time.sleep(0.15)
+            self.soft_reset()
+        finally:
+            self._stopping = False
 
     FRAME_HOLD_WAIT_S = 2.0  # 0.23.16: quanto si aspetta la fine della frenata prima del reset (contorno con G1)
 
