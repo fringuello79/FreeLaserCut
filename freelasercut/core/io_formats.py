@@ -12,11 +12,11 @@ import os
 import re
 import uuid
 
-from PySide6.QtCore import QRectF, Qt
+from PySide6.QtCore import QPointF, QRectF, Qt
 from PySide6.QtGui import QPainterPath, QTransform
 
 from . import geom, svg_gradient
-from .document import LAYER_COLORS, GroupShape, ImageShape, PathShape, default_layer
+from .document import LAYER_COLORS, GroupShape, ImageShape, PathShape, bake_mirror, default_layer
 from freelasercut.i18n import tr  # noqa: E402
 
 IMAGE_EXT = (".png", ".jpg", ".jpeg", ".bmp", ".tif", ".tiff", ".gif", ".webp")
@@ -110,6 +110,41 @@ def svg_ppi(data, chosen=None):
     return 96.0, ""
 
 
+def _svg_image_shape(el, img, k):
+    """0.24.0 (Evoluzione2): la foto di un SVG con la sua rotazione, il suo specchio e la sua inclinazione.
+
+    Prima si teneva solo il riquadro che la conteneva: una foto girata di 90° tornava dritta e stirata.
+    el.transform porta i pixel (colonna, riga verso il basso) nei px della pagina; sul piano sono mm con la Y in su.
+    -> ImageShape senza immagine assegnata, o None se la trasformazione non è utilizzabile."""
+    try:
+        W, H = float(img.width), float(img.height)
+        m = el.transform
+        a, b, c, d, e, f = (float(v) for v in (m.a, m.b, m.c, m.d, m.e, m.f))
+    except (AttributeError, TypeError, ValueError):
+        return None
+    if not all(math.isfinite(v) for v in (a, b, c, d, e, f)):
+        return None
+    w, h = W * math.hypot(a, b) * k, H * math.hypot(c, d) * k
+    if w <= 0 or h <= 0 or abs(a * d - b * c) < 1e-12:
+        return None
+    u, v = k * W / w, k * H / h
+    s = ImageShape(None, w, h, layer=0)
+    s.set_transform(QTransform(a * u, -b * u, -c * v, d * v, (c * H + e) * k, -(d * H + f) * k))
+    return s
+
+
+def _svg_image_place(leaf, tf, X, Y):
+    """Gli attributi di posto di una foto nell'SVG. Dritta: x, y e misure; girata, specchiata o inclinata: le sue
+    misure e la matrice (prima si scriveva il riquadro che la conteneva, con i pixel non girati)."""
+    if abs(tf.m12()) < 1e-9 and abs(tf.m21()) < 1e-9 and tf.m11() > 0 and tf.m22() > 0:
+        r = tf.mapRect(QRectF(0, 0, leaf.w, leaf.h))
+        return f'x="{X(r.left()):.3f}" y="{Y(r.bottom()):.3f}" width="{r.width():.3f}" height="{r.height():.3f}"'
+    o = tf.map(QPointF(0, leaf.h))  # l'angolo in alto a sinistra dei pixel
+    m = (tf.m11(), -tf.m12(), -tf.m21(), tf.m22(), X(o.x()), Y(o.y()))
+    return (f'x="0" y="0" width="{leaf.w:.4f}" height="{leaf.h:.4f}" '
+            f'transform="matrix({" ".join(f"{v:.7f}" for v in m)})"')
+
+
 def import_svg(path_or_bytes, doc):
     global LAST_NOTE
     import svgelements as se
@@ -148,13 +183,20 @@ def import_svg(path_or_bytes, doc):
                 continue
             iid = uuid.uuid4().hex[:12]
             doc.images[iid] = img.copy()
-            try:
-                x0, y0, x1, y1 = el.bbox()  # px, trasformazioni già applicate
-            except Exception:  # noqa: BLE001
-                x0, y0 = float(el.x or 0), float(el.y or 0)
-                x1, y1 = x0 + float(el.width or img.width), y0 + float(el.height or img.height)
-            s = ImageShape(iid, (x1 - x0) * k, (y1 - y0) * k, layer=0)
-            s.set_transform(QTransform.fromTranslate(x0 * k, -y1 * k))
+            s = _svg_image_shape(el, img, k)
+            if s is None:  # foto senza una trasformazione leggibile: il suo riquadro
+                try:
+                    x0, y0, x1, y1 = el.bbox()  # px, trasformazioni già applicate
+                except Exception:  # noqa: BLE001
+                    x0, y0 = float(el.x or 0), float(el.y or 0)
+                    x1, y1 = x0 + float(el.width or img.width), y0 + float(el.height or img.height)
+                s = ImageShape(iid, (x1 - x0) * k, (y1 - y0) * k, layer=0)
+                s.set_transform(QTransform.fromTranslate(x0 * k, -y1 * k))
+            else:
+                # una foto specchiata: lo specchio va nei pixel, come quando si specchia sul piano
+                doc.images[iid], tf = bake_mirror(doc.images[iid], s.w, s.h, s.tf)
+                s.image_id = iid
+                s.set_transform(tf)
             shapes.append(s)
             continue
         if not isinstance(el, se.Shape):
@@ -1005,8 +1047,8 @@ def export_svg(shapes, doc, path, bed=None):
                 buf = io.BytesIO()
                 img.save(buf, "PNG")
                 b64 = base64.b64encode(buf.getvalue()).decode()
-                rect = tf.map(leaf.photo_path()).boundingRect()  # 0.20.6: i pixel interi (fuori trasparenti)
-                out.append("<image x=\"{0:.3f}\" y=\"{1:.3f}\" width=\"{2:.3f}\" height=\"{3:.3f}\" preserveAspectRatio=\"none\" xlink:href=\"data:image/png;base64,{4}\"/>".format(X(rect.left()), Y(rect.bottom()), rect.width(), rect.height(), b64))
+                place = _svg_image_place(leaf, tf, X, Y)  # 0.20.6: i pixel interi (fuori trasparenti)
+                out.append(f'<image {place} preserveAspectRatio="none" xlink:href="data:image/png;base64,{b64}"/>')
                 continue
             qp = tf.map(leaf.local_path())
             d = []
