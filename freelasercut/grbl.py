@@ -144,6 +144,11 @@ def list_serial_ports():
     return out
 
 
+# 0.24.0 (rapporto 625F, Acmer S2 PRO con scheda MKS DLC32): non tutte le schede salutano con «Grbl …»: questa scrive
+# «SimpleLaser 1.1h ['$' for help]». Senza riconoscerla un riavvio passava inosservato e la posizione persa sembrava buona
+_GREET_RE = re.compile(r"^grbl|\['\$'[^\]]*for help\]\s*$", re.I)
+# le schede ESP32 che vanno in errore e ripartono da capo (la stessa, a ogni reset con movimenti ancora in coda)
+_CRASH_RE = re.compile(r"^(Guru Meditation Error|Rebooting\.\.\.)", re.I)
 _DOOR_RE = re.compile(r"\bdoor_state=([01])\b")  # 0.24.0: Creality Falcon A1
 
 
@@ -286,6 +291,7 @@ class GrblController(QObject):
         self.negative_space = None
         self.sim_travel = None  # 0.21.2: corsa del simulatore (X, Y) in mm; la mette la finestra principale
         self.reboots = 0  # 0.21.2: riavvii della scheda non chiesti, da quando FreeLaserCut è aperto
+        self._crash_t = 0.0  # 0.24.0: ultimo errore interno detto dalla scheda («Guru Meditation Error»)
         self._reset_asked_t = 0.0  # ultimo reset chiesto da noi (Ctrl+X, linee della porta) o apertura della porta
         self._reset_wait = 0.0  # 0.23.12 (N1): Ctrl+X mandato e saluto della scheda non ancora arrivato (0 = niente)
         self._check_space = False
@@ -409,6 +415,7 @@ class GrblController(QObject):
         self.disconnect_port()
         self.air_board = self.air_acc = None  # 0.23.0: dell'aria della scheda nuova non si sa ancora niente
         self._reset_asked_t = time.time()  # 0.21.2: le schede Arduino si riavviano all'apertura della porta: è voluto
+        self._crash_t = 0.0
         self._reset_wait = 0.0  # 0.23.12 (N1): collegamento nuovo, nessun saluto da aspettare
         try:
             if port == SIM_PORT:
@@ -2492,6 +2499,7 @@ class GrblController(QObject):
                 self.negative_space = mx < -1.0 or my < -1.0
                 self.homed = True
                 self.homed_once = True
+                self._crash_t = 0.0
                 self.lost_after_reboot = False  # 0.23.18: l'homing ha ritrovato la posizione
                 self.homed_changed.emit(True, self.negative_space)
             if self._job_active and self._job_done >= self._job_total:
@@ -2675,13 +2683,21 @@ class GrblController(QObject):
             if check is not None:
                 self.check_finished.emit(errs)
             return
-        if line.lower().startswith("grbl"):
+        crash = bool(_CRASH_RE.match(line))
+        if crash and time.time() - self._crash_t < 8.0:
+            return  # «Rebooting...» dello stesso errore
+        if crash:
+            # 0.24.0: anche se il reset l'avevamo chiesto noi (Stop), la scheda riparte da 0,0: la posizione è persa. Il
+            # saluto che arriverà fra qualche secondo è di questo riavvio, già contato qui
+            self._crash_t = time.time()
+        if crash or _GREET_RE.search(line):
             self._reset_wait = 0.0  # 0.23.12 (N1): il reset ha avuto la sua risposta
             # la scheda si è riavviata: tutto ciò che era in volo è perso (anche un homing a metà)
             # 0.21.2 (rapporti E933 e 44A1): se non l'abbiamo chiesto noi è un riavvio da solo (cavo, hub, alimentazione,
             # watchdog): la posizione è persa e chi sta muovendo la testa (calibrazioni, camera) deve fermarsi
             chk0 = self._check
-            asked = time.time() - self._reset_asked_t < 8.0 or (chk0 is not None and chk0.get("exiting"))
+            asked = not crash and (time.time() - self._reset_asked_t < 8.0 or time.time() - self._crash_t < 15.0
+                                   or (chk0 is not None and chk0.get("exiting")))
             if not asked:
                 self.reboots += 1
                 if self.homed_once:
@@ -2711,7 +2727,8 @@ class GrblController(QObject):
                                                      or ALARMS.get(code, "Allarme sconosciuto")))
                 else:
                     self.job_finished.emit(False, tr("La scheda si è riavviata durante il lavoro: lavoro interrotto"))
-                self._spegni_dopo_riavvio()
+                if not crash:  # la scheda che va in errore riparte da capo: il laser è spento e non ascolta ancora
+                    self._spegni_dopo_riavvio()
             if not asked:
                 self._zone_z_lost()  # 0.23.9: riavvio da sola = contatore della Z azzerato: la Z di partenza non vale
             self.message.emit(line)

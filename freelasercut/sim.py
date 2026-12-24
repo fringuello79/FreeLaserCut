@@ -38,6 +38,8 @@ class SimSerial:
         self.speedup = speedup
         # GRBL classico: dopo l'homing le coordinate macchina sono negative (0 = fondo corsa)
         self.negative = os.environ.get("FLC_SIM_NEGATIVE") == "1" if negative is None else negative
+        self.greeting = "Grbl 1.1h ['$' for help]"  # 0.24.0: altre schede salutano diversamente
+        self.crash_on_reset, self.crash_delay = False, 0.5  # 0.24.0: errore interno al reset con movimenti in coda
         self.reset_alarm = os.environ.get("FLC_SIM_RESET_ALARM") == "1"  # 0.23.16: allarme 3 al reset in movimento
         # schede ESP32: report di stato infilati a metà riga
         self.glitch = os.environ.get("FLC_SIM_GLITCH") == "1" if glitch is None else glitch
@@ -415,6 +417,7 @@ class SimSerial:
         # 0.23.16 (riesame): GRBL 1.1 (motion_control.c, mc_reset) dà l'allarme 3 se il reset arriva con la macchina in
         # movimento, in pausa o in homing. Qui solo se chiesto (reset_alarm o FLC_SIM_RESET_ALARM=1): le prove vecchie
         # fanno Stop a metà lavoro e ripartono senza sbloccare
+        crash = self.crash_on_reset and self.state in ("Run", "Hold")
         lost = bool(self.reset_alarm) and self.state in ("Run", "Jog", "Hold", "Home")
         alarm = alarm or lost
         self._critical = False
@@ -432,7 +435,9 @@ class SimSerial:
         def saluto():
             if lost:
                 self._emit("ALARM:3\r\n")
-            self._emit("\r\nGrbl 1.1h ['$' for help]\r\n")
+            self._emit("\r\n" + self.greeting + "\r\n")
+            if crash:  # Acmer S2 PRO (rapporto 625F): dopo mezzo secondo l'errore, poi la scheda riparte da 0,0
+                threading.Timer(self.crash_delay, lambda: self.is_open and self._panic()).start()
             if alarm:
                 self._emit("[MSG:'$H'|'$X' to unlock]\r\n")
 
@@ -447,6 +452,15 @@ class SimSerial:
         (potenza costante) il laser resta acceso al valore S anche senza movimento; con M4 e M5 è spento (fonte:
         documentazione di Grbl 1.1, «Laser Mode»). `power` resta la potenza durante i movimenti."""
         return float(self.s_word) if (self.laser and self.laser_m == 3 and not self.check_mode) else 0.0
+
+    def _panic(self):
+        """0.24.0: la scheda va in errore e riparte (testi veri del rapporto 625F, senza l'elenco dei registri)."""
+        self._emit("Guru Meditation Error: Core  1 panic'ed (LoadProhibited). Exception was unhandled.\r\n")
+        self._emit("Rebooting...\r\n")
+        self.pos = [0.0, 0.0, 0.0]
+        self.state = "Alarm"
+        time.sleep(self.crash_delay)
+        self.reboot(self.greeting)
 
     def reboot(self, banner="Grbl 1.1f ['$' for help]"):
         """0.21.2: la scheda si riavvia da sola (calo di tensione, cavo, watchdog): movimento perso, coordinate da capo

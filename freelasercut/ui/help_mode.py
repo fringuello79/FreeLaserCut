@@ -160,7 +160,10 @@ class HelpMode(QObject):
         if key == self._last:
             return
         self._last = key
-        info = self.describe(w, pos)
+        try:
+            info = self.describe(w, pos)
+        except RuntimeError:  # 0.24.0 (rapporto 625F): il controllo sotto il mouse è stato chiuso proprio adesso
+            info = None
         if info is None:
             self.card.hide()
             return

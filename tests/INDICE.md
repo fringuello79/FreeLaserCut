@@ -1,7 +1,7 @@
 # Prove automatiche di FreeLaserCut, per area
 
 Generato da `tests/run_tests.py` (non modificare a mano): ogni suite sta nell'area della sua descrizione.
-Suite: 632. Lancio completo: `python tests/run_tests.py`; una sola: `python tests/<file> [banco]`.
+Suite: 634. Lancio completo: `python tests/run_tests.py`; una sola: `python tests/<file> [banco]`.
 
 ## Wi-Fi, rete e telefono (33)
 
@@ -207,7 +207,7 @@ Suite: 632. Lancio completo: `python tests/run_tests.py`; una sola: `python test
 - `test_v2317_lucio_schede.py`: 0.23.17: sei schede nuove di Lucio (doppio clic sulla foto, centine della Scultura 3D, K40 con le linee veloci, macro su un altro computer, costi dal disegno e monetina, calibrazione contro il finecorsa) nelle tre lingue; guasto messo apposta
 - `test_v2319_autocal_figure.py`: 0.23.19 Autocalibrazione, il disegno ritrovato dalle righe che si vedono: foto di prima buia e di dopo bianca, calibrazione di partenza sbagliata del 20 %, ruotata o spostata, figure mancanti, righe deboli su bianco pieno; errore in mm con la verità nota, sul lavoro e sul resto del piano; disegni che non c'entrano, specchiati o niente inciso rifiutati; lavori piccolissimi che non peggiorano il resto; guasto messo apposta
 
-## Lavoro e G-code (110)
+## Lavoro e G-code (112)
 
 - `test_gcode.py`: Generatore G-code (eseguito sul simulatore)
 - `test_controller.py`: Controller: verifica, errori, override, ripresa, fire
@@ -319,6 +319,8 @@ Suite: 632. Lancio completo: `python tests/run_tests.py`; una sola: `python test
 - `test_v240_frecce_blocco.py` (Banco): 0.24.0 (rapporto di MicheleM): frecce della testa che si bloccavano: una frenata sola per ogni movimento e mai prima della risposta della scheda, frecce tenute premute, clic veloci, Contorno, joystick; avviso e pulsante «Sblocca» se la scheda non risponde; guasti voluti (Banco)
 - `test_v240_area_scheda.py`: 0.24.0 (Roberto C.): area del profilo più grande della corsa dichiarata dalla scheda: domanda prima di Contorno, Avvio, ripresa, parcheggio e calibrazioni, «Tengo la mia» ricordata finché la scheda non cambia, frecce dentro la corsa; coperchio aperto riconosciuto prima di partire; guasti voluti
 - `test_v240_area_scheda.py` (Banco): 0.24.0 (Roberto C.): area del profilo più grande della corsa dichiarata dalla scheda: domanda prima di Contorno, Avvio, ripresa, parcheggio e calibrazioni, «Tengo la mia» ricordata finché la scheda non cambia, frecce dentro la corsa; coperchio aperto riconosciuto prima di partire; guasti voluti (Banco)
+- `test_v240_riavvio_scheda.py`: 0.24.0 (rapporto 625F, Acmer S2 PRO): riavvio della scheda riconosciuto anche se non saluta con «Grbl» e quando va in errore dopo lo Stop: posizione persa, lavoro mai dato per completato, Contorno, Avvio e ripresa chiedono l'homing; Acmer S2 Pro e AlgoLaser Pixi nel catalogo; guasti voluti
+- `test_v240_riavvio_scheda.py` (Banco): 0.24.0 (rapporto 625F, Acmer S2 PRO): riavvio della scheda riconosciuto anche se non saluta con «Grbl» e quando va in errore dopo lo Stop: posizione persa, lavoro mai dato per completato, Contorno, Avvio e ripresa chiedono l'homing; Acmer S2 Pro e AlgoLaser Pixi nel catalogo; guasti voluti (Banco)
 
 ## Macchina, connessione e profili (134)
 
