@@ -125,6 +125,12 @@ def build_mcpb(out_path):
     return out_path
 
 
+def _leggi_macchina():
+    from .. import remote
+
+    return remote.leggi_macchina()
+
+
 class ClaudeDialog(QDialog):
     def __init__(self, remote, parent=None):
         """`remote`: il RemoteServer della finestra (0.23.19: prima era la porta)."""
@@ -154,9 +160,21 @@ class ClaudeDialog(QDialog):
         self.permetti.setChecked(bool(remote is not None and remote.acceso))
         self.permetti.setEnabled(remote is not None)
         self.permetti.setToolTip(tr("Spento: nessun programma può mandare comandi a FreeLaserCut. Acceso: li accetta solo "
-                                    "da questo PC e con la chiave che cambia a ogni avvio."))
+                                    "da questo PC e con la chiave che cambia a ogni avvio. Vale per Claude e per ogni "
+                                    "altro programma collegato con MCP: quello che legge (disegno, schermate, foto "
+                                    "della telecamera) esce dal PC verso il servizio che usi."))
         self.permetti.toggled.connect(self._permetti)
         v.addWidget(self.permetti)
+        # 0.25.0: la macchina è un permesso a parte
+        self.macchina = QCheckBox(tr("Permetti anche i comandi della macchina (homing, movimenti, contorno, aria)"))
+        self.macchina.setToolTip(tr("Spento: Claude disegna e prepara il lavoro, ma non muove la macchina. Acceso: prima "
+                                    "di ogni movimento compare una domanda sullo schermo. Pausa e Stop funzionano "
+                                    "sempre; il lavoro lo avvii sempre tu."))
+        self.macchina.setChecked(_leggi_macchina())
+        self.macchina.setEnabled(self.permetti.isChecked())
+        self.macchina.setStyleSheet("margin-left: 22px;")
+        self.macchina.toggled.connect(self._macchina)
+        v.addWidget(self.macchina)
         self.state = QLabel()
         self.state.setObjectName("muted")
         self.state.setWordWrap(True)
@@ -217,7 +235,15 @@ class ClaudeDialog(QDialog):
             self.permetti.blockSignals(True)
             self.permetti.setChecked(False)
             self.permetti.blockSignals(False)
+        self.macchina.setEnabled(self.permetti.isChecked())
         self._stato()
+
+    def _macchina(self, on):
+        from .. import remote
+
+        remote.scrivi_scelta(bool(self.remote is not None and self.remote.acceso), macchina=on)
+        if not on and self.remote is not None:
+            self.remote.togli_fiducia()
 
     def _extension(self):
         out = os.path.join(os.path.dirname(ROOT), "FreeLaserCut.mcpb")

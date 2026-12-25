@@ -126,9 +126,9 @@ i_h, i_p, i_r = order.index(nb.fh), order.index(P), order.index(nb.frad)
 between = order[i_h + 1:i_p]
 check("subito dopo A (niente in mezzo) e prima di R", between == [] and i_h < i_p < i_r,
       [type(x).__name__ for x in between])
-check("stretta: la più stretta della barra, meno di 2/3 di L", P.width() < nb.fw.width() * 2 / 3
+check("stretta: la più stretta della barra, meno di 3/4 di L", P.width() < nb.fw.width() * 3 / 4
       and P.width() <= min(f.width() for f in (nb.fx, nb.fy, nb.fw, nb.fh, nb.frad, nb.fr)), (P.width(), nb.fw.width()))
-check("alta come le altre, senza freccette", P.height() == nb.fw.height() and not getattr(P, "_arrows", False),
+check("alta come le altre, con le freccette dell'1 % (0.25.0)", P.height() == nb.fw.height() and getattr(P, "_arrows", False),
       (P.height(), nb.fw.height()))
 check("«100 %» si legge intero", P.text() == "100 %" and P.text_room() >= QFontMetricsF(P.font()).horizontalAdvance("888 %"),
       (P.text(), P.text_room()))

@@ -200,8 +200,8 @@ check("una suite che non finisce più viene fermata e contata come fallita, senz
 # ------------------------------------------------------------------ il file di GitHub e l'elenco delle suite
 yml = src(".github", "workflows", "prove.yml")
 push = yml[yml.index("on:"):yml.index("permissions:")]
-check("su GitHub le prove partono dal push sui rami e non più anche dal push dei tag",
-      re.search(r"push:\s*\n\s+branches: \[\"\*\*\"\]", push) and "tags" not in push.replace("un tag", ""), push)
+check("su GitHub le prove partono dal push su main (0.25.0: sugli altri rami a mano) e non dal push dei tag",
+      re.search(r"push:\s*\n\s+branches: \[main\]", push) and "tags" not in push.replace("un tag", ""), push)
 check("…restano le proposte di modifica e l'avvio a mano, e i documenti continuano a non farle partire",
       "pull_request:" in push and "workflow_dispatch:" in push and push.count('paths-ignore: ["docs/**", "**.md"]') == 2)
 check("…quattro suite insieme, sempre su Windows e su Linux, con lo stesso comando",

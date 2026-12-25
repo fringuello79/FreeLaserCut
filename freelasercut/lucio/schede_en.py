@@ -1659,3 +1659,93 @@ for _sc in SCHEDE:
         _sc['risposta'] = _sc['risposta'] + _CODE_2212[_sc['id']]
     if _sc['id'] in _IN_PIU_2212:
         _sc['domande'] = _sc['domande'] + [_d for _d in _IN_PIU_2212[_sc['id']] if _d not in _sc['domande']]
+
+# 0.25.0: ripresa dopo lo Stop, frecce bloccate, area della scheda, coperchio, ordine dei piani
+SCHEDE += [{'id': 'frecce_sblocca',
+  'titolo': 'The arrows no longer move the head: «Unlock»',
+  'risposta': 'If the board stops answering the arrows, a warning with the «Unlock» button appears under them: it '
+              'restarts the board and discards the moves still waiting; the head does not move and the laser '
+              'switches off. Then home the machine if it asks for it.',
+  'refs': ['H:home'],
+  'domande': ['the arrows are stuck',
+              'the head no longer answers the arrows',
+              'what is the unlock button under the arrows for',
+              'the board is idle and does not answer the arrows',
+              'after a few arrow clicks the head stops moving']},
+ {'id': 'area_scheda',
+  'titolo': "The profile is larger than the board's area",
+  'risposta': "If the profile's area is larger than the one declared by the board, before Frame, Start, parking and "
+              "calibrations a window shows both sizes: the first button sets the board's one, «Keep my area» keeps yours and "
+              'does not ask again. Keep yours only if you are sure the head gets there: beyond the real travel it '
+              'crashes. You can change it in the Machine tab.',
+  'refs': ['H:home'],
+  'domande': ['the profile says one size and the board another',
+              'profile area larger than the board area',
+              'what does keep my area mean',
+              'the head crashes during the frame',
+              'the board declares a smaller area']},
+ {'id': 'coperchio_aperto',
+  'titolo': '«Lid open»: the job does not start',
+  'risposta': 'Some enclosed machines tell the program when the lid or the drawer is open: in that case Frame and '
+              'Start wait. Close it, home again if the board restarted, and retry. If it is already closed and the '
+              'message comes back, check the lid switch: «It is closed, continue» goes on anyway.',
+  'refs': [],
+  'domande': ['it says lid open but it is closed',
+              'the job does not start because the lid is open',
+              'drawer open',
+              'lid sensor']}]
+_RISPOSTE_240 = {'pausa_stop': '«Pause / resume» stops the head and starts it again from the same point; «Stop» interrupts the job '
+               'and switches the laser off. After a Stop, or a power cut, «Resume» appears at the top (home the '
+               'machine first if asked); if you press Start on the same design instead, FreeLaserCut asks whether to '
+               'resume from where it stopped or start over. To resume, the material must not have moved. The '
+               "program's «Stop» goes through the computer and the cable: it does not replace the machine's "
+               'emergency stop button.'}
+_CODE_240 = {'piani': " To change the order, drag a plate's tab, or the plate itself in the «Overview of the plates».",
+ 'frecce_bordo': ' The same happens if the profile is larger than the area declared by the board: the arrows stop '
+                 'earlier.'}
+_IN_PIU_240 = {'piani': ['change the order of the plates',
+           'move a plate before another',
+           'drag the plate tabs',
+           'reorder the work plates'],
+ 'pausa_stop': ['after stop the job starts from the beginning',
+                'i pressed stop how do i resume the job',
+                'resume the engraving from where it stopped',
+                'start asks whether to resume or start over']}
+for _sc in SCHEDE:
+    _sc['risposta'] = _RISPOSTE_240.get(_sc['id'], _sc['risposta']) + _CODE_240.get(_sc['id'], '')
+    if _sc['id'] in _IN_PIU_240:
+        _sc['domande'] = _sc['domande'] + _IN_PIU_240[_sc['id']]
+
+# 0.25.0, seconda parte: foto insieme, nodi, telecamera senza homing, permesso per la macchina
+SCHEDE += [{'id': 'foto_insieme',
+  'titolo': 'Engraving several nearby photos together',
+  'risposta': 'Put the photos on the same layer, open the layer settings (double click) → Image → «Grouping» and '
+              'choose «Shared rows»: the laser engraves them row by row in a single pass, off between one and the '
+              'next. The engraved dots are the same. It pays off with photos side by side; «Automatic» picks the '
+              'faster way by itself.',
+  'refs': [],
+  'domande': ['engrave two photos together',
+              'photos are engraved one at a time',
+              'several photos side by side at the same time',
+              'fewer reversals with many small photos',
+              'shared rows']},
+ {'id': 'nodi_posizione',
+  'titolo': 'Moving a node by an exact amount',
+  'risposta': 'With the Nodes tool click a node (Ctrl+click to add more): the arrow keys move it by 1 mm, with Shift '
+              'by 10, with Ctrl by 0.1. The X and Y boxes in the bar show the position of the chosen nodes: type a '
+              'number and Enter, and only they move.',
+  'refs': [],
+  'domande': ['move a node with the arrow keys',
+              'type the coordinates of a node',
+              'exact position of a node',
+              'move a node by one millimetre']}]
+_CODE_240B = {'claude': ' Moving the machine is a separate permission in the same window: «Also allow machine commands (homing, '
+           'moves, frame, air)»; when it is on, a question appears on the screen before every move.',
+ 'senza_finecorsa': ' Camera calibration works too: it asks you to confirm the 0 and the area, then makes a slow '
+                    'test run with the laser off.'}
+_IN_PIU_240B = {'claude': ['can claude move the machine', 'permission for machine commands'],
+ 'senza_finecorsa': ['calibrate the camera without limit switches']}
+for _sc in SCHEDE:
+    _sc['risposta'] = _sc['risposta'] + _CODE_240B.get(_sc['id'], '')
+    if _sc['id'] in _IN_PIU_240B:
+        _sc['domande'] = _sc['domande'] + _IN_PIU_240B[_sc['id']]

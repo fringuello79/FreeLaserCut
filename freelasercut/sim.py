@@ -26,6 +26,10 @@ class SimSerial:
     # appena il jog entra in coda, non quando è finito; 0x85 ferma e svuota la coda dei jog). False = come prima: un jog
     # alla volta, l'«ok» subito e la riga dopo aspetta la fine del movimento.
     jog_planner = False
+    # 0.25.0 (rapporto E8E3): GRBL 1.1 accetta 0x85 in Jog e lo esegue dopo; un secondo 0x85 arrivato mentre la testa frena
+    # si esegue a movimento finito e la scheda resta sospesa: stato Idle, righe non più lette fino al reset o a «~»
+    jog_block = False
+    jog_brake_s = 0.15  # quanto dura la frenata quando jog_block è acceso
 
     def __init__(self, *args, speedup=1.0, negative=None, glitch=None, travel=None, **kwargs):
         self.is_open = True
@@ -34,6 +38,9 @@ class SimSerial:
         self.speedup = speedup
         # GRBL classico: dopo l'homing le coordinate macchina sono negative (0 = fondo corsa)
         self.negative = os.environ.get("FLC_SIM_NEGATIVE") == "1" if negative is None else negative
+        self.greeting = "Grbl 1.1h ['$' for help]"  # 0.25.0: altre schede salutano diversamente
+        self.no_home = False  # 0.25.0: homing rifiutato con error:5 anche se $$ non lo dice (FluidNC senza finecorsa)
+        self.crash_on_reset, self.crash_delay = False, 0.5  # 0.25.0: errore interno al reset con movimenti in coda
         self.reset_alarm = os.environ.get("FLC_SIM_RESET_ALARM") == "1"  # 0.23.16: allarme 3 al reset in movimento
         # schede ESP32: report di stato infilati a metà riga
         self.glitch = os.environ.get("FLC_SIM_GLITCH") == "1" if glitch is None else glitch
@@ -47,6 +54,8 @@ class SimSerial:
         self.planner_size = PLANNER_SIZE  # 0.21.1: posti nella coda dei movimenti (15 Longer, 63 MKS, 127 Falcon A1)
         self._pl_cv = threading.Condition()
         self._cancel = threading.Event()
+        self.jog_cancels = []  # 0.25.0: ogni 0x85 arrivato, con lo stato in quel momento
+        self._braking = self._late_cancel = self.blocked = False
         self._generation = 0
         self.pos = [0.0, 0.0, 0.0]
         self.cs_offsets = {n: [0.0, 0.0, 0.0] for n in range(1, 7)}  # G54..G59
@@ -204,7 +213,10 @@ class SimSerial:
             elif b == 0x18:
                 self._reset()
             elif b == 0x85:
+                self.jog_cancels.append((time.monotonic(), self.state))
                 if self.state == "Jog":
+                    if self.jog_block and self._braking:
+                        self._late_cancel = True
                     if self.jog_planner:  # 0.21.1: come GRBL, l'arresto del jog svuota anche la coda dei jog
                         with self._pl_cv:
                             keep = [blk for blk in self._planner if len(blk) < 5]
@@ -216,6 +228,7 @@ class SimSerial:
                 if self.state in ("Run", "Jog", "Idle") and (self._planner or self.state != "Idle"):
                     self.state = "Hold"
             elif b == ord("~"):
+                self.blocked = False
                 if self.state == "Hold":
                     self.state = "Run" if self._planner else "Idle"
             elif b in (0xA0, 0xA1):  # 0.23.0: aria subito (M8 / M7), come GRBL 1.1: a macchina ferma, in lavoro, in pausa
@@ -301,10 +314,16 @@ class SimSerial:
         return float(self.settings[130]), float(self.settings[131])
 
     def to_bed(self, x, y):
-        if self.negative:
-            bx, by = self.bed_size()
-            return x + bx, y + by
-        return x, y
+        bx, by = self.bed_size()
+        nx, ny = self._neg()
+        return x + (bx if nx else 0.0), y + (by if ny else 0.0)
+
+    def _neg(self):
+        """0.25.0: (X negativa?, Y negativa?). `negative` True/False vale per tutti e due; "x"/"y" = solo quell'asse,
+        come una scheda grblHAL con lo zero dove finisce l'homing."""
+        if self.negative in ("x", "y"):
+            return self.negative == "x", self.negative == "y"
+        return bool(self.negative), bool(self.negative)
 
     def _ok(self):
         self._oks += 1
@@ -391,6 +410,7 @@ class SimSerial:
 
     def _reset(self):
         self._generation += 1
+        self._late_cancel = self.blocked = False
         if getattr(self, "coolant", None):  # 0.23.0: come GRBL, il reset spegne l'aria
             self._coolant_set(set())
         self._cancel.set()
@@ -404,6 +424,7 @@ class SimSerial:
         # 0.23.16 (riesame): GRBL 1.1 (motion_control.c, mc_reset) dà l'allarme 3 se il reset arriva con la macchina in
         # movimento, in pausa o in homing. Qui solo se chiesto (reset_alarm o FLC_SIM_RESET_ALARM=1): le prove vecchie
         # fanno Stop a metà lavoro e ripartono senza sbloccare
+        crash = self.crash_on_reset and self.state in ("Run", "Hold")
         lost = bool(self.reset_alarm) and self.state in ("Run", "Jog", "Hold", "Home")
         alarm = alarm or lost
         self._critical = False
@@ -421,7 +442,9 @@ class SimSerial:
         def saluto():
             if lost:
                 self._emit("ALARM:3\r\n")
-            self._emit("\r\nGrbl 1.1h ['$' for help]\r\n")
+            self._emit("\r\n" + self.greeting + "\r\n")
+            if crash:  # Acmer S2 PRO (rapporto 625F): dopo mezzo secondo l'errore, poi la scheda riparte da 0,0
+                threading.Timer(self.crash_delay, lambda: self.is_open and self._panic()).start()
             if alarm:
                 self._emit("[MSG:'$H'|'$X' to unlock]\r\n")
 
@@ -436,6 +459,15 @@ class SimSerial:
         (potenza costante) il laser resta acceso al valore S anche senza movimento; con M4 e M5 è spento (fonte:
         documentazione di Grbl 1.1, «Laser Mode»). `power` resta la potenza durante i movimenti."""
         return float(self.s_word) if (self.laser and self.laser_m == 3 and not self.check_mode) else 0.0
+
+    def _panic(self):
+        """0.25.0: la scheda va in errore e riparte (testi veri del rapporto 625F, senza l'elenco dei registri)."""
+        self._emit("Guru Meditation Error: Core  1 panic'ed (LoadProhibited). Exception was unhandled.\r\n")
+        self._emit("Rebooting...\r\n")
+        self.pos = [0.0, 0.0, 0.0]
+        self.state = "Alarm"
+        time.sleep(self.crash_delay)
+        self.reboot(self.greeting)
 
     def reboot(self, banner="Grbl 1.1f ['$' for help]"):
         """0.21.2: la scheda si riavvia da sola (calo di tensione, cavo, watchdog): movimento perso, coordinate da capo
@@ -457,8 +489,9 @@ class SimSerial:
 
     def _limits(self):
         bx, by = self.bed_size()
-        lo = (-bx, -by) if self.negative else (0.0, 0.0)
-        hi = (0.0, 0.0) if self.negative else (bx, by)
+        nx, ny = self._neg()
+        lo = (-bx if nx else 0.0, -by if ny else 0.0)
+        hi = (0.0 if nx else bx, 0.0 if ny else by)
         return lo, hi
 
     def _outside(self, p):
@@ -478,8 +511,8 @@ class SimSerial:
     def _processor(self):
         while self.is_open:
             with self._rx_cv:
-                while not self._rx and self.is_open:
-                    self._rx_cv.wait(timeout=0.2)
+                while (not self._rx or self.blocked) and self.is_open:
+                    self._rx_cv.wait(timeout=0.2 if not self.blocked else 0.02)
                 if not self.is_open:
                     return
                 line = self._rx.popleft()
@@ -555,6 +588,12 @@ class SimSerial:
                 self.burn_marks.append((px + self.slip_xy[0], py + self.slip_xy[1]))
         for i in range(1, steps + 1):
             if self._cancel.is_set() or gen != self._generation:
+                if self.jog_block and gen == self._generation and self.state == "Jog":
+                    self._braking = True
+                    time.sleep(self.jog_brake_s)
+                    self._braking = False
+                    if self._late_cancel:
+                        self._late_cancel, self.blocked = False, True
                 break
             while self.state == "Hold" and gen == self._generation and self.is_open:
                 time.sleep(0.02)
@@ -982,11 +1021,14 @@ class SimSerial:
         if up in ("$G",):
             self._emit(f"[GC:G0 G54 G17 G21 {'G90' if self.absolute else 'G91'} G94 M5 M9 T0 F0 S0]\r\n")
             return self._ok()
+        if up == "$H" and (self.no_home or float(self.settings.get(22, 1) or 0) < 1):  # 0.25.0: come GRBL e FluidNC con l'homing spento
+            self._emit("error:5\r\n")
+            return
         if up == "$H":
             self.state = "Home"
             bx, by = self.bed_size()
             pull = float(self.settings[27])
-            home = [-bx + pull, -by + pull, 0.0] if self.negative else [0.0, 0.0, 0.0]
+            home = [-bx + pull, -by + pull, 0.0] if self.negative is True else [0.0, 0.0, 0.0]
             self._move_to(home, 3000, gen)
             self.slip_xy = [0.0, 0.0]  # 0.23.12: l'homing ritrova la posizione vera
             if self.mech is not None:  # 0.23.19: i finecorsa sono dove sono: la posizione vera torna quella
@@ -1071,8 +1113,9 @@ class SimSerial:
                     v = float(words[ax])
                     target[i] = base[i] + v if rel else (v if machine else v + self.wco[i])
             bx, by = self.bed_size()
-            lo_x, hi_x = (-bx, 0.0) if self.negative else (0.0, bx)
-            lo_y, hi_y = (-by, 0.0) if self.negative else (0.0, by)
+            nx, ny = self._neg()
+            lo_x, hi_x = (-bx, 0.0) if nx else (0.0, bx)
+            lo_y, hi_y = (-by, 0.0) if ny else (0.0, by)
             if not (lo_x - 0.001 <= target[0] <= hi_x + 0.001 and lo_y - 0.001 <= target[1] <= hi_y + 0.001):
                 return self._emit("error:15\r\n")
             if self.jog_planner:
@@ -1155,6 +1198,8 @@ class SimSerial:
                 self.f_word = v
             else:
                 d[letter] = v
+        if motion is not None and not any(ax in d for ax in "XYZ"):
+            self.motion = motion  # 0.25.0: come GRBL, «G1 S500 F6000» senza assi cambia il movimento in vigore
         if re.search(r"G10(?!\d)", up):
             self._wait_idle(gen)
             n = int(d.get("P", 1)) or self.active_cs
@@ -1219,7 +1264,7 @@ class SimSerial:
                 targets = [[px, py, target[2]] for px, py in pts]
             for tg in targets:
                 with self._pl_cv:
-                    while len(self._planner) >= PLANNER_SIZE and gen == self._generation and self.is_open:
+                    while len(self._planner) >= self.planner_size and gen == self._generation and self.is_open:
                         self._pl_cv.wait(timeout=0.1)
                     if gen != self._generation:
                         return

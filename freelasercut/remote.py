@@ -11,12 +11,17 @@ che deve premere una persona davanti alla macchina.
 0.23.19: il collegamento è SPENTO di serie. Lo accende la persona da Aiuto → Collega a Claude (MCP); la scelta sta in
 %APPDATA%\\FreeLaserCut\\mcp.json ({"on": true|false}), che legge anche il server MCP: con il collegamento spento non
 apre FreeLaserCut e risponde a Claude che va acceso. Spento = nessuna porta in ascolto e nessun remote.json.
+
+0.25.0: disegnare e comandare la macchina sono due permessi diversi. I comandi della macchina (collegare, homing,
+movimenti, contorno, aria, impostazioni, riprendere) sono rifiutati finché la persona non spunta la seconda casella
+nella stessa finestra; anche allora ogni movimento passa da una conferma sullo schermo. Pausa e Stop passano sempre.
 """
 import base64
 import json
 import math
 import os
 import secrets
+import time
 
 from PySide6.QtCore import QByteArray, QBuffer, QIODevice, QPointF, QRectF, Qt, QTimer
 from PySide6.QtGui import QColor, QImage, QPainter, QPen, QTransform
@@ -27,6 +32,7 @@ from .core.document import (
     LAYER_COLORS, MODES, EllipseShape, GroupShape, ImageShape, PathShape, PolygonShape, RectShape, SpecialShape,
     TextShape,
 )
+from .i18n import tr
 from .profile import config_dir
 
 PORT = 47321
@@ -51,11 +57,24 @@ def leggi_scelta():
     return v.get("on") is True if isinstance(v, dict) else None
 
 
-def scrivi_scelta(on):
+def leggi_macchina():
+    """0.25.0: la persona ha permesso anche i comandi della macchina? Di serie (e nei file di prima) no."""
+    try:
+        with open(scelta_path(), encoding="utf-8") as fh:
+            v = json.load(fh)
+    except (OSError, ValueError):
+        return False
+    return isinstance(v, dict) and v.get("macchina") is True
+
+
+def scrivi_scelta(on, macchina=None):
+    """`macchina` None = resta com'era."""
+    if macchina is None:
+        macchina = leggi_macchina()
     try:
         os.makedirs(config_dir(), exist_ok=True)
         with open(scelta_path(), "w", encoding="utf-8") as fh:
-            json.dump({"on": bool(on)}, fh)
+            json.dump({"on": bool(on), "macchina": bool(macchina)}, fh)
         return True
     except OSError:
         return False
@@ -98,7 +117,23 @@ def read_info():
 
 
 class RemoteError(Exception):
-    pass
+    """`codice`: parola fissa per chi legge la risposta da programma (il testo può cambiare)."""
+
+    def __init__(self, testo, codice="errore"):
+        super().__init__(testo)
+        self.codice = codice
+
+
+# 0.25.0: azioni di flc_machine. LIBERE: leggere e fermare, sempre. CON_PERMESSO: serve la seconda casella.
+# CON_CONFERMA: in più, la persona dice di sì sullo schermo (una volta, o per dieci minuti). start_job apre già la
+# sua conferma di sempre. Un'azione che non sta in nessun elenco è sconosciuta e viene rifiutata.
+MACCHINA_LIBERE = frozenset({"console", "pause", "stop"})
+MACCHINA_CON_PERMESSO = frozenset({"connect", "disconnect", "start_job", "air_off"})
+MACCHINA_CON_CONFERMA = frozenset({"setting", "home", "unlock", "goto", "frame", "resume", "air_on"})
+CONFERMA_S = 60  # senza risposta la domanda si chiude da sola: vale no
+FIDUCIA_S = 600  # «Consenti per 10 minuti»
+# si chiede ogni volta, anche in quei dieci minuti: cambiare la scheda e riaccendere il laser su un lavoro in pausa
+MACCHINA_SEMPRE_CHIEDI = frozenset({"setting", "resume"})
 
 
 # 0.23.15: comandi che lavorano sulle forme del piano attivo e accettano «plate» (numero da 1 o nome del piano).
@@ -123,6 +158,8 @@ class RemoteServer:
         self.server.newConnection.connect(self._new)
         self.port = None
         self._socks = []
+        self._domanda = None  # 0.25.0: conferma di un movimento aperta sullo schermo
+        self._fiducia_fino = 0.0  # «Consenti per 10 minuti» (orologio monotono)
         if ascolta:
             self.accendi()
         self.log = []  # ultimi comandi ricevuti (mostrati nella barra di stato)
@@ -165,7 +202,14 @@ class RemoteServer:
         self._socks = []
         self.port = None
         self.token = secrets.token_hex(16)  # una chiave letta prima non vale più
+        self.togli_fiducia()
         _togli_info()
+
+    def togli_fiducia(self):
+        """0.25.0: finiscono i «10 minuti» e la domanda rimasta aperta si chiude con un no."""
+        self._fiducia_fino = 0.0
+        if self._domanda is not None:
+            self._domanda.reject()
 
     def _cons(self, d, line):
         line = str(line)
@@ -207,13 +251,15 @@ class RemoteServer:
         try:
             req = json.loads(raw.decode("utf-8"))
         except ValueError:
-            return {"ok": False, "error": "richiesta non valida"}
+            return {"ok": False, "error": "richiesta non valida", "code": "richiesta"}
+        if not isinstance(req, dict):
+            return {"ok": False, "error": "richiesta non valida", "code": "richiesta"}
         if req.get("token") != self.token:
-            return {"ok": False, "error": "token non valido"}
+            return {"ok": False, "error": "token non valido", "code": "chiave"}
         cmd = req.get("cmd", "")
         fn = getattr(self, "c_" + cmd, None)
         if fn is None:
-            return {"ok": False, "error": f"comando sconosciuto: {cmd}"}
+            return {"ok": False, "error": f"comando sconosciuto: {cmd}", "code": "comando"}
         try:
             args = dict(req.get("args") or {})
             if cmd in PIANO_CMDS and args.get("plate") is not None:
@@ -223,17 +269,17 @@ class RemoteServer:
                     args.pop("plate", None)
                 elif cmd == "machine" and "plate" in args:
                     ref = args.pop("plate")
-                    if ref is not None and args.get("action") in PIANO_MACCHINA:
+                    if ref is not None and args.get("action") in PIANO_MACCHINA and leggi_macchina():
                         self._activate(self._plate_index(ref))
                 res = fn(**args)
             self.win.statusBar().showMessage(f"Claude: {cmd.replace('_', ' ')}", 4000)
             return {"ok": True, "result": res}
         except RemoteError as ex:
-            return {"ok": False, "error": str(ex)}
+            return {"ok": False, "error": str(ex), "code": ex.codice}
         except TypeError as ex:
-            return {"ok": False, "error": f"argomenti non validi per {cmd}: {ex}"}
+            return {"ok": False, "error": f"argomenti non validi per {cmd}: {ex}", "code": "argomenti"}
         except Exception as ex:  # noqa: BLE001 — l'errore torna a Claude, FreeLaserCut resta in piedi
-            return {"ok": False, "error": f"{type(ex).__name__}: {ex}"}
+            return {"ok": False, "error": f"{type(ex).__name__}: {ex}", "code": "interno"}
 
     # ------------------------------------------------------------ aiuti
     @property
@@ -527,6 +573,7 @@ class RemoteServer:
                 "plate_number": self.doc.current + 1, "notes_chars": len(getattr(self.doc, "notes", "") or ""),
                 "bed_mm": [p.bed_x, p.bed_y], "units": "mm, origine in basso a sinistra (davanti a sinistra), Y verso l'alto",
                 "machine": {"connected": ctl.connected, "state": st.get("state"), "homed": ctl.homed,
+                            "commands_allowed": leggi_macchina(),
                             "head_bed_mm": (lambda h: [round(h.x(), 2), round(h.y(), 2)] if h is not None else None)(
                                 self.win.canvas.head_pos())},
                 "layers": self.c_list_layers(), "undo": self.ed.undo_label()}
@@ -977,6 +1024,10 @@ class RemoteServer:
         if src is None:
             raise RemoteError("nessuna camera aperta: scegline una nella scheda Camera")
         if action == "calibrate":
+            if not leggi_macchina():  # 0.25.0: muove la testa e accende il laser, come i comandi della macchina
+                raise RemoteError(
+                    "la calibrazione muove la macchina e non è permessa: la persona accende in FreeLaserCut, Aiuto → "
+                    "Collega a Claude (MCP) → «Permetti anche i comandi della macchina»", "permesso_macchina")
             idx = panel.method.findData(method)
             if idx >= 0:
                 panel.method.setCurrentIndex(idx)
@@ -1023,16 +1074,120 @@ class RemoteServer:
         return {"saved": path, "lines": len(job.lines), "seconds": round(job.seconds)}
 
     def c_machine(self, action, x=None, y=None, laser=False, feed=3000.0):
+        """0.25.0: il permesso e la conferma, poi il comando (_macchina)."""
+        if action not in MACCHINA_LIBERE | MACCHINA_CON_PERMESSO | MACCHINA_CON_CONFERMA:
+            raise RemoteError(f"azione sconosciuta: {action}", "azione")
+        if action in MACCHINA_LIBERE:
+            return self._macchina(action, x, y, laser, feed)
+        if not leggi_macchina():
+            raise RemoteError(
+                "i comandi della macchina non sono permessi: la persona li accende in FreeLaserCut, Aiuto → Collega a "
+                "Claude (MCP) → «Permetti anche i comandi della macchina». Leggere, mettere in pausa e fermare si può "
+                "sempre", "permesso_macchina")
+        if action in MACCHINA_CON_PERMESSO:
+            return self._macchina(action, x, y, laser, feed)
+        # numeri strani si rifiutano prima di chiedere qualcosa alla persona
+        if action == "goto":
+            try:
+                x, y = float(x), float(y)
+            except (TypeError, ValueError):
+                raise RemoteError("goto vuole x e y in mm", "argomenti") from None
+            if not (math.isfinite(x) and math.isfinite(y)):
+                raise RemoteError("goto vuole x e y in mm", "argomenti")
+        if action == "setting":
+            x, y = self._impostazione(x, y)
+        if action != "setting" and not self.win.ctl.connected:
+            raise RemoteError("la macchina non è connessa: usa machine(action='connect')", "non_connessa")
+        if self.fiducia() and action not in MACCHINA_SEMPRE_CHIEDI:
+            return self._macchina(action, x, y, laser, feed)
+        return self._chiedi(action, x, y, laser, feed)
+
+    def fiducia(self):
+        """La persona ha detto «Consenti per 10 minuti» e i dieci minuti non sono passati."""
+        return time.monotonic() < self._fiducia_fino
+
+    def _frase(self, action, x, y, laser):
+        if action == "goto":
+            return tr("spostare la testa a X {0}, Y {1} mm", f"{x:g}", f"{y:g}")
+        if action == "setting":
+            return tr("cambiare l'impostazione {0} della scheda in {1}", f"${x}", f"{y:g}")
+        if action == "frame":
+            return tr("fare il Contorno con il puntino acceso") if laser else tr("fare il Contorno")
+        return {"home": tr("fare l'homing"), "unlock": tr("sbloccare la scheda"),
+                "resume": tr("riprendere il lavoro in pausa: il laser si riaccende"),
+                "air_on": tr("accendere l'aria")}[action]
+
+    def _chiedi(self, action, x, y, laser, feed):
+        """La domanda sullo schermo. Non aspetta la risposta: il comando parte dopo il sì, se allora si può ancora."""
+        from PySide6.QtWidgets import QMessageBox
+
+        if self._domanda is not None:
+            raise RemoteError("c'è già una conferma aperta sullo schermo di FreeLaserCut: aspetta la risposta",
+                              "conferma_aperta")
+        box = QMessageBox(QMessageBox.Question, tr("Claude chiede di muovere la macchina"),
+                          tr("Claude chiede di {0}.\n\nControlla che il piano sia libero e che nessuno abbia le mani "
+                             "nella macchina.", self._frase(action, x, y, laser)), QMessageBox.NoButton, self.win)
+        una = box.addButton(tr("Consenti"), QMessageBox.AcceptRole)
+        dieci = (None if action in MACCHINA_SEMPRE_CHIEDI
+                 else box.addButton(tr("Consenti per 10 minuti"), QMessageBox.AcceptRole))
+        no = box.addButton(tr("No"), QMessageBox.RejectRole)
+        box.setDefaultButton(no)
+        box.setEscapeButton(no)
+        piano = (self.doc, self.doc.current)  # il Contorno vale per il piano che la persona vede mentre dice di sì
+        chiave = self.token  # se nel frattempo il collegamento viene spento la chiave cambia: il sì non vale più
+        self._domanda = box
+        scadenza = QTimer(box)
+        scadenza.setSingleShot(True)
+        scadenza.timeout.connect(box.reject)
+        scadenza.start(CONFERMA_S * 1000)
+
+        def risposta(*_):
+            premuto = box.clickedButton()
+            self._domanda = None
+            box.deleteLater()
+            if premuto is None or premuto not in (una, dieci) or chiave != self.token or not leggi_macchina():
+                self._cons("!", f"{action}: non consentito")
+                return
+            if action == "frame" and piano != (self.doc, self.doc.current):
+                self._cons("!", "frame: nel frattempo il piano è cambiato")
+                return
+            if premuto is dieci:
+                self._fiducia_fino = time.monotonic() + FIDUCIA_S
+            try:
+                self._macchina(action, x, y, laser, feed)
+            except Exception as ex:  # noqa: BLE001 — la macchina è cambiata mentre la persona leggeva: si dice e basta
+                self._cons("!", f"{action}: {ex}")
+                self.win.statusBar().showMessage(str(ex), 6000)
+
+        box.finished.connect(risposta)
+        box.open()
+        return {"status": "conferma richiesta sullo schermo di FreeLaserCut: il comando parte solo se la persona dice "
+                          "di sì entro un minuto. Controlla l'esito con flc_status o action=console", "action": action}
+
+    IMPOSTAZIONI = {27: (0.5, 10.0), 24: (25, 2000), 25: (200, 6000), 1: (0, 255)}
+
+    def _impostazione(self, x, y):
+        """Numero e valore di un'impostazione che si può cambiare da fuori, oppure RemoteError. Solo numeri interi
+        dell'elenco e valori nei limiti: si controlla prima di chiedere qualcosa alla persona e di nuovo prima di scrivere."""
+        try:
+            n, v = float(x), float(y)
+        except (TypeError, ValueError):
+            n = v = float("nan")
+        lim = self.IMPOSTAZIONI.get(int(n)) if math.isfinite(n) and n == int(n) else None
+        strano = isinstance(x, bool) or isinstance(y, bool) or not math.isfinite(v)
+        if lim is None or strano or not lim[0] <= v <= lim[1]:
+            raise RemoteError(f"impostazione non consentita da remoto (consentite: {sorted(self.IMPOSTAZIONI)})",
+                              "argomenti")
+        return int(n), v
+
+    def _macchina(self, action, x=None, y=None, laser=False, feed=3000.0):
         """action: setting (x = numero, y = valore; solo $27 ritorno dopo homing, $24/$25 velocità homing, $1) |
         console (ultime righe con la scheda) | connect | disconnect | home | unlock | goto (x, y in mm sul piano) | frame (laser=True per il puntino) |
         pause | resume | stop | air_on | air_off | start_job (apre la conferma sullo schermo: NON parte da solo)"""
         w, ctl = self.win, self.win.ctl
         if action == "setting":
             # solo impostazioni che non possono far partire il laser o rompere la meccanica
-            allowed = {27: (0.5, 10.0), 24: (25, 2000), 25: (200, 6000), 1: (0, 255)}
-            n = int(x) if x is not None else None
-            if n not in allowed or y is None or not allowed[n][0] <= float(y) <= allowed[n][1]:
-                raise RemoteError(f"impostazione non consentita da remoto (consentite: {sorted(allowed)})")
+            n, y = self._impostazione(x, y)
             if ctl.job_active:
                 raise RemoteError("c'è un lavoro in corso")
             ctl.write_setting(n, f"{float(y):g}")

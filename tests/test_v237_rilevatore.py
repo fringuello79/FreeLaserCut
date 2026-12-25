@@ -322,6 +322,28 @@ mondo["u"] = u_di(39.5)
 check("E6 testa alzata di 1,5 mm: «troppo ALTA: abbassala di 1,5 mm»",
       wait(lambda: "ALTA" in d.esito.text()) and re.search(r"abbassala di 1,[3-7] mm", d.esito.text()), d.esito.text())
 check("E6 …e nei dettagli distanza e spessore", "distanza lente–piano 39," in d.dettagli.text(), d.dettagli.text())
+# 0.25.0: la linea torna visibile in un momento qualsiasi (a ogni scatto possibile): si ritrova sempre
+class _Torna(CameraFinta):
+    def foto(self, scarta=0):
+        self.mondo["visibile"] = self.scatti >= self.quando
+        return super().foto(scarta)
+
+
+persi = []
+for quando in range(60):
+    for giu in (False, True):
+        for rit in (0, 3, 5):
+            s_ = SchedaFinta()
+            c_ = _Torna(s_, {"u": 0.4, "verticale": giu}, ritardo=rit)
+            c_.quando = quando
+            sp_ = None
+            for _ in range(200):
+                acc_, sp_, _v = R.coppia(c_, s_, sp_)
+                if c_.scatti > quando + 60:
+                    break
+            if R.trova_linea(acc_, sp_) is None:
+                persi.append((quando, giu, rit))
+check("E7b linea che torna visibile a uno scatto qualsiasi: ritrovata sempre", not persi, persi[:6])
 mondo["visibile"] = False
 check("E7 linea non visibile: lo dice, senza numeri inventati", wait(lambda: d.esito.text() == "Non vedo la linea rossa"), d.esito.text())
 mondo["visibile"] = True

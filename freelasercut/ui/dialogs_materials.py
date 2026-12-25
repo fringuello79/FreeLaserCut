@@ -9,7 +9,7 @@ si sceglie il quadrato migliore: diventa una voce della libreria in un clic.
 import json
 from dataclasses import asdict, fields, replace
 
-from PySide6.QtCore import QRectF, QSettings, Qt, Signal
+from PySide6.QtCore import QRectF, QSettings, Qt, QTimer, Signal
 from PySide6.QtGui import QColor, QPainter, QPen
 from PySide6.QtWidgets import (
     QCheckBox, QComboBox, QDialog, QDoubleSpinBox, QFormLayout, QGridLayout, QHBoxLayout, QLabel, QLineEdit,
@@ -943,6 +943,10 @@ class MaterialTestDialog(QDialog):
             w.valueChanged.connect(self._changed)
         for w in (self.rows, self.cols, self.passes, self.n_min, self.n_max):
             w.valueChanged.connect(self._changed)
+        self._show_t = QTimer(self, singleShot=True, timeout=self._show_now)
+        for w in (self.x0, self.y0):
+            w.valueChanged.connect(self._show_soon)
+        self.b_head.clicked.connect(self._show_soon)
         self._cols_before = None  # colonne di prima di «Prova più passate»
         self.vary.toggled.connect(self._vary_toggled)
         self._show_vary(False)
@@ -1115,6 +1119,17 @@ class MaterialTestDialog(QDialog):
         return mtest.CellContent(kind="image", image=piece, w=leaf.w * (box[2] - box[0]) / W,
                                  h=leaf.h * (box[3] - box[1]) / H, lin=(tf.m11(), tf.m12(), tf.m21(), tf.m22()),
                                  brightness=leaf.brightness, contrast=leaf.contrast, gamma=leaf.gamma, cs=cs)
+
+    def _show_soon(self, *_):
+        """0.25.0 (Roberto C.): cambiato il posto del test, il piano lo mostra dove verrà inciso."""
+        if self.isVisible():
+            self._show_t.start(250)
+
+    def _show_now(self):
+        try:
+            self.action.emit("show", self.build())
+        except Exception:  # noqa: BLE001 — l'errore è già scritto nella finestra
+            pass
 
     def _at_head(self):
         from . import head_here

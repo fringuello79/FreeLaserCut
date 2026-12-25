@@ -1232,7 +1232,14 @@ class CalibrationCancelled(Exception):
 class BoardRebooted(RuntimeError):
     """0.21.2: la scheda si è riavviata da sola mentre la calibrazione muoveva la testa (rapporti E933 e 44A1)."""
 
-    def __init__(self):
+    def __init__(self, profile=None, board=None):
+        tx, ty = profile.travel() if profile is not None and hasattr(profile, "travel") else (0.0, 0.0)
+        if board and (tx > board[0] + 1.0 or ty > board[1] + 1.0):
+            # 0.25.0 (Roberto C., Falcon A1): quattro riavvii di fila, tutti con la testa contro il fondo. Non era il cavo
+            super().__init__(tr("la scheda del laser si è riavviata durante il movimento: probabilmente la testa ha battuto "
+                                "contro il bordo. Il profilo dice {0:g} × {1:g} mm, la scheda {2:g} × {3:g} mm. Correggi "
+                                "l'area nella scheda Macchina, poi rifai l'homing e riprova", tx, ty, *board))
+            return
         super().__init__(tr("la scheda del laser si è riavviata da sola durante il movimento e la posizione della testa "
                             "è persa. Controlla il cavo USB (meglio senza hub, collegato direttamente al computer) e "
                             "l'alimentazione del laser, poi rifai l'homing e riprova"))
@@ -1314,6 +1321,11 @@ class AutoCam(QObject):
         self.target_feed = float(tf()) if callable(tf) else 1000.0
 
     # ---- controllo dall'interfaccia
+    # 0.25.0 (#47): macchina senza homing, 0 confermato a mano. Tutto più piano e, prima, un giro di prova a passi crescenti
+    zero_a_mano = False
+    FEED_A_MANO = 2500
+    FEED_PROVA = 1500
+    PASSI_PROVA = (0.1, 0.25, 0.5, 1.0)
     keep_motors = False  # 0.23.12: tenere alimentati i motori da fermi ($1=255) per la durata della procedura
     _motori = None
     _finita = False
@@ -1427,7 +1439,8 @@ class AutoCam(QObject):
         # 0.23.18 (riesame della F, problema 7): alcune schede dopo l'allarme 1 ripartono da sole. Prima usciva
         # «controlla il cavo USB»; la causa è il finecorsa, e si dice quella
         if riavviata and not finecorsa:  # 0.21.2: mai continuare in una posizione sbagliata
-            raise BoardRebooted()
+            get = getattr(self.ctl, "board_travel", None)
+            raise BoardRebooted(self.profile, get() if callable(get) else None)
         if not self.ctl.connected:
             raise RuntimeError(tr("macchina disconnessa"))
         if finecorsa and (riavviata or self.ctl.last_status.get("state") == "Alarm"):
@@ -1500,6 +1513,19 @@ class AutoCam(QObject):
             self._note(f"calibrazione della camera: metodo non valido ({self.method!r}), non parte")
             self._fine(None, tr("Calibrazione interrotta: {0}", f"metodo {self.method!r}"))
             return
+        if self.zero_a_mano:
+            try:
+                self._giro_di_prova()
+            except CalibrationCancelled:
+                self._frena()
+                self._safe_off()
+                self._fine(None, tr("Calibrazione annullata"))
+                return
+            except Exception as exc:  # noqa: BLE001
+                self._frena()
+                self._safe_off()
+                self._fine(None, tr("Calibrazione interrotta: {0}", exc))
+                return
         if self.method == "photo":  # 0.17.5: solo la foto dei dischi già incisi, per metterli a mano
             try:
                 self._check()
@@ -1527,11 +1553,8 @@ class AutoCam(QObject):
                        (" · " + str(msg).splitlines()[0] if msg else ""))
             self._fine(model, msg)
         except CalibrationCancelled:
-            if self.method in self.SENZA_LASER:
-                try:
-                    self.ctl.jog_cancel()  # la testa frena subito, non finisce lo spostamento in corso
-                except Exception:  # noqa: BLE001
-                    pass
+            if self.method in self.SENZA_LASER or self.zero_a_mano:
+                self._frena()
             self._safe_off()
             self._note("calibrazione della camera: annullata")
             self._fine(None, tr("Calibrazione annullata"))
@@ -1539,6 +1562,33 @@ class AutoCam(QObject):
             self._safe_off()
             self._note(f"calibrazione della camera: interrotta · {exc}")
             self._fine(None, tr("Calibrazione interrotta: {0}", exc))
+
+    def _frena(self):
+        try:
+            self.ctl.jog_cancel()  # la testa frena subito, non finisce lo spostamento in corso
+        except Exception:  # noqa: BLE001
+            pass
+
+    def _giro_di_prova(self):
+        """0.25.0 (#47): dallo 0 verso l'angolo opposto, a passi sempre più lunghi, piano e a laser spento. Se lo 0 o
+        l'area sono sbagliati si vede al primo passo corto, e la persona ferma prima che la testa arrivi a un bordo."""
+        from . import head_camera as hc
+
+        self._safe_off()
+        self.feed = self.FEED_PROVA
+        x0, y0, x1, y1 = hc.safe_box(self.profile, self.ctl)
+        cu, cv = self.profile.home_corner()
+        a = (x0 if cu <= 0.0 else x1, y0 if cv <= 0.0 else y1)
+        b = (x1 if cu <= 0.0 else x0, y1 if cv <= 0.0 else y0)
+        n = len(self.PASSI_PROVA)
+        for i, f in enumerate(self.PASSI_PROVA):
+            self._check()
+            self.progress.emit(i, n, tr("Giro di prova a laser spento, passo {0} di {1}: se la testa va verso un bordo, "
+                                        "ferma subito.", i + 1, n))
+            self._goto_bed(a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f)
+            self._wait_idle(180)
+        self._check()
+        self.feed = self.FEED_A_MANO
 
     def _safe_off(self):
         try:

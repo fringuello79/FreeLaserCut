@@ -86,7 +86,13 @@ def save_anchor(v):
 
 class _PctField(NumField):
     """0.23.3: casella della scala in percentuale. Solo testo scritto + Invio: frecce della tastiera e rotella non
-    cambiano niente (sulle altre caselle cambiano la misura di un passo, qui scalerebbero la forma a ogni scatto)."""
+    cambiano niente (sulle altre caselle cambiano la misura di un passo, qui scalerebbero la forma a ogni scatto).
+    0.25.0: due freccette da cliccare, 1 % a scatto (Maiusc 10 %)."""
+
+    stepped = Signal(int)
+
+    def nudge(self, direction, big=False):
+        self.stepped.emit(int(direction) * (10 if big else 1))
 
     def keyPressEvent(self, e):
         if e.key() in (Qt.Key_Up, Qt.Key_Down):
@@ -193,6 +199,7 @@ class NumericBar(QToolBar):
         editor.selection_changed.connect(self.refresh)
         editor.changed.connect(self.refresh)
         editor.live.connect(self.refresh)
+        canvas.nodes_changed.connect(self.refresh)
         self._layer_names = None
         self.refresh()
 
@@ -240,14 +247,19 @@ class NumericBar(QToolBar):
         """0.23.3: casella della scala in percentuale. Senza etichetta (il « %» è già scritto dentro) e larga quanto
         «888 %», niente freccette: è la casella più stretta della barra. Stessa altezza delle altre. Si scrive un
         numero e Invio: la selezione si scala di quel fattore e la casella torna a 100. Frecce della tastiera e rotella
-        non fanno niente (una rotella per sbaglio scalerebbe di continuo)."""
+        non fanno niente (una rotella per sbaglio scalerebbe di continuo). 0.25.0 (Ale): con le freccette la casella
+        mostra di quanto è cambiata la selezione (101, 102…) finché resta selezionata; scelta un'altra volta, torna 100."""
         f = _PctField(100.0, 0, 10.0, " %", 40, None)
         f.setObjectName("numbar")
         f.setFixedHeight(self.FIELD_H)
         f.percent_ok = True  # «150%» e «+10%» valgono sul 100 della casella
+        f.enable_arrows(lambda: 1.0)
         f.fit_text("888 %")
         f.setToolTip(tr("Scala la selezione in percentuale: 150 = una volta e mezza, 50 = metà, poi Invio. Resta fermo il "
-                        "punto scelto nel quadratino a 9 punti."))
+                        "punto scelto nel quadratino a 9 punti.") + "\n" + tr("Freccette: 1 % a clic (Maiusc: 10 %)"))
+        self._pct_run = None  # serie di clic sulle freccette: (passo di Annulla, percento in più o in meno, forme, punto)
+        f.stepped.connect(self._pct_step)
+        self.ed.selection_changed.connect(self._pct_end)  # prima di refresh: una selezione nuova riparte da 100
         f.setProperty("help_key", "num:scale")
         f.committed.connect(self._scale_pct)
         self.addWidget(f)
@@ -264,17 +276,63 @@ class NumericBar(QToolBar):
                                   tr("La percentuale deve essere maggiore di zero"), self.fpct)
                 return
             v = min(self.PCT_MAX, max(self.PCT_MIN, v))
-            if abs(v - 100.0) < 1e-9 or not self.ed.editable():
+            # dopo le freccette la casella mostra per esempio 110: il numero scritto vale rispetto a quello mostrato
+            # (150 = una volta e mezza la misura di partenza; «+10%» e «*2» come sempre)
+            k = v / self._pct_shown()
+            if abs(k - 1.0) < 1e-9 or not self.ed.editable() or self.node_tool() is not None:
                 return
             b = self.ed.selection_bounds()
             a = self._anchor_pt(b)
-            k = v / 100.0
+            self._pct_run = None
             self.ed.transform(ops.about(QTransform.fromScale(k, k), a.x(), a.y()), tr("Scala"))
         finally:
             # anche con la casella ancora attiva (dopo Invio il cursore resta lì): se restasse scritto «150 %», uscendo
             # dalla casella il valore varrebbe di nuovo e la selezione si scalerebbe una seconda volta
-            self.fpct.setValue(100.0)
-            self.fpct._show()
+            self._pct_show()
+
+    def _pct_alive(self):
+        """La serie di clic sulle freccette vale ancora: stessa selezione, stesso punto fermo e niente fatto nel mezzo."""
+        run, st = self._pct_run, self.ed.undo_stack
+        return (run is not None and bool(st) and st[-1] is run[0]
+                and run[2:] == (tuple(s.id for s in self.ed.selection), self.anchor.value))
+
+    def _pct_shown(self):
+        """Il numero della casella: 100, oppure 100 più i punti della serie di freccette in corso."""
+        return 100.0 + self._pct_run[1] if self._pct_alive() else 100.0
+
+    def _pct_show(self):
+        if not self._pct_alive():
+            self._pct_run = None
+        self.fpct.setValue(self._pct_shown())
+        self.fpct._show()
+
+    def _pct_end(self, *_):
+        self._pct_run = None
+
+    def _pct_step(self, n):
+        """0.25.0: un clic su una freccetta. In una serie di clic si conta sempre dalla misura di partenza: tre su e tre
+        giù riportano la forma identica, e la serie è un solo passo di Annulla. Qualunque altra cosa fatta nel mezzo
+        (un'altra forma, un altro comando, un altro punto fermo) comincia una serie nuova."""
+        try:
+            if not self.ed.editable() or self.node_tool() is not None:
+                return
+            ids = tuple(s.id for s in self.ed.selection)
+            run, st = self._pct_run, self.ed.undo_stack
+            goes_on = self._pct_alive()
+            total = min(self.PCT_MAX - 100, max(self.PCT_MIN - 100, (run[1] if goes_on else 0) + n))
+            self._pct_run = None
+            if goes_on:
+                self.ed.undo()
+            if total == 0:
+                return
+            b = self.ed.selection_bounds()
+            a = self._anchor_pt(b)
+            k = 1.0 + total / 100.0
+            self.ed.transform(ops.about(QTransform.fromScale(k, k), a.x(), a.y()), tr("Scala"))
+            if st:
+                self._pct_run = (st[-1], total, ids, self.anchor.value)
+        finally:
+            self._pct_show()
 
     def _anchor_pt(self, b):
         from ..core import geom
@@ -393,12 +451,46 @@ class NumericBar(QToolBar):
         self.corners.move(g.x() - 40, g.y() + 4)
         self.corners.show()
 
+    # ---- 0.25.0: con lo strumento Nodi e almeno un nodo scelto, X e Y parlano dei nodi
+    def node_tool(self):
+        """Lo strumento Nodi se ci sono nodi scelti, altrimenti None."""
+        t = getattr(self.cv, "tool", None)
+        return t if getattr(t, "name", "") == "nodes" and t.node_bounds() is not None else None
+
+    def _node_look(self, on):
+        """Il segno che X e Y sono del nodo: bordo colorato e spiegazione al passaggio del mouse."""
+        if on == getattr(self, "_node_on", False):
+            return
+        self._node_on = on
+        for f in (self.fx, self.fy):
+            f.setStyleSheet(f"QLineEdit {{ border: 1px solid {C['accent']}; }}" if on else "")
+            if on:
+                f._tip = f.toolTip()
+            f.setToolTip(tr("Posizione dei nodi scelti: scrivendo un numero si spostano solo loro") if on else f._tip)
+
     def refresh(self):
         sel = self.ed.selection
         on = bool(sel)
         for f in (self.fx, self.fy, self.fw, self.fh, self.fr, self.fpct):
             f.setEnabled(on and bool(self.ed.editable()))
-        self.fpct.setValue(100.0)  # 0.23.3: la casella della scala torna sempre a 100 %
+        t = self.node_tool()
+        self._node_look(t is not None)
+        if t is not None:
+            b = t.node_bounds()
+            a = self._anchor_pt(b)
+            self._pct_run = None
+            self.fpct.setValue(100.0)
+            self._sync_layer()
+            self._refresh_radius()
+            for f, v in ((self.fx, a.x()), (self.fy, a.y()), (self.fw, b.width()), (self.fh, b.height()), (self.fr, 0.0)):
+                f.setValue(v)
+            for f in (self.fw, self.fh, self.fr, self.fpct, self.frad, self.btn_corners, self.btn_center):
+                f.setEnabled(False)
+            n = len(t.chosen())
+            self.info.setText(tr("Nodo") if n == 1 else tr("{0} nodi", n))
+            return
+        # 0.23.3: la casella della scala torna a 100 %; 0.25.0: non durante una serie di clic sulle freccette
+        self.fpct.setValue(self._pct_shown())
         self.btn_center.setEnabled(on and bool(self.ed.editable()))
         self._sync_layer()
         self._refresh_radius()
@@ -428,12 +520,20 @@ class NumericBar(QToolBar):
         self.info.setText(tr("{0} oggetti", len(sel)) if len(sel) > 1 else sel[0].describe())
 
     def _move(self, axis, v):
+        t = self.node_tool()
+        if t is not None:
+            a = self._anchor_pt(t.node_bounds())
+            t.shift_nodes(v - a.x() if axis == "x" else 0.0, v - a.y() if axis == "y" else 0.0)
+            self.cv.viewport().update()
+            return
         b = self.ed.selection_bounds()
         a = self._anchor_pt(b)
         d = v - (a.x() if axis == "x" else a.y())
         self.ed.transform(QTransform.fromTranslate(d, 0) if axis == "x" else QTransform.fromTranslate(0, d), tr("Sposta"))
 
     def _size(self, axis, v):
+        if self.node_tool() is not None:
+            return
         b = self.ed.selection_bounds()
         a = self._anchor_pt(b)
         w0, h0 = max(b.width(), 1e-9), max(b.height(), 1e-9)
@@ -447,6 +547,8 @@ class NumericBar(QToolBar):
 
     def _rotate(self, v):
         sel = self.ed.selection
+        if self.node_tool() is not None:
+            return
         cur = 0.0
         if len(sel) == 1 and not isinstance(sel[0], GroupShape):
             t = sel[0].tf
@@ -907,6 +1009,16 @@ class CutSettingsDialog(QDialog):
                                   "correzione della scansione avanti e indietro, misurata lungo X, vale per le righe "
                                   "orizzontali."))
         iff.addRow(tr("Partenza della foto"), self.istart)
+        # 0.25.0 (Evoluzione2): due foto vicine si incidevano sempre una dopo l'altra, con il doppio delle inversioni
+        self.grouping_i = QComboBox()
+        for k, lab in (("each", tr("Una foto per volta")), ("together", tr("Righe in comune")),
+                       ("auto", tr("Automatico: FreeLaserCut sceglie il più veloce"))):
+            self.grouping_i.addItem(lab, k)
+        self.grouping_i.setCurrentIndex(max(0, self.grouping_i.findData(getattr(cs, "image_grouping", "each"))))
+        self.grouping_i.setToolTip(tr("Con più foto vicine su questo livello: «Righe in comune» le incide insieme, riga per "
+                                      "riga, con il laser spento fra una e l'altra: meno inversioni e di solito meno tempo. "
+                                      "I punti incisi sono gli stessi. Conviene con le foto una accanto all'altra."))
+        iff.addRow(tr("Raggruppamento"), self.grouping_i)
         self.bidir_i = QCheckBox(tr("Bidirezionale"))
         self.bidir_i.setChecked(cs.bidirectional)
         iff.addRow("", self.bidir_i)
@@ -963,7 +1075,7 @@ class CutSettingsDialog(QDialog):
                     bidirectional=(self.bidir_i if img else self.bidir).isChecked(),
                     overscan=(self.overscan_i if img else self.overscan).value(),
                     steady_travel=(self.steady_i if img else self.steady).isChecked(),
-                    fill_grouping=self.grouping.currentData(), dpi=self.dpi.value(), dither=self.dither.currentData(),
+                    fill_grouping=self.grouping.currentData(), image_grouping=self.grouping_i.currentData() or "each", dpi=self.dpi.value(), dither=self.dither.currentData(),
                     negative=self.negative.isChecked(), dot_correction=self.dotc.value(),
                     halftone_cell=self.hcell.value(), halftone_angle=self.hangle.value(),
                     halftone_size=self.hsize.value(),
@@ -1593,14 +1705,34 @@ class PropertiesPanel(QScrollArea):
         from .widgets import shrinkable
 
         shrinkable(self.host)
+        self._narrow()
         # il contenuto non deve mai comprimersi: se non ci sta, il pannello scorre
         self._fix_height()
         QTimer.singleShot(0, self._fix_height)
 
+    def _narrow(self):
+        """0.25.0 (Rino, Mac): con i caratteri larghi una sola riga lunga allargava tutto il pannello oltre il bordo. Le
+        note vanno a capo; una casella troppo lunga si accorcia e il testo intero resta nel suggerimento."""
+        for lab in self.host.findChildren(QLabel):
+            if lab.objectName() == "muted":
+                lab.setWordWrap(True)
+        for box in self.host.findChildren(QCheckBox):
+            box.setMinimumWidth(min(120, box.minimumSizeHint().width()))
+            if not box.toolTip():
+                box.setToolTip(box.text())
+
     def _fix_height(self):
         self.lay.invalidate()
         self.lay.activate()
-        self.host.setMinimumHeight(self.lay.sizeHint().height())
+        h = self.lay.sizeHint().height()
+        if self.lay.hasHeightForWidth():  # righe andate a capo: servono più alte
+            h = max(h, self.lay.heightForWidth(self.viewport().width()))
+        self.host.setMinimumHeight(h)
+
+    def resizeEvent(self, e):
+        super().resizeEvent(e)
+        if e.size().width() != e.oldSize().width():
+            self._fix_height()
 
     # ---- helper
     def _mod(self, label, **kw):
@@ -1614,6 +1746,9 @@ class PropertiesPanel(QScrollArea):
         f.setVerticalSpacing(3)
         f.setHorizontalSpacing(8)
         f.setLabelAlignment(Qt.AlignLeft)
+        # 0.25.0 (Rino, Mac): un campo che accanto al titolo non ci sta va sotto, non oltre il bordo del pannello
+        f.setRowWrapPolicy(QFormLayout.WrapLongRows)
+        f.setFieldGrowthPolicy(QFormLayout.AllNonFixedFieldsGrow)
         self.lay.addWidget(w)
         return f
 

@@ -513,7 +513,12 @@ class HeadCameraCard(QWidget):
         why = self._can_move(need_model=False, need_home=False)  # l'homing qui lo propone lei, subito sotto
         if why:
             return self._refuse(why, ask)
-        if not self.ctl.homed:
+        from .ui import zero_mano
+
+        if not self.ctl.homed and zero_mano.senza_homing(self.win):  # 0.25.0 (#47)
+            if not zero_mano.conferma(self.window or self, self.win, tr("Camera della testa")):
+                return None  # anche con ask=False: senza homing lo 0 lo conferma sempre una persona
+        elif not self.ctl.homed:
             if ask and QMessageBox.question(self.window or self, tr("Camera della testa"),
                                             tr("Prima serve l'homing. Faccio l'homing adesso?")) == QMessageBox.Yes:
                 self.ctl.home()

@@ -494,6 +494,7 @@ class Canvas(QGraphicsView):
     tool_lock_changed = Signal(str)  # 0.19.0: nome dello strumento bloccato, "" quando si sblocca
     LOCKABLE = ("line", "freehand", "rect", "ellipse", "polygon", "star", "special")  # gli strumenti che disegnano forme e linee
     status = Signal(str)
+    nodes_changed = Signal()  # 0.25.0: nodi scelti (o spostati) con lo strumento Nodi: la barra mostra la loro posizione
     zoom_changed = Signal(float)
     context_requested = Signal(object, object)  # tasto destro senza trascinare: punto nella vista, punto sullo schermo
     guides_edited = Signal()  # 0.20.9: guide aggiunte, spostate o tolte

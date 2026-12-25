@@ -96,7 +96,7 @@ def looks_like_laser(packets, key):
             seen += p["data"][:64]
             if len(seen) > 20000:
                 break
-    return any(m in seen for m in (b"ok\r\n", b"<Idle|", b"<Run|", b"Grbl ", b"MPos:"))
+    return any(m in seen for m in (b"ok\r\n", b"<Idle|", b"<Run|", b"Grbl ", b"for help]", b"MPos:"))
 
 
 def pick_laser(packets, devs=None):

@@ -175,6 +175,8 @@ class CutSettings:
     bidirectional: bool = True
     overscan: float = 2.5  # mm
     fill_grouping: str = "auto"  # auto | together | each
+    # 0.25.0 (Evoluzione2): foto dello stesso livello, una per volta (come sempre) o con le righe in comune
+    image_grouping: str = "each"  # each | together | auto
     # 0.21.0: rampa (timbri in gomma): dal bordo la potenza sale dalla minima alla massima in ramp_len mm
     ramp: bool = False
     ramp_len: float = 1.0
@@ -221,6 +223,8 @@ class CutSettings:
         d = asdict(self)
         if not d.get("material"):
             d.pop("material", None)  # 0.23.18: solo se c'è (file identici a prima per chi non usa la libreria)
+        if d.get("image_grouping") == "each":
+            d.pop("image_grouping")  # 0.25.0: come sopra, il file resta quello di prima
         return d
 
     def material_label(self):
@@ -250,6 +254,8 @@ class CutSettings:
         cs.passes_each = cs.passes_each is True
         cs.ramp = cs.ramp is True
         cs.steady_travel = cs.steady_travel is True
+        if cs.image_grouping not in ("each", "together", "auto"):
+            cs.image_grouping = "each"
         cs.z_step = 0.0 if not isinstance(cs.z_step, (int, float)) or isinstance(cs.z_step, bool) \
             or cs.z_step != cs.z_step else float(min(5.0, max(0.0, cs.z_step)))
         cs.ramp_len = min(clean_perf(cs.ramp_len, 1.0), 20.0)
@@ -1378,7 +1384,40 @@ class Document:
     def plate_index(self, uid):
         return next((i for i, p in enumerate(self.plates) if p.uid == uid), None)
 
+    def move_plate(self, i, j):
+        """0.25.0 (Ale): il piano i va al posto j, gli altri si stringono. Il piano attivo resta quello che era. I nomi
+        automatici («Piano 2») dipendono dal posto: quelli che cambierebbero diventano nomi veri, così il piano porta con
+        sé il suo nome. L'ordine è quello delle linguette, della vista d'insieme e del file (le versioni vecchie aprono il
+        primo piano). -> True se è cambiato qualcosa."""
+        n = len(self.plates)
+        if not (0 <= i < n and 0 <= j < n) or i == j:
+            return False
+        for k in range(min(i, j), max(i, j) + 1):
+            self.plates[k].name = self.plate_name(k)
+        attivo = self.plates[self.current].uid
+        self.plates.insert(j, self.plates.pop(i))
+        self.current = self.plate_index(attivo)
+        return True
+
+    def order_plates(self, uids, names=None, da=None):
+        """0.25.0 (annulla e ripeti): rimette l'ordine e i nomi dati; i piani nati dopo restano in fondo, quelli eliminati
+        si saltano. `da`: i nomi lasciati dallo spostamento; un piano rinominato dopo a mano tiene il suo nome."""
+        attivo = self.plates[self.current].uid
+        posto = {u: k for k, u in enumerate(uids)}
+        self.plates.sort(key=lambda p: posto.get(p.uid, len(posto)))
+        for p in self.plates:
+            if names and p.uid in names and (da is None or p.name == da.get(p.uid)):
+                p.name = names[p.uid]
+        self.current = self.plate_index(attivo)
+
     def add_plate(self, name=""):
+        if not name:
+            usati = {self.plate_name(k) for k in range(len(self.plates))}
+            k = len(self.plates) + 1
+            if tr("Piano {0}", k) in usati:  # 0.25.0: dopo uno spostamento quel numero può essere già di un altro piano
+                while tr("Piano {0}", k) in usati:
+                    k += 1
+                name = tr("Piano {0}", k)
         self.plates.append(Plate(name=name))
         return len(self.plates) - 1
 
@@ -1386,7 +1425,12 @@ class Document:
         """Toglie il piano i (con le sue forme). Il primo piano rimasto prende il posto di quello attivo se serve."""
         if len(self.plates) < 2 or not 0 <= i < len(self.plates):
             return False
+        prima = {p.uid: self.plate_name(k) for k, p in enumerate(self.plates)}
         del self.plates[i]
+        dati = {p.name for p in self.plates if p.name}
+        for k, p in enumerate(self.plates):  # 0.25.0: il nuovo nome automatico è già di un altro piano: resta quello di prima
+            if not p.name and self.plate_name(k) in dati:
+                p.name = prima[p.uid]
         if self.current > i or self.current >= len(self.plates):
             self.current = max(0, self.current - 1)
         return True

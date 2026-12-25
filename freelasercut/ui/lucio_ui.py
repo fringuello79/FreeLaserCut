@@ -122,7 +122,7 @@ def _dove(nomi):
     return " → ".join(n if i == 0 else "«{0}»".format(n) for i, n in enumerate(nomi))
 
 
-IN_PROVA = ("axis_calib", "calibra_piano")
+IN_PROVA = ("axis_calib", "calibra_piano", "kerf_test")
 
 
 def catalogo(win):

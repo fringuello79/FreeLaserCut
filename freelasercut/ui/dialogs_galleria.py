@@ -805,13 +805,21 @@ class GalleryDialog(QDialog):
                                                           else tr("Nessun lavoro trovato.")))
         if da_caricare:
             self.in_corso += 1
+            miei = self.miei()
 
             def lavoro(c):
                 for ident in da_caricare:
                     if self._chiusa or giro != self._giro:
                         break
                     try:  # i miei lavori non ancora pubblici: con la mia chiave (0.22.0)
-                        c.passo.emit(ident, galleria.anteprima(ident, galleria.chiave_di(ident) if self.miei() else None))
+                        if miei:
+                            c.passo.emit(ident, galleria.anteprima(ident, galleria.chiave_di(ident)))
+                            continue
+                        dati = galleria.anteprima_tenuta(ident)  # 0.25.0: già vista, non si scarica di nuovo
+                        if dati is None:
+                            dati = galleria.anteprima(ident)
+                            galleria.tieni_anteprima(ident, dati)
+                        c.passo.emit(ident, dati)
                     except galleria.Errore:
                         continue
                 return True

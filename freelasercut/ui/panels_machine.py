@@ -693,8 +693,9 @@ class LaserPanel(QWidget):
         self.eta.setText(tr("Verifica: {0}/{1} righe controllate", done, total))
 
     def _progress(self, done, total):
-        self.progress.setMaximum(max(total, 1))
-        self.progress.setValue(done)
+        base = max(0, int(getattr(self.ctl, "progress_base", 0) or 0))  # 0.25.0: ripresa, si continua dal punto dello Stop
+        self.progress.setMaximum(max(total + base, 1))
+        self.progress.setValue(done + base)
         self._prog = (done, total)
         self._show_eta()
         self.update_running()

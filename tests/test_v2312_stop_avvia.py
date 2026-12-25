@@ -217,6 +217,33 @@ for m in ("M3", "M4"):
           (rr[-2:], b.sim.standing))
     b.chiudi()
 
+# ------------------------------------------------------------ E0. 0.25.0: Stop in momenti sempre diversi del lavoro
+# Fra la pausa e il reset dello Stop passano 0,15 s: una conferma arrivata lì faceva partire la riga dopo (circa 1 su 10)
+def righe_dopo_stop(volte):
+    male = []
+    for k in range(volte):
+        b = Banco(0.0)
+        b.c.stream_job(lavoro(80))
+        spin(0.3 + 0.007 * k)
+        n0 = len(b.ev)
+        b.c.stop_job()
+        spin(0.25)
+        male += [r for r in b.righe(n0) if r != "M5"]
+        b.chiudi()
+    return male
+
+
+male = righe_dopo_stop(40)
+check("E0 Stop in 40 momenti diversi: nessuna riga parte dopo", not male, male[:4])
+b = Banco(0.0)
+b.c.stream_job(lavoro(40))
+spin(0.4)
+b.c.stop_job()
+spin(1.0)
+b.c.stream_job(lavoro(6))
+check("E0b dopo lo Stop un lavoro nuovo parte e finisce", spin(15.0, lambda: bool(b.fin) and b.fin[-1][0]), b.fin)
+b.chiudi()
+
 # ------------------------------------------------------------ E. Stop da solo: come prima
 b = Banco(0.3)
 b.c.stream_job(lavoro(80))

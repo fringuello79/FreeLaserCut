@@ -140,11 +140,37 @@ def _make_handler(srv):
         def log_message(self, *a):  # niente sul terminale
             pass
 
+        _resta = 0  # 0.25.0: byte del corpo di una POST non ancora letti
+        _fidato = False  # il codice nell'indirizzo è quello giusto
+
+        def _leggi(self, n):
+            data = self.rfile.read(n)
+            self._resta -= len(data)
+            return data
+
+        def _svuota(self):
+            """0.25.0: una richiesta rifiutata si legge comunque fino in fondo (con un tetto) prima di rispondere. Chiudere
+            con il corpo non letto fa cadere la connessione, soprattutto su Windows, e il telefono invece del motivo
+            («foto troppo grande») vedeva un errore di rete."""
+            tetto = 2 * MAX_PHOTO if self._fidato else 1 << 16
+            try:
+                self.connection.settimeout(3.0)
+                while self._resta > 0 and tetto > 0:
+                    k = len(self._leggi(min(1 << 16, self._resta, tetto)))
+                    if not k:
+                        break
+                    tetto -= k
+            except OSError:
+                pass
+            self._resta = 0
+
         def _send(self, code, body=b"", ctype="application/json; charset=utf-8", extra=None):
             if isinstance(body, (dict, list)):
                 body = json.dumps(body).encode("utf-8")
             elif isinstance(body, str):
                 body = body.encode("utf-8")
+            if self._resta > 0:
+                self._svuota()
             self.send_response(code)
             self.send_header("Content-Type", ctype)
             self.send_header("Content-Length", str(len(body)))
@@ -167,6 +193,7 @@ def _make_handler(srv):
                 self._send(404, "non trovato", "text/plain; charset=utf-8")
                 return None
             srv.last_seen[self.client_address[0]] = time.time()
+            self._fidato = True
             return "/".join(parts[1:])
 
         def do_GET(self):
@@ -200,6 +227,10 @@ def _make_handler(srv):
                 self._send(404, "non trovato", "text/plain; charset=utf-8")
 
         def do_POST(self):
+            try:
+                self._resta = max(0, int(self.headers.get("Content-Length") or 0))
+            except ValueError:
+                self._resta = 0
             r = self._route()
             if r is None:
                 return
@@ -215,7 +246,7 @@ def _make_handler(srv):
                 return
             if r in ("pausa", "stop"):
                 if n:
-                    self.rfile.read(min(n, 4096))
+                    self._leggi(min(n, 4096))
                 ok, msg = (srv.pause if r == "pausa" else srv.stop_job)()
                 self._send(200, {"ok": bool(ok), "msg": msg})
             elif r in ("muovi", "joystick", "ferma-testa", "lucciola"):
@@ -226,7 +257,7 @@ def _make_handler(srv):
                     self._send(413, {"ok": False, "msg": tr("Richiesta non valida")})
                     return
                 try:
-                    data = json.loads(self.rfile.read(n).decode("utf-8") or "{}") if n else {}
+                    data = json.loads(self._leggi(n).decode("utf-8") or "{}") if n else {}
                     if not isinstance(data, dict):
                         raise ValueError
                 except (ValueError, UnicodeDecodeError, RecursionError):
@@ -244,7 +275,7 @@ def _make_handler(srv):
                     return
                 data = b""
                 while len(data) < n:
-                    chunk = self.rfile.read(min(1 << 16, n - len(data)))
+                    chunk = self._leggi(min(1 << 16, n - len(data)))
                     if not chunk:
                         break
                     data += chunk

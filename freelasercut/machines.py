@@ -406,6 +406,14 @@ CATALOG = (
     # tabella), 10 000 mm/min, scheda a 32 bit con «GRBL 1.1f», finecorsa. La «4040 Pro» (CoreXY, 30 000 mm/min) è
     # un'altra macchina e non c'è. Solo elenco: della scheda vera non si sa ancora che cosa scrive.
     ("LUNYEE 4040 (5,5W / 10W)", "LUNYEE", 400, 400, "5,5–10 W", 10000),
+    # 0.25.0 (rapporto 625F). Acmer S2 Pro: pagina ufficiale (SOURCES, letta il 24/12/2026): moduli da 36 e 48 W, area
+    # 400 × 400 mm, 24 000 mm/min, punto 0,08 × 0,10 mm, pompa dell'aria di serie. Scheda vera del rapporto (MKS DLC32,
+    # 1.1h.20251114, $130=$131=400): non dice la potenza e saluta con «SimpleLaser 1.1h»; si sceglie dall'elenco.
+    ("Acmer S2 Pro 36W", "Acmer", 400, 400, "36 W", 24000),
+    ("Acmer S2 Pro 48W", "Acmer", 400, 400, "48 W", 24000),
+    # 0.25.0 (LASER-20261223-1225-D776). AlgoLaser Pixi: pagine ufficiali (SOURCES, lette il 24/12/2026): macchina
+    # chiusa, area 100 × 100 mm, moduli da 3, 5 e 10 W, 6000 mm/min. Nessun dato di una scheda vera.
+    ("AlgoLaser Pixi (3W / 5W / 10W)", "AlgoLaser", 100, 100, "3–10 W", 6000),
 )
 # area dichiarata dal produttore, quando è stata ridotta per prudenza (vedi sopra)
 # 0.23.15: modelli messi nel catalogo dalla sola pagina del produttore, senza aver mai visto che cosa scrive la loro
@@ -423,7 +431,9 @@ SOLO_ELENCO = frozenset({"AlgoLaser DIY KIT MK3 15W", "Artilume U1", "Acmer K1 (
                          # 0.23.18
                          "LUNYEE 4040 (5,5W / 10W)",
                          # 0.23.19
-                         "iKier K1 Pro 24W", "Acmer P1 S Pro 6W", "Two Trees TS2 20W", "VEVOR A7 10W"})
+                         "iKier K1 Pro 24W", "Acmer P1 S Pro 6W", "Two Trees TS2 20W", "VEVOR A7 10W",
+                         # 0.25.0
+                         "Acmer S2 Pro 36W", "Acmer S2 Pro 48W", "AlgoLaser Pixi (3W / 5W / 10W)"})
 
 AREA_NOTE = {
     "Mecpow X3 5W": (410, 400), "Mecpow X3 Pro 10W": (410, 400), "Mecpow X4 22W / X4 Pro 22W": (410, 400),
@@ -437,6 +447,10 @@ AREA_NOTE = {
 }
 # pagine ufficiali da cui vengono i valori dei modelli aggiunti nella 0.12.0
 SOURCES = {
+    # 0.25.0
+    "Acmer S2 Pro 36W": "https://acmerlaser.com/products/acmer-s2-pro-laser-engraver",
+    "Acmer S2 Pro 48W": "https://acmerlaser.com/products/acmer-s2-pro-laser-engraver",
+    "AlgoLaser Pixi (3W / 5W / 10W)": "https://www.algolaser.com/products/algolaser-pixi-smart-laser-rotary-set",
     # 0.23.17
     "iKier K1 Pro Max 48W": "https://www.ikier.com/products/ikier-k1-pro-max-48w",
     "iKier K1 Pro 24W": "https://www.ikier.com/products/ikier-k1-pro-24w",  # 0.23.19
@@ -702,6 +716,7 @@ SPOTS = {"Mecpow X3 5W": (0.05, 0.07), "Mecpow X3 Pro 10W": (0.06, 0.08), "Mecpo
          "Mecpow X4 Pro 40W": (0.10, 0.15), "Mecpow X5 Pro 33W": (0.08, 0.10), "Mecpow X5 22W": (0.08, 0.10), "iKier X5 Pro 5W": (0.06, 0.06),
          "ATEZR P20 Plus 20W": (0.08, 0.06), "iKier K1 Pro Max 48W": (0.10, 0.15),
          "iKier K1 Pro 24W": (0.08, 0.06), "Acmer P1 S Pro 6W": (0.06, 0.06),  # 0.23.19: pagine ufficiali
+         "Acmer S2 Pro 36W": (0.08, 0.10), "Acmer S2 Pro 48W": (0.08, 0.10),  # 0.25.0
          "Creality Falcon A1C (5W / 10W)": (0.08, 0.20),  # 0.23.19: dati di Creality all'uscita (3dprintingindustry.com), «circa 0,08 × 0,20»
          "Atomstack A12 Pro 12W": (0.06, 0.06),
          "LUNYEE 4040 (5,5W / 10W)": (0.07, 0.07),  # 0.23.18: tabella della pagina ufficiale

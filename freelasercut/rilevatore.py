@@ -559,7 +559,15 @@ def coppia(camera, scheda, spenta=None, massimo=12):
         scheda.linea(False)
     if accesa is None:
         return None, None, False
-    nuova, _ = foto_dopo_cambio(camera, accesa if cambiata else None, massimo if cambiata else 3)
+    if cambiata:
+        nuova, _ = foto_dopo_cambio(camera, accesa, massimo)
+    else:
+        # 0.25.0: linea non vista: non si sa quando arriva la prima foto a linea spenta, quindi si buttano tutte quelle che
+        # possono essere vecchie. Prima ne bastavano tre: se la linea tornava visibile proprio allora si teneva per «spenta»
+        # una foto accesa, i due ruoli restavano scambiati e la finestra diceva «Non vedo la linea rossa» per sempre
+        nuova = None
+        for _ in range(massimo):
+            nuova = camera.foto()
     return accesa, (nuova if nuova is not None else spenta), cambiata
 
 

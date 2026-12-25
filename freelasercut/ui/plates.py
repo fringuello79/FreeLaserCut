@@ -4,7 +4,9 @@
 Ogni piano è un lavoro a sé nello stesso progetto, con la stessa macchina e gli stessi livelli. Mentre il laser
 incide un piano si può preparare il successivo: il piano in incisione ha ▶ e l'avanzamento sulla sua scheda e i
 suoi oggetti restano visibili in grigio come riferimento."""
-from PySide6.QtCore import QEvent, QObject, QPointF, QRectF, Qt, QTimer
+import math
+
+from PySide6.QtCore import QEvent, QObject, QPointF, QRectF, Qt, QTimer, Signal
 from PySide6.QtGui import QColor, QTransform
 from PySide6.QtWidgets import QHBoxLayout, QInputDialog, QMenu, QMessageBox, QTabBar, QToolButton, QWidget
 
@@ -21,8 +23,23 @@ TAB_TEXT = {True: ("#0B1220", "#4A5568"), False: ("#FFFFFF", "#B4BFD2")}
 
 
 class _Tabs(QTabBar):
+    """0.25.0 (Ale): le linguette si trascinano per cambiare l'ordine dei piani. L'ordine vero cambia al rilascio."""
+    dropped = Signal()
+
+    def __init__(self):
+        super().__init__()
+        self.setMovable(True)
+        self.moving = False
+        self.tabMoved.connect(lambda *_: setattr(self, "moving", True))
+
     def wheelEvent(self, e):  # la rotella sopra le linguette fa lo zoom della tela, non cambia piano per sbaglio
         e.ignore()
+
+    def mouseReleaseEvent(self, e):
+        super().mouseReleaseEvent(e)
+        if self.moving:
+            self.moving = False
+            self.dropped.emit()
 
 
 class PlateBar(QWidget):
@@ -47,8 +64,10 @@ class PlateBar(QWidget):
         self.tabs.customContextMenuRequested.connect(lambda pt: self.tab_menu(self.tabs.tabAt(pt), self.tabs.mapToGlobal(pt)))
         self.tabs.tabBarDoubleClicked.connect(lambda i: self.rename(i) if i >= 0 else self.new_plate())
         self.tabs.currentChanged.connect(self._picked)
+        self.tabs.dropped.connect(self._dropped)
         self.tabs.setToolTip(tr("Piani di lavoro del progetto: clic per passare a un altro piano (Ctrl+PagSu / "
-                                "Ctrl+PagGiù), doppio clic per rinominarlo, tasto destro per le altre azioni"))
+                                "Ctrl+PagGiù), trascina per cambiare l'ordine, doppio clic per rinominarlo, tasto destro "
+                                "per le altre azioni"))
         self.add_btn = QToolButton()
         self.add_btn.setObjectName("plateAdd")
         self.add_btn.setText("+")
@@ -194,12 +213,36 @@ QToolButton#plateGhosts:checked, QToolButton#plateOverviewBtn:checked {{ backgro
             tb.removeTab(tb.count() - 1)
         while tb.count() < len(doc.plates):
             tb.addTab("")
+        for i, pl in enumerate(doc.plates):
+            tb.setTabData(i, pl.uid)
         tb.setCurrentIndex(doc.current)
         tb.blockSignals(False)
         self.ghosts.setVisible(len(doc.plates) > 1)
         self.overview.setVisible(len(doc.plates) > 1 or self.overview.isChecked())
         self._ncount = None
         self.refresh()
+
+    def _doc_i(self, i):
+        """Il piano della linguetta i: mentre se ne trascina una il loro ordine non è ancora quello del progetto."""
+        k = self.win.editor.doc.plate_index(self.tabs.tabData(i)) if 0 <= i < self.tabs.count() else None
+        return i if k is None else k
+
+    def _tab_i(self, k):
+        return next((i for i in range(self.tabs.count()) if self._doc_i(i) == k), k)
+
+    def _dropped(self):
+        """Una linguetta è stata lasciata in un altro posto."""
+        ed = self.win.editor
+        ordine = [self.tabs.tabData(i) for i in range(self.tabs.count())]
+        uids = [p.uid for p in ed.doc.plates]
+        if sorted(ordine) == sorted(uids) and ordine != uids:
+            # una sola si è mossa: è quella che, tolta, lascia le altre nello stesso ordine
+            for uid in ([ed.doc.plate.uid] + uids):
+                if [u for u in ordine if u != uid] == [u for u in uids if u != uid]:
+                    if ed.move_plate(uids.index(uid), ordine.index(uid)):
+                        return
+                    break
+        self.rebuild()
 
     def _counts(self):
         """Il numero di oggetti nei suggerimenti delle schede (solo se è cambiato)."""
@@ -211,24 +254,25 @@ QToolButton#plateGhosts:checked, QToolButton#plateOverviewBtn:checked {{ backgro
         job = n[0]
         for i, k in enumerate(n[1:]):
             if i < self.tabs.count() and i != job:
-                self.tabs.setTabToolTip(i, tr("{0}: {1} oggetti", doc.plate_name(i), k))
+                self.tabs.setTabToolTip(self._tab_i(i), tr("{0}: {1} oggetti", doc.plate_name(i), k))
 
     def refresh(self):
         doc = self.win.editor.doc
         job = self._job_index()
         light = self.win.canvas.light_bed
         for i in range(self.tabs.count()):
-            self.tabs.setTabText(i, self.tab_text(i))
-            if i == job:
+            k = self._doc_i(i)
+            self.tabs.setTabText(i, self.tab_text(k))
+            if k == job:
                 col = JOB_COLOR
-            elif i == doc.current:  # i colori veri li dà il foglio di stile (vedi _restyle): qui restano uguali
+            elif k == doc.current:  # i colori veri li dà il foglio di stile (vedi _restyle): qui restano uguali
                 col = TAB_TEXT[light][0]
             else:
                 col = TAB_TEXT[light][1]
             self.tabs.setTabTextColor(i, QColor(col))
         self._counts()
         if job is not None:
-            self.tabs.setTabToolTip(job, tr("«{0}» è in incisione: {1:.0f}%. Intanto puoi preparare un altro piano.",
+            self.tabs.setTabToolTip(self._tab_i(job), tr("«{0}» è in incisione: {1:.0f}%. Intanto puoi preparare un altro piano.",
                                             doc.plate_name(job), self._progress()))
         elif self._timer.isActive():
             self._timer.stop()
@@ -243,6 +287,7 @@ QToolButton#plateGhosts:checked, QToolButton#plateOverviewBtn:checked {{ backgro
     # ---------------------------------------------------------- azioni
     def _picked(self, i):
         ed = self.win.editor
+        i = self._doc_i(i) if i >= 0 else i
         if i < 0 or i == ed.doc.current:
             return
         ed.commit()  # un testo a metà resta sul suo piano
@@ -414,6 +459,11 @@ QToolButton#plateGhosts:checked, QToolButton#plateOverviewBtn:checked {{ backgro
                 m.addSeparator()
             m.addAction(tr("Rinomina…"), lambda: self.rename(i))
             m.addAction(tr("Duplica il piano"), lambda: self.duplicate(i))
+            if len(doc.plates) > 1:  # 0.25.0: come trascinare la linguetta
+                a = m.addAction(tr("Sposta il piano prima"), lambda: ed.move_plate(i, i - 1))
+                a.setEnabled(i > 0)
+                a = m.addAction(tr("Sposta il piano dopo"), lambda: ed.move_plate(i, i + 1))
+                a.setEnabled(i < len(doc.plates) - 1)
             a = m.addAction(tr("Elimina il piano…"), lambda: self.delete(i))
             a.setEnabled(len(doc.plates) > 1)
             m.addSeparator()
@@ -449,8 +499,9 @@ class _SwallowClicks(QObject):
 
 class PlateOverview(QWidget):
     """Vista d'insieme: tutti i piani di lavoro in fila, nell'ordine (1, 2, 3…), ognuno con il suo piano, il nome e
-    l'avanzamento se è in incisione. Si guarda e basta: rotella = zoom, trascina = sposta, clic su un piano = si torna
-    a modificare quello. Esc o di nuovo il pulsante per uscire."""
+    l'avanzamento se è in incisione. Rotella = zoom, clic su un piano = si torna a modificare quello, trascinare il vuoto
+    (o con il tasto centrale) = sposta la vista. 0.25.0 (Ale): trascinare un piano lo mette in un altro posto della fila;
+    mentre si trascina gli altri fanno vedere dove andrà, Esc rinuncia. Esc o di nuovo il pulsante per uscire."""
 
     GAP = 0.12  # spazio fra i piani, rispetto alla loro larghezza
     COLS = 4  # oltre, si va a capo
@@ -466,6 +517,7 @@ class PlateOverview(QWidget):
         self._k = None  # px per mm (None = adatta alla vista)
         self._off = QPointF(0, 0)
         self._drag = None
+        self._carry = None  # 0.25.0: piano trascinato: {da, a, pos, presa}
         self._hover = None
         self._pix = {}  # uid del piano -> (chiave, immagine del piano già disegnata)
         self._timer = QTimer(self)
@@ -474,12 +526,17 @@ class PlateOverview(QWidget):
         self._layout_key = None
         self._job_state = None
         win.editor.changed.connect(self.update)
-        win.editor.plates_changed.connect(self.update)
+        win.editor.plates_changed.connect(self._plates_changed)
         win.ctl.job_finished.connect(self._job_finished)  # niente ▶ rimasto dopo la fine o lo Stop (0.21.2: metodo)
         win.canvas.view_changed.connect(self._fit_size)
         self.hide()
 
     def _job_finished(self, *_):
+        self.update()
+
+    def _plates_changed(self):
+        if self._carry is not None:  # piani cambiati da fuori mentre se ne trascina uno: i posti non sono più quelli
+            self._drop_carry(False)
         self.update()
 
     # ---------------------------------------------------------- geometria
@@ -561,6 +618,7 @@ class PlateOverview(QWidget):
         if not self.isVisible():
             return
         self._timer.stop()
+        self._carry = None
         self.hide()
         self._pix.clear()  # le immagini dei piani servono solo mentre è aperta: memoria liberata
         self.win.canvas.setFocus()
@@ -593,13 +651,59 @@ class PlateOverview(QWidget):
         self._k = k
         self.update()
 
+    CARRY_PX = 8  # px: sotto, è un clic
+
+    def slot_at(self, pt):
+        """Il posto della fila più vicino al punto."""
+        n = len(self.win.editor.doc.plates)
+
+        def dist(i):
+            c = self.plate_rect(i).center() - pt
+            return c.x() ** 2 + c.y() ** 2
+
+        return min(range(n), key=dist)
+
+    def carry_order(self):
+        """I piani (numeri d'ordine) nei posti della fila come sarebbero lasciando adesso."""
+        order = list(range(len(self.win.editor.doc.plates)))
+        c = self._carry
+        if c is not None and c["da"] < len(order):
+            order.insert(c["a"], order.pop(c["da"]))
+        return order
+
+    def _drop_carry(self, keep):
+        c, self._carry, self._drag = self._carry, None, None
+        self._hover = None
+        self.setCursor(Qt.ArrowCursor)
+        if keep and c is not None:
+            self.win.editor.move_plate(c["da"], c["a"])
+        self.update()
+
     def mousePressEvent(self, e):
         self._drag = (e.position(), QPointF(self._off), False)
+        self._grab = None
+        if e.button() == Qt.LeftButton and len(self.win.editor.doc.plates) > 1:
+            self._grab = self.plate_at(e.position())
 
     def mouseMoveEvent(self, e):
+        if self._carry is not None:
+            if not e.buttons() & Qt.LeftButton:  # rilasciato fuori dalla finestra
+                self._drop_carry(False)
+                return
+            self._carry["pos"] = e.position()
+            self._carry["a"] = self.slot_at(e.position())
+            self.update()
+            return
         if self._drag is not None and e.buttons():
             p0, off0, _ = self._drag
             d = e.position() - p0
+            if self._grab is not None and not self._drag[2]:
+                if math.hypot(d.x(), d.y()) >= self.CARRY_PX:
+                    self._carry = {"da": self._grab, "a": self.slot_at(e.position()), "pos": e.position(),
+                                   "presa": p0 - self.plate_rect(self._grab).topLeft()}
+                    self.setCursor(Qt.ClosedHandCursor)
+                    self.update()
+                return
             if abs(d.x()) + abs(d.y()) > 4:
                 self._drag = (p0, off0, True)
                 self._off = off0 + d
@@ -613,6 +717,12 @@ class PlateOverview(QWidget):
             self.update()
 
     def mouseReleaseEvent(self, e):
+        if self._carry is not None:
+            if e.button() == Qt.LeftButton:
+                self._drop_carry(True)
+            return
+        if self._drag is None:
+            return  # trascinamento annullato con Esc: il rilascio non apre il piano
         moved = self._drag is not None and self._drag[2]
         self._drag = None
         self.setCursor(Qt.PointingHandCursor if self._hover is not None else Qt.ArrowCursor)
@@ -657,10 +767,22 @@ class PlateOverview(QWidget):
         return {k.toString(QKeySequence.PortableText) for n in self.SAFE_ACTS if n in acts for k in acts[n].shortcuts()}
 
     def keyPressEvent(self, e):
-        if e.key() == Qt.Key_Escape:
+        from PySide6.QtGui import QKeySequence
+
+        if e.key() == Qt.Key_Escape and self._carry is not None:
+            self._drop_carry(False)
+        elif e.key() == Qt.Key_Escape:
             self.close_view()
         elif e.key() in (Qt.Key_0, Qt.Key_Home):
             self.fit()
+        elif self._carry is None and e.matches(QKeySequence.Undo):  # solo l'ordine dei piani: il resto qui non si vede
+            st = self.win.editor.undo_stack
+            if st and st[-1][1].get("order"):
+                self.win.editor.undo()
+        elif self._carry is None and e.matches(QKeySequence.Redo):
+            st = self.win.editor.redo_stack
+            if st and st[-1][1].get("order"):
+                self.win.editor.redo()
         e.accept()  # gli altri tasti non arrivano alla tela che sta sotto
 
     # ---------------------------------------------------------- disegno
@@ -748,8 +870,21 @@ class PlateOverview(QWidget):
         head = cv.head_pos()
         f = QFont(self.font())
         f.setPointSizeF(fontscale.pt(max(8.0, min(13.0, 11.0 * self._k * cv.bed_x / 300))))
-        for i, plate in enumerate(doc.plates):
-            r = self.plate_rect(i)
+        order = self.carry_order()
+        c = self._carry
+        if c is not None:  # quello trascinato per ultimo, sopra gli altri; al suo posto il contorno tratteggiato
+            r = self.plate_rect(c["a"])
+            p.setPen(cpen("#2F7DF6", 2.0, Qt.DashLine))
+            p.setBrush(QColor(47, 125, 246, 24))
+            p.drawRect(r)
+            order = [k for k in order if k != c["da"]] + [c["da"]]
+        slot = {k: s for s, k in enumerate(self.carry_order())}
+        for i in order:
+            plate = doc.plates[i]
+            r = self.plate_rect(slot[i])
+            if c is not None and i == c["da"]:
+                r.moveTopLeft(c["pos"] - c["presa"])
+                p.setOpacity(0.85)
             if not r.intersects(QRectF(self.rect())):
                 continue
             cur, hov = i == doc.current, i == self._hover
@@ -766,7 +901,7 @@ class PlateOverview(QWidget):
             p.setFont(f)
             p.setPen(QColor(JOB_COLOR) if i == job else QColor("#1F2633" if cv.light_bed else "#EEF2F8"))
             p.drawText(QRectF(r.left(), r.top() - 28, r.width(), 26), Qt.AlignLeft | Qt.AlignBottom,
-                       f"{i + 1}.  {name}   ·   " + tr("{0} oggetti", len(plate.shapes)))
+                       f"{slot[i] + 1}.  {name}   ·   " + tr("{0} oggetti", len(plate.shapes)))
             if i == job:  # dove sta passando il laser
                 p.save()
                 p.setClipRect(r.adjusted(-2, -2, 2, 2))
@@ -792,7 +927,7 @@ class PlateOverview(QWidget):
         f2.setPointSizeF(fontscale.pt(9))
         p.setFont(f2)
         a = self._area()
-        p.drawText(QRectF(a.left(), a.bottom() + 4, a.width(), 20), Qt.AlignCenter,
-                   tr("Vista d'insieme · clic su un piano per modificarlo · rotella zoom · trascina per spostare · "
-                      "doppio clic sul vuoto: tutti in vista · Esc esce"))
+        p.drawText(QRectF(a.left(), a.bottom() + 1, a.width(), 29), Qt.AlignHCenter | Qt.AlignTop | Qt.TextWordWrap,
+                   tr("Vista d'insieme · clic: apri il piano · trascina un piano: cambia l'ordine · trascina il vuoto: "
+                      "sposta la vista · rotella: zoom · doppio clic sul vuoto: tutti in vista · Esc: esci"))
         p.end()

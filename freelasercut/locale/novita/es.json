@@ -1,4 +1,6 @@
 {
+ "Galleria: le anteprime già viste non si riscaricano": "Galería: las vistas previas ya vistas no se vuelven a descargar",
+ "Buon Natale da FreeLaserCut!": "¡Feliz Navidad de parte de FreeLaserCut!",
  "Collegamento: «Pronta» solo quando la scheda risponde davvero": "Conexión: «Lista» solo cuando la placa responde de verdad",
  "Sicurezza: zone vietate, dopo un giro intorno a una zona il disegno non si sposta più": "Seguridad: zonas prohibidas, el diseño ya no se desplaza tras rodear una zona",
  "Zone vietate: anteprima giusta anche con assi invertiti o piano ruotato": "Zonas prohibidas: vista previa correcta también con ejes invertidos o área girada",
@@ -211,5 +213,20 @@
  "Wi-Fi sulle schede MKS: rete salvata e modalità giusta": "Wi-Fi en placas MKS: red guardada y modo correcto",
  "Per i tester: prima calibrazione della telecamera dall'alto": "Para los testers: primera calibración de la cámara cenital",
  "Test materiale: quante passate servono per tagliare": "Prueba de material: cuántas pasadas hacen falta para cortar",
- "Durante una calibrazione delle telecamere i lavori non partono": "Durante una calibración de las cámaras los trabajos no arrancan"
+ "Durante una calibrazione delle telecamere i lavori non partono": "Durante una calibración de las cámaras los trabajos no arrancan",
+ "Piani di lavoro: l'ordine si cambia trascinandoli": "Bandejas de trabajo: el orden se cambia arrastrándolas",
+ "Le frecce non si bloccano più": "Las flechas ya no se bloquean",
+ "Sicurezza: area del profilo più grande di quella della scheda": "Seguridad: área del perfil mayor que la de la placa",
+ "Coperchio aperto: il programma lo dice prima di partire": "Tapa abierta: el programa lo dice antes de empezar",
+ "Lavoro fermato a metà: Riprendi o Da capo": "Trabajo detenido a medias: Reanudar o Empezar de nuevo",
+ "Errori dal cavo USB spiegati meglio": "Errores del cable USB mejor explicados",
+ "Sicurezza: riavvio della scheda riconosciuto su più macchine": "Seguridad: reinicio de la placa reconocido en más máquinas",
+ "Foto girate negli SVG": "Fotos giradas en los SVG",
+ "Foto vicine incise insieme": "Fotos cercanas grabadas juntas",
+ "Nodi: si spostano con le frecce e scrivendo X e Y": "Nodos: se mueven con las flechas y escribiendo X e Y",
+ "Macchine con un asse in positivo e l'altro in negativo": "Máquinas con un eje en positivo y el otro en negativo",
+ "Calibrazione della telecamera anche senza homing": "Calibración de la cámara también sin homing",
+ "Collegamento con Claude: muovere la macchina è un permesso a parte": "Conexión con Claude: mover la máquina es un permiso aparte",
+ "Piccole migliorie nel disegno": "Pequeñas mejoras en el dibujo",
+ "Laser nuovi: Acmer S2 Pro, AlgoLaser Pixi": "Láseres nuevos: Acmer S2 Pro, AlgoLaser Pixi"
 }

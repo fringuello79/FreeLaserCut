@@ -359,9 +359,10 @@ HELP = {
                        (tr("Galleria"), tr("le note non vengono pubblicate"))]),
     "plate_overview": (tr("Vista d'insieme dei piani"), tr("Mostra tutti i piani di lavoro affiancati, nell'ordine "
                        "(Piano 1, Piano 2…), ognuno con il suo piano, il nome, il numero di oggetti e, se è in "
-                       "incisione, l'avanzamento e il punto in cui passa il laser. Serve per guardarli insieme: rotella "
-                       "= zoom, trascina = sposta, doppio clic sul vuoto = tutti in vista. Un clic su un piano lo apre "
-                       "per modificarlo; Esc torna alla vista normale."), None),
+                       "incisione, l'avanzamento e il punto in cui passa il laser. Un clic su un piano lo apre per "
+                       "modificarlo; trascinandolo cambi l'ordine dei piani, come trascinando le linguette (Esc mentre "
+                       "trascini rinuncia, Ctrl+Z annulla). Rotella = zoom, trascina il vuoto = sposta la vista, doppio "
+                       "clic sul vuoto = tutti in vista. Esc torna alla vista normale."), None),
     "plate_ghosts": (tr("Mostra gli altri piani"), tr("Gli oggetti degli altri piani di lavoro in grigio sotto il piano "
                      "attivo, come riferimento: non si selezionano e non vengono incisi con questo piano."), None),
     "filled": (tr("Vista riempita"), tr("Mostra i riempimenti pieni invece del solo contorno."), None),
@@ -460,6 +461,9 @@ HELP = {
         "indichi tu la testa nella foto. A mano: trascini quattro punti finché la foto combacia con il piano, anche a "
         "macchina spenta. Questi tre sono approssimati e li perfeziona l'Autocalibrazione dal primo lavoro. Di precisione: "
         "puntino laser, dischi incisi o punti messi a mano."), None),
+    "kerf_test": (tr("Test del kerf (in prova)"), tr(
+        "Misura quanto è larga la striscia tolta dal taglio: un quadrato, quattro misure con il calibro, e il valore va "
+        "nella «Compensazione kerf» del livello. Così i pezzi escono a misura e gli incastri entrano."), None),
     "axis_calib": (tr("Calibra gli assi (in prova)"), tr(
         "Per quando un pezzo da 100 mm esce da 99 o da 101. Incidi quattro righe su un cartoncino, misura la distanza "
         "fra le righe di ogni asse e FreeLaserCut corregge i passi per millimetro della scheda ($100 e $101): prima fa "
@@ -704,7 +708,7 @@ HELP = {
     "support": (tr("Sostieni FreeLaserCut"), tr("Mostra come contribuire allo sviluppo con una donazione volontaria "
                 "tramite GitHub Sponsors o PayPal. Il programma resta completo e gratuito: la donazione non sblocca niente."), None),
     "claude": (tr("Collega a Claude"), tr("Accendi il collegamento e installa l'estensione per Claude: potrai chiedere in chat "
-               "di disegnare, impostare livelli e preparare lavori. Di serie il collegamento è spento."), None),
+               "di disegnare, impostare livelli e preparare lavori. Di serie il collegamento è spento.") + " " + tr("Muovere la macchina è un permesso a parte."), None),
     # ------------------------------------------------------------------ strumenti
     "tool:select": (tr("Selezione (V)"), tr("Clic per scegliere una forma, trascina per selezionare un'area."),
                     [(tr("Da sinistra a destra"), tr("prende solo ciò che è tutto dentro")),
@@ -798,15 +802,15 @@ HELP = {
     # ------------------------------------------------------------------ barra numerica
     "num:anchor": (tr("Punto di riferimento"), tr("Quale punto della selezione usano X, Y, la scala e la rotazione: "
                    "uno dei 4 angoli, il centro di un lato o il centro."), None),
-    "num:x": (tr("X (mm)"), tr("Posizione orizzontale del punto di riferimento. Accetta calcoli e unità: 120/3, 2in, 5cm, +10."), None),
-    "num:y": (tr("Y (mm)"), tr("Posizione verticale del punto di riferimento. Accetta calcoli e unità."), None),
+    "num:x": (tr("X (mm)"), tr("Posizione orizzontale del punto di riferimento. Accetta calcoli e unità: 120/3, 2in, 5cm, +10.") + " " + tr("Con lo strumento Nodi, se hai scelto dei nodi, vale per loro."), None),
+    "num:y": (tr("Y (mm)"), tr("Posizione verticale del punto di riferimento. Accetta calcoli e unità.") + " " + tr("Con lo strumento Nodi, se hai scelto dei nodi, vale per loro."), None),
     "num:w": (tr("Larghezza (mm)"), tr("Larghezza della selezione. Con il lucchetto chiuso anche l'altezza cambia in proporzione. "
               "Accetta calcoli: *2 raddoppia, /3 divide."), None),
     "num:h": (tr("Altezza (mm)"), tr("Altezza della selezione. Con il lucchetto chiuso anche la larghezza cambia in proporzione."), None),
     "num:lock": (tr("Blocca proporzioni"), tr("Chiuso: larghezza e altezza cambiano insieme. Aperto: si cambiano separatamente."), None),
     "num:scale": (tr("Scala (%)"), tr("Ingrandisce o riduce la selezione in proporzione, attorno al punto di riferimento: "
                   "150 = una volta e mezza, 50 = metà, +10% = un decimo in più. Dopo Invio torna a 100. Ctrl+A prima, per "
-                  "scalare tutto il piano. Anche in L e A si può scrivere una percentuale (150%)."), None),
+                  "scalare tutto il piano. Anche in L e A si può scrivere una percentuale (150%).") + " " + tr("Freccette: 1 % a clic (Maiusc: 10 %)"), None),
     "num:radius": (tr("Raggio degli angoli (mm)"), tr("Arrotonda gli angoli di rettangoli, poligoni e stelle selezionati, "
                    "in mm veri anche dopo averli ridimensionati. Un valore oltre il massimo diventa il massimo; 0 = "
                    "spigoli vivi. Con più forme vale per tutte. Lo stesso raggio è anche nel pannello Proprietà."),

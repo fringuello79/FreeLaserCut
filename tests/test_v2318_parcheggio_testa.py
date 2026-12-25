@@ -176,7 +176,8 @@ for f in ("dialogs_materials", "dialogs_scan", "dialogs_relief", "dialogs_cook")
     src = open(os.path.join(ROOT, "freelasercut", "ui", f + ".py"), encoding="utf-8").read()
     check(f"H17 {f}: il clic rilegge la posizione", "head_here.refresh(self)" in src)
 src = open(os.path.join(ROOT, "freelasercut", "ui", "main_window.py"), encoding="utf-8").read()
-check("H18 le quattro finestre sono collegate alla posizione della testa", src.count("self._head_live(dlg)") == 4)
+check("H18 le cinque finestre (dalla 0.25.0 anche il Test del kerf) sono collegate alla posizione della testa",
+      src.count("self._head_live(dlg)") == 5)
 
 # ------------------------------------------------------------------ P. il parcheggio nel G-code
 print("P. Il parcheggio a fine lavoro")

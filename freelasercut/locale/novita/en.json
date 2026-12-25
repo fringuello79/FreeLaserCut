@@ -1,4 +1,6 @@
 {
+ "Galleria: le anteprime già viste non si riscaricano": "Gallery: previews you have already seen are not downloaded again",
+ "Buon Natale da FreeLaserCut!": "Merry Christmas from FreeLaserCut!",
  "Collegamento: «Pronta» solo quando la scheda risponde davvero": "Connection: «Ready» only when the board really answers",
  "Sicurezza: zone vietate, dopo un giro intorno a una zona il disegno non si sposta più": "Safety: no-go zones, the design is no longer shifted after a detour around a zone",
  "Zone vietate: anteprima giusta anche con assi invertiti o piano ruotato": "No-go zones: correct preview with inverted axes or a rotated bed too",
@@ -211,5 +213,20 @@
  "Wi-Fi sulle schede MKS: rete salvata e modalità giusta": "Wi-Fi on MKS boards: network saved and the right mode",
  "Per i tester: prima calibrazione della telecamera dall'alto": "For testers: first calibration of the overhead camera",
  "Test materiale: quante passate servono per tagliare": "Material test: how many passes to cut through",
- "Durante una calibrazione delle telecamere i lavori non partono": "Jobs do not start during a camera calibration"
+ "Durante una calibrazione delle telecamere i lavori non partono": "Jobs do not start during a camera calibration",
+ "Piani di lavoro: l'ordine si cambia trascinandoli": "Work plates: drag them to change the order",
+ "Le frecce non si bloccano più": "The arrows no longer get stuck",
+ "Sicurezza: area del profilo più grande di quella della scheda": "Safety: profile area larger than the board's",
+ "Coperchio aperto: il programma lo dice prima di partire": "Lid open: the program says so before starting",
+ "Lavoro fermato a metà: Riprendi o Da capo": "Job stopped halfway: Resume or Start over",
+ "Errori dal cavo USB spiegati meglio": "USB cable errors explained better",
+ "Sicurezza: riavvio della scheda riconosciuto su più macchine": "Safety: board restart detected on more machines",
+ "Foto girate negli SVG": "Rotated photos in SVG files",
+ "Foto vicine incise insieme": "Nearby photos engraved together",
+ "Nodi: si spostano con le frecce e scrivendo X e Y": "Nodes: move them with the arrow keys or by typing X and Y",
+ "Macchine con un asse in positivo e l'altro in negativo": "Machines with one positive and one negative axis",
+ "Calibrazione della telecamera anche senza homing": "Camera calibration even without homing",
+ "Collegamento con Claude: muovere la macchina è un permesso a parte": "Connection with Claude: moving the machine is a separate permission",
+ "Piccole migliorie nel disegno": "Small drawing improvements",
+ "Laser nuovi: Acmer S2 Pro, AlgoLaser Pixi": "New lasers: Acmer S2 Pro, AlgoLaser Pixi"
 }

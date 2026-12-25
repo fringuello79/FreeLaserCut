@@ -28,6 +28,7 @@ from .blackbox import BlackBox
 from .job_clock import RIGHE_NEL_BUFFER, JobClock, cumulative_from_preview
 from .sim import SimSerial
 from . import netport
+from .frenata import Frenata
 
 SIM_PORT = "SIMULATORE"
 K40_FRAME_FEED = 1800.0  # mm/min: contorno della K40 (30 mm/s, la velocità delle prove di Evo con i cambi di verso)
@@ -143,6 +144,14 @@ def list_serial_ports():
     return out
 
 
+# 0.25.0 (rapporto 625F, Acmer S2 PRO con scheda MKS DLC32): non tutte le schede salutano con «Grbl …»: questa scrive
+# «SimpleLaser 1.1h ['$' for help]». Senza riconoscerla un riavvio passava inosservato e la posizione persa sembrava buona
+_GREET_RE = re.compile(r"^grbl|\['\$'[^\]]*for help\]\s*$", re.I)
+# le schede ESP32 che vanno in errore e ripartono da capo (la stessa, a ogni reset con movimenti ancora in coda)
+_CRASH_RE = re.compile(r"^(Guru Meditation Error|Rebooting\.\.\.)", re.I)
+_DOOR_RE = re.compile(r"\bdoor_state=([01])\b")  # 0.25.0: Creality Falcon A1
+
+
 class _Cmd:
     __slots__ = ("line", "tag", "length", "data", "t", "pos")
 
@@ -172,7 +181,9 @@ def parse_status(text, last_wco):
             elif key == "F":
                 st["feed"] = float(val)
             elif key == "Ov":
-                st["ov"] = [int(v) for v in val.split(",")]
+                ov = [int(v) for v in val.split(",")]
+                if len(ov) == 3:  # 0.25.0: uno stato arrivato a metà («Ov:100») non si usa
+                    st["ov"] = ov
             elif key == "Bf":
                 st["buffer"] = [int(v) for v in val.split(",")]
             elif key == "Pn":
@@ -207,6 +218,7 @@ class GrblController(QObject):
     line_sent = Signal(str)
     status_changed = Signal(object)  # dict
     alarm_raised = Signal(int, str)
+    jog_stuck = Signal()  # 0.25.0: scheda in Idle che non risponde più agli spostamenti (vedi frenata.py)
     error_raised = Signal(int, str, str)  # codice, testo, riga che l'ha causato
     message = Signal(str)  # [MSG:...] e banner
     buffer_probed = Signal(str, bool)  # 0.23.15: firma della scheda, prova del buffer superata o no
@@ -230,6 +242,7 @@ class GrblController(QObject):
     # spenti; si riparte con resume_user_pause(), si annulla con stop_job()
     user_pause = Signal(str)  # messaggio per la persona
     user_resumed = Signal()  # la pausa è finita (Riprendi da qualsiasi parte)
+    homing_refused = Signal()  # 0.25.0 (#47): la scheda ha rifiutato $H con error:5: l'homing è spento o non c'è
     board_rebooted = Signal()  # 0.21.2: la scheda si è riavviata da sola (banner senza un reset chiesto da noi)
     note = Signal(str)  # 0.21.2: un fatto da scrivere nel registro della comunicazione («#»), da qualsiasi filo
     air_changed = Signal(bool)  # 0.23.0: la scheda dice che l'aria (M7/M8) è accesa o spenta
@@ -252,6 +265,7 @@ class GrblController(QObject):
         self._lock = threading.Lock()
         self._wlock = threading.Lock()
         self._epoch = 0  # 0.23.7: cresce ogni volta che le code vengono svuotate (vedi _pump)
+        self._stopping = False  # 0.25.0: Stop premuto, reset non ancora mandato
         self._gate = threading.RLock()  # 0.23.7: una riga della coda e un reset non si scavalcano (vedi soft_reset)
         # un solo _pump per volta (finestra e lettura della scheda lo chiamano da thread diversi): altrimenti due
         # gruppi di righe potevano partire in ordine diverso da quello delle risposte attese
@@ -261,6 +275,7 @@ class GrblController(QObject):
         self._wco = [0.0, 0.0, 0.0]
         self.last_status = {"state": "Disconnesso"}
         self.status_time = 0.0
+        self.frenata = Frenata(self)  # 0.25.0: arresto degli spostamenti a mano
         self.rx_buffer = RX_BUFFER
         self.homed = False
         # 0.23.5 (rapporto 4A62, Falcon A1): homing fatto almeno una volta da quando la porta è aperta. A differenza di
@@ -272,9 +287,13 @@ class GrblController(QObject):
         # partenza dalle coordinate della macchina chiedono prima l'homing. Si toglie con il prossimo homing riuscito
         # e a ogni collegamento nuovo. Lo Stop (reset chiesto da noi) non lo mette.
         self.lost_after_reboot = False
+        # 0.25.0 (Falcon A1, rapporti di Roberto C. del 20/12): coperchio o cassetto aperto, detto dalla scheda con
+        # «door_state=0» (1 = chiuso). None = la scheda non lo dice
+        self.lid_open = None
         self.negative_space = None
         self.sim_travel = None  # 0.21.2: corsa del simulatore (X, Y) in mm; la mette la finestra principale
         self.reboots = 0  # 0.21.2: riavvii della scheda non chiesti, da quando FreeLaserCut è aperto
+        self._crash_t = 0.0  # 0.25.0: ultimo errore interno detto dalla scheda («Guru Meditation Error»)
         self._reset_asked_t = 0.0  # ultimo reset chiesto da noi (Ctrl+X, linee della porta) o apertura della porta
         self._reset_wait = 0.0  # 0.23.12 (N1): Ctrl+X mandato e saluto della scheda non ancora arrivato (0 = niente)
         self._check_space = False
@@ -288,6 +307,7 @@ class GrblController(QObject):
         self.job_acked = 0  # righe confermate dalla scheda
         # 0.23.5 (Deborah K.): tempo che manca, pesato con la stima di ogni riga e senza le pause (job_clock.py)
         self.job_clock = None
+        self._job_path = collections.deque(maxlen=700)  # 0.25.0: (riga, dove porta la testa) delle ultime righe mandate
         self._job_raw_index = None  # per ogni riga mandata, la sua posizione fra le righe ricevute
         self.planner_blocks = None  # 0.23.12: posti nella coda dei movimenti dichiarati dalla scheda in [OPT:…]
         self.pause_on_error = True
@@ -320,6 +340,10 @@ class GrblController(QObject):
         self._zone_rot_told = None
         self.reset_count = 0  # 0.22.6: reset chiesti da noi (Stop compreso): chi aspetta di partire se ne accorge
         self.board_info = []  # ultimo $I
+        self.no_homing = False  # 0.25.0: in questo collegamento la scheda ha rifiutato l'homing (error:5)
+        # 0.25.0: righe già fatte prima di una ripresa. Serve solo a chi mostra l'avanzamento (barra, percento): un
+        # lavoro ripreso continua dal punto dello Stop invece di ripartire da 0 %. L'invio non lo guarda mai
+        self.progress_base = 0
         self._backup_done = False  # copia delle impostazioni già fatta in questa connessione
         self._travel_retry = False  # $130/$131 non credibili: ho già riletto $$ una volta
         self.line_resets = 0  # riavvii dalle linee DTR/RTS (0.17.3)
@@ -397,6 +421,7 @@ class GrblController(QObject):
         self.disconnect_port()
         self.air_board = self.air_acc = None  # 0.23.0: dell'aria della scheda nuova non si sa ancora niente
         self._reset_asked_t = time.time()  # 0.21.2: le schede Arduino si riavviano all'apertura della porta: è voluto
+        self._crash_t = 0.0
         self._reset_wait = 0.0  # 0.23.12 (N1): collegamento nuovo, nessun saluto da aspettare
         try:
             if port == SIM_PORT:
@@ -425,10 +450,12 @@ class GrblController(QObject):
         self._bf_max = None  # 0.23.9: un'altra scheda, altri posti
         self.homed_once = False
         self.lost_after_reboot = False  # 0.23.18: collegamento nuovo
+        self.lid_open = None
         self._zone_jog_ok = self._zone_zero_ok = False  # 0.23.10: le domande delle zone valgono per un collegamento
         self._check_space = False
         self.board_settings = {}
         self.board_info = []
+        self.no_homing = False
         self._backup_done = False
         self.stale_check_exit = False
         self.trusted_buffer = False
@@ -617,6 +644,7 @@ class GrblController(QObject):
             self.user_paused = False
             self._cool = None
             self._pause_wait = False
+        self.frenata.azzera()
 
     def send_line(self, line, tag=None):
         line = line.strip()
@@ -858,6 +886,10 @@ class GrblController(QObject):
                     if self._inflight and (self._pending[0].tag in QUERY_TAGS
                                            or any(c.tag in QUERY_TAGS for c in self._inflight)):
                         break
+                    if self._stopping:
+                        break  # 0.25.0: Stop premuto: fino al reset non parte più niente
+                    if self.frenata.trattiene(self._pending[0]):
+                        break  # 0.25.0: la testa sta ancora frenando
                     if self._pending[0].tag == "job_pause":
                         break  # 0.20.2: pausa M0: non parte niente finché la macchina non è ferma e la persona riprende
                     if self.user_paused and self._pending[0].tag in JOB_TAGS:
@@ -887,7 +919,7 @@ class GrblController(QObject):
                 # staccato): la riga appartiene a un lavoro che non c'è più e non va mandata a una scheda appena
                 # ripartita. Il controllo e la scrittura stanno sotto lo stesso lucchetto del reset (_gate)
                 with self._gate:
-                    if epoch != self._epoch:
+                    if epoch != self._epoch or self._stopping:
                         break
                     self._write_raw((cmd.line + "\n").encode())
                 if cmd.tag == "job":
@@ -1082,11 +1114,14 @@ class GrblController(QObject):
     def jog_cancel(self, tag=None):
         """Ferma il jog. Con tag (0.19.5, joystick): prima toglie dalla coda i pezzetti di quel tag non ancora
         mandati, così dopo l'arresto la testa non riparte."""
-        if tag is not None:
-            with self._lock:
-                self._pending = collections.deque(c for c in self._pending if c.tag != tag)
         self._zg_pos = None  # 0.23.9: la testa si ferma dove si trova, non dove sarebbe arrivata
-        self.realtime(0x85)
+        self.frenata.ferma(tag)  # 0.25.0: un arresto solo per ogni movimento vero
+
+    def jog_unblock(self):
+        """0.25.0, «Sblocca» sotto le frecce: la scheda non risponde più agli spostamenti. Reset morbido (le righe
+        rimaste si buttano, il laser si spegne, la testa non si muove). Mai durante un lavoro."""
+        if self.connected and not self._job_active and self._check is None:
+            self.soft_reset()
 
     def queued(self, tag):
         """Quanti comandi con questo tag sono in coda o mandati e in attesa dell'«ok» della scheda."""
@@ -1147,9 +1182,9 @@ class GrblController(QObject):
         for x, y in pts:
             self.send_line(f"$J=G90 G21 X{x:.3f} Y{y:.3f} F{feed:.0f}")
 
-    def goto_machine(self, x, y, feed=6000):
+    def goto_machine(self, x, y, feed=6000, tag=None):
         """Spostamento in coordinate macchina (G53), a laser spento."""
-        self.send_line(f"$J=G53 G21 X{x:.3f} Y{y:.3f} F{feed:.0f}")
+        self.send_line(f"$J=G53 G21 X{x:.3f} Y{y:.3f} F{feed:.0f}", tag=tag)
 
     # ------------------------------------------------------- invio di un lavoro
     def ready_after_check(self):
@@ -1245,6 +1280,7 @@ class GrblController(QObject):
         self._job_sent = clean
         self._job_origin = origin
         self._job_let = track
+        self._job_path = collections.deque([(-1, track.pos if track is not None else None)], maxlen=700)
         self._job_sent_pos = track.pos if track is not None else None
         self._stall_idle, self._stall_told, self.stall_recoveries = 0, False, 0
         self._job_acked_pos, self._stall_blind = self._job_sent_pos, False
@@ -1347,9 +1383,35 @@ class GrblController(QObject):
             if let.veloce(cmd.line) is None:
                 let.passo(cmd.line)
             cmd.pos = self._job_sent_pos = let.pos
+            self._job_path.append((cmd.data, cmd.pos))
         except Exception:  # noqa: BLE001 — riga che porta non si sa dove (G28…): da qui la posizione non si conosce
             self._job_let = None
             self._job_sent_pos = None
+
+    def job_stop_line(self):
+        """0.25.0: la riga (indice in job_lines) che la testa stava eseguendo quando il lavoro si è fermato, cercata fra le
+        ultime mandate guardando su quale tratto si trova la posizione letta. Le righe confermate dopo quella erano solo
+        nella coda dei movimenti della scheda, che uno Stop butta. None se non si sa (posizione non nota, nessun tratto).
+        Con più tratti possibili vale il primo: meglio rifare qualche riga che saltarla."""
+        mp = self.last_status.get("MPos")
+        at = self.job_acked
+        if not mp or len(mp) < 2 or not self.job_lines:
+            return None
+        px, py = float(mp[0]), float(mp[1])
+        tail = min(max(int(self.planner_blocks or RIGHE_NEL_BUFFER), 15), 512) + 10
+        path = list(self._job_path)
+        for (_i, a), (i, b) in zip(path, path[1:]):
+            k = i if self._job_origin is None or not 0 <= i < len(self._job_origin) else self._job_origin[i]
+            if a is None or b is None or k < at - tail or k > at:
+                continue
+            dx, dy = b[0] - a[0], b[1] - a[1]
+            L2 = dx * dx + dy * dy
+            if L2 < 1e-12:
+                continue
+            t = min(1.0, max(0.0, ((px - a[0]) * dx + (py - a[1]) * dy) / L2))
+            if abs(a[0] + t * dx - px) <= STALL_POS_MM and abs(a[1] + t * dy - py) <= STALL_POS_MM:
+                return max(0, min(k, at))
+        return None
 
     def _at_sent_pos(self, st):
         """Le righe in viaggio sono state eseguite, a giudicare da dov'è la testa?
@@ -1988,6 +2050,17 @@ class GrblController(QObject):
             return None
         return (tx, ty) if tx > 0 and ty > 0 else None
 
+    def board_travel(self):
+        """0.25.0: le corse che la scheda ha dichiarato in questo collegamento ($130, $131), anche con i limiti software
+        spenti; None se non le ha dette, se non sono credibili e con il simulatore o la K40."""
+        from .grbl_codes import travel_ok
+
+        if not self.connected or self.port in (SIM_PORT, K40_PORT):
+            return None
+        s = self.board_settings or {}
+        t = [s.get(n, s.get(str(n))) for n in (130, 131)]
+        return (float(t[0]), float(t[1])) if travel_ok(t[0]) and travel_ok(t[1]) else None
+
     # ------------------------------------------------------- override dal vivo
     def set_override(self, kind, pct):
         """kind: feed | power. pct 10..200. Comandi realtime GRBL (non passano dal buffer)."""
@@ -2149,9 +2222,14 @@ class GrblController(QObject):
         """Arresto sicuro: pausa immediata, poi reset (svuota il buffer), laser spento."""
         if self._stop_frame():
             return
-        self.feed_hold()
-        time.sleep(0.15)
-        self.soft_reset()
+        with self._gate:  # 0.25.0: una conferma arrivata fra la pausa e il reset non fa più partire la riga dopo
+            self._stopping = True
+            self.feed_hold()
+        try:
+            time.sleep(0.15)
+            self.soft_reset()
+        finally:
+            self._stopping = False
 
     FRAME_HOLD_WAIT_S = 2.0  # 0.23.16: quanto si aspetta la fine della frenata prima del reset (contorno con G1)
 
@@ -2180,20 +2258,8 @@ class GrblController(QObject):
         with self._lock:
             self._pending = collections.deque(c for c in self._pending if c.tag != "frame")
         if kind == "jog":
-            self.realtime(0x85)
-
-            def again():  # una riga $J= già nel buffer della scheda può partire dopo l'arresto: si ferma anche lei
-                end = time.time() + 1.5
-                while time.time() < end and self.connected:
-                    time.sleep(0.05)
-                    with self._lock:
-                        left = any(c.tag == "frame" for c in self._inflight)
-                    if str(self.last_status.get("state", "")).startswith("Jog"):
-                        self.realtime(0x85)
-                    elif not left:
-                        return
-
-            threading.Thread(target=again, daemon=True).start()
+            # 0.25.0: anche le righe $J= già nel buffer della scheda si fermano, ognuna con il suo arresto (frenata.py)
+            self.frenata.ferma("frame")
             return True
         self.feed_hold()
         mine = self._ser
@@ -2444,9 +2510,13 @@ class GrblController(QObject):
                 # dopo l'homing: GRBL classico mette la macchina in coordinate negative (0 = fondo corsa)
                 self._check_space = False
                 mx, my = st["MPos"][0], st["MPos"][1]
-                self.negative_space = mx < -1.0 or my < -1.0
+                from .profile import neg_from_board
+
+                per_asse = neg_from_board(self.board_info, self.board_settings, (mx, my))  # 0.25.0 (#46)
+                self.negative_space = (mx < -1.0 or my < -1.0) if per_asse is None else per_asse
                 self.homed = True
                 self.homed_once = True
+                self._crash_t = 0.0
                 self.lost_after_reboot = False  # 0.23.18: l'homing ha ritrovato la posizione
                 self.homed_changed.emit(True, self.negative_space)
             if self._job_active and self._job_done >= self._job_total:
@@ -2471,6 +2541,8 @@ class GrblController(QObject):
                     left = any(c.tag == "frame" for c in self._pending) or any(c.tag == "frame" for c in self._inflight)
                 if not left:
                     self._frame_kind = None  # 0.23.16: contorno finito
+            if self.frenata.stato(st):
+                self._pump()
             self.status_changed.emit(st)
             return
 
@@ -2480,6 +2552,8 @@ class GrblController(QObject):
             self.last_reply = time.time()
             with self._lock:
                 head = self._inflight.popleft() if self._inflight else None
+            if head is not None:
+                self.frenata.risposta(head, is_ok)
             if head is not None and head.tag == "job":
                 self.box.acked(head.data, is_ok, len(self._inflight))
             if head is not None and head.tag not in ("job", "check", "probe") and (head.tag != "joy" or not is_ok):
@@ -2488,6 +2562,9 @@ class GrblController(QObject):
                 code = _code(line)
                 text = ERRORS.get(code, "Errore sconosciuto")
                 chk = self._check
+                if code == 5 and head is not None and head.line.strip().upper().replace(" ", "") == "$H":
+                    self.no_homing = True
+                    self.homing_refused.emit()
                 if head is not None and head.tag == "check" and chk is not None:
                     chk["errors"].append((head.data, head.line, code, text))
                     # 0.23.17 (I1, rapporto FLC-20261213-1340-FBC3): dalla 0.23.2 le risposte della verifica non vanno
@@ -2626,13 +2703,21 @@ class GrblController(QObject):
             if check is not None:
                 self.check_finished.emit(errs)
             return
-        if line.lower().startswith("grbl"):
+        crash = bool(_CRASH_RE.match(line))
+        if crash and time.time() - self._crash_t < 8.0:
+            return  # «Rebooting...» dello stesso errore
+        if crash:
+            # 0.25.0: anche se il reset l'avevamo chiesto noi (Stop), la scheda riparte da 0,0: la posizione è persa. Il
+            # saluto che arriverà fra qualche secondo è di questo riavvio, già contato qui
+            self._crash_t = time.time()
+        if crash or _GREET_RE.search(line):
             self._reset_wait = 0.0  # 0.23.12 (N1): il reset ha avuto la sua risposta
             # la scheda si è riavviata: tutto ciò che era in volo è perso (anche un homing a metà)
             # 0.21.2 (rapporti E933 e 44A1): se non l'abbiamo chiesto noi è un riavvio da solo (cavo, hub, alimentazione,
             # watchdog): la posizione è persa e chi sta muovendo la testa (calibrazioni, camera) deve fermarsi
             chk0 = self._check
-            asked = time.time() - self._reset_asked_t < 8.0 or (chk0 is not None and chk0.get("exiting"))
+            asked = not crash and (time.time() - self._reset_asked_t < 8.0 or time.time() - self._crash_t < 15.0
+                                   or (chk0 is not None and chk0.get("exiting")))
             if not asked:
                 self.reboots += 1
                 if self.homed_once:
@@ -2662,11 +2747,15 @@ class GrblController(QObject):
                                                      or ALARMS.get(code, "Allarme sconosciuto")))
                 else:
                     self.job_finished.emit(False, tr("La scheda si è riavviata durante il lavoro: lavoro interrotto"))
-                self._spegni_dopo_riavvio()
+                if not crash:  # la scheda che va in errore riparte da capo: il laser è spento e non ascolta ancora
+                    self._spegni_dopo_riavvio()
             if not asked:
                 self._zone_z_lost()  # 0.23.9: riavvio da sola = contatore della Z azzerato: la Z di partenza non vale
             self.message.emit(line)
             return
+        door = _DOOR_RE.search(line)
+        if door:
+            self.lid_open = door.group(1) == "0"
         if line.startswith("[MSG:"):
             if "door" in line.lower():
                 self._door_t = time.time()  # 0.23.10: «[MSG:Check door]» (coperchio aperto)

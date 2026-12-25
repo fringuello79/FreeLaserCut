@@ -536,6 +536,52 @@ class NodeTool(Tool):
         self.items = []
         self.sel = []
         self.band = None
+        self._tell()
+
+    # ---- 0.25.0 (Evoluzione2): posizione dei nodi scelti, con le frecce e dalle caselle X e Y
+    _told = None
+
+    def _tell(self):
+        """Avvisa la barra quando cambiano i nodi scelti o la loro posizione."""
+        b = self.node_bounds()
+        now = None if b is None else (len(self.sel), b.x(), b.y(), b.width(), b.height())
+        if now != self._told:
+            self._told = now
+            self.cv.nodes_changed.emit()
+
+    def chosen(self):
+        """I nodi scelti ancora validi, ognuno una volta."""
+        if self._stale():
+            return []
+        return list(dict.fromkeys(tuple(r) for r in self.sel if self._valid(r)))
+
+    def node_bounds(self):
+        """Ingombro dei nodi scelti, in mm sul piano (solo i nodi, non le maniglie); None se non ce n'è."""
+        pts = [self._node(r).pt() for r in self.chosen()]
+        if not pts:
+            return None
+        xs, ys = [p[0] for p in pts], [p[1] for p in pts]
+        return QRectF(min(xs), min(ys), max(xs) - min(xs), max(ys) - min(ys))
+
+    def shift_nodes(self, dx, dy, again=False):
+        """Sposta i nodi scelti (e le loro maniglie), in mm sul piano. again: freccia tenuta premuta, resta un solo passo
+        di Annulla. -> True se si è spostato qualcosa."""
+        refs = self.chosen()
+        banco = getattr(self.cv.window(), "banco", None)
+        if banco is not None and banco.locked():  # Banco: durante l'incisione il piano in lavoro non si tocca
+            return False
+        if not refs or self._txn or self.drag is not None or not (math.isfinite(dx) and math.isfinite(dy)) or (dx == dy == 0):
+            return False
+        label = tr("Sposta i nodi")
+        self._ensure_path([r[0] for r in refs], label)
+        for r in refs:
+            self._node(r).move(dx, dy)
+        self._push([r[0] for r in refs])
+        self._finish()
+        if again:
+            self.ed.merge_last(label)
+        self._tell()
+        return True
 
     def _load(self, keep=False):
         old_sel = [(self.items[k].shape.id, si, ni) for k, si, ni in self.sel] if keep else []
@@ -835,6 +881,8 @@ class NodeTool(Tool):
         m = e.modifiers()
         if e.key() == Qt.Key_A and (m & Qt.ControlModifier) and not (m & (Qt.AltModifier | Qt.ShiftModifier)):
             return bool(self.items)  # Ctrl+A: tutti i nodi (invece di «seleziona tutto» del menu)
+        if e.key() in (Qt.Key_Left, Qt.Key_Right, Qt.Key_Up, Qt.Key_Down) and not (m & Qt.AltModifier):
+            return bool(self.sel)
         return e.key() in self._KEYS and not (m & (Qt.ControlModifier | Qt.AltModifier))
 
     def _op(self, fn, ks=None):
@@ -931,6 +979,11 @@ class NodeTool(Tool):
                 self.sel = []
                 return True
             self.cv.set_tool("select")
+            return True
+        steps = {Qt.Key_Left: (-1, 0), Qt.Key_Right: (1, 0), Qt.Key_Up: (0, 1), Qt.Key_Down: (0, -1)}
+        if k in steps:  # come le forme con Selezione: 1 mm, Maiusc 10, Ctrl 0,1. Senza nodi scelti non si muove niente
+            d = 10.0 if shift else (0.1 if e.modifiers() & Qt.ControlModifier else 1.0)
+            self.shift_nodes(steps[k][0] * d, steps[k][1] * d, again=e.isAutoRepeat())
             return True
         if k == Qt.Key_A and e.modifiers() & Qt.ControlModifier:
             self.select_all_nodes()
@@ -1251,6 +1304,7 @@ class NodeTool(Tool):
         self.sel = []
 
     def draw(self, p, tf):
+        self._tell()
         if not self.items:
             return
         if self.hover_seg:  # 0.18.8: dopo aver tolto dei nodi il tratto evidenziato può non esistere più
@@ -1338,7 +1392,21 @@ class PenTool(Tool):
             return self.aggancia(p, QPointF(a.x, a.y) if a is not None else None, tieni_griglia=True)
         a = self.nodes[-1]
         q0 = self.cv.snap(p)
+        h = self.cv.snap_hint
         q = self._constrain(q0, True)
+        if h is not None and h[1] in self.PUNTI:
+            # 0.25.0 (Jonny, rapporto 8999): agganciati a un nodo un po' fuori dalla direzione si teneva la lunghezza fino
+            # al nodo, e la linea lo superava di qualche centesimo. Ora ci arriva davanti a squadra; se il nodo sta
+            # sulla direzione, la linea finisce proprio lì
+            ux, uy = q.x() - a.x, q.y() - a.y
+            n = math.hypot(ux, uy)
+            if n > 1e-9:
+                ux, uy = ux / n, uy / n
+                t = (q0.x() - a.x) * ux + (q0.y() - a.y) * uy
+                q = QPointF(a.x + t * ux, a.y + t * uy)
+                if math.hypot(q.x() - q0.x(), q.y() - q0.y()) <= 1e-3:
+                    self.guida = (a.x, a.y, math.atan2(uy, ux))
+                    return q0
         if math.hypot(q.x() - a.x, q.y() - a.y) <= 1e-9:
             return q
         ang = math.atan2(q.y() - a.y, q.x() - a.x)

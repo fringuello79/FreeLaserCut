@@ -160,7 +160,7 @@ TOOLS = [
     ("flc_camera", "camera",
      "Telecamera del piano: list (camere trovate), open (index), snapshot (foto attuale, rectified=true per la vista raddrizzata 1:1 sul piano), status "
      "(calibrata? precisione, zona vista), calibrate (apre la calibrazione AutoCam sullo schermo; method target = "
-     "bersaglio inciso su cartone, spot = puntino laser, auto).",
+     "bersaglio inciso su cartone, spot = puntino laser, auto; serve il permesso per i comandi della macchina).",
      _obj({"action": {"type": "string", "enum": ["snapshot", "status", "calibrate", "list", "open"]}, "index": I,
            "rectified": B, "width": I,
            "method": {"type": "string", "enum": ["auto", "spot", "target"]}})),
@@ -168,7 +168,9 @@ TOOLS = [
      "Macchina: setting (x = numero impostazione, y = valore: solo $27, $24, $25, $1), console (ultime righe "
      "scambiate con la scheda, per capire allarmi ed errori), connect, disconnect, home, unlock, goto (x, y in mm sul piano), frame (laser=true per il contorno con "
      "il puntino), pause, resume, stop, air_on, air_off, start_job. start_job NON avvia: apre la conferma sullo "
-     "schermo, che l'utente deve accettare.",
+     "schermo, che l'utente deve accettare. console, pause e stop funzionano sempre; per tutto il resto la persona "
+     "deve aver spuntato «Permetti anche i comandi della macchina» (flc_status: commands_allowed), e i movimenti "
+     "chiedono una conferma sullo schermo. Se il permesso non c'è, dillo alla persona e non insistere.",
      _obj({"action": S, "x": N, "y": N, "laser": B}, ["action"])),
 ]
 # 0.23.15: «plate» negli schemi di tutti gli strumenti che lavorano sulle forme di un piano
@@ -241,12 +243,24 @@ def _scelta():
     return v.get("on") is True if isinstance(v, dict) else None
 
 
+def _risponde(info):
+    try:
+        socket.create_connection(("127.0.0.1", int(info["port"])), timeout=2).close()
+        return True
+    except (OSError, ValueError, KeyError, TypeError):
+        return False
+
+
 def call(cmd, args, timeout=120.0, launch=True):
     if _scelta() is not True and _info() is None:
         # spento (o mai acceso) e FreeLaserCut non in ascolto: non lo apro, la scelta è della persona
         log(f"collegamento spento: comando {cmd} non inviato")
         return {"ok": False, "error": SPENTO}
     info = _info()
+    if cmd == "status" and _scelta() is True and (info is None or not _risponde(info)):
+        # 0.25.0: chiedere «com'è messo?» non apre il programma; lo apre il primo comando che ne ha bisogno
+        return {"ok": True, "result": {"running": False, "note": "FreeLaserCut è chiuso. Si apre da solo al primo "
+                                       "comando che serve a disegnare o a leggere il progetto."}}
     for attempt in range(2):
         try:
             if info is None:
@@ -294,7 +308,7 @@ def _result(mid, res):
 
 def _tool_result(reply):
     if not reply.get("ok"):
-        return {"content": [{"type": "text", "text": "Errore: " + str(reply.get("error"))}], "isError": True}
+        return {"content": [{"type": "text", "text": "Errore" + (f" [{reply['code']}]" if reply.get("code") else "") + ": " + str(reply.get("error"))}], "isError": True}
     res = reply.get("result")
     if isinstance(res, dict) and "png_base64" in res:
         meta = {k: v for k, v in res.items() if k != "png_base64"}

@@ -24,6 +24,7 @@ import os
 import re
 import struct
 import tempfile
+import time
 import unicodedata
 import urllib.error
 import urllib.parse
@@ -436,6 +437,69 @@ def anteprima(ident, chiave=None):
     if not b.startswith(b"\x89PNG\r\n\x1a\n"):
         raise Errore("risposta")
     return b
+
+
+# 0.25.0 (Ale): le anteprime già viste restano sul computer, così riaprendo la Galleria si scaricano solo quelle nuove.
+# Solo quelle dei lavori pubblici, rimpicciolite; la cartella ha un tetto e si svuota da sola dalle più vecchie.
+TENUTE_MAX_FILE = 150 * 1024
+TENUTE_MAX_BYTE = 30 * 1024 * 1024
+TENUTE_MAX_N = 800
+TENUTE_GIORNI = 30  # dopo, l'anteprima si richiede di nuovo
+
+
+def _cartella_tenute():
+    return os.path.join(config_dir(), "galleria-anteprime")
+
+
+def anteprima_tenuta(ident, adesso=None):
+    """L'anteprima tenuta sul computer (PNG), oppure None. Non solleva eccezioni."""
+    try:
+        path = os.path.join(_cartella_tenute(), _id_valido(ident) + ".png")
+        st = os.stat(path)
+        if not 0 < st.st_size <= TENUTE_MAX_FILE:
+            return None
+        if (time.time() if adesso is None else adesso) - st.st_mtime > TENUTE_GIORNI * 86400:
+            return None
+        with open(path, "rb") as fh:
+            b = fh.read(TENUTE_MAX_FILE + 1)
+        return b if b.startswith(b"\x89PNG\r\n\x1a\n") and len(b) <= TENUTE_MAX_FILE else None
+    except (OSError, Errore, ValueError):
+        return None
+
+
+def tieni_anteprima(ident, png):
+    """Mette da parte l'anteprima appena scaricata. Se non riesce non importa: si riscaricherà. -> True se tenuta."""
+    try:
+        cartella = _cartella_tenute()
+        path = os.path.join(cartella, _id_valido(ident) + ".png")
+        dati = _png_entro(png, TENUTE_MAX_FILE)
+        os.makedirs(cartella, exist_ok=True)
+        tmp = path + ".tmp"
+        with open(tmp, "wb") as fh:
+            fh.write(dati)
+        os.replace(tmp, path)
+        _sfoltisci_tenute(cartella)
+        return True
+    except Exception:  # noqa: BLE001 — disco pieno, cartella protetta, immagine strana: la Galleria funziona lo stesso
+        return False
+
+
+def _sfoltisci_tenute(cartella):
+    voci = []
+    with os.scandir(cartella) as it:
+        for e in it:
+            if e.is_file(follow_symlinks=False) and re.fullmatch(r"[a-z0-9]{10}\.png(\.tmp)?", e.name):
+                st = e.stat(follow_symlinks=False)
+                voci.append((st.st_mtime, st.st_size, e.path))
+    voci.sort(reverse=True)  # le più recenti restano
+    peso = 0
+    for i, (_t, grande, path) in enumerate(voci):
+        peso += grande
+        if i >= TENUTE_MAX_N or peso > TENUTE_MAX_BYTE:
+            try:
+                os.remove(path)
+            except OSError:
+                pass
 
 
 def foto(ident, n):

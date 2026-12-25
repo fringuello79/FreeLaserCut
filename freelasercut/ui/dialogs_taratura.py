@@ -689,7 +689,9 @@ class TaraturaDialog(QDialog):
         if not ctl.connected or lontana:
             poi()
             return
-        if p.area_excess() is not None:
+        from . import area_gate
+
+        if area_gate.excess(self.win) is not None:
             # 0.23.17 (riesame della F, problema 4): l'area del profilo è più grande di quella del modello e gli angoli
             # (a 15 mm dai bordi del profilo) possono essere oltre la corsa vera. Qui la prova è già incisa: niente
             # domanda sull'area (cambiarla adesso sposterebbe il piano sotto la foto), la testa resta dov'è

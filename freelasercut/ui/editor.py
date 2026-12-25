@@ -82,6 +82,16 @@ class Editor(QObject):
         self.history_changed.emit()
         self.changed.emit()
 
+    def merge_last(self, label):
+        """0.25.0: gli ultimi due passi con questo nome diventano uno solo (freccia tenuta premuta sui nodi)."""
+        st = self.undo_stack
+        if self._pending is None and len(st) >= 2 and st[-1][0] == st[-2][0] == label and st[-2][3] == st[-1][1]:
+            last = st.pop()
+            st[-1] = st[-1][:3] + last[3:]
+            self.history_changed.emit()
+            return True
+        return False
+
     def begin(self, label):
         if self._pending is None:
             self._pending = (label, self.doc.snapshot(), [s.id for s in self.selection])
@@ -274,6 +284,7 @@ class Editor(QObject):
             return
         label, before, sel_before, after, sel_after = self.undo_stack.pop()
         self.redo_stack.append((label, before, sel_before, after, sel_after))
+        self._restore_order(before, after)
         after["_kept"] = self.doc.restore_step(before, after)  # livelli non toccati: neanche il ripeti li tocca
         self._cross_plate(after)
         self._reselect(sel_before)
@@ -287,6 +298,7 @@ class Editor(QObject):
             return
         label, before, sel_before, after, sel_after = self.redo_stack.pop()
         self.undo_stack.append((label, before, sel_before, after, sel_after))
+        self._restore_order(after, before)
         self.doc.restore_step(after, before, after.pop("_kept", ()))
         self._cross_plate(after)
         self._reselect(sel_after)
@@ -376,6 +388,35 @@ class Editor(QObject):
         self.dirty = True
         self.history_changed.emit()
         self.plates_changed.emit()
+
+    def move_plate(self, i, j):
+        """0.25.0: il piano i va al posto j (linguetta trascinata o piano trascinato nella vista d'insieme). Un passo di
+        Annulla. Il disegno non cambia: niente segnale «changed», così il lavoro preparato o in corso resta valido."""
+        n = len(self.doc.plates)
+        if not (0 <= i < n and 0 <= j < n) or i == j:
+            return False
+        self.commit()
+        nome = self.doc.plate_name(i)
+        prima = self._plate_order()
+        before = self.doc.snapshot()
+        self.doc.move_plate(i, j)
+        after = dict(before)
+        before["order"], after["order"] = prima, self._plate_order()
+        sel = [s.id for s in self.selection]
+        self.undo_stack.append((tr("Sposta «{0}»", nome), before, sel, after, sel))
+        self.redo_stack.clear()
+        self.dirty = True
+        self.history_changed.emit()
+        self.plates_changed.emit()
+        return True
+
+    def _plate_order(self):
+        return [p.uid for p in self.doc.plates], {p.uid: p.name for p in self.doc.plates}
+
+    def _restore_order(self, side, other):
+        if side.get("order"):
+            self.doc.order_plates(*side["order"], da=other["order"][1])
+            self.plates_changed.emit()
 
     def duplicate_plate(self, i):
         """Un piano nuovo, in fondo, con una copia degli oggetti del piano i (nelle stesse posizioni)."""

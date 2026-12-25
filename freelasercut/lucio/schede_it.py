@@ -2303,3 +2303,95 @@ for _sc in SCHEDE:
         _sc['risposta'] = _sc['risposta'] + _CODE_2212[_sc['id']]
     if _sc['id'] in _IN_PIU_2212:
         _sc['domande'] = _sc['domande'] + [_d for _d in _IN_PIU_2212[_sc['id']] if _d not in _sc['domande']]
+
+# 0.25.0: ripresa dopo lo Stop, frecce bloccate, area della scheda, coperchio, ordine dei piani
+SCHEDE += [{'id': 'frecce_sblocca',
+  'titolo': 'Le frecce non muovono più la testa: «Sblocca»',
+  'risposta': 'Se la scheda non risponde più alle frecce, sotto le frecce compare un avviso con il pulsante '
+              '«Sblocca»: riavvia la scheda e butta gli spostamenti rimasti in attesa, la testa non si muove e il '
+              "laser si spegne. Poi rifai l'homing se la macchina lo chiede.",
+  'refs': ['H:home'],
+  'domande': ['le frecce si sono bloccate',
+              'la testa non risponde più alle frecce',
+              'il pulsante sblocca a cosa serve',
+              'la scheda è ferma e non risponde alle frecce',
+              'dopo qualche freccia la testa non si muove più']},
+ {'id': 'area_scheda',
+  'titolo': "Il profilo è più grande dell'area della scheda",
+  'risposta': "Se l'area del profilo è più grande di quella dichiarata dalla scheda, prima di Contorno, Avvio, "
+              'parcheggio e calibrazioni una finestra mostra le due misure: il primo pulsante mette quella della scheda, '
+              '«Tengo la mia area» lascia la tua e non lo richiede più. Tieni la tua solo se sei sicuro che la testa '
+              'ci arrivi: oltre la corsa vera va a sbattere. Si cambia nella scheda Macchina.',
+  'refs': ['H:home'],
+  'domande': ['il profilo dice una misura e la scheda un altra',
+              'area del profilo più grande di quella della scheda',
+              'tengo la mia area che cosa vuol dire',
+              'la testa va a sbattere durante il contorno',
+              'la scheda dichiara un area più piccola']},
+ {'id': 'coperchio_aperto',
+  'titolo': '«Coperchio aperto»: il lavoro non parte',
+  'risposta': 'Alcune macchine chiuse dicono al programma quando il coperchio o il cassetto è aperto: in quel caso '
+              "Contorno e Avvio aspettano. Chiudilo, rifai l'homing se la scheda si è riavviata e riprova. Se è già "
+              "chiuso e il messaggio torna, controlla l'interruttore del coperchio: «È chiuso, continua» va avanti "
+              'lo stesso.',
+  'refs': [],
+  'domande': ['dice coperchio aperto ma è chiuso',
+              'il lavoro non parte perché il coperchio è aperto',
+              'cassetto aperto',
+              'sensore del coperchio']}]
+_RISPOSTE_240 = {'pausa_stop': '«Pausa / riprendi» ferma la testa e la fa ripartire dallo stesso punto; «Stop» interrompe e spegne '
+               'il laser. Dopo uno Stop, o se è mancata la corrente, in alto compare «Riprendi» (se serve, prima '
+               "l'homing); se invece premi Avvia sullo stesso disegno, FreeLaserCut chiede se riprendere da dove si "
+               'era fermato o ricominciare da capo. Per riprendere il materiale non deve essersi mosso. Lo «Stop» '
+               'del programma passa dal computer e dal cavo: non sostituisce il pulsante di emergenza della '
+               'macchina.'}
+_CODE_240 = {'piani': " L'ordine si cambia trascinando la linguetta di un piano, o il piano stesso nella «Vista d'insieme».",
+ 'frecce_bordo': " Lo stesso se il profilo è più grande dell'area dichiarata dalla scheda: le frecce si fermano "
+                 'prima.'}
+_IN_PIU_240 = {'piani': ["cambiare l'ordine dei piani",
+           'spostare un piano prima di un altro',
+           'trascinare le linguette dei piani',
+           'riordinare i piani di lavoro'],
+ 'pausa_stop': ['dopo lo stop il lavoro ricomincia da capo',
+                'ho premuto stop come riprendo il lavoro',
+                "riprendere l'incisione da dove si era fermata",
+                'avvia chiede se riprendere o ricominciare']}
+for _sc in SCHEDE:
+    _sc['risposta'] = _RISPOSTE_240.get(_sc['id'], _sc['risposta']) + _CODE_240.get(_sc['id'], '')
+    if _sc['id'] in _IN_PIU_240:
+        _sc['domande'] = _sc['domande'] + _IN_PIU_240[_sc['id']]
+
+# 0.25.0, seconda parte: foto insieme, nodi, telecamera senza homing, permesso per la macchina
+SCHEDE += [{'id': 'foto_insieme',
+  'titolo': 'Incidere insieme più foto vicine',
+  'risposta': 'Metti le foto sullo stesso livello, apri le impostazioni del livello (doppio clic) → Immagine → '
+              '«Raggruppamento» e scegli «Righe in comune»: il laser le incide riga per riga in una passata sola, '
+              "spento fra una e l'altra. I punti incisi sono gli stessi. Conviene con le foto una accanto all'altra; "
+              '«Automatico» sceglie da solo il modo più veloce.',
+  'refs': [],
+  'domande': ['incidere due foto insieme',
+              'le foto si incidono una alla volta',
+              'più foto affiancate nello stesso tempo',
+              'meno inversioni con tante foto piccole',
+              'righe in comune']},
+ {'id': 'nodi_posizione',
+  'titolo': 'Spostare un nodo di una misura precisa',
+  'risposta': 'Con lo strumento Nodi clicca un nodo (Ctrl+clic per aggiungerne altri): le frecce della tastiera lo '
+              'spostano di 1 mm, con Maiusc di 10, con Ctrl di 0,1. Le caselle X e Y della barra mostrano la '
+              'posizione dei nodi scelti: scrivi un numero e Invio, e si spostano solo loro.',
+  'refs': [],
+  'domande': ['spostare un nodo con le frecce',
+              'scrivere le coordinate di un nodo',
+              'posizione precisa di un nodo',
+              'muovere un nodo di un millimetro']}]
+_CODE_240B = {'claude': ' Muovere la macchina è un permesso a parte, nella stessa finestra: «Permetti anche i comandi della '
+           'macchina (homing, movimenti, contorno, aria)»; quando è acceso, prima di ogni movimento compare una '
+           'domanda sullo schermo.',
+ 'senza_finecorsa': " Anche la calibrazione della telecamera funziona: ti fa confermare lo 0 e l'area, poi fa un "
+                    'giro di prova piano, a laser spento.'}
+_IN_PIU_240B = {'claude': ['claude può muovere la macchina', 'permesso per i comandi della macchina'],
+ 'senza_finecorsa': ['calibrare la telecamera senza finecorsa']}
+for _sc in SCHEDE:
+    _sc['risposta'] = _sc['risposta'] + _CODE_240B.get(_sc['id'], '')
+    if _sc['id'] in _IN_PIU_240B:
+        _sc['domande'] = _sc['domande'] + _IN_PIU_240B[_sc['id']]
