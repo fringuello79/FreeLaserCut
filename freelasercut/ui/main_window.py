@@ -728,6 +728,9 @@ class MainWindow(QMainWindow):
                                      "sostituisce")),
             "material_test": A(tr("Test materiale…"), self.material_test, None, "grid",
                                tr("Griglia potenza × velocità per trovare i valori giusti di un materiale")),
+            # 0.24.0 (in prova): quanto è largo il taglio, misurato con un quadrato e il calibro
+            "kerf_test": A(tr("Test del kerf…"), lambda *_: self.kerf_dialog(), None, None,
+                           tr("Taglia un quadrato, misuralo con il calibro e i pezzi escono a misura")),
             # 0.23.15 (richiesta di Costanzo): ore di laser acceso, divise fra incisione e taglio, e promemoria
             # 0.23.16 (richiesta su YouTube): pause di raffreddamento nei lavori lunghi (regolazioni della macchina)
             "cool": A(tr("Pause di raffreddamento…"), self.cool_dialog, None, "clock",
@@ -1062,7 +1065,7 @@ class MainWindow(QMainWindow):
         # ordine; quelli che si aprono ogni tanto stanno in sottomenu per argomento (stesse azioni, stesse scorciatoie)
         self.m_laser = menu(tr("&Laser"), [
             "connect", "-", "home", "unlock_m", "-", "frame", "verify", "preview", "-", "start", "pause", "stop", "-",
-            (tr("Materiali"), ["materials", "taratura", "material_test", "learned", "materials_export",
+            (tr("Materiali"), ["materials", "taratura", "material_test", "kerf_test", "learned", "materials_export",
                                "materials_import"]),
             (tr("Livelli"), ["layers_as_default", "layers_factory"]),
             (tr("Sicurezza"), ["fire_guard", "zones", "cool"]),
@@ -4247,6 +4250,9 @@ class MainWindow(QMainWindow):
         self.acts["usb_recorder"].setVisible(admin.unlocked(self.qs))  # 0.23.6: registratore USB, in prova
         self.acts["rilevatore"].setVisible(admin.unlocked(self.qs))  # 0.23.7: rilevatore in testa, in prova
         self.acts["taratura"].setVisible(admin.unlocked(self.qs))  # 0.23.11: Tara il materiale, in prova
+        from . import dialogs_kerf
+
+        self.acts["kerf_test"].setVisible(dialogs_kerf.PER_TUTTI or admin.unlocked(self.qs))  # 0.24.0, in prova
         self.acts["axis_calib"].setVisible(admin.unlocked(self.qs))  # 0.23.19: Calibra gli assi, in prova
         from . import autocal_ui
 
@@ -7107,6 +7113,27 @@ class MainWindow(QMainWindow):
         dlg.action.connect(lambda kind, job: self._test_job_action(kind, job, "test-materiale"))
         dlg.destroyed.connect(lambda *_: setattr(self, "_mt_dlg", None))
         self._mt_dlg = dlg
+        dlg.show()
+        return dlg
+
+    def kerf_dialog(self):
+        """Laser → Materiali → Test del kerf (0.24.0, in prova). -> la finestra, oppure None."""
+        from .. import admin
+        from . import dialogs_kerf
+
+        if not (dialogs_kerf.PER_TUTTI or admin.unlocked(self.qs)):
+            return None
+        if getattr(self, "_kt_dlg", None) is not None:
+            self._kt_dlg.raise_()
+            self._kt_dlg.activateWindow()
+            return self._kt_dlg
+        dlg = dialogs_kerf.KerfDialog(self)
+        self._head_live(dlg)
+        dlg.setModal(False)
+        dlg.setAttribute(Qt.WA_DeleteOnClose)
+        dlg.action.connect(lambda kind, job: self._test_job_action(kind, job, "test-kerf"))
+        dlg.destroyed.connect(lambda *_: setattr(self, "_kt_dlg", None))
+        self._kt_dlg = dlg
         dlg.show()
         return dlg
 

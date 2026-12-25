@@ -1098,6 +1098,68 @@ def _runs(vals, origin, step, shrink):
     return segs
 
 
+def _merge_images(photos, step, falling):
+    """0.24.0 (Evoluzione2): più foto dello stesso livello -> gruppi di righe in comune.
+
+    Le righe di tutte le foto di un livello stanno già sulla stessa griglia (_image_lines la conta dallo zero del piano),
+    quindi quelle alla stessa altezza si percorrono in una passata sola: gli stessi tratti con la stessa potenza, e fra una
+    foto e l'altra il laser spento (_emit_scan). Due foto che si sovrappongono restano in gruppi diversi: dove si
+    sovrappongono il laser passa due volte, come facendole una per volta.
+    photos: [righe]; falling: le righe scendono (dall'alto, o da sinistra nel sistema ruotato) -> [righe]"""
+    def box(lines):
+        return (min(s[0][0] for _y, s in lines), min(y for y, _s in lines),
+                max(s[-1][1] for _y, s in lines), max(y for y, _s in lines))
+
+    groups = []  # [(riquadri, righe per altezza)]
+    for lines in photos:
+        if not lines:
+            continue
+        b = box(lines)
+        for boxes, rows in groups:
+            if all(b[2] <= o[0] or o[2] <= b[0] or b[3] < o[1] - step / 2 or o[3] < b[1] - step / 2 for o in boxes):
+                break
+        else:
+            boxes, rows = [], {}
+            groups.append((boxes, rows))
+        boxes.append(b)
+        for y, segs in lines:
+            rows.setdefault(round(y / step - 0.5), []).append((y, segs))
+    out = []
+    for _boxes, rows in groups:
+        out.append([(rows[k][0][0], sorted((s for _y, segs in rows[k] for s in segs), key=lambda s: s[0]))
+                    for k in sorted(rows, reverse=falling)])
+    return out
+
+
+def _emit_images(w, done, cs, bed, opts, profile, grouping):
+    """Le foto di un livello con le righe in comune («together») o nel modo più rapido dei due («auto»)."""
+    rot, first = done[0][1], done[0][2]  # uguali per tutte: dipendono solo dal livello
+    each = [lines for lines, _r, _f in done if lines]
+    merged = _merge_images(each, 25.4 / max(cs.dpi, 10.0), getattr(cs, "image_start", "top") in ("top", "left"))
+
+    def emit(target, photos):
+        for lines in photos:
+            for _ in range(max(1, cs.passes)):
+                _emit_scan(target, lines, rot, cs, bed, opts.raster_gap_g1, first_forward=first,
+                           scan_fix=rot == (1.0, 0.0))
+
+    if grouping == "auto" and len(merged) < len(each):
+        from .. import gcode_preview
+
+        times = []
+        for photos in (merged, each):
+            tmp = _Writer(w.map, w.s_max)
+            tmp.scan_offset, tmp.travel_feed = w.scan_offset, w.travel_feed
+            tmp.approach_feed, tmp.cut = w.approach_feed, w.cut
+            tmp.x, tmp.y, tmp.pb, tmp.f, tmp.s, tmp.mode = w.x, w.y, w.pb, w.f, w.s, w.mode
+            emit(tmp, photos)
+            times.append(gcode_preview.plan_time(_moves_of(tmp.lines, w.x, w.y), profile.accel_x, profile.accel_y,
+                                                 profile.max_rate_x, profile.max_rate_y, profile.junction_dev))
+        if times[1] <= times[0]:
+            merged = each
+    emit(w, merged)
+
+
 def _image_lines(leaf, tf, cs, s_levels, bed, compact=1):
     """Una forma immagine -> (righe [(y, [(xa, xb, potenza%), ...])], rotazione, verso della prima riga).
 
@@ -1405,6 +1467,8 @@ def _generate(doc: Document, profile, opts: JobOptions = None) -> GcodeJob:
             if len(imgs) < len(items):
                 job.warnings.append(tr("{0}: in modalità Immagine le forme vettoriali vengono ignorate", cs.label()))
             segs_l, k_l = [], 1
+            insieme = getattr(cs, "image_grouping", "each") if len(imgs) > 1 else "each"
+            fatte = []  # con «insieme» o «automatico»: (righe, rotazione, verso), si incidono dopo averle raccolte tutte
             for leaf, tf in imgs:
                 leaf._doc_image = doc.images.get(leaf.image_id)
                 lines, rot, first = _image_lines(leaf, tf, cs, opts.gray_levels, bed)
@@ -1419,9 +1483,14 @@ def _generate(doc: Document, profile, opts: JobOptions = None) -> GcodeJob:
                         k_l = max(k_l, k)
                 if seg > 0:
                     segs_l.append(seg)
+                if insieme != "each":
+                    fatte.append((lines, rot, first))
+                    continue
                 for _ in range(max(1, cs.passes)):
                     _emit_scan(w, lines, rot, cs, bed, opts.raster_gap_g1, first_forward=first,
                                scan_fix=rot == (1.0, 0.0))
+            if fatte:
+                _emit_images(w, fatte, cs, bed, opts, profile, insieme)
             if segs_l:
                 new_lines = w.lines[n_before:]
                 nb = (sum(len(x) for x in new_lines) / len(new_lines) + 1.0) if new_lines else STREAM_BYTES

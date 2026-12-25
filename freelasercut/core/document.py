@@ -175,6 +175,8 @@ class CutSettings:
     bidirectional: bool = True
     overscan: float = 2.5  # mm
     fill_grouping: str = "auto"  # auto | together | each
+    # 0.24.0 (Evoluzione2): foto dello stesso livello, una per volta (come sempre) o con le righe in comune
+    image_grouping: str = "each"  # each | together | auto
     # 0.21.0: rampa (timbri in gomma): dal bordo la potenza sale dalla minima alla massima in ramp_len mm
     ramp: bool = False
     ramp_len: float = 1.0
@@ -221,6 +223,8 @@ class CutSettings:
         d = asdict(self)
         if not d.get("material"):
             d.pop("material", None)  # 0.23.18: solo se c'è (file identici a prima per chi non usa la libreria)
+        if d.get("image_grouping") == "each":
+            d.pop("image_grouping")  # 0.24.0: come sopra, il file resta quello di prima
         return d
 
     def material_label(self):
@@ -250,6 +254,8 @@ class CutSettings:
         cs.passes_each = cs.passes_each is True
         cs.ramp = cs.ramp is True
         cs.steady_travel = cs.steady_travel is True
+        if cs.image_grouping not in ("each", "together", "auto"):
+            cs.image_grouping = "each"
         cs.z_step = 0.0 if not isinstance(cs.z_step, (int, float)) or isinstance(cs.z_step, bool) \
             or cs.z_step != cs.z_step else float(min(5.0, max(0.0, cs.z_step)))
         cs.ramp_len = min(clean_perf(cs.ramp_len, 1.0), 20.0)

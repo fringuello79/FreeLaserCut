@@ -907,6 +907,16 @@ class CutSettingsDialog(QDialog):
                                   "correzione della scansione avanti e indietro, misurata lungo X, vale per le righe "
                                   "orizzontali."))
         iff.addRow(tr("Partenza della foto"), self.istart)
+        # 0.24.0 (Evoluzione2): due foto vicine si incidevano sempre una dopo l'altra, con il doppio delle inversioni
+        self.grouping_i = QComboBox()
+        for k, lab in (("each", tr("Una foto per volta")), ("together", tr("Righe in comune")),
+                       ("auto", tr("Automatico: FreeLaserCut sceglie il più veloce"))):
+            self.grouping_i.addItem(lab, k)
+        self.grouping_i.setCurrentIndex(max(0, self.grouping_i.findData(getattr(cs, "image_grouping", "each"))))
+        self.grouping_i.setToolTip(tr("Con più foto vicine su questo livello: «Righe in comune» le incide insieme, riga per "
+                                      "riga, con il laser spento fra una e l'altra: meno inversioni e di solito meno tempo. "
+                                      "I punti incisi sono gli stessi. Conviene con le foto una accanto all'altra."))
+        iff.addRow(tr("Raggruppamento"), self.grouping_i)
         self.bidir_i = QCheckBox(tr("Bidirezionale"))
         self.bidir_i.setChecked(cs.bidirectional)
         iff.addRow("", self.bidir_i)
@@ -963,7 +973,7 @@ class CutSettingsDialog(QDialog):
                     bidirectional=(self.bidir_i if img else self.bidir).isChecked(),
                     overscan=(self.overscan_i if img else self.overscan).value(),
                     steady_travel=(self.steady_i if img else self.steady).isChecked(),
-                    fill_grouping=self.grouping.currentData(), dpi=self.dpi.value(), dither=self.dither.currentData(),
+                    fill_grouping=self.grouping.currentData(), image_grouping=self.grouping_i.currentData() or "each", dpi=self.dpi.value(), dither=self.dither.currentData(),
                     negative=self.negative.isChecked(), dot_correction=self.dotc.value(),
                     halftone_cell=self.hcell.value(), halftone_angle=self.hangle.value(),
                     halftone_size=self.hsize.value(),
