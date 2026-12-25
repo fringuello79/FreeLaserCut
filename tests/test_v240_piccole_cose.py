@@ -1,5 +1,5 @@
 # FreeLaserCut — © 2026 fringuello79 — GPL-3.0-or-later
-"""Versione 0.24.0, piccole cose: A freccette dell'1 % sulla casella della percentuale; B anteprima del Test materiale e
+"""Versione 0.25.0, piccole cose: A freccette dell'1 % sulla casella della percentuale; B anteprima del Test materiale e
 del Test del kerf dove verranno incisi (Roberto C.); C proprietà che non escono dal pannello (Rino, Mac); X guasti voluti.
 Uso: python tests/test_v240_piccole_cose.py [banco]
 """

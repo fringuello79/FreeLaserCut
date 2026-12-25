@@ -1,5 +1,5 @@
 # FreeLaserCut — © 2026 fringuello79 — GPL-3.0-or-later
-"""Versione 0.24.0 (Evoluzione2): le foto girate negli SVG. Salvando un disegno in SVG una foto girata di 90° veniva
+"""Versione 0.25.0 (Evoluzione2): le foto girate negli SVG. Salvando un disegno in SVG una foto girata di 90° veniva
 scritta dritta e stirata; aprendo un SVG con una foto girata la rotazione si perdeva.
 
 La foto di prova ha quattro quarti di grigio diverso: si controlla dove finisce ogni quarto, non solo il riquadro.

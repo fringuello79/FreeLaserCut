@@ -1,5 +1,5 @@
 # FreeLaserCut — © 2026 fringuello79 — GPL-3.0-or-later
-"""Versione 0.24.0 (rapporto E8E3, MicheleM, GRBL 1.1h): in «Continuo», dopo tre o quattro clic veloci su una freccia la
+"""Versione 0.25.0 (rapporto E8E3, MicheleM, GRBL 1.1h): in «Continuo», dopo tre o quattro clic veloci su una freccia la
 scheda resta in Idle, non risponde più «ok» e riparte solo scollegandola.
 
 Simulatore: jog_block = come GRBL 1.1, un secondo arresto (0x85) arrivato mentre la testa frena si esegue a movimento

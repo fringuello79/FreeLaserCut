@@ -1121,7 +1121,7 @@ class MaterialTestDialog(QDialog):
                                  brightness=leaf.brightness, contrast=leaf.contrast, gamma=leaf.gamma, cs=cs)
 
     def _show_soon(self, *_):
-        """0.24.0 (Roberto C.): cambiato il posto del test, il piano lo mostra dove verrà inciso."""
+        """0.25.0 (Roberto C.): cambiato il posto del test, il piano lo mostra dove verrà inciso."""
         if self.isVisible():
             self._show_t.start(250)
 

@@ -165,7 +165,7 @@ class ClaudeDialog(QDialog):
                                     "della telecamera) esce dal PC verso il servizio che usi."))
         self.permetti.toggled.connect(self._permetti)
         v.addWidget(self.permetti)
-        # 0.24.0: la macchina è un permesso a parte
+        # 0.25.0: la macchina è un permesso a parte
         self.macchina = QCheckBox(tr("Permetti anche i comandi della macchina (homing, movimenti, contorno, aria)"))
         self.macchina.setToolTip(tr("Spento: Claude disegna e prepara il lavoro, ma non muove la macchina. Acceso: prima "
                                     "di ogni movimento compare una domanda sullo schermo. Pausa e Stop funzionano "

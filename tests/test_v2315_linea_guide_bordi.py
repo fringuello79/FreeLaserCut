@@ -501,7 +501,7 @@ for griglia in (False, True):
         mod = (MAIUSC if sh else NO) | (ALT if al else NO)
         muovi(p.x(), p.y(), mod)
         casi += 1
-        if sh and not al:  # 0.24.0: con Maiusc e l'aggancio a un punto (qui il centro del piano) ci si ferma a squadra
+        if sh and not al:  # 0.25.0: con Maiusc e l'aggancio a un punto (qui il centro del piano) ci si ferma a squadra
             cv.snap(p)
             if cv.snap_hint is not None and cv.snap_hint[1] in t.PUNTI:
                 continue

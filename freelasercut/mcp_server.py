@@ -160,7 +160,7 @@ TOOLS = [
     ("flc_camera", "camera",
      "Telecamera del piano: list (camere trovate), open (index), snapshot (foto attuale, rectified=true per la vista raddrizzata 1:1 sul piano), status "
      "(calibrata? precisione, zona vista), calibrate (apre la calibrazione AutoCam sullo schermo; method target = "
-     "bersaglio inciso su cartone, spot = puntino laser, auto).",
+     "bersaglio inciso su cartone, spot = puntino laser, auto; serve il permesso per i comandi della macchina).",
      _obj({"action": {"type": "string", "enum": ["snapshot", "status", "calibrate", "list", "open"]}, "index": I,
            "rectified": B, "width": I,
            "method": {"type": "string", "enum": ["auto", "spot", "target"]}})),
@@ -258,7 +258,7 @@ def call(cmd, args, timeout=120.0, launch=True):
         return {"ok": False, "error": SPENTO}
     info = _info()
     if cmd == "status" and _scelta() is True and (info is None or not _risponde(info)):
-        # 0.24.0: chiedere «com'è messo?» non apre il programma; lo apre il primo comando che ne ha bisogno
+        # 0.25.0: chiedere «com'è messo?» non apre il programma; lo apre il primo comando che ne ha bisogno
         return {"ok": True, "result": {"running": False, "note": "FreeLaserCut è chiuso. Si apre da solo al primo "
                                        "comando che serve a disegnare o a leggere il progetto."}}
     for attempt in range(2):

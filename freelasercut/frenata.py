@@ -1,5 +1,5 @@
 # FreeLaserCut — © 2026 fringuello79 — GPL-3.0-or-later
-"""Arresto degli spostamenti a mano ($J=): una frenata sola per ogni movimento vero (0.24.0).
+"""Arresto degli spostamenti a mano ($J=): una frenata sola per ogni movimento vero (0.25.0).
 
 Rapporto E8E3 (MicheleM, GRBL 1.1h, frecce in «Continuo»): dopo tre o quattro clic veloci la scheda dice Idle, non
 risponde più «ok» e riparte solo scollegandola. In GRBL 1.1 (protocol.c, protocol_exec_rt_system) l'arresto del jog

@@ -538,7 +538,7 @@ class NodeTool(Tool):
         self.band = None
         self._tell()
 
-    # ---- 0.24.0 (Evoluzione2): posizione dei nodi scelti, con le frecce e dalle caselle X e Y
+    # ---- 0.25.0 (Evoluzione2): posizione dei nodi scelti, con le frecce e dalle caselle X e Y
     _told = None
 
     def _tell(self):
@@ -1395,7 +1395,7 @@ class PenTool(Tool):
         h = self.cv.snap_hint
         q = self._constrain(q0, True)
         if h is not None and h[1] in self.PUNTI:
-            # 0.24.0 (Jonny, rapporto 8999): agganciati a un nodo un po' fuori dalla direzione si teneva la lunghezza fino
+            # 0.25.0 (Jonny, rapporto 8999): agganciati a un nodo un po' fuori dalla direzione si teneva la lunghezza fino
             # al nodo, e la linea lo superava di qualche centesimo. Ora ci arriva davanti a squadra; se il nodo sta
             # sulla direzione, la linea finisce proprio lì
             ux, uy = q.x() - a.x, q.y() - a.y

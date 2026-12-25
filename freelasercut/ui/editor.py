@@ -83,7 +83,7 @@ class Editor(QObject):
         self.changed.emit()
 
     def merge_last(self, label):
-        """0.24.0: gli ultimi due passi con questo nome diventano uno solo (freccia tenuta premuta sui nodi)."""
+        """0.25.0: gli ultimi due passi con questo nome diventano uno solo (freccia tenuta premuta sui nodi)."""
         st = self.undo_stack
         if self._pending is None and len(st) >= 2 and st[-1][0] == st[-2][0] == label and st[-2][3] == st[-1][1]:
             last = st.pop()
@@ -390,7 +390,7 @@ class Editor(QObject):
         self.plates_changed.emit()
 
     def move_plate(self, i, j):
-        """0.24.0: il piano i va al posto j (linguetta trascinata o piano trascinato nella vista d'insieme). Un passo di
+        """0.25.0: il piano i va al posto j (linguetta trascinata o piano trascinato nella vista d'insieme). Un passo di
         Annulla. Il disegno non cambia: niente segnale «changed», così il lavoro preparato o in corso resta valido."""
         n = len(self.doc.plates)
         if not (0 <= i < n and 0 <= j < n) or i == j:

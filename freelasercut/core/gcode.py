@@ -1099,7 +1099,7 @@ def _runs(vals, origin, step, shrink):
 
 
 def _merge_images(photos, step, falling):
-    """0.24.0 (Evoluzione2): più foto dello stesso livello -> gruppi di righe in comune.
+    """0.25.0 (Evoluzione2): più foto dello stesso livello -> gruppi di righe in comune.
 
     Le righe di tutte le foto di un livello stanno già sulla stessa griglia (_image_lines la conta dallo zero del piano),
     quindi quelle alla stessa altezza si percorrono in una passata sola: gli stessi tratti con la stessa potenza, e fra una
@@ -1133,7 +1133,9 @@ def _merge_images(photos, step, falling):
 
 def _emit_images(w, done, cs, bed, opts, profile, grouping):
     """Le foto di un livello con le righe in comune («together») o nel modo più rapido dei due («auto»)."""
-    rot, first = done[0][1], done[0][2]  # uguali per tutte: dipendono solo dal livello
+    # verso e partenza delle righe sono uguali per tutte (dipendono solo dal livello): si leggono da una foto che ha
+    # righe, perché una foto vuota o senza dati risponde sempre «orizzontale»
+    rot, first = next(((r, f) for lines, r, f in done if lines), (done[0][1], done[0][2]))
     each = [lines for lines, _r, _f in done if lines]
     merged = _merge_images(each, 25.4 / max(cs.dpi, 10.0), getattr(cs, "image_start", "top") in ("top", "left"))
 

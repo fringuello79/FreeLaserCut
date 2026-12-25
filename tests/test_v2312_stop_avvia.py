@@ -217,7 +217,7 @@ for m in ("M3", "M4"):
           (rr[-2:], b.sim.standing))
     b.chiudi()
 
-# ------------------------------------------------------------ E0. 0.24.0: Stop in momenti sempre diversi del lavoro
+# ------------------------------------------------------------ E0. 0.25.0: Stop in momenti sempre diversi del lavoro
 # Fra la pausa e il reset dello Stop passano 0,15 s: una conferma arrivata lì faceva partire la riga dopo (circa 1 su 10)
 def righe_dopo_stop(volte):
     male = []

@@ -1,5 +1,5 @@
 # FreeLaserCut — © 2026 fringuello79 — GPL-3.0-or-later
-"""0.24.0: Test del kerf, i conti e il lavoro (nessuna finestra).
+"""0.25.0: Test del kerf, i conti e il lavoro (nessuna finestra).
 
 Basta un quadrato. Tagliando un quadrato di lato L il laser toglie una striscia larga K a cavallo della linea: il pezzo
 che cade misura P = L − K, il foro che resta nella lastra F = L + K. Quindi

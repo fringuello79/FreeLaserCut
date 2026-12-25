@@ -1,5 +1,5 @@
 # FreeLaserCut — © 2026 fringuello79 — GPL-3.0-or-later
-"""Versione 0.24.0 (rapporto 2BCD, Deborah): un'incisione ferma all'82 %, Stop, Avvia… e il lavoro ricominciava da capo sul
+"""Versione 0.25.0 (rapporto 2BCD, Deborah): un'incisione ferma all'82 %, Stop, Avvia… e il lavoro ricominciava da capo sul
 pezzo già inciso; il punto raggiunto andava perso.
 
 A  dopo lo Stop l'avviso con «Riprendi» compare subito (se serve, prima «Homing»); con l'allarme aspetta l'homing;

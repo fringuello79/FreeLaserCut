@@ -4,7 +4,7 @@
 # Se qualcosa si rompe, la spunta del commit diventa rossa e GitHub manda un'email.
 # 0.18.16: una volta sola per versione (il push del tag non le fa ripartire: è lo stesso codice del push su main)
 # e quattro suite insieme invece di una alla volta.
-# 0.24.0: sui rami di lavoro il giro completo non parte a ogni Push, si avvia a mano (Actions → Prove automatiche →
+# 0.25.0: sui rami di lavoro il giro completo non parte a ogni Push, si avvia a mano (Actions → Prove automatiche →
 # Run workflow, scegliendo il ramo) quando la versione è pronta.
 name: Prove automatiche
 
@@ -30,12 +30,12 @@ jobs:
       matrix:
         os: [windows-latest, ubuntu-24.04]
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 130  # 0.24.0: Windows ne usa fino a 87, più 17 se si riprova la suite più lunga (vedi in fondo al registro)
+    timeout-minutes: 130  # 0.25.0: Windows ne usa fino a 87, più 17 se si riprova la suite più lunga (vedi in fondo al registro)
     env:
       QT_QPA_PLATFORM: offscreen
       PYTHONIOENCODING: utf-8
       PYTHONUTF8: "1"
-      PYTHONUNBUFFERED: "1"  # 0.24.0: se il giro si ferma, il registro dice a che punto era
+      PYTHONUNBUFFERED: "1"  # 0.25.0: se il giro si ferma, il registro dice a che punto era
       FLC_NO_FIRST_RUN: "1"
       FLC_PROVE_INSIEME: "4"  # quattro suite insieme; una che fallisce così viene riprovata da sola (tests/run_tests.py)
     steps:

@@ -140,7 +140,7 @@ def _make_handler(srv):
         def log_message(self, *a):  # niente sul terminale
             pass
 
-        _resta = 0  # 0.24.0: byte del corpo di una POST non ancora letti
+        _resta = 0  # 0.25.0: byte del corpo di una POST non ancora letti
         _fidato = False  # il codice nell'indirizzo è quello giusto
 
         def _leggi(self, n):
@@ -149,7 +149,7 @@ def _make_handler(srv):
             return data
 
         def _svuota(self):
-            """0.24.0: una richiesta rifiutata si legge comunque fino in fondo (con un tetto) prima di rispondere. Chiudere
+            """0.25.0: una richiesta rifiutata si legge comunque fino in fondo (con un tetto) prima di rispondere. Chiudere
             con il corpo non letto fa cadere la connessione, soprattutto su Windows, e il telefono invece del motivo
             («foto troppo grande») vedeva un errore di rete."""
             tetto = 2 * MAX_PHOTO if self._fidato else 1 << 16

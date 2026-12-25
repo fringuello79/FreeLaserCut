@@ -87,7 +87,7 @@ def save_anchor(v):
 class _PctField(NumField):
     """0.23.3: casella della scala in percentuale. Solo testo scritto + Invio: frecce della tastiera e rotella non
     cambiano niente (sulle altre caselle cambiano la misura di un passo, qui scalerebbero la forma a ogni scatto).
-    0.24.0: due freccette da cliccare, 1 % a scatto (Maiusc 10 %)."""
+    0.25.0: due freccette da cliccare, 1 % a scatto (Maiusc 10 %)."""
 
     stepped = Signal(int)
 
@@ -287,7 +287,7 @@ class NumericBar(QToolBar):
             self.fpct._show()
 
     def _pct_step(self, n):
-        """0.24.0: un clic su una freccetta. In una serie di clic si conta sempre dalla misura di partenza: tre su e tre
+        """0.25.0: un clic su una freccetta. In una serie di clic si conta sempre dalla misura di partenza: tre su e tre
         giù riportano la forma identica, e la serie è un solo passo di Annulla. Qualunque altra cosa fatta nel mezzo
         (un'altra forma, un altro comando, un altro punto fermo) comincia una serie nuova."""
         try:
@@ -429,7 +429,7 @@ class NumericBar(QToolBar):
         self.corners.move(g.x() - 40, g.y() + 4)
         self.corners.show()
 
-    # ---- 0.24.0: con lo strumento Nodi e almeno un nodo scelto, X e Y parlano dei nodi
+    # ---- 0.25.0: con lo strumento Nodi e almeno un nodo scelto, X e Y parlano dei nodi
     def node_tool(self):
         """Lo strumento Nodi se ci sono nodi scelti, altrimenti None."""
         t = getattr(self.cv, "tool", None)
@@ -985,7 +985,7 @@ class CutSettingsDialog(QDialog):
                                   "correzione della scansione avanti e indietro, misurata lungo X, vale per le righe "
                                   "orizzontali."))
         iff.addRow(tr("Partenza della foto"), self.istart)
-        # 0.24.0 (Evoluzione2): due foto vicine si incidevano sempre una dopo l'altra, con il doppio delle inversioni
+        # 0.25.0 (Evoluzione2): due foto vicine si incidevano sempre una dopo l'altra, con il doppio delle inversioni
         self.grouping_i = QComboBox()
         for k, lab in (("each", tr("Una foto per volta")), ("together", tr("Righe in comune")),
                        ("auto", tr("Automatico: FreeLaserCut sceglie il più veloce"))):
@@ -1687,7 +1687,7 @@ class PropertiesPanel(QScrollArea):
         QTimer.singleShot(0, self._fix_height)
 
     def _narrow(self):
-        """0.24.0 (Rino, Mac): con i caratteri larghi una sola riga lunga allargava tutto il pannello oltre il bordo. Le
+        """0.25.0 (Rino, Mac): con i caratteri larghi una sola riga lunga allargava tutto il pannello oltre il bordo. Le
         note vanno a capo; una casella troppo lunga si accorcia e il testo intero resta nel suggerimento."""
         for lab in self.host.findChildren(QLabel):
             if lab.objectName() == "muted":
@@ -1722,7 +1722,7 @@ class PropertiesPanel(QScrollArea):
         f.setVerticalSpacing(3)
         f.setHorizontalSpacing(8)
         f.setLabelAlignment(Qt.AlignLeft)
-        # 0.24.0 (Rino, Mac): un campo che accanto al titolo non ci sta va sotto, non oltre il bordo del pannello
+        # 0.25.0 (Rino, Mac): un campo che accanto al titolo non ci sta va sotto, non oltre il bordo del pannello
         f.setRowWrapPolicy(QFormLayout.WrapLongRows)
         f.setFieldGrowthPolicy(QFormLayout.AllNonFixedFieldsGrow)
         self.lay.addWidget(w)

@@ -49,7 +49,7 @@ check("L6 una scheda GRBL 400 × 400 senza marca scritta non viene presa per una
 with open(os.path.join(ROOT, "docs", "index.html"), encoding="utf-8") as fh:
     sito = fh.read()
 check("L7 il sito la elenca fra i laser compatibili", "<b>LUNYEE</b><span>4040 5,5W / 10W</span>" in sito)
-# 0.24.0: l'Acmer S2 Pro è entrata: la pagina del produttore ora dà i dati e un rapporto (625F) ha la scheda vera
+# 0.25.0: l'Acmer S2 Pro è entrata: la pagina del produttore ora dà i dati e un rapporto (625F) ha la scheda vera
 FUORI = ("E40", "LX2", "LDHTHOPI", "Elidor", "Ender", "TTS 80")
 check("L8 nessuna voce per le richieste senza fonte ufficiale (NEJE E40, LaserPecker LX2, LDHTHOPI, "
       "Elidor Z6, modulo per Ender, TTS 80 W)", not [c[0] for c in machines.CATALOG if any(f.lower() in c[0].lower()

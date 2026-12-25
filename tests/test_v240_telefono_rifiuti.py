@@ -1,5 +1,5 @@
 # FreeLaserCut — © 2026 fringuello79 — GPL-3.0-or-later
-"""Versione 0.24.0: una richiesta del telefono che FreeLaserCut rifiuta riceve sempre il suo motivo. Prima si rispondeva
+"""Versione 0.25.0: una richiesta del telefono che FreeLaserCut rifiuta riceve sempre il suo motivo. Prima si rispondeva
 senza leggere il resto della richiesta: chiudendo, la connessione cadeva (su Windows quasi sempre con le foto) e il
 telefono vedeva un errore di rete.
 

@@ -1,5 +1,5 @@
 # FreeLaserCut — © 2026 fringuello79 — GPL-3.0-or-later
-"""Versione 0.24.0 (Evoluzione2): nodi con le frecce e con le caselle X e Y; linea con Maiusc che si ferma sul nodo.
+"""Versione 0.25.0 (Evoluzione2): nodi con le frecce e con le caselle X e Y; linea con Maiusc che si ferma sul nodo.
 
 A frecce: 1, 10 e 0,1 mm, uno e più nodi, forme ruotate, specchiate, con parametri, su un altro piano; gli altri nodi e la
 forma restano fermi, le maniglie seguono, freccia tenuta premuta = un Annulla; senza nodi scelti non si muove niente,

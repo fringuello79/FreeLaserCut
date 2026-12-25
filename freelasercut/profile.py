@@ -69,7 +69,7 @@ def _f(settings, n, default):
 
 
 def neg_axes(value):
-    """0.24.0 (#46): `negative_space` letto asse per asse -> (X negativa?, Y negativa?). True o False valgono per
+    """0.25.0 (#46): `negative_space` letto asse per asse -> (X negativa?, Y negativa?). True o False valgono per
     tutti e due gli assi (così è sempre stato); "x" o "y" = solo quell'asse conta in negativo. None = non ancora noto,
     vale come positivo."""
     if value in ("x", "y"):
@@ -83,7 +83,7 @@ def neg_value(nx, ny):
 
 
 def neg_from_board(info, settings, mpos):
-    """0.24.0 (#46): come conta le coordinate una scheda grblHAL che mette lo zero dove finisce l'homing ($22 con il bit
+    """0.25.0 (#46): come conta le coordinate una scheda grblHAL che mette lo zero dove finisce l'homing ($22 con il bit
     8). Lo dice il verso dell'homing ($23), asse per asse: chi va a cercare il finecorsa verso il meno poi conta da 0
     in su, chi lo cerca verso il più conta da 0 in giù (grblHAL, machine_limits.c, limits_set_work_envelope).
     Dalla posizione non si capisce: dopo l'homing è 0, 0 in tutti i casi. None = non è una scheda così."""
@@ -140,7 +140,7 @@ class MachineProfile:
     # 0.23.17 (Stefano Modena, Falcon A1 Pro, rapporto 9317): corse (X, Y) che la persona ha confermato con «Tengo la
     # mia area» anche se più grandi dell'area di targa del modello (macchina modificata). [] = mai confermate
     area_kept: list = field(default_factory=list)
-    # 0.24.0 (Roberto C., Falcon A1): [corsa X, corsa Y, $130, $131] confermate con «Tengo la mia area» anche se la
+    # 0.25.0 (Roberto C., Falcon A1): [corsa X, corsa Y, $130, $131] confermate con «Tengo la mia area» anche se la
     # scheda dichiara una corsa più piccola. Vale solo per questi quattro numeri
     area_kept_board: list = field(default_factory=list)
     # 0.23.17 (riesame della F, problema 1): le corse ($130, $131) che la scheda diceva quando la persona ha scelto
@@ -858,7 +858,7 @@ class MachineProfile:
         return tuple(float(v) for v in self.travel()), (float(nom[0]), float(nom[1]))
 
     def board_excess(self, board, tol=None):
-        """0.24.0 (Roberto C., Falcon A1 381 × 305 con il profilo di un modello da 400 × 415: la testa batteva sul fondo e
+        """0.25.0 (Roberto C., Falcon A1 381 × 305 con il profilo di un modello da 400 × 415: la testa batteva sul fondo e
         la scheda si riavviava). Le corse del profilo superano di più di `tol` mm quelle che la scheda dichiara ($130,
         $131; `board` = ctl.board_travel())? -> ((corsa X, corsa Y), ($130, $131)) o None, anche quando la persona ha
         già confermato la sua area per questi stessi valori."""
@@ -878,7 +878,7 @@ class MachineProfile:
         return (tx, ty), (bx, by)
 
     def board_limit(self, ctl):
-        """La corsa della scheda oltre la quale non si va: quella dei limiti software accesi, oppure (0.24.0) quella
+        """La corsa della scheda oltre la quale non si va: quella dei limiti software accesi, oppure (0.25.0) quella
         dichiarata, se il profilo la supera e la persona non ha confermato la sua area. None = nessuna."""
         if not getattr(ctl, "connected", False):
             return None

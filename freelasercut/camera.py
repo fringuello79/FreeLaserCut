@@ -1235,7 +1235,7 @@ class BoardRebooted(RuntimeError):
     def __init__(self, profile=None, board=None):
         tx, ty = profile.travel() if profile is not None and hasattr(profile, "travel") else (0.0, 0.0)
         if board and (tx > board[0] + 1.0 or ty > board[1] + 1.0):
-            # 0.24.0 (Roberto C., Falcon A1): quattro riavvii di fila, tutti con la testa contro il fondo. Non era il cavo
+            # 0.25.0 (Roberto C., Falcon A1): quattro riavvii di fila, tutti con la testa contro il fondo. Non era il cavo
             super().__init__(tr("la scheda del laser si è riavviata durante il movimento: probabilmente la testa ha battuto "
                                 "contro il bordo. Il profilo dice {0:g} × {1:g} mm, la scheda {2:g} × {3:g} mm. Correggi "
                                 "l'area nella scheda Macchina, poi rifai l'homing e riprova", tx, ty, *board))
@@ -1321,7 +1321,7 @@ class AutoCam(QObject):
         self.target_feed = float(tf()) if callable(tf) else 1000.0
 
     # ---- controllo dall'interfaccia
-    # 0.24.0 (#47): macchina senza homing, 0 confermato a mano. Tutto più piano e, prima, un giro di prova a passi crescenti
+    # 0.25.0 (#47): macchina senza homing, 0 confermato a mano. Tutto più piano e, prima, un giro di prova a passi crescenti
     zero_a_mano = False
     FEED_A_MANO = 2500
     FEED_PROVA = 1500
@@ -1570,7 +1570,7 @@ class AutoCam(QObject):
             pass
 
     def _giro_di_prova(self):
-        """0.24.0 (#47): dallo 0 verso l'angolo opposto, a passi sempre più lunghi, piano e a laser spento. Se lo 0 o
+        """0.25.0 (#47): dallo 0 verso l'angolo opposto, a passi sempre più lunghi, piano e a laser spento. Se lo 0 o
         l'area sono sbagliati si vede al primo passo corto, e la persona ferma prima che la testa arrivi a un bordo."""
         from . import head_camera as hc
 

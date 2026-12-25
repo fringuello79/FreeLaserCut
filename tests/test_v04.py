@@ -133,7 +133,7 @@ est = cmd("estimate_job")
 mv = cmd("transform", ids=[a["result"]["id"]], x=100, y=100, anchor="bottom_left")
 from freelasercut import remote as _rem  # noqa: E402
 
-_rem.scrivi_scelta(True, macchina=True)  # 0.24.0: i comandi della macchina sono un permesso a parte
+_rem.scrivi_scelta(True, macchina=True)  # 0.25.0: i comandi della macchina sono un permesso a parte
 start = cmd("machine", action="start_job")
 check("comandi remoti: forme, testo, livello, immagine, stima, spostamento",
       a["ok"] and t["ok"] and st["ok"] and sn["ok"] and len(sn["result"]["png_base64"]) > 1000 and est["ok"]

@@ -23,7 +23,7 @@ TAB_TEXT = {True: ("#0B1220", "#4A5568"), False: ("#FFFFFF", "#B4BFD2")}
 
 
 class _Tabs(QTabBar):
-    """0.24.0 (Ale): le linguette si trascinano per cambiare l'ordine dei piani. L'ordine vero cambia al rilascio."""
+    """0.25.0 (Ale): le linguette si trascinano per cambiare l'ordine dei piani. L'ordine vero cambia al rilascio."""
     dropped = Signal()
 
     def __init__(self):
@@ -459,7 +459,7 @@ QToolButton#plateGhosts:checked, QToolButton#plateOverviewBtn:checked {{ backgro
                 m.addSeparator()
             m.addAction(tr("Rinomina…"), lambda: self.rename(i))
             m.addAction(tr("Duplica il piano"), lambda: self.duplicate(i))
-            if len(doc.plates) > 1:  # 0.24.0: come trascinare la linguetta
+            if len(doc.plates) > 1:  # 0.25.0: come trascinare la linguetta
                 a = m.addAction(tr("Sposta il piano prima"), lambda: ed.move_plate(i, i - 1))
                 a.setEnabled(i > 0)
                 a = m.addAction(tr("Sposta il piano dopo"), lambda: ed.move_plate(i, i + 1))
@@ -500,7 +500,7 @@ class _SwallowClicks(QObject):
 class PlateOverview(QWidget):
     """Vista d'insieme: tutti i piani di lavoro in fila, nell'ordine (1, 2, 3…), ognuno con il suo piano, il nome e
     l'avanzamento se è in incisione. Rotella = zoom, clic su un piano = si torna a modificare quello, trascinare il vuoto
-    (o con il tasto centrale) = sposta la vista. 0.24.0 (Ale): trascinare un piano lo mette in un altro posto della fila;
+    (o con il tasto centrale) = sposta la vista. 0.25.0 (Ale): trascinare un piano lo mette in un altro posto della fila;
     mentre si trascina gli altri fanno vedere dove andrà, Esc rinuncia. Esc o di nuovo il pulsante per uscire."""
 
     GAP = 0.12  # spazio fra i piani, rispetto alla loro larghezza
@@ -517,7 +517,7 @@ class PlateOverview(QWidget):
         self._k = None  # px per mm (None = adatta alla vista)
         self._off = QPointF(0, 0)
         self._drag = None
-        self._carry = None  # 0.24.0: piano trascinato: {da, a, pos, presa}
+        self._carry = None  # 0.25.0: piano trascinato: {da, a, pos, presa}
         self._hover = None
         self._pix = {}  # uid del piano -> (chiave, immagine del piano già disegnata)
         self._timer = QTimer(self)

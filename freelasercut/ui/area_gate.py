@@ -8,7 +8,7 @@ la mia area» (macchina modificata: la scelta si ricorda per queste stesse misur
 Un solo cancello per tutte le procedure (camera del piano, camera della testa, «Controlla», parcheggi delle prove di
 materiale), così nessuna resta senza controllo.
 
-0.24.0 (Roberto C., Falcon A1): si guarda anche la corsa che la scheda dichiara ($130/$131). Con il modello sbagliato nel
+0.25.0 (Roberto C., Falcon A1): si guarda anche la corsa che la scheda dichiara ($130/$131). Con il modello sbagliato nel
 profilo (400 × 415) il confronto con la targa non trovava niente, la macchina era 381 × 305 e la testa batteva sul fondo.
 Questo controllo vale anche per Contorno, Avvio, ripresa, parcheggio e «Vai qui» (ready).
 """
@@ -79,7 +79,7 @@ def _save(win, p):
 
 
 def excess(win):
-    """0.24.0 -> (profilo, targa o None, scheda o None) se le corse del profilo superano quelle del modello o quelle
+    """0.25.0 -> (profilo, targa o None, scheda o None) se le corse del profilo superano quelle del modello o quelle
     dichiarate dalla scheda, altrimenti None."""
     p = getattr(win, "profile", None)
     if p is None or not hasattr(p, "area_excess"):
@@ -93,7 +93,7 @@ def excess(win):
 
 
 def lid_ok(parent, win):
-    """0.24.0 (Falcon A1): con il coperchio o il cassetto aperto la scheda rifiuta i movimenti, e quando si richiude si
+    """0.25.0 (Falcon A1): con il coperchio o il cassetto aperto la scheda rifiuta i movimenti, e quando si richiude si
     riavvia e perde la posizione. Se dice che è aperto lo si chiede prima di muovere. -> True se si può muovere."""
     ctl = getattr(win, "ctl", None)
     if getattr(ctl, "lid_open", None) is not True:
@@ -118,7 +118,7 @@ def lid_ok(parent, win):
 
 
 def ready(parent, win, what=""):
-    """0.24.0: coperchio chiuso e area non più grande della corsa che la scheda dichiara. Per Contorno, Avvio, ripresa,
+    """0.25.0: coperchio chiuso e area non più grande della corsa che la scheda dichiara. Per Contorno, Avvio, ripresa,
     parcheggio e «Vai qui». La sola differenza dalla targa del modello qui non ferma niente, come prima."""
     ex = excess(win)
     return lid_ok(parent, win) and (ex is None or ex[2] is None or check(parent, win, what, lid=False))

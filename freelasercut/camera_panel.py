@@ -1175,7 +1175,7 @@ class CameraPanel(QWidget):
     # ---------------------------------------------------------------- calibrazione
     def _zero_noto(self, after_home):
         """La macchina sa dov'è lo zero? Con i finecorsa si propone l'homing (after_home: cosa rifare dopo); senza, la
-        persona conferma lo 0 (0.24.0, #47)."""
+        persona conferma lo 0 (0.25.0, #47)."""
         from .ui import zero_mano
 
         if self.ctl.homed:
@@ -1270,7 +1270,7 @@ class CameraPanel(QWidget):
         self.autocam = AutoCam(self.ctl, self.src, self.win.profile, grid_n=5, method=method)
         # 0.23.12: solo dove poi si incide (la sola foto dei dischi già incisi non ne ha bisogno)
         self.autocam.keep_motors = method != "photo" and self.motori.attiva()
-        self.autocam.zero_a_mano = not self.ctl.homed  # 0.24.0: qui si arriva solo con lo 0 confermato dalla persona
+        self.autocam.zero_a_mano = not self.ctl.homed  # 0.25.0: qui si arriva solo con lo 0 confermato dalla persona
         park = (self.saved or {}).get("park")
         if method == "photo" and isinstance(park, (list, tuple)) and len(park) == 2:
             self.autocam.park_hint = tuple(float(v) for v in park)

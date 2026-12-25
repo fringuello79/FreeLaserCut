@@ -1,5 +1,5 @@
 # FreeLaserCut — © 2026 fringuello79 — GPL-3.0-or-later
-"""Versione 0.24.0 (rapporto 625F, Acmer S2 PRO con scheda MKS DLC32): il riavvio della scheda si riconosce anche quando
+"""Versione 0.25.0 (rapporto 625F, Acmer S2 PRO con scheda MKS DLC32): il riavvio della scheda si riconosce anche quando
 non saluta con «Grbl …» («SimpleLaser 1.1h ['$' for help]») e quando va in errore mezzo secondo dopo il nostro Stop.
 
 A saluti e testi veri riconosciuti, testi che non sono un saluto no;

@@ -340,7 +340,7 @@ check("D5 list_shapes senza plate: come prima (piano attivo)", len(ok("list_shap
 
 # ================================================================== E. macchina
 print("--- E. macchina")
-remote.scrivi_scelta(True, macchina=True)  # 0.24.0: permesso a parte
+remote.scrivi_scelta(True, macchina=True)  # 0.25.0: permesso a parte
 ed.set_plate(0)
 r = cmd("machine", action="console", plate=2)
 check("E1 machine con plate su un'azione che non riguarda i piani (console): il piano non cambia", r.get("ok") and doc().current == 0)

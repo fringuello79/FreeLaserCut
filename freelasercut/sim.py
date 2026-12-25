@@ -26,7 +26,7 @@ class SimSerial:
     # appena il jog entra in coda, non quando è finito; 0x85 ferma e svuota la coda dei jog). False = come prima: un jog
     # alla volta, l'«ok» subito e la riga dopo aspetta la fine del movimento.
     jog_planner = False
-    # 0.24.0 (rapporto E8E3): GRBL 1.1 accetta 0x85 in Jog e lo esegue dopo; un secondo 0x85 arrivato mentre la testa frena
+    # 0.25.0 (rapporto E8E3): GRBL 1.1 accetta 0x85 in Jog e lo esegue dopo; un secondo 0x85 arrivato mentre la testa frena
     # si esegue a movimento finito e la scheda resta sospesa: stato Idle, righe non più lette fino al reset o a «~»
     jog_block = False
     jog_brake_s = 0.15  # quanto dura la frenata quando jog_block è acceso
@@ -38,9 +38,9 @@ class SimSerial:
         self.speedup = speedup
         # GRBL classico: dopo l'homing le coordinate macchina sono negative (0 = fondo corsa)
         self.negative = os.environ.get("FLC_SIM_NEGATIVE") == "1" if negative is None else negative
-        self.greeting = "Grbl 1.1h ['$' for help]"  # 0.24.0: altre schede salutano diversamente
-        self.no_home = False  # 0.24.0: homing rifiutato con error:5 anche se $$ non lo dice (FluidNC senza finecorsa)
-        self.crash_on_reset, self.crash_delay = False, 0.5  # 0.24.0: errore interno al reset con movimenti in coda
+        self.greeting = "Grbl 1.1h ['$' for help]"  # 0.25.0: altre schede salutano diversamente
+        self.no_home = False  # 0.25.0: homing rifiutato con error:5 anche se $$ non lo dice (FluidNC senza finecorsa)
+        self.crash_on_reset, self.crash_delay = False, 0.5  # 0.25.0: errore interno al reset con movimenti in coda
         self.reset_alarm = os.environ.get("FLC_SIM_RESET_ALARM") == "1"  # 0.23.16: allarme 3 al reset in movimento
         # schede ESP32: report di stato infilati a metà riga
         self.glitch = os.environ.get("FLC_SIM_GLITCH") == "1" if glitch is None else glitch
@@ -54,7 +54,7 @@ class SimSerial:
         self.planner_size = PLANNER_SIZE  # 0.21.1: posti nella coda dei movimenti (15 Longer, 63 MKS, 127 Falcon A1)
         self._pl_cv = threading.Condition()
         self._cancel = threading.Event()
-        self.jog_cancels = []  # 0.24.0: ogni 0x85 arrivato, con lo stato in quel momento
+        self.jog_cancels = []  # 0.25.0: ogni 0x85 arrivato, con lo stato in quel momento
         self._braking = self._late_cancel = self.blocked = False
         self._generation = 0
         self.pos = [0.0, 0.0, 0.0]
@@ -319,7 +319,7 @@ class SimSerial:
         return x + (bx if nx else 0.0), y + (by if ny else 0.0)
 
     def _neg(self):
-        """0.24.0: (X negativa?, Y negativa?). `negative` True/False vale per tutti e due; "x"/"y" = solo quell'asse,
+        """0.25.0: (X negativa?, Y negativa?). `negative` True/False vale per tutti e due; "x"/"y" = solo quell'asse,
         come una scheda grblHAL con lo zero dove finisce l'homing."""
         if self.negative in ("x", "y"):
             return self.negative == "x", self.negative == "y"
@@ -461,7 +461,7 @@ class SimSerial:
         return float(self.s_word) if (self.laser and self.laser_m == 3 and not self.check_mode) else 0.0
 
     def _panic(self):
-        """0.24.0: la scheda va in errore e riparte (testi veri del rapporto 625F, senza l'elenco dei registri)."""
+        """0.25.0: la scheda va in errore e riparte (testi veri del rapporto 625F, senza l'elenco dei registri)."""
         self._emit("Guru Meditation Error: Core  1 panic'ed (LoadProhibited). Exception was unhandled.\r\n")
         self._emit("Rebooting...\r\n")
         self.pos = [0.0, 0.0, 0.0]
@@ -1021,7 +1021,7 @@ class SimSerial:
         if up in ("$G",):
             self._emit(f"[GC:G0 G54 G17 G21 {'G90' if self.absolute else 'G91'} G94 M5 M9 T0 F0 S0]\r\n")
             return self._ok()
-        if up == "$H" and (self.no_home or float(self.settings.get(22, 1) or 0) < 1):  # 0.24.0: come GRBL e FluidNC con l'homing spento
+        if up == "$H" and (self.no_home or float(self.settings.get(22, 1) or 0) < 1):  # 0.25.0: come GRBL e FluidNC con l'homing spento
             self._emit("error:5\r\n")
             return
         if up == "$H":
@@ -1199,7 +1199,7 @@ class SimSerial:
             else:
                 d[letter] = v
         if motion is not None and not any(ax in d for ax in "XYZ"):
-            self.motion = motion  # 0.24.0: come GRBL, «G1 S500 F6000» senza assi cambia il movimento in vigore
+            self.motion = motion  # 0.25.0: come GRBL, «G1 S500 F6000» senza assi cambia il movimento in vigore
         if re.search(r"G10(?!\d)", up):
             self._wait_idle(gen)
             n = int(d.get("P", 1)) or self.active_cs

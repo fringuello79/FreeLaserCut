@@ -1725,7 +1725,7 @@ for _sc in SCHEDE:
     if _sc['id'] in _IN_PIU_2212:
         _sc['domande'] = _sc['domande'] + [_d for _d in _IN_PIU_2212[_sc['id']] if _d not in _sc['domande']]
 
-# 0.24.0: ripresa dopo lo Stop, frecce bloccate, area della scheda, coperchio, ordine dei piani
+# 0.25.0: ripresa dopo lo Stop, frecce bloccate, area della scheda, coperchio, ordine dei piani
 SCHEDE += [{'id': 'frecce_sblocca',
   'titolo': 'Die Pfeile bewegen den Kopf nicht mehr: «Entsperren»',
   'risposta': 'Wenn die Steuerung nicht mehr auf die Pfeile reagiert, erscheint darunter ein Hinweis mit dem Knopf '
@@ -1783,7 +1783,7 @@ for _sc in SCHEDE:
     if _sc['id'] in _IN_PIU_240:
         _sc['domande'] = _sc['domande'] + _IN_PIU_240[_sc['id']]
 
-# 0.24.0, seconda parte: foto insieme, nodi, telecamera senza homing, permesso per la macchina
+# 0.25.0, seconda parte: foto insieme, nodi, telecamera senza homing, permesso per la macchina
 SCHEDE += [{'id': 'foto_insieme',
   'titolo': 'Mehrere nahe Fotos zusammen gravieren',
   'risposta': 'Lege die Fotos auf dieselbe Ebene, öffne die Einstellungen der Ebene (Doppelklick) → Bild → '

@@ -24,7 +24,7 @@ from freelasercut.i18n import tr  # noqa: E402
 
 STEPS = (0.1, 1, 10, 50, 100)
 TAG = "joy"
-TAG_CONT = "cont"  # 0.24.0: la freccia tenuta premuta in «Continuo»
+TAG_CONT = "cont"  # 0.25.0: la freccia tenuta premuta in «Continuo»
 
 
 def rotary_sign(ctl):
@@ -153,7 +153,7 @@ class JoyJog(QObject):
             return
         now = self.clock()
         fr = getattr(self.ctl, "frenata", None)
-        if fr is not None and fr.attiva:  # 0.24.0: la testa frena ancora per il rilascio di prima
+        if fr is not None and fr.attiva:  # 0.25.0: la testa frena ancora per il rilascio di prima
             self._dopo_frenata = True
             return
         if self._dopo_frenata:
@@ -356,7 +356,7 @@ def reach_box(ctl, prof):
     il piano del profilo: con un profilo di 600 mm e una scheda da 450 «Continuo» chiedeva X599,5 e la scheda
     rispondeva error:15 a ogni clic, senza che comparisse niente."""
     try:
-        lim = prof.board_limit(ctl)  # 0.24.0: anche la corsa dichiarata, con i limiti software spenti
+        lim = prof.board_limit(ctl)  # 0.25.0: anche la corsa dichiarata, con i limiti software spenti
         return prof.reach_box(lim, getattr(ctl, "negative_space", None))
     except (AttributeError, TypeError, ValueError):
         return (0.0, 0.0, float(getattr(prof, "bed_x", 0) or 0), float(getattr(prof, "bed_y", 0) or 0))
@@ -578,7 +578,7 @@ class JogPad(QWidget):
         rv.addWidget(self.b_fix, 0, Qt.AlignLeft)
         self.refusal.setVisible(False)
         v.addWidget(self.refusal)
-        # 0.24.0 (rapporto E8E3, MicheleM): la scheda è ferma ma non risponde più agli spostamenti
+        # 0.25.0 (rapporto E8E3, MicheleM): la scheda è ferma ma non risponde più agli spostamenti
         self.stuck = QWidget()
         kv = QVBoxLayout(self.stuck)
         kv.setContentsMargins(0, 0, 0, 0)

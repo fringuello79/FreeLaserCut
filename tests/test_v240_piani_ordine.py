@@ -1,5 +1,5 @@
 # FreeLaserCut — © 2026 fringuello79 — GPL-3.0-or-later
-"""Versione 0.24.0: i piani di lavoro si spostano trascinandoli, dalle linguette e nella vista d'insieme (un solo ordine).
+"""Versione 0.25.0: i piani di lavoro si spostano trascinandoli, dalle linguette e nella vista d'insieme (un solo ordine).
 
 A  documento: ogni spostamento con 1, 2, 5 e 12 piani; piano aperto, oggetti, uid e livelli non cambiano; nomi;
 B  editor: Annulla e Ripeti, anche con piani aggiunti o tolti dopo; salva e riapri; G-code identico;

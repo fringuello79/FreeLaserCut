@@ -232,7 +232,12 @@ class CalibraPianoDialog(QDialog):
                 feed = int(min(6000.0, max(1500.0, float(getattr(prof, "travel_feed", 0) or 6000.0))))
             except (TypeError, ValueError):
                 feed = 3000
-        if QMessageBox.question(self, tr("Autocalibrazione"), testo) != QMessageBox.Yes:
+        if prof.homing:
+            va_bene = QMessageBox.question(self, tr("Autocalibrazione"), testo) == QMessageBox.Yes
+        else:  # senza finecorsa lo 0 lo garantisce la persona: di partenza è scelto «No»
+            va_bene = QMessageBox.question(self, tr("Autocalibrazione"), testo, QMessageBox.Yes | QMessageBox.No,
+                                           QMessageBox.No) == QMessageBox.Yes
+        if not va_bene:
             return
         if ctl.job_active or ctl.checking or not ctl.connected or cam.src is None or win.calibrazione_in_corso():
             # cambiato mentre si rispondeva (per esempio un lavoro partito dal telefono)
@@ -241,7 +246,7 @@ class CalibraPianoDialog(QDialog):
             return
         ac = camera_mod.AutoCam(ctl, cam.src, prof, method=metodo)
         ac.feed = feed
-        ac.zero_a_mano = not prof.homing  # 0.24.0: prima un giro di prova a passi crescenti
+        ac.zero_a_mano = not prof.homing  # 0.25.0: prima un giro di prova a passi crescenti
         ac.progress.connect(self._avanza)
         ac.finished.connect(self._finito)
         ac.clic_needed.connect(self._chiedi_clic)

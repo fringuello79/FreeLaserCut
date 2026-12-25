@@ -1,5 +1,5 @@
 # FreeLaserCut — © 2026 fringuello79 — GPL-3.0-or-later
-"""Versione 0.24.0 (Evoluzione2): foto vicine sullo stesso livello incise con le righe in comune.
+"""Versione 0.25.0 (Evoluzione2): foto vicine sullo stesso livello incise con le righe in comune.
 
 A di serie niente cambia (G-code identico, file di progetto identico); B «insieme»: stessi punti con la stessa potenza e
 lo stesso numero di passate, laser spento fra le foto, tutto dentro il piano, meno inversioni e meno tempo; per ogni
@@ -169,6 +169,15 @@ for nome, posti in (("vicine", vicine), ("lontane 400 mm", lontane)):
     t = {g: fai(progetto(posti, g)).seconds for g in ("each", "together", "auto")}
     check(f"D foto {nome}: «automatico» prende il più rapido", abs(t["auto"] - min(t["each"], t["together"])) < 0.05 * t["auto"] + 0.5, t)
 check("D foto lontane: qui conviene una per volta", t["each"] < t["together"], t)
+
+# una foto senza dati prima delle altre (file mancante): verso e partenza si leggono da una foto che ha righe
+for partenza in ("left", "right", "top", "bottom"):
+    buona = progetto([(90, 60, 30, 20, 0, foto(2))], "each", image_start=partenza)
+    rotta = progetto([(50, 60, 30, 20, 0, foto(1)), (90, 60, 30, 20, 0, foto(2))], "together", image_start=partenza)
+    del rotta.images["i0"]
+    a, b = tratti(fai(buona).lines)[0], tratti(fai(rotta).lines)[0]
+    check(f"C partenza «{partenza}», prima foto senza dati: l'altra è incisa nello stesso posto di quando è da sola",
+          a and stessi(a, b), (len(a), len(b), a[:1], b[:1]))
 
 # ---------------------------------------------------------------- E
 for v in (None, 3, "boh", ["each"], True):

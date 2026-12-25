@@ -1,5 +1,5 @@
 # FreeLaserCut — © 2026 fringuello79 — GPL-3.0-or-later
-"""Versione 0.24.0 (Roberto C., Creality Falcon A1 10 W, rapporti del 20/12): il profilo diceva 400 × 415 mm, la scheda
+"""Versione 0.25.0 (Roberto C., Creality Falcon A1 10 W, rapporti del 20/12): il profilo diceva 400 × 415 mm, la scheda
 $130=381 e $131=305 con i limiti software spenti. Calibrazione e parcheggio mandavano la testa a Y 400 e Y 405: batteva
 sul fondo (sempre a X 58,9 Y 308,7) e la scheda si riavviava. Il controllo guardava solo la targa del modello scelto.
 

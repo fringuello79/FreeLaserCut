@@ -12,7 +12,7 @@ che deve premere una persona davanti alla macchina.
 %APPDATA%\\FreeLaserCut\\mcp.json ({"on": true|false}), che legge anche il server MCP: con il collegamento spento non
 apre FreeLaserCut e risponde a Claude che va acceso. Spento = nessuna porta in ascolto e nessun remote.json.
 
-0.24.0: disegnare e comandare la macchina sono due permessi diversi. I comandi della macchina (collegare, homing,
+0.25.0: disegnare e comandare la macchina sono due permessi diversi. I comandi della macchina (collegare, homing,
 movimenti, contorno, aria, impostazioni, riprendere) sono rifiutati finché la persona non spunta la seconda casella
 nella stessa finestra; anche allora ogni movimento passa da una conferma sullo schermo. Pausa e Stop passano sempre.
 """
@@ -58,7 +58,7 @@ def leggi_scelta():
 
 
 def leggi_macchina():
-    """0.24.0: la persona ha permesso anche i comandi della macchina? Di serie (e nei file di prima) no."""
+    """0.25.0: la persona ha permesso anche i comandi della macchina? Di serie (e nei file di prima) no."""
     try:
         with open(scelta_path(), encoding="utf-8") as fh:
             v = json.load(fh)
@@ -124,7 +124,7 @@ class RemoteError(Exception):
         self.codice = codice
 
 
-# 0.24.0: azioni di flc_machine. LIBERE: leggere e fermare, sempre. CON_PERMESSO: serve la seconda casella.
+# 0.25.0: azioni di flc_machine. LIBERE: leggere e fermare, sempre. CON_PERMESSO: serve la seconda casella.
 # CON_CONFERMA: in più, la persona dice di sì sullo schermo (una volta, o per dieci minuti). start_job apre già la
 # sua conferma di sempre. Un'azione che non sta in nessun elenco è sconosciuta e viene rifiutata.
 MACCHINA_LIBERE = frozenset({"console", "pause", "stop"})
@@ -158,7 +158,7 @@ class RemoteServer:
         self.server.newConnection.connect(self._new)
         self.port = None
         self._socks = []
-        self._domanda = None  # 0.24.0: conferma di un movimento aperta sullo schermo
+        self._domanda = None  # 0.25.0: conferma di un movimento aperta sullo schermo
         self._fiducia_fino = 0.0  # «Consenti per 10 minuti» (orologio monotono)
         if ascolta:
             self.accendi()
@@ -206,7 +206,7 @@ class RemoteServer:
         _togli_info()
 
     def togli_fiducia(self):
-        """0.24.0: finiscono i «10 minuti» e la domanda rimasta aperta si chiude con un no."""
+        """0.25.0: finiscono i «10 minuti» e la domanda rimasta aperta si chiude con un no."""
         self._fiducia_fino = 0.0
         if self._domanda is not None:
             self._domanda.reject()
@@ -1024,6 +1024,10 @@ class RemoteServer:
         if src is None:
             raise RemoteError("nessuna camera aperta: scegline una nella scheda Camera")
         if action == "calibrate":
+            if not leggi_macchina():  # 0.25.0: muove la testa e accende il laser, come i comandi della macchina
+                raise RemoteError(
+                    "la calibrazione muove la macchina e non è permessa: la persona accende in FreeLaserCut, Aiuto → "
+                    "Collega a Claude (MCP) → «Permetti anche i comandi della macchina»", "permesso_macchina")
             idx = panel.method.findData(method)
             if idx >= 0:
                 panel.method.setCurrentIndex(idx)
@@ -1070,7 +1074,7 @@ class RemoteServer:
         return {"saved": path, "lines": len(job.lines), "seconds": round(job.seconds)}
 
     def c_machine(self, action, x=None, y=None, laser=False, feed=3000.0):
-        """0.24.0: il permesso e la conferma, poi il comando (_macchina)."""
+        """0.25.0: il permesso e la conferma, poi il comando (_macchina)."""
         if action not in MACCHINA_LIBERE | MACCHINA_CON_PERMESSO | MACCHINA_CON_CONFERMA:
             raise RemoteError(f"azione sconosciuta: {action}", "azione")
         if action in MACCHINA_LIBERE:
@@ -1090,6 +1094,8 @@ class RemoteServer:
                 raise RemoteError("goto vuole x e y in mm", "argomenti") from None
             if not (math.isfinite(x) and math.isfinite(y)):
                 raise RemoteError("goto vuole x e y in mm", "argomenti")
+        if action == "setting":
+            x, y = self._impostazione(x, y)
         if action != "setting" and not self.win.ctl.connected:
             raise RemoteError("la macchina non è connessa: usa machine(action='connect')", "non_connessa")
         if self.fiducia() and action not in MACCHINA_SEMPRE_CHIEDI:
@@ -1104,7 +1110,7 @@ class RemoteServer:
         if action == "goto":
             return tr("spostare la testa a X {0}, Y {1} mm", f"{x:g}", f"{y:g}")
         if action == "setting":
-            return tr("cambiare l'impostazione {0} della scheda in {1}", f"${x}", y)
+            return tr("cambiare l'impostazione {0} della scheda in {1}", f"${x}", f"{y:g}")
         if action == "frame":
             return tr("fare il Contorno con il puntino acceso") if laser else tr("fare il Contorno")
         return {"home": tr("fare l'homing"), "unlock": tr("sbloccare la scheda"),
@@ -1158,6 +1164,22 @@ class RemoteServer:
         return {"status": "conferma richiesta sullo schermo di FreeLaserCut: il comando parte solo se la persona dice "
                           "di sì entro un minuto. Controlla l'esito con flc_status o action=console", "action": action}
 
+    IMPOSTAZIONI = {27: (0.5, 10.0), 24: (25, 2000), 25: (200, 6000), 1: (0, 255)}
+
+    def _impostazione(self, x, y):
+        """Numero e valore di un'impostazione che si può cambiare da fuori, oppure RemoteError. Solo numeri interi
+        dell'elenco e valori nei limiti: si controlla prima di chiedere qualcosa alla persona e di nuovo prima di scrivere."""
+        try:
+            n, v = float(x), float(y)
+        except (TypeError, ValueError):
+            n = v = float("nan")
+        lim = self.IMPOSTAZIONI.get(int(n)) if math.isfinite(n) and n == int(n) else None
+        strano = isinstance(x, bool) or isinstance(y, bool) or not math.isfinite(v)
+        if lim is None or strano or not lim[0] <= v <= lim[1]:
+            raise RemoteError(f"impostazione non consentita da remoto (consentite: {sorted(self.IMPOSTAZIONI)})",
+                              "argomenti")
+        return int(n), v
+
     def _macchina(self, action, x=None, y=None, laser=False, feed=3000.0):
         """action: setting (x = numero, y = valore; solo $27 ritorno dopo homing, $24/$25 velocità homing, $1) |
         console (ultime righe con la scheda) | connect | disconnect | home | unlock | goto (x, y in mm sul piano) | frame (laser=True per il puntino) |
@@ -1165,10 +1187,7 @@ class RemoteServer:
         w, ctl = self.win, self.win.ctl
         if action == "setting":
             # solo impostazioni che non possono far partire il laser o rompere la meccanica
-            allowed = {27: (0.5, 10.0), 24: (25, 2000), 25: (200, 6000), 1: (0, 255)}
-            n = int(x) if x is not None else None
-            if n not in allowed or y is None or not allowed[n][0] <= float(y) <= allowed[n][1]:
-                raise RemoteError(f"impostazione non consentita da remoto (consentite: {sorted(allowed)})")
+            n, y = self._impostazione(x, y)
             if ctl.job_active:
                 raise RemoteError("c'è un lavoro in corso")
             ctl.write_setting(n, f"{float(y):g}")

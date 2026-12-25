@@ -292,7 +292,7 @@ class MainWindow(QMainWindow):
         self.job_preview_off = None
         self._pending_start = None
         self._interrupted = None  # (righe, riga raggiunta) per la ripresa
-        self._interrupted_raw = None  # 0.24.0: le righe del disegno da cui veniva quel lavoro (per riconoscerlo)
+        self._interrupted_raw = None  # 0.25.0: le righe del disegno da cui veniva quel lavoro (per riconoscerlo)
         self._run_raw = None  # …e quelle del lavoro in corso
         self._interrupted_da = None  # la riga che la testa stava eseguendo, se si sa (ctl.job_stop_line)
         self.setWindowTitle(tr("FreeLaserCut"))
@@ -728,7 +728,7 @@ class MainWindow(QMainWindow):
                                      "sostituisce")),
             "material_test": A(tr("Test materiale…"), self.material_test, None, "grid",
                                tr("Griglia potenza × velocità per trovare i valori giusti di un materiale")),
-            # 0.24.0 (in prova): quanto è largo il taglio, misurato con un quadrato e il calibro
+            # 0.25.0 (in prova): quanto è largo il taglio, misurato con un quadrato e il calibro
             "kerf_test": A(tr("Test del kerf…"), lambda *_: self.kerf_dialog(), None, None,
                            tr("Taglia un quadrato, misuralo con il calibro e i pezzi escono a misura")),
             # 0.23.15 (richiesta di Costanzo): ore di laser acceso, divise fra incisione e taglio, e promemoria
@@ -3724,7 +3724,7 @@ class MainWindow(QMainWindow):
         return True
 
     def on_homing_refused(self):
-        """0.24.0 (#47): la scheda dice che l'homing non c'è: il profilo lo ricorda, così il programma non lo chiede più.
+        """0.25.0 (#47): la scheda dice che l'homing non c'è: il profilo lo ricorda, così il programma non lo chiede più.
         Se un giorno la scheda dichiara $22=1 torna da solo (profile.from_machine)."""
         self._park_dopo_homing = 0.0
         if self.profile.homing:
@@ -3745,6 +3745,16 @@ class MainWindow(QMainWindow):
         self._park_dopo_homing = 0.0
         if homed:
             p = self.profile
+            if not p.homing or self.ctl.no_homing:  # 0.25.0: l'homing è riuscito, quindi c'è (finecorsa aggiunti dopo)
+                self.ctl.no_homing = False
+                if not p.homing:
+                    p.homing = True
+                    if self.ctl.port != SIM_PORT:
+                        try:
+                            p.save()
+                        except OSError:
+                            pass
+                    self.machine.refresh_profile()
             if p.negative_space != negative:
                 p.negative_space = negative
                 # angolo dello 0 detto nella configurazione guidata: ora che so se le coordinate sono negative,
@@ -3762,7 +3772,7 @@ class MainWindow(QMainWindow):
             self.machine.refresh_profile()
             self.statusBar().showMessage(tr("Homing completato: piano e macchina allineati"), 5000)
             if not self._corner_check():
-                self._avviso_ripresa()  # 0.24.0
+                self._avviso_ripresa()  # 0.25.0
         self.camera.update_state()
 
     # ---- 0.21.1: angolo dello 0 e assi in contrasto (rapporto 2E95, Creality Falcon A1) --------------------------------
@@ -3822,7 +3832,7 @@ class MainWindow(QMainWindow):
         return True
 
     def _check_declared_travel(self):
-        """0.24.0 (Roberto C., Falcon A1): limiti software spenti, ma la scheda dichiara una corsa più piccola del piano del
+        """0.25.0 (Roberto C., Falcon A1): limiti software spenti, ma la scheda dichiara una corsa più piccola del piano del
         profilo. Lo si dice già al collegamento; prima di ogni movimento lo chiede area_gate."""
         ex = self.profile.board_excess(self.ctl.board_travel())
         if ex is None or (self.banner.isVisible() and self._banner_kind != "info"):
@@ -4252,7 +4262,7 @@ class MainWindow(QMainWindow):
         self.acts["taratura"].setVisible(admin.unlocked(self.qs))  # 0.23.11: Tara il materiale, in prova
         from . import dialogs_kerf
 
-        self.acts["kerf_test"].setVisible(dialogs_kerf.PER_TUTTI or admin.unlocked(self.qs))  # 0.24.0, in prova
+        self.acts["kerf_test"].setVisible(dialogs_kerf.PER_TUTTI or admin.unlocked(self.qs))  # 0.25.0, in prova
         self.acts["axis_calib"].setVisible(admin.unlocked(self.qs))  # 0.23.19: Calibra gli assi, in prova
         from . import autocal_ui
 
@@ -5132,7 +5142,7 @@ class MainWindow(QMainWindow):
             return
         from . import area_gate
 
-        if not area_gate.ready(self, self, "spostamento della testa"):  # 0.24.0
+        if not area_gate.ready(self, self, "spostamento della testa"):  # 0.25.0
             return
         x = min(max(x, 0.0), self.profile.bed_x)
         y = min(max(y, 0.0), self.profile.bed_y)
@@ -5609,7 +5619,7 @@ class MainWindow(QMainWindow):
             return
         from . import area_gate
 
-        if not area_gate.ready(self, self, "Avvio"):  # 0.24.0: prima di preparare il lavoro, che dipende dall'area
+        if not area_gate.ready(self, self, "Avvio"):  # 0.25.0: prima di preparare il lavoro, che dipende dall'area
             return
         job = job if isinstance(job, gcode.GcodeJob) else self.build_job()
         if job is None:
@@ -5748,7 +5758,7 @@ class MainWindow(QMainWindow):
             self.laser.update_running()
             return
         self._job_plate = plate
-        # 0.24.0: una ripresa o un «Parti da qui» vengono dallo stesso disegno del lavoro intero
+        # 0.25.0: una ripresa o un «Parti da qui» vengono dallo stesso disegno del lavoro intero
         self._run_raw = raw if raw is not None else lines
         self._interrupted_da = None
         if self._interrupted is not None:
@@ -6110,7 +6120,7 @@ class MainWindow(QMainWindow):
                 "sbagliato. Se succede ancora, prova con il cavo USB e alimenta pompa e compressore da un'altra "
                 "presa."))
         elif code in grbl.NET_GARBLED and not getattr(self, "_job_is_external", False):
-            # 0.24.0 (rapporto 2BCD, Deborah): lo stesso con il cavo
+            # 0.25.0 (rapporto 2BCD, Deborah): lo stesso con il cavo
             box.setInformativeText(tr(
                 "La riga è giusta: si è rovinata lungo il cavo USB. Se continui e succede ancora, la macchina può fermarsi "
                 "o lasciare un segno sbagliato. Usa un cavo corto e buono attaccato direttamente al computer, senza hub, "
@@ -6203,7 +6213,7 @@ class MainWindow(QMainWindow):
         plate, self._job_plate = self._job_plate, None
         self.plate_bar.refresh()
         self._update_job_overlay()  # 0.20.7: lavoro finito, anteprima e scia di nuovo come prima
-        da = None if ok else self.ctl.job_stop_line()  # 0.24.0: dove si è fermata davvero la testa
+        da = None if ok else self.ctl.job_stop_line()  # 0.25.0: dove si è fermata davvero la testa
         self._job_save_end(ok, da)  # 0.21.0
         from . import autocal_ui  # 0.23.19: Autocalibrazione, a lavoro finito bene foto «dopo» e misura in sottofondo
 
@@ -6226,10 +6236,10 @@ class MainWindow(QMainWindow):
             self._interrupted = (list(self.ctl.job_lines), self._a_meta(da))
             self._interrupted_plate = plate
             self._interrupted_raw, self._interrupted_da = self._run_raw, da
-            QTimer.singleShot(400, self._avviso_ripresa)  # 0.24.0
+            QTimer.singleShot(400, self._avviso_ripresa)  # 0.25.0
 
     def _a_meta(self, da=None):
-        """La riga raggiunta da un lavoro fermato, o 0 se non c'è niente da riprendere. 0.24.0: anche quando la scheda aveva
+        """La riga raggiunta da un lavoro fermato, o 0 se non c'è niente da riprendere. 0.25.0: anche quando la scheda aveva
         già confermato tutto ma la testa stava ancora incidendo (lavori corti, schede con tanti posti in coda)."""
         n, at = len(self.ctl.job_lines or []), int(self.ctl.job_acked or 0)
         if 0 < at < n:
@@ -6352,7 +6362,7 @@ class MainWindow(QMainWindow):
         return prog
 
     def _righe_da_rifare(self):
-        """Quante righe prima dell'ultima confermata rifà la ripresa. Almeno 40; 0.24.0: e almeno quante ne tiene la
+        """Quante righe prima dell'ultima confermata rifà la ripresa. Almeno 40; 0.25.0: e almeno quante ne tiene la
         scheda nella coda dei movimenti. Sono confermate ma non ancora incise, e uno Stop le butta: sulle schede con 127
         posti (Falcon A1) ne restavano fuori un'ottantina."""
         try:
@@ -6361,7 +6371,7 @@ class MainWindow(QMainWindow):
             return 40
 
     def _stesso_lavoro(self, job):
-        """0.24.0: il lavoro preparato è quello rimasto a metà (stesso disegno, stesse impostazioni)?"""
+        """0.25.0: il lavoro preparato è quello rimasto a metà (stesso disegno, stesse impostazioni)?"""
         if self._interrupted is None or job is None or not getattr(job, "lines", None):
             return False
         raw = self._interrupted_raw
@@ -6375,7 +6385,7 @@ class MainWindow(QMainWindow):
         return list(_clean_lines(job.lines)) == list(lines)
 
     def _chiedi_ripresa(self, job):
-        """0.24.0 (rapporto 2BCD, Deborah): Avvia dopo un lavoro interrotto dello stesso disegno ricominciava da capo sul pezzo
+        """0.25.0 (rapporto 2BCD, Deborah): Avvia dopo un lavoro interrotto dello stesso disegno ricominciava da capo sul pezzo
         già inciso, e il punto raggiunto andava perso. -> "riprendi", "capo" o "annulla"."""
         if not self._stesso_lavoro(job) or not self.profile.homing:
             return "capo"
@@ -6404,7 +6414,7 @@ class MainWindow(QMainWindow):
         return max(1, min(99, int(100 * at / max(1, n))))
 
     def _avviso_ripresa(self):
-        """0.24.0: dopo uno Stop o un'interruzione «Riprendi» si vede subito, senza ricollegare la macchina."""
+        """0.25.0: dopo uno Stop o un'interruzione «Riprendi» si vede subito, senza ricollegare la macchina."""
         if self._interrupted is None or not self.ctl.connected or self.ctl.job_active or not self.profile.homing:
             return False
         if self.banner.isVisible() and self._banner_kind == "alarm":
@@ -6423,7 +6433,7 @@ class MainWindow(QMainWindow):
         return True
 
     def _area_per_ripresa(self, title):
-        """0.24.0: coperchio e area prima di riprendere un lavoro. Se l'area viene corretta il lavoro non riparte: le sue
+        """0.25.0: coperchio e area prima di riprendere un lavoro. Se l'area viene corretta il lavoro non riparte: le sue
         righe erano state preparate con quella di prima."""
         from . import area_gate
 
@@ -6455,7 +6465,7 @@ class MainWindow(QMainWindow):
             QMessageBox.information(self, tr("Ripresa"), tr("Prima fai l'homing: serve a ritrovare la posizione esatta della testa."))
             return
         da = self._interrupted_da
-        # 0.24.0: dalla riga che la testa stava facendo (e un paio prima); se non si sa, un numero fisso di righe
+        # 0.25.0: dalla riga che la testa stava facendo (e un paio prima); se non si sa, un numero fisso di righe
         back = at - da + 2 if da is not None and 0 <= da <= at else self._righe_da_rifare()
         back = max(0, min(at, back))
         r = QMessageBox.question(self, tr("Ripresa del lavoro"), tr("Riprendo dalla riga {0} di {1}.\nIl materiale NON deve essere stato spostato. Procedo?", at - back + 1, len(lines)))
@@ -6621,7 +6631,7 @@ class MainWindow(QMainWindow):
             return
         from . import area_gate
 
-        if not area_gate.ready(self, self, "Contorno"):  # 0.24.0
+        if not area_gate.ready(self, self, "Contorno"):  # 0.25.0
             return
         if getattr(self.profile, "power_knob", False) and kind.endswith("_laser") and not laser_off:
             laser_off = True  # 0.22.6 (K40): la potenza è sulla manopola, un filo di laser non si può chiedere
@@ -7118,7 +7128,7 @@ class MainWindow(QMainWindow):
         return dlg
 
     def kerf_dialog(self):
-        """Laser → Materiali → Test del kerf (0.24.0, in prova). -> la finestra, oppure None."""
+        """Laser → Materiali → Test del kerf (0.25.0, in prova). -> la finestra, oppure None."""
         from .. import admin
         from . import dialogs_kerf
 
@@ -7151,7 +7161,7 @@ class MainWindow(QMainWindow):
         return HeadHere(dlg, self._head_bed_now)
 
     def _prova_chiusa(self, *_):
-        """0.24.0: chiusa la finestra di una prova, la sua anteprima non resta sul piano."""
+        """0.25.0: chiusa la finestra di una prova, la sua anteprima non resta sul piano."""
         if getattr(self, "_prova_mostrata", False):
             self._prova_mostrata = False
             if not (self.ctl.job_active or self.ctl.checking):
@@ -7159,7 +7169,7 @@ class MainWindow(QMainWindow):
 
     def _test_job_action(self, kind, job, name):
         """Anteprima / contorno / salva / avvia di un lavoro di prova (test materiale, prova della scansione)."""
-        if kind == "show":  # 0.24.0: solo l'anteprima sul piano; il lavoro da avviare non cambia
+        if kind == "show":  # 0.25.0: solo l'anteprima sul piano; il lavoro da avviare non cambia
             if not (self.ctl.job_active or self.ctl.checking) and job.lines:
                 pv = job.preview if job.preview is not None else gcode_preview.parse(job.lines, profile=self.profile)
                 self.mostra_anteprima(job, pv, job.out_to_bed, tr("qui verrà inciso"))

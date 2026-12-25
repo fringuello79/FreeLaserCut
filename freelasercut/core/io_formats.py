@@ -111,7 +111,7 @@ def svg_ppi(data, chosen=None):
 
 
 def _svg_image_shape(el, img, k):
-    """0.24.0 (Evoluzione2): la foto di un SVG con la sua rotazione, il suo specchio e la sua inclinazione.
+    """0.25.0 (Evoluzione2): la foto di un SVG con la sua rotazione, il suo specchio e la sua inclinazione.
 
     Prima si teneva solo il riquadro che la conteneva: una foto girata di 90° tornava dritta e stirata.
     el.transform porta i pixel (colonna, riga verso il basso) nei px della pagina; sul piano sono mm con la Y in su.

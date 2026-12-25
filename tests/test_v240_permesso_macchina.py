@@ -1,5 +1,5 @@
 # FreeLaserCut — © 2026 fringuello79 — GPL-3.0-or-later
-"""Versione 0.24.0: dal collegamento MCP i comandi della macchina sono un permesso a parte, spento di serie.
+"""Versione 0.25.0: dal collegamento MCP i comandi della macchina sono un permesso a parte, spento di serie.
 
 A senza permesso: ogni azione che collega, muove o cambia qualcosa è rifiutata; leggere, pausa e Stop no;
 B la casella nella finestra; i file di scelta di prima valgono «no»; accendere e spegnere il collegamento la conserva;
@@ -147,6 +147,17 @@ for kw in (dict(x="a", y=1), dict(x=None, y=1), dict(x=float("nan"), y=1), dict(
     r = cmd("goto", **kw)
     check(f"C goto con valori sbagliati {kw}: rifiutato senza domanda", not r["ok"] and r["code"] == "argomenti"
           and rs._domanda is None, r)
+for kw in (dict(x=99, y=5), dict(x=27.9, y=2), dict(x=27, y=999), dict(x=27, y="a"), dict(x=None, y=2), dict(x=27),
+           dict(x=True, y=2), dict(x=27, y=float("nan"))):
+    r = cmd("setting", **kw)
+    check(f"C impostazione non ammessa {kw}: rifiutata subito, senza domanda", not r["ok"] and r["code"] == "argomenti"
+          and rs._domanda is None, r)
+    if rs._domanda is not None:
+        premi("No")
+cmd("setting", x=27, y=2)
+check("C la domanda dell'impostazione dice numero e valore che verranno scritti", "$27" in rs._domanda.text()
+      and " 2." in rs._domanda.text().replace(" 2\n", " 2.").replace(" 2.\n", " 2."), rs._domanda.text())
+premi("No")
 cmd("goto", x=1, y=2)
 check("C la domanda dice dove va la testa", "X 1, Y 2 mm" in rs._domanda.text(), rs._domanda.text())
 check("C il pulsante già scelto è No", rs._domanda.defaultButton().text() == "No")
@@ -271,6 +282,37 @@ check("F il codice arriva a chi legge", t["isError"] and "[permesso_macchina]" i
 
 # ---------------------------------------------------------------- X
 remote.RemoteServer._macchina = lambda self, action, *a: fatti.append(action) or {"done": action}
+# la calibrazione della telecamera muove la testa e accende il laser: sta dietro lo stesso permesso
+def camera(action):
+    return rs.handle(json.dumps({"token": rs.token, "cmd": "camera", "args": {"action": action}}).encode())
+
+
+class _Metodo:
+    def findData(self, _m):
+        return -1
+
+
+class _Pannello:
+    src, method, model, saved, autocam = object(), _Metodo(), None, None, None
+    partite = 0
+
+    def calibrate(self):
+        _Pannello.partite += 1
+
+
+vero_pannello = w.camera
+w.camera = _Pannello()
+remote.scrivi_scelta(True, macchina=False)
+r = camera("calibrate")
+pompa(0.3)
+check("G calibrazione della telecamera senza il permesso della macchina: rifiutata e non parte", not r["ok"]
+      and r["code"] == "permesso_macchina" and _Pannello.partite == 0, r)
+remote.scrivi_scelta(True, macchina=True)
+r = camera("calibrate")
+pompa(0.3)
+check("G con il permesso si apre la procedura sullo schermo (le conferme restano alla persona)", r["ok"]
+      and _Pannello.partite == 1, r)
+w.camera = vero_pannello
 remote.scrivi_scelta(True, macchina=False)
 buono = remote.leggi_macchina
 remote.leggi_macchina = lambda: True

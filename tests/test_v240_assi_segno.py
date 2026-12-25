@@ -1,5 +1,5 @@
 # FreeLaserCut — © 2026 fringuello79 — GPL-3.0-or-later
-"""Versione 0.24.0 (#46, bullestock): macchine con un asse che conta in positivo e l'altro in negativo (X da 0 a +1224,
+"""Versione 0.25.0 (#46, bullestock): macchine con un asse che conta in positivo e l'altro in negativo (X da 0 a +1224,
 Y da 0 a -615; grblHAL con lo zero dove finisce l'homing).
 
 A riconoscimento da $I, $22 e $23; schede di prima invariate; B conti: 4 angoli × 4 modi di contare × 4 orientamenti;

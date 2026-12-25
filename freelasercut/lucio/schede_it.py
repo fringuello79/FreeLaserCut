@@ -2304,7 +2304,7 @@ for _sc in SCHEDE:
     if _sc['id'] in _IN_PIU_2212:
         _sc['domande'] = _sc['domande'] + [_d for _d in _IN_PIU_2212[_sc['id']] if _d not in _sc['domande']]
 
-# 0.24.0: ripresa dopo lo Stop, frecce bloccate, area della scheda, coperchio, ordine dei piani
+# 0.25.0: ripresa dopo lo Stop, frecce bloccate, area della scheda, coperchio, ordine dei piani
 SCHEDE += [{'id': 'frecce_sblocca',
   'titolo': 'Le frecce non muovono più la testa: «Sblocca»',
   'risposta': 'Se la scheda non risponde più alle frecce, sotto le frecce compare un avviso con il pulsante '
@@ -2361,7 +2361,7 @@ for _sc in SCHEDE:
     if _sc['id'] in _IN_PIU_240:
         _sc['domande'] = _sc['domande'] + _IN_PIU_240[_sc['id']]
 
-# 0.24.0, seconda parte: foto insieme, nodi, telecamera senza homing, permesso per la macchina
+# 0.25.0, seconda parte: foto insieme, nodi, telecamera senza homing, permesso per la macchina
 SCHEDE += [{'id': 'foto_insieme',
   'titolo': 'Incidere insieme più foto vicine',
   'risposta': 'Metti le foto sullo stesso livello, apri le impostazioni del livello (doppio clic) → Immagine → '

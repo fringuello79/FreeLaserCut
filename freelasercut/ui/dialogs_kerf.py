@@ -1,5 +1,5 @@
 # FreeLaserCut — © 2026 fringuello79 — GPL-3.0-or-later
-"""0.24.0: Laser → Materiali → Test del kerf. Tre passi in una finestra: taglia un quadrato, misura pezzo e foro con il
+"""0.25.0: Laser → Materiali → Test del kerf. Tre passi in una finestra: taglia un quadrato, misura pezzo e foro con il
 calibro, usa il valore nel livello. Conti e lavoro in core/kerf_test.py. Funzione in prova finché PER_TUTTI è False."""
 from PySide6.QtCore import QRectF, Qt, QTimer, Signal
 from PySide6.QtGui import QColor, QPainter, QPen

@@ -1,5 +1,5 @@
 # FreeLaserCut — © 2026 fringuello79 — GPL-3.0-or-later
-"""Versione 0.24.0: Test del kerf (in prova).
+"""Versione 0.25.0: Test del kerf (in prova).
 
 A conti: kerf noto -> misure -> kerf ritrovato, scala della macchina a parte, X e Y diversi, valori assurdi;
 B lavoro: identico a quello di un quadrato disegnato a mano con la compensazione a zero, progetto intatto;

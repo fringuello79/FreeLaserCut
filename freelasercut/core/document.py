@@ -175,7 +175,7 @@ class CutSettings:
     bidirectional: bool = True
     overscan: float = 2.5  # mm
     fill_grouping: str = "auto"  # auto | together | each
-    # 0.24.0 (Evoluzione2): foto dello stesso livello, una per volta (come sempre) o con le righe in comune
+    # 0.25.0 (Evoluzione2): foto dello stesso livello, una per volta (come sempre) o con le righe in comune
     image_grouping: str = "each"  # each | together | auto
     # 0.21.0: rampa (timbri in gomma): dal bordo la potenza sale dalla minima alla massima in ramp_len mm
     ramp: bool = False
@@ -224,7 +224,7 @@ class CutSettings:
         if not d.get("material"):
             d.pop("material", None)  # 0.23.18: solo se c'è (file identici a prima per chi non usa la libreria)
         if d.get("image_grouping") == "each":
-            d.pop("image_grouping")  # 0.24.0: come sopra, il file resta quello di prima
+            d.pop("image_grouping")  # 0.25.0: come sopra, il file resta quello di prima
         return d
 
     def material_label(self):
@@ -1385,7 +1385,7 @@ class Document:
         return next((i for i, p in enumerate(self.plates) if p.uid == uid), None)
 
     def move_plate(self, i, j):
-        """0.24.0 (Ale): il piano i va al posto j, gli altri si stringono. Il piano attivo resta quello che era. I nomi
+        """0.25.0 (Ale): il piano i va al posto j, gli altri si stringono. Il piano attivo resta quello che era. I nomi
         automatici («Piano 2») dipendono dal posto: quelli che cambierebbero diventano nomi veri, così il piano porta con
         sé il suo nome. L'ordine è quello delle linguette, della vista d'insieme e del file (le versioni vecchie aprono il
         primo piano). -> True se è cambiato qualcosa."""
@@ -1400,7 +1400,7 @@ class Document:
         return True
 
     def order_plates(self, uids, names=None, da=None):
-        """0.24.0 (annulla e ripeti): rimette l'ordine e i nomi dati; i piani nati dopo restano in fondo, quelli eliminati
+        """0.25.0 (annulla e ripeti): rimette l'ordine e i nomi dati; i piani nati dopo restano in fondo, quelli eliminati
         si saltano. `da`: i nomi lasciati dallo spostamento; un piano rinominato dopo a mano tiene il suo nome."""
         attivo = self.plates[self.current].uid
         posto = {u: k for k, u in enumerate(uids)}
@@ -1414,7 +1414,7 @@ class Document:
         if not name:
             usati = {self.plate_name(k) for k in range(len(self.plates))}
             k = len(self.plates) + 1
-            if tr("Piano {0}", k) in usati:  # 0.24.0: dopo uno spostamento quel numero può essere già di un altro piano
+            if tr("Piano {0}", k) in usati:  # 0.25.0: dopo uno spostamento quel numero può essere già di un altro piano
                 while tr("Piano {0}", k) in usati:
                     k += 1
                 name = tr("Piano {0}", k)
@@ -1428,7 +1428,7 @@ class Document:
         prima = {p.uid: self.plate_name(k) for k, p in enumerate(self.plates)}
         del self.plates[i]
         dati = {p.name for p in self.plates if p.name}
-        for k, p in enumerate(self.plates):  # 0.24.0: il nuovo nome automatico è già di un altro piano: resta quello di prima
+        for k, p in enumerate(self.plates):  # 0.25.0: il nuovo nome automatico è già di un altro piano: resta quello di prima
             if not p.name and self.plate_name(k) in dati:
                 p.name = prima[p.uid]
         if self.current > i or self.current >= len(self.plates):

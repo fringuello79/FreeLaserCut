@@ -1,5 +1,5 @@
 # FreeLaserCut — © 2026 fringuello79 — GPL-3.0-or-later
-"""0.24.0 (#47, JP): le calibrazioni della telecamera sulle macchine senza homing.
+"""0.25.0 (#47, JP): le calibrazioni della telecamera sulle macchine senza homing.
 
 Una macchina senza finecorsa (o con l'homing spento nella scheda) conta le posizioni da dove si trova la testa quando si
 accende. Prima le calibrazioni chiedevano comunque l'homing, la scheda rispondeva «error:5» e non si poteva andare avanti.

@@ -1,5 +1,5 @@
 # FreeLaserCut — © 2026 fringuello79 — GPL-3.0-or-later
-"""Versione 0.24.0 (#47, JP): calibrare la telecamera su una macchina senza homing.
+"""Versione 0.25.0 (#47, JP): calibrare la telecamera su una macchina senza homing.
 
 A la scheda rifiuta $H (error:5): si riconosce, il profilo lo ricorda, chi ha l'homing non cambia; B camera del piano e
 della testa: niente $H, spiegazione e conferma; No = non parte; C giro di prova: a passi crescenti, piano, laser spento,
@@ -249,6 +249,20 @@ def allarme(ac):
 ac, es = giro(MachineProfile(homing=False), 20, allarme)
 check("D finecorsa toccato durante il giro: si ferma e lo dice, la calibrazione non parte", es and es[0][0] is None
       and not ac.arrivata, es)
+
+# finecorsa aggiunti dopo: se un homing riesce, il profilo torna a sapere che l'homing c'è
+if SENZA:
+    s.no_home = False
+    s.state = "Idle"
+    w.profile.homing = False
+    w.ctl.no_homing = True
+    w.ctl.home()
+    check("D homing riuscito su un profilo «senza homing»: il profilo torna con l'homing",
+          finche(lambda: w.ctl.homed, 15) and finche(lambda: w.profile.homing and not w.ctl.no_homing, 3),
+          (w.ctl.homed, w.profile.homing, w.ctl.no_homing))
+    s.no_home = True
+    w.ctl.homed = False
+    w.profile.homing = False
 
 # ---------------------------------------------------------------- X
 vecchia = zero_mano.senza_homing
