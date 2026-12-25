@@ -172,6 +172,13 @@ cmd("home")
 premi("Consenti per 10 minuti")
 fatti.clear()
 check("C per dieci minuti non chiede più", rs.fiducia() and cmd("goto", x=3, y=4)["ok"] and fatti and rs._domanda is None)
+for a in ("setting", "resume"):  # la scheda e il laser che si riaccende: si chiede ogni volta
+    fatti.clear()
+    cmd(a, **TUTTE[a])
+    check(f"C «{a}»: chiede anche in quei dieci minuti, e senza offrirne altri dieci", rs._domanda is not None
+          and not fatti and [b.text() for b in rs._domanda.buttons()].count("Consenti per 10 minuti") == 0)
+    premi("No")
+    check(f"C «{a}»: con No non parte e i dieci minuti restano per i movimenti", not fatti and rs.fiducia())
 rs._fiducia_fino = time.monotonic() - 1
 fatti.clear()
 cmd("goto", x=3, y=4)

@@ -132,6 +132,8 @@ MACCHINA_CON_PERMESSO = frozenset({"connect", "disconnect", "start_job", "air_of
 MACCHINA_CON_CONFERMA = frozenset({"setting", "home", "unlock", "goto", "frame", "resume", "air_on"})
 CONFERMA_S = 60  # senza risposta la domanda si chiude da sola: vale no
 FIDUCIA_S = 600  # «Consenti per 10 minuti»
+# si chiede ogni volta, anche in quei dieci minuti: cambiare la scheda e riaccendere il laser su un lavoro in pausa
+MACCHINA_SEMPRE_CHIEDI = frozenset({"setting", "resume"})
 
 
 # 0.23.15: comandi che lavorano sulle forme del piano attivo e accettano «plate» (numero da 1 o nome del piano).
@@ -1090,7 +1092,7 @@ class RemoteServer:
                 raise RemoteError("goto vuole x e y in mm", "argomenti")
         if action != "setting" and not self.win.ctl.connected:
             raise RemoteError("la macchina non è connessa: usa machine(action='connect')", "non_connessa")
-        if self.fiducia():
+        if self.fiducia() and action not in MACCHINA_SEMPRE_CHIEDI:
             return self._macchina(action, x, y, laser, feed)
         return self._chiedi(action, x, y, laser, feed)
 
@@ -1120,7 +1122,8 @@ class RemoteServer:
                           tr("Claude chiede di {0}.\n\nControlla che il piano sia libero e che nessuno abbia le mani "
                              "nella macchina.", self._frase(action, x, y, laser)), QMessageBox.NoButton, self.win)
         una = box.addButton(tr("Consenti"), QMessageBox.AcceptRole)
-        dieci = box.addButton(tr("Consenti per 10 minuti"), QMessageBox.AcceptRole)
+        dieci = (None if action in MACCHINA_SEMPRE_CHIEDI
+                 else box.addButton(tr("Consenti per 10 minuti"), QMessageBox.AcceptRole))
         no = box.addButton(tr("No"), QMessageBox.RejectRole)
         box.setDefaultButton(no)
         box.setEscapeButton(no)
@@ -1136,7 +1139,7 @@ class RemoteServer:
             premuto = box.clickedButton()
             self._domanda = None
             box.deleteLater()
-            if premuto not in (una, dieci) or chiave != self.token or not leggi_macchina():
+            if premuto is None or premuto not in (una, dieci) or chiave != self.token or not leggi_macchina():
                 self._cons("!", f"{action}: non consentito")
                 return
             if action == "frame" and piano != (self.doc, self.doc.current):
