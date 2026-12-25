@@ -242,6 +242,7 @@ class GrblController(QObject):
     # spenti; si riparte con resume_user_pause(), si annulla con stop_job()
     user_pause = Signal(str)  # messaggio per la persona
     user_resumed = Signal()  # la pausa è finita (Riprendi da qualsiasi parte)
+    homing_refused = Signal()  # 0.24.0 (#47): la scheda ha rifiutato $H con error:5: l'homing è spento o non c'è
     board_rebooted = Signal()  # 0.21.2: la scheda si è riavviata da sola (banner senza un reset chiesto da noi)
     note = Signal(str)  # 0.21.2: un fatto da scrivere nel registro della comunicazione («#»), da qualsiasi filo
     air_changed = Signal(bool)  # 0.23.0: la scheda dice che l'aria (M7/M8) è accesa o spenta
@@ -339,6 +340,7 @@ class GrblController(QObject):
         self._zone_rot_told = None
         self.reset_count = 0  # 0.22.6: reset chiesti da noi (Stop compreso): chi aspetta di partire se ne accorge
         self.board_info = []  # ultimo $I
+        self.no_homing = False  # 0.24.0: in questo collegamento la scheda ha rifiutato l'homing (error:5)
         self._backup_done = False  # copia delle impostazioni già fatta in questa connessione
         self._travel_retry = False  # $130/$131 non credibili: ho già riletto $$ una volta
         self.line_resets = 0  # riavvii dalle linee DTR/RTS (0.17.3)
@@ -450,6 +452,7 @@ class GrblController(QObject):
         self._check_space = False
         self.board_settings = {}
         self.board_info = []
+        self.no_homing = False
         self._backup_done = False
         self.stale_check_exit = False
         self.trusted_buffer = False
@@ -2504,7 +2507,10 @@ class GrblController(QObject):
                 # dopo l'homing: GRBL classico mette la macchina in coordinate negative (0 = fondo corsa)
                 self._check_space = False
                 mx, my = st["MPos"][0], st["MPos"][1]
-                self.negative_space = mx < -1.0 or my < -1.0
+                from .profile import neg_from_board
+
+                per_asse = neg_from_board(self.board_info, self.board_settings, (mx, my))  # 0.24.0 (#46)
+                self.negative_space = (mx < -1.0 or my < -1.0) if per_asse is None else per_asse
                 self.homed = True
                 self.homed_once = True
                 self._crash_t = 0.0
@@ -2553,6 +2559,9 @@ class GrblController(QObject):
                 code = _code(line)
                 text = ERRORS.get(code, "Errore sconosciuto")
                 chk = self._check
+                if code == 5 and head is not None and head.line.strip().upper().replace(" ", "") == "$H":
+                    self.no_homing = True
+                    self.homing_refused.emit()
                 if head is not None and head.tag == "check" and chk is not None:
                     chk["errors"].append((head.data, head.line, code, text))
                     # 0.23.17 (I1, rapporto FLC-20261213-1340-FBC3): dalla 0.23.2 le risposte della verifica non vanno

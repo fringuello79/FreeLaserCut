@@ -241,6 +241,7 @@ class CalibraPianoDialog(QDialog):
             return
         ac = camera_mod.AutoCam(ctl, cam.src, prof, method=metodo)
         ac.feed = feed
+        ac.zero_a_mano = not prof.homing  # 0.24.0: prima un giro di prova a passi crescenti
         ac.progress.connect(self._avanza)
         ac.finished.connect(self._finito)
         ac.clic_needed.connect(self._chiedi_clic)

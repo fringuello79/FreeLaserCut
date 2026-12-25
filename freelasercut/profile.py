@@ -68,6 +68,38 @@ def _f(settings, n, default):
         return default
 
 
+def neg_axes(value):
+    """0.24.0 (#46): `negative_space` letto asse per asse -> (X negativa?, Y negativa?). True o False valgono per
+    tutti e due gli assi (così è sempre stato); "x" o "y" = solo quell'asse conta in negativo. None = non ancora noto,
+    vale come positivo."""
+    if value in ("x", "y"):
+        return value == "x", value == "y"
+    return bool(value), bool(value)
+
+
+def neg_value(nx, ny):
+    """Il contrario di neg_axes: il valore da tenere nel profilo."""
+    return bool(nx) if bool(nx) == bool(ny) else ("x" if nx else "y")
+
+
+def neg_from_board(info, settings, mpos):
+    """0.24.0 (#46): come conta le coordinate una scheda grblHAL che mette lo zero dove finisce l'homing ($22 con il bit
+    8). Lo dice il verso dell'homing ($23), asse per asse: chi va a cercare il finecorsa verso il meno poi conta da 0
+    in su, chi lo cerca verso il più conta da 0 in giù (grblHAL, machine_limits.c, limits_set_work_envelope).
+    Dalla posizione non si capisce: dopo l'homing è 0, 0 in tutti i casi. None = non è una scheda così."""
+    if "GRBLHAL" not in "\n".join(str(x) for x in (info or [])).upper():
+        return None
+    s = settings or {}
+    try:
+        flags = int(float(s.get(22, s.get("22", 0))))
+        mask = int(float(s.get(23, s.get("23"))))
+    except (TypeError, ValueError):
+        return None
+    if not flags & 8 or max(abs(float(mpos[0])), abs(float(mpos[1]))) > 1.0:
+        return None
+    return neg_value(not mask & 1, not mask & 2)
+
+
 @dataclass
 class MachineProfile:
     name: str = "Longer B1 40W"
@@ -78,7 +110,7 @@ class MachineProfile:
     board: str = ""  # es. "LS_ESP32"
     rx_buffer: int = 128
     planner_blocks: int = 16
-    negative_space: object = None  # True/False dopo il primo homing, None = non ancora noto
+    negative_space: object = None  # True/False dopo il primo homing ("x"/"y" = solo quell'asse), None = non ancora noto
     hard_limits: bool = False
     junction_dev: float = 0.01
     baud: int = 115200
@@ -294,7 +326,7 @@ class MachineProfile:
             p.s_max = _f(s, 30, p.s_max)
             p.s_min = _f(s, 31, p.s_min)
             p.laser_mode = _f(s, 32, 1) >= 1
-            p.homing = _f(s, 22, 1) >= 1
+            p.homing = _f(s, 22, 1 if p.homing else 0) >= 1  # senza $22 (FluidNC) resta quello che si sa già
             p.soft_limits = _f(s, 20, 0) >= 1
             p.max_rate_x = _f(s, 110, p.max_rate_x)
             p.max_rate_y = _f(s, 111, p.max_rate_y)
@@ -365,9 +397,9 @@ class MachineProfile:
 
     def bed_offset(self):
         """Da coordinate macchina (MPos) al telaio della macchina (0..corsa): telaio = MPos + offset."""
-        if self.negative_space:
-            return self.travel()
-        return (0.0, 0.0)
+        nx, ny = neg_axes(self.negative_space)
+        tx, ty = self.travel()
+        return (tx if nx else 0.0, ty if ny else 0.0)
 
     # ---------------------------------------------------------------- piano ruotato (0.19.3)
     # Tre sistemi: il PIANO come si vede e si disegna (u orizzontale 0..bed_x, v verso l'alto 0..bed_y); il TELAIO
@@ -479,7 +511,8 @@ class MachineProfile:
         if mask is None:
             return None
         tx, ty = self.travel()
-        return (-tx if mask & 1 else 0.0, -ty if mask & 2 else 0.0)
+        nx, ny = neg_axes(self.negative_space)
+        return (-tx if nx and mask & 1 else 0.0, -ty if ny and mask & 2 else 0.0)
 
     def home_corner(self):
         """L'angolo del piano (come si vede) in cui l'homing lascia la testa: «casa». Se non si può sapere
@@ -524,14 +557,14 @@ class MachineProfile:
         Con le coordinate positive (quasi tutti i laser a diodo) lo 0 è dove gli assi partono; con le coordinate
         negative (GRBL classico dopo l'homing) lo 0 sta all'altra estremità, quindi il verso si rovescia."""
         corner = corner or "fl"
-        neg = bool(negative)
-        return (("r" in corner[1:]) != neg, (corner[0] == "b") != neg)
+        nx, ny = neg_axes(negative)
+        return (("r" in corner[1:]) != nx, (corner[0] == "b") != ny)
 
     def corner_now(self):
         """Angolo del piano in cui cade lo 0 della macchina con le impostazioni attuali (sempre ricavato dal verso
         degli assi e dalle coordinate: così non resta mai indietro rispetto a quello che fa la macchina)."""
-        neg = bool(self.negative_space)
-        return ("b" if self.invert_y != neg else "f") + ("r" if self.invert_x != neg else "l")
+        nx, ny = neg_axes(self.negative_space)
+        return ("b" if self.invert_y != ny else "f") + ("r" if self.invert_x != nx else "l")
 
     def corner_conflict(self):
         """0.21.1 (rapporto 2E95, Falcon A1): l'angolo dello 0 scelto nella configurazione guidata e il verso degli assi
@@ -624,7 +657,8 @@ class MachineProfile:
         if not board_travel or neg is None:
             return (x0, y0, x1, y1)
         tx, ty = float(board_travel[0]), float(board_travel[1])
-        lo, hi = ((-tx, -ty), (0.0, 0.0)) if neg else ((0.0, 0.0), (tx, ty))
+        nx, ny = neg_axes(neg)
+        lo, hi = (-tx if nx else 0.0, -ty if ny else 0.0), (0.0 if nx else tx, 0.0 if ny else ty)
         prof = self
         if self.negative_space is None:
             import copy
@@ -692,7 +726,9 @@ class MachineProfile:
             out.append(("info", tr("Fai un homing: FreeLaserCut impara come la scheda conta le coordinate "
                                 "e allinea piano, camera e testa"), None))
         else:
-            how = tr("negative (0 = fine corsa)") if self.negative_space else tr("positive dall'origine")
+            nx, ny = neg_axes(self.negative_space)
+            how = (tr("negative (0 = fine corsa)") if nx and ny else tr("positive dall'origine") if not (nx or ny)
+                   else tr("X negative, Y positive") if nx else tr("X positive, Y negative"))
             out.append(("ok", tr("Coordinate macchina {0}: riconosciute all'homing", how), None))
         return out
 

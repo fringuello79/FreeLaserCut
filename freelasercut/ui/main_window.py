@@ -1884,6 +1884,7 @@ class MainWindow(QMainWindow):
                                                                   [(tr("Sblocca"), ctl.unlock), (tr("Homing"), self.home_user)]))
         ctl.message.connect(lambda m: self.statusBar().showMessage(m, 5000))
         ctl.homed_changed.connect(self.on_homed)
+        ctl.homing_refused.connect(self.on_homing_refused)
         # 0.23.11: un allarme (homing fallito) o lo stacco annullano il parcheggio chiesto per quell'homing
         ctl.alarm_raised.connect(lambda *_: setattr(self, "_park_dopo_homing", 0.0))
         ctl.connection_changed.connect(lambda ok, *_: None if ok else setattr(self, "_park_dopo_homing", 0.0))
@@ -3718,6 +3719,21 @@ class MainWindow(QMainWindow):
         self.goto_bed(*pt)
         self.statusBar().showMessage(tr("Testa al parcheggio dopo l'homing (Macchina → Dopo l'homing)"), 5000)
         return True
+
+    def on_homing_refused(self):
+        """0.24.0 (#47): la scheda dice che l'homing non c'è: il profilo lo ricorda, così il programma non lo chiede più.
+        Se un giorno la scheda dichiara $22=1 torna da solo (profile.from_machine)."""
+        self._park_dopo_homing = 0.0
+        if self.profile.homing:
+            self.profile.homing = False
+            if self.ctl.port != SIM_PORT:
+                try:
+                    self.profile.save()
+                except OSError:
+                    pass
+            self.machine.refresh_profile()
+        self.statusBar().showMessage(tr("La scheda dice che l'homing non c'è o è spento: FreeLaserCut conta le posizioni "
+                                        "da dove si trova la testa quando accendi la macchina"), 8000)
 
     def on_homed(self, homed, negative):
         chiesto = float(getattr(self, "_park_dopo_homing", 0.0) or 0.0)
@@ -5563,9 +5579,10 @@ class MainWindow(QMainWindow):
         corners = [prof.to_machine(x, y) for x in (box[0], box[2]) for y in (box[1], box[3])]
         x0, x1 = min(c[0] for c in corners), max(c[0] for c in corners)
         y0, y1 = min(c[1] for c in corners), max(c[1] for c in corners)
-        lo, hi = (0.0, 0.0), (tx, ty)
-        if neg:  # coordinate macchina negative: la scheda accetta -$130..0
-            lo, hi = (-tx, -ty), (0.0, 0.0)
+        from ..profile import neg_axes
+
+        nx, ny = neg_axes(neg)  # coordinate macchina negative: la scheda accetta -$130..0, asse per asse
+        lo, hi = (-tx if nx else 0.0, -ty if ny else 0.0), (0.0 if nx else tx, 0.0 if ny else ty)
         eps = 0.01
         if x0 < lo[0] - eps or y0 < lo[1] - eps or x1 > hi[0] + eps or y1 > hi[1] + eps:
             return tr("La scheda ha i limiti software attivi ($20=1) e accetta solo {0:g} × {1:g} mm ($130/$131): "

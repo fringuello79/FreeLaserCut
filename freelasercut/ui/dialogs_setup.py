@@ -15,7 +15,7 @@ from PySide6.QtWidgets import (
 
 from .. import machines
 from ..grbl import SIM_PORT
-from ..profile import MachineProfile
+from ..profile import MachineProfile, neg_axes
 from ..theme import C
 from . import style
 from freelasercut.i18n import tr  # noqa: E402
@@ -661,7 +661,7 @@ class SetupWizard(QDialog):
         if abs(float(mpos[axis]) - float(hm[axis])) > 1.0:
             return False
         md = d * (-1.0 if self.inv[axis] else 1.0)  # come lo manda ctl.jog con il verso di questa prova
-        if not p.negative_space:
+        if not neg_axes(p.negative_space)[axis]:
             return md < 0  # coordinate positive: lo 0 è un estremo, si va solo verso il più
         tx, ty = p.travel()
         lo = -(tx if axis == 0 else ty)
@@ -795,7 +795,7 @@ class SetupWizard(QDialog):
         ha toccato il bordo, non che l'asse è al contrario (rapporto 4A62: «devo invertire l'asse X»)."""
         ctl, p = self.main.ctl, self.main.profile
         mpos = ctl.last_status.get("MPos")
-        if p.negative_space or not mpos or len(mpos) <= axis:
+        if neg_axes(p.negative_space)[axis] or not mpos or len(mpos) <= axis:
             return False
         md = d * (-1.0 if self.inv[axis] else 1.0)
         try:

@@ -293,7 +293,7 @@ try:
     passi = iter(range(0, 10000, 50))
     mcp_server.time.time = lambda: next(passi)
     try:
-        r = mcp_server.call("status", {}, timeout=2)
+        r = mcp_server.call("list_layers", {}, timeout=2)
     finally:
         mcp_server.time.sleep, mcp_server.time.time = vero_sleep, t0
     check("E4 acceso e FreeLaserCut chiuso: il server MCP lo apre come prima", aperture == [1] and not r["ok"], aperture)
@@ -349,7 +349,7 @@ passi = iter(range(0, 10000, 50))
 t0 = mcp_server.time.time
 mcp_server.time.time = lambda: next(passi)
 try:
-    mcp_server.call("status", {}, timeout=2)
+    mcp_server.call("list_layers", {}, timeout=2)
 finally:
     mcp_server._scelta, mcp_server._launch = vera_scelta, vero_launch
     mcp_server.time.sleep, mcp_server.time.time = vero_sleep, t0

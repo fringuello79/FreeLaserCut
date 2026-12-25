@@ -258,6 +258,7 @@ class CameraPanel(QWidget):
         self._found.connect(self.on_found)
         self._cal_after_home = False
         ctl.homed_changed.connect(self._on_homed)
+        ctl.homing_refused.connect(self._homing_rifiutato)
         self.timer = QTimer(self)
         self.timer.timeout.connect(self.tick)
         self.timer.start(450)
@@ -1172,6 +1173,30 @@ class CameraPanel(QWidget):
         return self.set_bg_mode(modes[(modes.index(cur) + 1) % len(modes)] if cur in modes else modes[0])
 
     # ---------------------------------------------------------------- calibrazione
+    def _zero_noto(self, after_home):
+        """La macchina sa dov'è lo zero? Con i finecorsa si propone l'homing (after_home: cosa rifare dopo); senza, la
+        persona conferma lo 0 (0.24.0, #47)."""
+        from .ui import zero_mano
+
+        if self.ctl.homed:
+            return True
+        if zero_mano.senza_homing(self.win):
+            return zero_mano.conferma(self, self.win, tr("AutoCam"))
+        ans = QMessageBox.question(
+            self, tr("AutoCam"),
+            tr("Prima serve l'homing: la calibrazione si basa sulle coordinate assolute della macchina.\n\n"
+               "Faccio l'homing adesso? Al termine la calibrazione parte da sola."))
+        if ans == QMessageBox.Yes:
+            self._cal_after_home = after_home
+            self.ctl.home()
+        return False
+
+    def _homing_rifiutato(self):
+        """L'homing chiesto per calibrare è stato rifiutato: si riparte da capo, questa volta con lo 0 a mano."""
+        then, self._cal_after_home = self._cal_after_home, False
+        if then:
+            QTimer.singleShot(0, then if callable(then) else self.calibrate)
+
     def _ready_for_machine(self, after_home):
         """Controlli comuni prima di muovere la testa per la camera. after_home: cosa rifare dopo l'homing."""
         why = self._cal_missing()
@@ -1181,14 +1206,7 @@ class CameraPanel(QWidget):
         if self.ctl.job_active or self.ctl.checking:  # anche durante la verifica: dopo, il lavoro parte da solo
             QMessageBox.warning(self, tr("AutoCam"), tr("C'è un lavoro in corso."))
             return False
-        if not self.ctl.homed:
-            ans = QMessageBox.question(
-                self, tr("AutoCam"),
-                tr("Prima serve l'homing: la calibrazione si basa sulle coordinate assolute della macchina.\n\n"
-                "Faccio l'homing adesso? Al termine la calibrazione parte da sola."))
-            if ans == QMessageBox.Yes:
-                self._cal_after_home = after_home
-                self.ctl.home()
+        if not self._zero_noto(after_home):
             return False
         if self.ctl.last_status.get("state") == "Alarm":
             QMessageBox.warning(self, tr("AutoCam"), tr("La macchina è in allarme: sblocca o fai l'homing prima."))
@@ -1252,6 +1270,7 @@ class CameraPanel(QWidget):
         self.autocam = AutoCam(self.ctl, self.src, self.win.profile, grid_n=5, method=method)
         # 0.23.12: solo dove poi si incide (la sola foto dei dischi già incisi non ne ha bisogno)
         self.autocam.keep_motors = method != "photo" and self.motori.attiva()
+        self.autocam.zero_a_mano = not self.ctl.homed  # 0.24.0: qui si arriva solo con lo 0 confermato dalla persona
         park = (self.saved or {}).get("park")
         if method == "photo" and isinstance(park, (list, tuple)) and len(park) == 2:
             self.autocam.park_hint = tuple(float(v) for v in park)
@@ -1311,14 +1330,7 @@ class CameraPanel(QWidget):
             self.cal_text.setText(tr("C'è una calibrazione in corso: aspetta che finisca, o fermala."))
             return
         st = self.ctl.last_status.get("state")
-        if not self.ctl.homed:
-            ans = QMessageBox.question(
-                self, tr("AutoCam"),
-                tr("Prima serve l'homing: la calibrazione si basa sulle coordinate assolute della macchina.\n\n"
-                "Faccio l'homing adesso? Al termine la calibrazione parte da sola."))
-            if ans == QMessageBox.Yes:
-                self._cal_after_home = True
-                self.ctl.home()
+        if st != "Alarm" and not self._zero_noto(True):
             return
         if st == "Alarm":
             QMessageBox.warning(self, tr("AutoCam"), tr("La macchina è in allarme: sblocca o fai l'homing prima."))

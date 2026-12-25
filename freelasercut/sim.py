@@ -39,6 +39,7 @@ class SimSerial:
         # GRBL classico: dopo l'homing le coordinate macchina sono negative (0 = fondo corsa)
         self.negative = os.environ.get("FLC_SIM_NEGATIVE") == "1" if negative is None else negative
         self.greeting = "Grbl 1.1h ['$' for help]"  # 0.24.0: altre schede salutano diversamente
+        self.no_home = False  # 0.24.0: homing rifiutato con error:5 anche se $$ non lo dice (FluidNC senza finecorsa)
         self.crash_on_reset, self.crash_delay = False, 0.5  # 0.24.0: errore interno al reset con movimenti in coda
         self.reset_alarm = os.environ.get("FLC_SIM_RESET_ALARM") == "1"  # 0.23.16: allarme 3 al reset in movimento
         # schede ESP32: report di stato infilati a metà riga
@@ -313,10 +314,16 @@ class SimSerial:
         return float(self.settings[130]), float(self.settings[131])
 
     def to_bed(self, x, y):
-        if self.negative:
-            bx, by = self.bed_size()
-            return x + bx, y + by
-        return x, y
+        bx, by = self.bed_size()
+        nx, ny = self._neg()
+        return x + (bx if nx else 0.0), y + (by if ny else 0.0)
+
+    def _neg(self):
+        """0.24.0: (X negativa?, Y negativa?). `negative` True/False vale per tutti e due; "x"/"y" = solo quell'asse,
+        come una scheda grblHAL con lo zero dove finisce l'homing."""
+        if self.negative in ("x", "y"):
+            return self.negative == "x", self.negative == "y"
+        return bool(self.negative), bool(self.negative)
 
     def _ok(self):
         self._oks += 1
@@ -482,8 +489,9 @@ class SimSerial:
 
     def _limits(self):
         bx, by = self.bed_size()
-        lo = (-bx, -by) if self.negative else (0.0, 0.0)
-        hi = (0.0, 0.0) if self.negative else (bx, by)
+        nx, ny = self._neg()
+        lo = (-bx if nx else 0.0, -by if ny else 0.0)
+        hi = (0.0 if nx else bx, 0.0 if ny else by)
         return lo, hi
 
     def _outside(self, p):
@@ -1013,11 +1021,14 @@ class SimSerial:
         if up in ("$G",):
             self._emit(f"[GC:G0 G54 G17 G21 {'G90' if self.absolute else 'G91'} G94 M5 M9 T0 F0 S0]\r\n")
             return self._ok()
+        if up == "$H" and (self.no_home or float(self.settings.get(22, 1) or 0) < 1):  # 0.24.0: come GRBL e FluidNC con l'homing spento
+            self._emit("error:5\r\n")
+            return
         if up == "$H":
             self.state = "Home"
             bx, by = self.bed_size()
             pull = float(self.settings[27])
-            home = [-bx + pull, -by + pull, 0.0] if self.negative else [0.0, 0.0, 0.0]
+            home = [-bx + pull, -by + pull, 0.0] if self.negative is True else [0.0, 0.0, 0.0]
             self._move_to(home, 3000, gen)
             self.slip_xy = [0.0, 0.0]  # 0.23.12: l'homing ritrova la posizione vera
             if self.mech is not None:  # 0.23.19: i finecorsa sono dove sono: la posizione vera torna quella
@@ -1102,8 +1113,9 @@ class SimSerial:
                     v = float(words[ax])
                     target[i] = base[i] + v if rel else (v if machine else v + self.wco[i])
             bx, by = self.bed_size()
-            lo_x, hi_x = (-bx, 0.0) if self.negative else (0.0, bx)
-            lo_y, hi_y = (-by, 0.0) if self.negative else (0.0, by)
+            nx, ny = self._neg()
+            lo_x, hi_x = (-bx, 0.0) if nx else (0.0, bx)
+            lo_y, hi_y = (-by, 0.0) if ny else (0.0, by)
             if not (lo_x - 0.001 <= target[0] <= hi_x + 0.001 and lo_y - 0.001 <= target[1] <= hi_y + 0.001):
                 return self._emit("error:15\r\n")
             if self.jog_planner:
