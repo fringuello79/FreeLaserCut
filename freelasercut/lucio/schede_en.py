@@ -1715,3 +1715,37 @@ for _sc in SCHEDE:
     _sc['risposta'] = _RISPOSTE_240.get(_sc['id'], _sc['risposta']) + _CODE_240.get(_sc['id'], '')
     if _sc['id'] in _IN_PIU_240:
         _sc['domande'] = _sc['domande'] + _IN_PIU_240[_sc['id']]
+
+# 0.24.0, seconda parte: foto insieme, nodi, telecamera senza homing, permesso per la macchina
+SCHEDE += [{'id': 'foto_insieme',
+  'titolo': 'Engraving several nearby photos together',
+  'risposta': 'Put the photos on the same layer, open the layer settings (double click) → Image → «Grouping» and '
+              'choose «Shared rows»: the laser engraves them row by row in a single pass, off between one and the '
+              'next. The engraved dots are the same. It pays off with photos side by side; «Automatic» picks the '
+              'faster way by itself.',
+  'refs': [],
+  'domande': ['engrave two photos together',
+              'photos are engraved one at a time',
+              'several photos side by side at the same time',
+              'fewer reversals with many small photos',
+              'shared rows']},
+ {'id': 'nodi_posizione',
+  'titolo': 'Moving a node by an exact amount',
+  'risposta': 'With the Nodes tool click a node (Ctrl+click to add more): the arrow keys move it by 1 mm, with Shift '
+              'by 10, with Ctrl by 0.1. The X and Y boxes in the bar show the position of the chosen nodes: type a '
+              'number and Enter, and only they move.',
+  'refs': [],
+  'domande': ['move a node with the arrow keys',
+              'type the coordinates of a node',
+              'exact position of a node',
+              'move a node by one millimetre']}]
+_CODE_240B = {'claude': ' Moving the machine is a separate permission in the same window: «Also allow machine commands (homing, '
+           'moves, frame, air)»; when it is on, a question appears on the screen before every move.',
+ 'senza_finecorsa': ' Camera calibration works too: it asks you to confirm the 0 and the area, then makes a slow '
+                    'test run with the laser off.'}
+_IN_PIU_240B = {'claude': ['can claude move the machine', 'permission for machine commands'],
+ 'senza_finecorsa': ['calibrate the camera without limit switches']}
+for _sc in SCHEDE:
+    _sc['risposta'] = _sc['risposta'] + _CODE_240B.get(_sc['id'], '')
+    if _sc['id'] in _IN_PIU_240B:
+        _sc['domande'] = _sc['domande'] + _IN_PIU_240B[_sc['id']]

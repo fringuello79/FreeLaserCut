@@ -220,5 +220,11 @@
  "Errori dal cavo USB spiegati meglio": "Ошибки USB-кабеля объяснены понятнее",
  "Sicurezza: riavvio della scheda riconosciuto su più macchine": "Безопасность: перезагрузка платы распознаётся на большем числе станков",
  "Foto girate negli SVG": "Повёрнутые фото в SVG",
+ "Foto vicine incise insieme": "Соседние фото гравируются вместе",
+ "Nodi: si spostano con le frecce e scrivendo X e Y": "Узлы: перемещение стрелками и вводом X и Y",
+ "Macchine con un asse in positivo e l'altro in negativo": "Станки с одной положительной и одной отрицательной осью",
+ "Calibrazione della telecamera anche senza homing": "Калибровка камеры и без возврата в исходное положение",
+ "Collegamento con Claude: muovere la macchina è un permesso a parte": "Связь с Claude: движение станка — отдельное разрешение",
+ "Piccole migliorie nel disegno": "Небольшие улучшения рисования",
  "Laser nuovi: Acmer S2 Pro, AlgoLaser Pixi": "Новые лазеры: Acmer S2 Pro, AlgoLaser Pixi"
 }

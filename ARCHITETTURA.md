@@ -67,6 +67,7 @@ Dove sta ogni cosa, per aprire solo i file che servono. Chi usa un file e quali 
 | Che cosa | Dove |
 | --- | --- |
 | Libreria materiali, test materiale | `core/materials.py`, `core/material_test.py`, `ui/dialogs_materials.py` |
+| Test del kerf (in prova) | `core/kerf_test.py`, `ui/dialogs_kerf.py` |
 | Taratura da foto, materiali imparati | `core/test_photo.py`, `core/burn_curve.py`, `ui/dialogs_testphoto.py`, `ui/dialogs_curves.py` |
 | Taratura in un colpo (camera), limiti di sicurezza | `core/taratura.py`, `core/taratura_limiti.py`, `ui/dialogs_taratura.py` |
 | Correzione della scansione | `core/scan_test.py` + `ui/dialogs_scan.py` |
@@ -94,7 +95,7 @@ Dove sta ogni cosa, per aprire solo i file che servono. Chi usa un file e quali 
 | Che cosa | Dove |
 | --- | --- |
 | Camera del piano, calibrazione AutoCam | `camera.py`, `camera_calib.py`, `camera_panel.py`, `ui/dialogs_calibrazione.py`, `ui/dialogs_campoints.py` |
-| Calibrazione della camera del piano: finestra unica | `ui/calibra_piano.py` |
+| Calibrazione della camera del piano: finestra unica; conferma dello 0 sulle macchine senza homing | `ui/calibra_piano.py`, `ui/zero_mano.py` |
 | Autocalibrazione dai lavori: conti (testa, clic, a mano, figure, spessore, reticolato) e precisione | `core/autocal_testa.py`, `core/autocal_clic.py`, `core/autocal_mano.py`, `core/autocal_lavori.py`, `core/autocal_figure.py`, `core/autocal_spessore.py`, `core/autocal_reticolo.py`, `ui/autocal_precisione.py` |
 | Camera della testa, mosaico | `head_camera.py`, `head_camera_ui.py`, `head_grid.py` |
 | Telecamere di rete, foto del piano dal telefono | `ui/dialogs_netcam.py`, `plate_photo.py`, `ui/dialogs_plate.py` |

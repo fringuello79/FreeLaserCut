@@ -2360,3 +2360,38 @@ for _sc in SCHEDE:
     _sc['risposta'] = _RISPOSTE_240.get(_sc['id'], _sc['risposta']) + _CODE_240.get(_sc['id'], '')
     if _sc['id'] in _IN_PIU_240:
         _sc['domande'] = _sc['domande'] + _IN_PIU_240[_sc['id']]
+
+# 0.24.0, seconda parte: foto insieme, nodi, telecamera senza homing, permesso per la macchina
+SCHEDE += [{'id': 'foto_insieme',
+  'titolo': 'Incidere insieme più foto vicine',
+  'risposta': 'Metti le foto sullo stesso livello, apri le impostazioni del livello (doppio clic) → Immagine → '
+              '«Raggruppamento» e scegli «Righe in comune»: il laser le incide riga per riga in una passata sola, '
+              "spento fra una e l'altra. I punti incisi sono gli stessi. Conviene con le foto una accanto all'altra; "
+              '«Automatico» sceglie da solo il modo più veloce.',
+  'refs': [],
+  'domande': ['incidere due foto insieme',
+              'le foto si incidono una alla volta',
+              'più foto affiancate nello stesso tempo',
+              'meno inversioni con tante foto piccole',
+              'righe in comune']},
+ {'id': 'nodi_posizione',
+  'titolo': 'Spostare un nodo di una misura precisa',
+  'risposta': 'Con lo strumento Nodi clicca un nodo (Ctrl+clic per aggiungerne altri): le frecce della tastiera lo '
+              'spostano di 1 mm, con Maiusc di 10, con Ctrl di 0,1. Le caselle X e Y della barra mostrano la '
+              'posizione dei nodi scelti: scrivi un numero e Invio, e si spostano solo loro.',
+  'refs': [],
+  'domande': ['spostare un nodo con le frecce',
+              'scrivere le coordinate di un nodo',
+              'posizione precisa di un nodo',
+              'muovere un nodo di un millimetro']}]
+_CODE_240B = {'claude': ' Muovere la macchina è un permesso a parte, nella stessa finestra: «Permetti anche i comandi della '
+           'macchina (homing, movimenti, contorno, aria)»; quando è acceso, prima di ogni movimento compare una '
+           'domanda sullo schermo.',
+ 'senza_finecorsa': " Anche la calibrazione della telecamera funziona: ti fa confermare lo 0 e l'area, poi fa un "
+                    'giro di prova piano, a laser spento.'}
+_IN_PIU_240B = {'claude': ['claude può muovere la macchina', 'permesso per i comandi della macchina'],
+ 'senza_finecorsa': ['calibrare la telecamera senza finecorsa']}
+for _sc in SCHEDE:
+    _sc['risposta'] = _sc['risposta'] + _CODE_240B.get(_sc['id'], '')
+    if _sc['id'] in _IN_PIU_240B:
+        _sc['domande'] = _sc['domande'] + _IN_PIU_240B[_sc['id']]

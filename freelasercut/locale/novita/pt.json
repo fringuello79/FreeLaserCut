@@ -220,5 +220,11 @@
  "Errori dal cavo USB spiegati meglio": "Erros do cabo USB melhor explicados",
  "Sicurezza: riavvio della scheda riconosciuto su più macchine": "Segurança: reinício da placa reconhecido em mais máquinas",
  "Foto girate negli SVG": "Fotos rodadas nos SVG",
+ "Foto vicine incise insieme": "Fotos próximas gravadas juntas",
+ "Nodi: si spostano con le frecce e scrivendo X e Y": "Nós: movem-se com as setas e escrevendo X e Y",
+ "Macchine con un asse in positivo e l'altro in negativo": "Máquinas com um eixo positivo e o outro negativo",
+ "Calibrazione della telecamera anche senza homing": "Calibração da câmara também sem homing",
+ "Collegamento con Claude: muovere la macchina è un permesso a parte": "Ligação ao Claude: mover a máquina é uma permissão à parte",
+ "Piccole migliorie nel disegno": "Pequenas melhorias no desenho",
  "Laser nuovi: Acmer S2 Pro, AlgoLaser Pixi": "Lasers novos: Acmer S2 Pro, AlgoLaser Pixi"
 }

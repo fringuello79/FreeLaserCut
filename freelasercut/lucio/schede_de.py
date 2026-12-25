@@ -1782,3 +1782,38 @@ for _sc in SCHEDE:
     _sc['risposta'] = _RISPOSTE_240.get(_sc['id'], _sc['risposta']) + _CODE_240.get(_sc['id'], '')
     if _sc['id'] in _IN_PIU_240:
         _sc['domande'] = _sc['domande'] + _IN_PIU_240[_sc['id']]
+
+# 0.24.0, seconda parte: foto insieme, nodi, telecamera senza homing, permesso per la macchina
+SCHEDE += [{'id': 'foto_insieme',
+  'titolo': 'Mehrere nahe Fotos zusammen gravieren',
+  'risposta': 'Lege die Fotos auf dieselbe Ebene, öffne die Einstellungen der Ebene (Doppelklick) → Bild → '
+              '«Gruppierung» und wähle «Gemeinsame Zeilen»: Der Laser graviert sie Zeile für Zeile in einem '
+              'Durchgang, dazwischen ist er aus. Die gravierten Punkte sind dieselben. Lohnt sich bei Fotos '
+              'nebeneinander; «Automatisch» wählt selbst den schnelleren Weg.',
+  'refs': [],
+  'domande': ['zwei fotos zusammen gravieren',
+              'die fotos werden nacheinander graviert',
+              'mehrere fotos nebeneinander gleichzeitig',
+              'weniger richtungswechsel bei vielen kleinen fotos',
+              'gemeinsame zeilen']},
+ {'id': 'nodi_posizione',
+  'titolo': 'Einen Knoten um ein genaues Maß verschieben',
+  'risposta': 'Klicke mit dem Knotenwerkzeug auf einen Knoten (Strg+Klick für weitere): Die Pfeiltasten verschieben '
+              'ihn um 1 mm, mit Umschalt um 10, mit Strg um 0,1. Die Felder X und Y in der Leiste zeigen die '
+              'Position der gewählten Knoten: Zahl eingeben und Enter, und nur sie bewegen sich.',
+  'refs': [],
+  'domande': ['einen knoten mit den pfeiltasten verschieben',
+              'koordinaten eines knotens eingeben',
+              'genaue position eines knotens',
+              'einen knoten um einen millimeter bewegen']}]
+_CODE_240B = {'claude': ' Das Bewegen der Maschine ist eine eigene Erlaubnis im selben Fenster: «Auch Maschinenbefehle erlauben '
+           '(Referenzfahrt, Bewegungen, Rahmen, Luft)»; ist sie eingeschaltet, erscheint vor jeder Bewegung eine '
+           'Frage auf dem Bildschirm.',
+ 'senza_finecorsa': ' Auch die Kamerakalibrierung geht: Du bestätigst Nullpunkt und Bereich, dann macht der Kopf '
+                    'eine langsame Probefahrt mit ausgeschaltetem Laser.'}
+_IN_PIU_240B = {'claude': ['kann claude die maschine bewegen', 'erlaubnis für maschinenbefehle'],
+ 'senza_finecorsa': ['kamera ohne endschalter kalibrieren']}
+for _sc in SCHEDE:
+    _sc['risposta'] = _sc['risposta'] + _CODE_240B.get(_sc['id'], '')
+    if _sc['id'] in _IN_PIU_240B:
+        _sc['domande'] = _sc['domande'] + _IN_PIU_240B[_sc['id']]
