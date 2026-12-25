@@ -247,7 +247,8 @@ class NumericBar(QToolBar):
         """0.23.3: casella della scala in percentuale. Senza etichetta (il « %» è già scritto dentro) e larga quanto
         «888 %», niente freccette: è la casella più stretta della barra. Stessa altezza delle altre. Si scrive un
         numero e Invio: la selezione si scala di quel fattore e la casella torna a 100. Frecce della tastiera e rotella
-        non fanno niente (una rotella per sbaglio scalerebbe di continuo)."""
+        non fanno niente (una rotella per sbaglio scalerebbe di continuo). 0.25.0 (Ale): con le freccette la casella
+        mostra di quanto è cambiata la selezione (101, 102…) finché resta selezionata; scelta un'altra volta, torna 100."""
         f = _PctField(100.0, 0, 10.0, " %", 40, None)
         f.setObjectName("numbar")
         f.setFixedHeight(self.FIELD_H)
@@ -258,6 +259,7 @@ class NumericBar(QToolBar):
                         "punto scelto nel quadratino a 9 punti.") + "\n" + tr("Freccette: 1 % a clic (Maiusc: 10 %)"))
         self._pct_run = None  # serie di clic sulle freccette: (passo di Annulla, percento in più o in meno, forme, punto)
         f.stepped.connect(self._pct_step)
+        self.ed.selection_changed.connect(self._pct_end)  # prima di refresh: una selezione nuova riparte da 100
         f.setProperty("help_key", "num:scale")
         f.committed.connect(self._scale_pct)
         self.addWidget(f)
@@ -274,17 +276,38 @@ class NumericBar(QToolBar):
                                   tr("La percentuale deve essere maggiore di zero"), self.fpct)
                 return
             v = min(self.PCT_MAX, max(self.PCT_MIN, v))
-            if abs(v - 100.0) < 1e-9 or not self.ed.editable() or self.node_tool() is not None:
+            # dopo le freccette la casella mostra per esempio 110: il numero scritto vale rispetto a quello mostrato
+            # (150 = una volta e mezza la misura di partenza; «+10%» e «*2» come sempre)
+            k = v / self._pct_shown()
+            if abs(k - 1.0) < 1e-9 or not self.ed.editable() or self.node_tool() is not None:
                 return
             b = self.ed.selection_bounds()
             a = self._anchor_pt(b)
-            k = v / 100.0
+            self._pct_run = None
             self.ed.transform(ops.about(QTransform.fromScale(k, k), a.x(), a.y()), tr("Scala"))
         finally:
             # anche con la casella ancora attiva (dopo Invio il cursore resta lì): se restasse scritto «150 %», uscendo
             # dalla casella il valore varrebbe di nuovo e la selezione si scalerebbe una seconda volta
-            self.fpct.setValue(100.0)
-            self.fpct._show()
+            self._pct_show()
+
+    def _pct_alive(self):
+        """La serie di clic sulle freccette vale ancora: stessa selezione, stesso punto fermo e niente fatto nel mezzo."""
+        run, st = self._pct_run, self.ed.undo_stack
+        return (run is not None and bool(st) and st[-1] is run[0]
+                and run[2:] == (tuple(s.id for s in self.ed.selection), self.anchor.value))
+
+    def _pct_shown(self):
+        """Il numero della casella: 100, oppure 100 più i punti della serie di freccette in corso."""
+        return 100.0 + self._pct_run[1] if self._pct_alive() else 100.0
+
+    def _pct_show(self):
+        if not self._pct_alive():
+            self._pct_run = None
+        self.fpct.setValue(self._pct_shown())
+        self.fpct._show()
+
+    def _pct_end(self, *_):
+        self._pct_run = None
 
     def _pct_step(self, n):
         """0.25.0: un clic su una freccetta. In una serie di clic si conta sempre dalla misura di partenza: tre su e tre
@@ -295,7 +318,7 @@ class NumericBar(QToolBar):
                 return
             ids = tuple(s.id for s in self.ed.selection)
             run, st = self._pct_run, self.ed.undo_stack
-            goes_on = run is not None and st and st[-1] is run[0] and run[2:] == (ids, self.anchor.value)
+            goes_on = self._pct_alive()
             total = min(self.PCT_MAX - 100, max(self.PCT_MIN - 100, (run[1] if goes_on else 0) + n))
             self._pct_run = None
             if goes_on:
@@ -309,8 +332,7 @@ class NumericBar(QToolBar):
             if st:
                 self._pct_run = (st[-1], total, ids, self.anchor.value)
         finally:
-            self.fpct.setValue(100.0)
-            self.fpct._show()
+            self._pct_show()
 
     def _anchor_pt(self, b):
         from ..core import geom
@@ -456,6 +478,7 @@ class NumericBar(QToolBar):
         if t is not None:
             b = t.node_bounds()
             a = self._anchor_pt(b)
+            self._pct_run = None
             self.fpct.setValue(100.0)
             self._sync_layer()
             self._refresh_radius()
@@ -466,7 +489,8 @@ class NumericBar(QToolBar):
             n = len(t.chosen())
             self.info.setText(tr("Nodo") if n == 1 else tr("{0} nodi", n))
             return
-        self.fpct.setValue(100.0)  # 0.23.3: la casella della scala torna sempre a 100 %
+        # 0.23.3: la casella della scala torna a 100 %; 0.25.0: non durante una serie di clic sulle freccette
+        self.fpct.setValue(self._pct_shown())
         self.btn_center.setEnabled(on and bool(self.ed.editable()))
         self._sync_layer()
         self._refresh_radius()

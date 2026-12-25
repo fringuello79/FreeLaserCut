@@ -2220,6 +2220,8 @@ class Cockpit:
             w.hide()
 
     def progress(self, done, total):
+        base = max(0, int(getattr(self.win.ctl, "progress_base", 0) or 0))  # 0.25.0: ripresa, dal punto dello Stop
+        done, total = done + base, total + base
         pct = 100.0 * done / max(total, 1)
         doc = self.win.editor.doc
         i = doc.plate_index(getattr(self.win, "_job_plate", None))

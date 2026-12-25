@@ -215,6 +215,8 @@ class PhoneControl(QObject):
         st = str(ctl.last_status.get("state", "") or "")
         active = bool(ctl.job_active)
         done, total = int(getattr(ctl, "_job_done", 0)), int(getattr(ctl, "_job_total", 0))
+        base = max(0, int(getattr(ctl, "progress_base", 0) or 0)) if active else 0  # 0.25.0: ripresa
+        done, total = done + base, total + base
         fire = getattr(getattr(self.win, "fire", None), "state", "")
         paused = active and self.paused()
         alarm = fire == "allarme" or st.startswith("Alarm")

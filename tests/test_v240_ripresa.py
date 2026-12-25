@@ -255,6 +255,8 @@ def giro(posti, quota, n=60):
     lancia(w)
     until(lambda: ctl.job_active, 5)
     until(lambda: len(tratti) > quota * (2 * n - 1), 60)
+    barra = w.laser.progress
+    intero, prima = len(ctl.job_lines), barra.value() / max(1, barra.maximum())
     ctl.stop_job()
     until(lambda: not ctl.job_active, 5)
     spin(0.7)
@@ -262,6 +264,8 @@ def giro(posti, quota, n=60):
     casa(w)
     w.resume_job()
     until(lambda: ctl.job_active, 5)
+    spin(0.05)
+    avanti.append((prima, barra.value() / max(1, barra.maximum()), barra.maximum(), intero, ctl.progress_base))
     until(lambda: not ctl.job_active, 60)
     spin(0.3)
     q = quote(tratti)
@@ -270,10 +274,25 @@ def giro(posti, quota, n=60):
     return saltati, ripassati, in_coda, len(q)
 
 
+avanti = []  # (avanzamento allo Stop, alla ripartenza, massimo della barra, righe del lavoro intero, righe già fatte)
 for posti, quota, righe in ((15, 0.3, 60), (63, 0.3, 90), (127, 0.2, 150), (127, 0.7, 60)):
     s, r, coda, n = giro(posti, quota, righe)
+    prima, dopo, massimo, intero, base = avanti[-1]
+    check(f"D3 (Ale) {posti} posti, fermo al {quota:.0%}: la barra della ripresa continua dal punto dello Stop "
+          f"(era al {prima:.0%}, riparte dal {dopo:.0%}) e conta sul lavoro intero",
+          base > 0 and abs(massimo - intero) <= 5 and prima - 0.45 <= dopo <= prima + 0.02 and dopo > 0.03,
+          (prima, dopo, massimo, intero, base))
     check(f"D1 {posti} posti in coda, fermo al {quota:.0%}: nessun tratto saltato", not s and n == righe, (s, n, coda))
     check(f"D2 …e pochi ripassati ({r:.0f} mm su {30 * righe}; righe rimaste in coda {coda})", r < 150, r)
+
+disegno(w, 20)
+casa(w)
+lancia(w)
+until(lambda: ctl.job_active, 5)
+check("D4 un lavoro nuovo riparte da zero: niente righe «già fatte»", ctl.progress_base == 0
+      and w.laser.progress.maximum() == len(ctl.job_lines), (ctl.progress_base, w.laser.progress.maximum()))
+until(lambda: not ctl.job_active, 60)
+spin(0.3)
 
 # ------------------------------------------------------------------ F riga rovinata
 print("--- F. riga rovinata")

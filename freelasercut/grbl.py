@@ -341,6 +341,9 @@ class GrblController(QObject):
         self.reset_count = 0  # 0.22.6: reset chiesti da noi (Stop compreso): chi aspetta di partire se ne accorge
         self.board_info = []  # ultimo $I
         self.no_homing = False  # 0.25.0: in questo collegamento la scheda ha rifiutato l'homing (error:5)
+        # 0.25.0: righe già fatte prima di una ripresa. Serve solo a chi mostra l'avanzamento (barra, percento): un
+        # lavoro ripreso continua dal punto dello Stop invece di ripartire da 0 %. L'invio non lo guarda mai
+        self.progress_base = 0
         self._backup_done = False  # copia delle impostazioni già fatta in questa connessione
         self._travel_retry = False  # $130/$131 non credibili: ho già riletto $$ una volta
         self.line_resets = 0  # riavvii dalle linee DTR/RTS (0.17.3)

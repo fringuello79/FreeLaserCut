@@ -3561,6 +3561,7 @@ class MainWindow(QMainWindow):
             self._tell_profile_fallback()
         if not ok and self.ctl.job_active is False and self.ctl.job_lines and 0 < self.ctl.job_acked < len(self.ctl.job_lines):
             self._interrupted = (list(self.ctl.job_lines), self.ctl.job_acked)
+            self._interrupted_base = self.ctl.progress_base
             self._interrupted_raw = self._run_raw
             if self._interrupted_da is None:
                 self._interrupted_da = self.ctl.job_stop_line()
@@ -5761,6 +5762,8 @@ class MainWindow(QMainWindow):
         # 0.25.0: una ripresa o un «Parti da qui» vengono dallo stesso disegno del lavoro intero
         self._run_raw = raw if raw is not None else lines
         self._interrupted_da = None
+        # 0.25.0 (Ale): l'avanzamento di una ripresa continua da dove il lavoro si era fermato
+        self.ctl.progress_base, self._ripresa_prossima = max(0, int(getattr(self, "_ripresa_prossima", 0) or 0)), 0
         if self._interrupted is not None:
             self._interrupted = None
             if self._banner_kind != "alarm":
@@ -6234,6 +6237,7 @@ class MainWindow(QMainWindow):
             self._advance_variables(plate)
         elif self._a_meta(da):
             self._interrupted = (list(self.ctl.job_lines), self._a_meta(da))
+            self._interrupted_base = self.ctl.progress_base  # era già una ripresa: l'avanzamento tiene anche quella
             self._interrupted_plate = plate
             self._interrupted_raw, self._interrupted_da = self._run_raw, da
             QTimer.singleShot(400, self._avviso_ripresa)  # 0.25.0
@@ -6303,6 +6307,7 @@ class MainWindow(QMainWindow):
             return None
         lines, at, card = got
         self._interrupted = (lines, at)
+        self._interrupted_base = 0
         self._interrupted_raw = None
         self._interrupted_da = card.get("da") if isinstance(card.get("da"), int) else None
         plate = card.get("plate")
@@ -6358,8 +6363,16 @@ class MainWindow(QMainWindow):
         prog = resume.resume_program(lines, line, 0)
         self.banner.hide()
         self._interrupted = None
+        self._ripresa_prossima = self._base_interrotto(lines) + len(lines) - len(prog)
         self._run(prog, plate, raw=job.lines)
         return prog
+
+    def _base_interrotto(self, lines):
+        """Righe già fatte prima del lavoro rimasto a metà, se era a sua volta una ripresa di questa finestra (solo per
+        mostrare l'avanzamento). Lavoro ritrovato sul disco dopo un riavvio: 0."""
+        base = int(getattr(self, "_interrupted_base", 0) or 0)
+        self._interrupted_base = 0
+        return max(0, base)
 
     def _righe_da_rifare(self):
         """Quante righe prima dell'ultima confermata rifà la ripresa. Almeno 40; 0.25.0: e almeno quante ne tiene la
@@ -6478,6 +6491,7 @@ class MainWindow(QMainWindow):
         self.banner.hide()
         self._interrupted = None
         stima = self._stima_per_ripresa(prog, lines)
+        self._ripresa_prossima = self._base_interrotto(lines) + len(lines) - len(prog)
         self._run(prog, self._interrupted_plate, raw=raw)
         if stima is not None and self.ctl.job_clock is not None and not self.ctl.job_clock.has_estimate:
             self.ctl.set_job_estimate(*stima)  # tempo che manca pesato riga per riga, come per un lavoro intero
