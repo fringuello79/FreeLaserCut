@@ -193,6 +193,7 @@ class NumericBar(QToolBar):
         editor.selection_changed.connect(self.refresh)
         editor.changed.connect(self.refresh)
         editor.live.connect(self.refresh)
+        canvas.nodes_changed.connect(self.refresh)
         self._layer_names = None
         self.refresh()
 
@@ -264,7 +265,7 @@ class NumericBar(QToolBar):
                                   tr("La percentuale deve essere maggiore di zero"), self.fpct)
                 return
             v = min(self.PCT_MAX, max(self.PCT_MIN, v))
-            if abs(v - 100.0) < 1e-9 or not self.ed.editable():
+            if abs(v - 100.0) < 1e-9 or not self.ed.editable() or self.node_tool() is not None:
                 return
             b = self.ed.selection_bounds()
             a = self._anchor_pt(b)
@@ -393,11 +394,43 @@ class NumericBar(QToolBar):
         self.corners.move(g.x() - 40, g.y() + 4)
         self.corners.show()
 
+    # ---- 0.24.0: con lo strumento Nodi e almeno un nodo scelto, X e Y parlano dei nodi
+    def node_tool(self):
+        """Lo strumento Nodi se ci sono nodi scelti, altrimenti None."""
+        t = getattr(self.cv, "tool", None)
+        return t if getattr(t, "name", "") == "nodes" and t.node_bounds() is not None else None
+
+    def _node_look(self, on):
+        """Il segno che X e Y sono del nodo: bordo colorato e spiegazione al passaggio del mouse."""
+        if on == getattr(self, "_node_on", False):
+            return
+        self._node_on = on
+        for f in (self.fx, self.fy):
+            f.setStyleSheet(f"QLineEdit {{ border: 1px solid {C['accent']}; }}" if on else "")
+            if on:
+                f._tip = f.toolTip()
+            f.setToolTip(tr("Posizione dei nodi scelti: scrivendo un numero si spostano solo loro") if on else f._tip)
+
     def refresh(self):
         sel = self.ed.selection
         on = bool(sel)
         for f in (self.fx, self.fy, self.fw, self.fh, self.fr, self.fpct):
             f.setEnabled(on and bool(self.ed.editable()))
+        t = self.node_tool()
+        self._node_look(t is not None)
+        if t is not None:
+            b = t.node_bounds()
+            a = self._anchor_pt(b)
+            self.fpct.setValue(100.0)
+            self._sync_layer()
+            self._refresh_radius()
+            for f, v in ((self.fx, a.x()), (self.fy, a.y()), (self.fw, b.width()), (self.fh, b.height()), (self.fr, 0.0)):
+                f.setValue(v)
+            for f in (self.fw, self.fh, self.fr, self.fpct, self.frad, self.btn_corners, self.btn_center):
+                f.setEnabled(False)
+            n = len(t.chosen())
+            self.info.setText(tr("Nodo") if n == 1 else tr("{0} nodi", n))
+            return
         self.fpct.setValue(100.0)  # 0.23.3: la casella della scala torna sempre a 100 %
         self.btn_center.setEnabled(on and bool(self.ed.editable()))
         self._sync_layer()
@@ -428,12 +461,20 @@ class NumericBar(QToolBar):
         self.info.setText(tr("{0} oggetti", len(sel)) if len(sel) > 1 else sel[0].describe())
 
     def _move(self, axis, v):
+        t = self.node_tool()
+        if t is not None:
+            a = self._anchor_pt(t.node_bounds())
+            t.shift_nodes(v - a.x() if axis == "x" else 0.0, v - a.y() if axis == "y" else 0.0)
+            self.cv.viewport().update()
+            return
         b = self.ed.selection_bounds()
         a = self._anchor_pt(b)
         d = v - (a.x() if axis == "x" else a.y())
         self.ed.transform(QTransform.fromTranslate(d, 0) if axis == "x" else QTransform.fromTranslate(0, d), tr("Sposta"))
 
     def _size(self, axis, v):
+        if self.node_tool() is not None:
+            return
         b = self.ed.selection_bounds()
         a = self._anchor_pt(b)
         w0, h0 = max(b.width(), 1e-9), max(b.height(), 1e-9)
@@ -447,6 +488,8 @@ class NumericBar(QToolBar):
 
     def _rotate(self, v):
         sel = self.ed.selection
+        if self.node_tool() is not None:
+            return
         cur = 0.0
         if len(sel) == 1 and not isinstance(sel[0], GroupShape):
             t = sel[0].tf

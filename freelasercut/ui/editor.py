@@ -82,6 +82,16 @@ class Editor(QObject):
         self.history_changed.emit()
         self.changed.emit()
 
+    def merge_last(self, label):
+        """0.24.0: gli ultimi due passi con questo nome diventano uno solo (freccia tenuta premuta sui nodi)."""
+        st = self.undo_stack
+        if self._pending is None and len(st) >= 2 and st[-1][0] == st[-2][0] == label and st[-2][3] == st[-1][1]:
+            last = st.pop()
+            st[-1] = st[-1][:3] + last[3:]
+            self.history_changed.emit()
+            return True
+        return False
+
     def begin(self, label):
         if self._pending is None:
             self._pending = (label, self.doc.snapshot(), [s.id for s in self.selection])
