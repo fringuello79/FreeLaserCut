@@ -501,6 +501,10 @@ for griglia in (False, True):
         mod = (MAIUSC if sh else NO) | (ALT if al else NO)
         muovi(p.x(), p.y(), mod)
         casi += 1
+        if sh and not al:  # 0.24.0: con Maiusc e l'aggancio a un punto (qui il centro del piano) ci si ferma a squadra
+            cv.snap(p)
+            if cv.snap_hint is not None and cv.snap_hint[1] in t.PUNTI:
+                continue
         if not vicino(t.cursor_pt, prima(t.nodes, p, sh, al), 1e-9):
             diversi.append((p, sh, al, t.cursor_pt))
     check(f"N1 piano senza forme, griglia {'accesa' if griglia else 'spenta'}: in {casi} movimenti a caso (con e senza "
