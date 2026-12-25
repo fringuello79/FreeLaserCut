@@ -19,7 +19,7 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, ROOT)
 sys.path.insert(0, os.path.join(ROOT, "tests"))
 from PySide6.QtCore import QPoint, Qt  # noqa: E402
-from PySide6.QtGui import QTransform  # noqa: E402
+from PySide6.QtGui import QFont, QTransform  # noqa: E402
 from PySide6.QtTest import QTest  # noqa: E402
 from PySide6.QtWidgets import QApplication, QWidget  # noqa: E402
 
@@ -172,6 +172,25 @@ for nome, s in (("rettangolo", RectShape(30, 20, layer=1)), ("poligono", Polygon
         alto = max((x.mapTo(pan.host, QPoint(0, x.height())).y() for x in pan.host.findChildren(QWidget)
                     if x.isVisibleTo(pan.host)), default=0)
         check(f"C {nome}, {largo}: niente tagliato in basso", alto <= pan.host.height() + 1, (alto, pan.host.height()))
+# caratteri più larghi (altri sistemi, ingrandimento dello schermo): il pannello non si allarga lo stesso
+normale = QFont(app.font())
+for per in (110, 120):
+    f_ = QFont(normale)
+    f_.setLetterSpacing(QFont.PercentageSpacing, per)
+    app.setFont(f_)
+    for nome, s in (("rettangolo", RectShape(30, 20, layer=1)), ("poligono", PolygonShape(layer=1)),
+                    ("stella", PolygonShape(layer=1, star=0.5)), ("testo", TextShape("Ciao", layer=1))):
+        ed.doc.shapes[:] = [s]
+        ed.select([s])
+        pan.resize(264, 700)
+        pompa(0.05)
+        check(f"C {nome}, caratteri larghi il {per} %: il pannello resta nel bordo e niente è tagliato in basso",
+              pan.host.width() <= pan.viewport().width() + 1
+              and pan.host.minimumSizeHint().width() <= pan.viewport().width() + 1
+              and max((x.mapTo(pan.host, QPoint(0, x.height())).y() for x in pan.host.findChildren(QWidget)
+                       if x.isVisibleTo(pan.host)), default=0) <= pan.host.height() + 1,
+              (pan.host.width(), pan.host.minimumSizeHint().width(), pan.viewport().width()))
+app.setFont(normale)
 
 # ---------------------------------------------------------------- X
 metti()

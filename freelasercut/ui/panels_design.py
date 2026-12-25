@@ -1681,9 +1681,21 @@ class PropertiesPanel(QScrollArea):
         from .widgets import shrinkable
 
         shrinkable(self.host)
+        self._narrow()
         # il contenuto non deve mai comprimersi: se non ci sta, il pannello scorre
         self._fix_height()
         QTimer.singleShot(0, self._fix_height)
+
+    def _narrow(self):
+        """0.24.0 (Rino, Mac): con i caratteri larghi una sola riga lunga allargava tutto il pannello oltre il bordo. Le
+        note vanno a capo; una casella troppo lunga si accorcia e il testo intero resta nel suggerimento."""
+        for lab in self.host.findChildren(QLabel):
+            if lab.objectName() == "muted":
+                lab.setWordWrap(True)
+        for box in self.host.findChildren(QCheckBox):
+            box.setMinimumWidth(min(120, box.minimumSizeHint().width()))
+            if not box.toolTip():
+                box.setToolTip(box.text())
 
     def _fix_height(self):
         self.lay.invalidate()
