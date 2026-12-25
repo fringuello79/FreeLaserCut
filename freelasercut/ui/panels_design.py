@@ -86,7 +86,13 @@ def save_anchor(v):
 
 class _PctField(NumField):
     """0.23.3: casella della scala in percentuale. Solo testo scritto + Invio: frecce della tastiera e rotella non
-    cambiano niente (sulle altre caselle cambiano la misura di un passo, qui scalerebbero la forma a ogni scatto)."""
+    cambiano niente (sulle altre caselle cambiano la misura di un passo, qui scalerebbero la forma a ogni scatto).
+    0.24.0: due freccette da cliccare, 1 % a scatto (Maiusc 10 %)."""
+
+    stepped = Signal(int)
+
+    def nudge(self, direction, big=False):
+        self.stepped.emit(int(direction) * (10 if big else 1))
 
     def keyPressEvent(self, e):
         if e.key() in (Qt.Key_Up, Qt.Key_Down):
@@ -246,9 +252,12 @@ class NumericBar(QToolBar):
         f.setObjectName("numbar")
         f.setFixedHeight(self.FIELD_H)
         f.percent_ok = True  # «150%» e «+10%» valgono sul 100 della casella
+        f.enable_arrows(lambda: 1.0)
         f.fit_text("888 %")
         f.setToolTip(tr("Scala la selezione in percentuale: 150 = una volta e mezza, 50 = metà, poi Invio. Resta fermo il "
-                        "punto scelto nel quadratino a 9 punti."))
+                        "punto scelto nel quadratino a 9 punti.") + "\n" + tr("Freccette: 1 % a clic (Maiusc: 10 %)"))
+        self._pct_run = None  # serie di clic sulle freccette: (passo di Annulla, percento in più o in meno, forme, punto)
+        f.stepped.connect(self._pct_step)
         f.setProperty("help_key", "num:scale")
         f.committed.connect(self._scale_pct)
         self.addWidget(f)
@@ -274,6 +283,32 @@ class NumericBar(QToolBar):
         finally:
             # anche con la casella ancora attiva (dopo Invio il cursore resta lì): se restasse scritto «150 %», uscendo
             # dalla casella il valore varrebbe di nuovo e la selezione si scalerebbe una seconda volta
+            self.fpct.setValue(100.0)
+            self.fpct._show()
+
+    def _pct_step(self, n):
+        """0.24.0: un clic su una freccetta. In una serie di clic si conta sempre dalla misura di partenza: tre su e tre
+        giù riportano la forma identica, e la serie è un solo passo di Annulla. Qualunque altra cosa fatta nel mezzo
+        (un'altra forma, un altro comando, un altro punto fermo) comincia una serie nuova."""
+        try:
+            if not self.ed.editable() or self.node_tool() is not None:
+                return
+            ids = tuple(s.id for s in self.ed.selection)
+            run, st = self._pct_run, self.ed.undo_stack
+            goes_on = run is not None and st and st[-1] is run[0] and run[2:] == (ids, self.anchor.value)
+            total = min(self.PCT_MAX - 100, max(self.PCT_MIN - 100, (run[1] if goes_on else 0) + n))
+            self._pct_run = None
+            if goes_on:
+                self.ed.undo()
+            if total == 0:
+                return
+            b = self.ed.selection_bounds()
+            a = self._anchor_pt(b)
+            k = 1.0 + total / 100.0
+            self.ed.transform(ops.about(QTransform.fromScale(k, k), a.x(), a.y()), tr("Scala"))
+            if st:
+                self._pct_run = (st[-1], total, ids, self.anchor.value)
+        finally:
             self.fpct.setValue(100.0)
             self.fpct._show()
 
@@ -1653,7 +1688,15 @@ class PropertiesPanel(QScrollArea):
     def _fix_height(self):
         self.lay.invalidate()
         self.lay.activate()
-        self.host.setMinimumHeight(self.lay.sizeHint().height())
+        h = self.lay.sizeHint().height()
+        if self.lay.hasHeightForWidth():  # righe andate a capo: servono più alte
+            h = max(h, self.lay.heightForWidth(self.viewport().width()))
+        self.host.setMinimumHeight(h)
+
+    def resizeEvent(self, e):
+        super().resizeEvent(e)
+        if e.size().width() != e.oldSize().width():
+            self._fix_height()
 
     # ---- helper
     def _mod(self, label, **kw):
@@ -1667,6 +1710,9 @@ class PropertiesPanel(QScrollArea):
         f.setVerticalSpacing(3)
         f.setHorizontalSpacing(8)
         f.setLabelAlignment(Qt.AlignLeft)
+        # 0.24.0 (Rino, Mac): un campo che accanto al titolo non ci sta va sotto, non oltre il bordo del pannello
+        f.setRowWrapPolicy(QFormLayout.WrapLongRows)
+        f.setFieldGrowthPolicy(QFormLayout.AllNonFixedFieldsGrow)
         self.lay.addWidget(w)
         return f
 

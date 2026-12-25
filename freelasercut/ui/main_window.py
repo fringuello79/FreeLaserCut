@@ -7112,6 +7112,7 @@ class MainWindow(QMainWindow):
 
         dlg.action.connect(lambda kind, job: self._test_job_action(kind, job, "test-materiale"))
         dlg.destroyed.connect(lambda *_: setattr(self, "_mt_dlg", None))
+        dlg.finished.connect(self._prova_chiusa)
         self._mt_dlg = dlg
         dlg.show()
         return dlg
@@ -7133,6 +7134,7 @@ class MainWindow(QMainWindow):
         dlg.setAttribute(Qt.WA_DeleteOnClose)
         dlg.action.connect(lambda kind, job: self._test_job_action(kind, job, "test-kerf"))
         dlg.destroyed.connect(lambda *_: setattr(self, "_kt_dlg", None))
+        dlg.finished.connect(self._prova_chiusa)
         self._kt_dlg = dlg
         dlg.show()
         return dlg
@@ -7148,9 +7150,21 @@ class MainWindow(QMainWindow):
 
         return HeadHere(dlg, self._head_bed_now)
 
+    def _prova_chiusa(self, *_):
+        """0.24.0: chiusa la finestra di una prova, la sua anteprima non resta sul piano."""
+        if getattr(self, "_prova_mostrata", False):
+            self._prova_mostrata = False
+            if not (self.ctl.job_active or self.ctl.checking):
+                self.canvas.clear_preview()
+
     def _test_job_action(self, kind, job, name):
         """Anteprima / contorno / salva / avvia di un lavoro di prova (test materiale, prova della scansione)."""
-        if kind == "preview":
+        if kind == "show":  # 0.24.0: solo l'anteprima sul piano; il lavoro da avviare non cambia
+            if not (self.ctl.job_active or self.ctl.checking) and job.lines:
+                pv = job.preview if job.preview is not None else gcode_preview.parse(job.lines, profile=self.profile)
+                self.mostra_anteprima(job, pv, job.out_to_bed, tr("qui verrà inciso"))
+                self._prova_mostrata = True
+        elif kind == "preview":
             self.preview_job(job)
         elif kind == "frame":
             if not self.ctl.connected:

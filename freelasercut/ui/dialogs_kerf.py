@@ -1,7 +1,7 @@
 # FreeLaserCut — © 2026 fringuello79 — GPL-3.0-or-later
 """0.24.0: Laser → Materiali → Test del kerf. Tre passi in una finestra: taglia un quadrato, misura pezzo e foro con il
 calibro, usa il valore nel livello. Conti e lavoro in core/kerf_test.py. Funzione in prova finché PER_TUTTI è False."""
-from PySide6.QtCore import QPointF, QRectF, Qt, Signal
+from PySide6.QtCore import QRectF, Qt, QTimer, Signal
 from PySide6.QtGui import QColor, QPainter, QPen
 from PySide6.QtWidgets import (
     QComboBox, QDialog, QFormLayout, QGridLayout, QHBoxLayout, QLabel, QPushButton, QVBoxLayout, QWidget,
@@ -121,7 +121,7 @@ class KerfDialog(QDialog):
         self.b_usa = QPushButton(tr("Usa nel livello"))
         self.b_usa.clicked.connect(self.usa)
         chiudi = QPushButton(tr("Chiudi"))
-        chiudi.clicked.connect(self.close)
+        chiudi.clicked.connect(self.reject)
         for w_ in (self.b_prev, self.b_frame, self.b_usa, self.b_head, chiudi):
             w_.setAutoDefault(False)
         b2.addStretch(1)
@@ -132,6 +132,10 @@ class KerfDialog(QDialog):
         for w_ in (self.spessore, self.x0, self.y0):
             w_.valueChanged.connect(self._cambia)
         self.livello.currentIndexChanged.connect(self._cambia)
+        self._show_t = QTimer(self, singleShot=True, timeout=lambda: self._emit("show"))
+        for w_ in (self.spessore, self.x0, self.y0):
+            w_.valueChanged.connect(lambda *_: self.isVisible() and self._show_t.start(250))
+        self.b_head.clicked.connect(lambda: self._show_t.start(250))
         self._cambia()
 
     # ---------------------------------------------------------------- 1
@@ -191,7 +195,7 @@ class KerfDialog(QDialog):
             return
         if job.warnings:
             self.info.setText("<span style='color:%s'>⚠ %s</span>" % (C["warn"], job.warnings[0]))
-            if kind != "preview":
+            if kind not in ("preview", "show"):
                 return
         if kind == "start":
             i = self.livello.currentData()
