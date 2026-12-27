@@ -1,7 +1,7 @@
 # Prove automatiche di FreeLaserCut, per area
 
 Generato da `tests/run_tests.py` (non modificare a mano): ogni suite sta nell'area della sua descrizione.
-Suite: 652. Lancio completo: `python tests/run_tests.py`; una sola: `python tests/<file> [banco]`.
+Suite: 654. Lancio completo: `python tests/run_tests.py`; una sola: `python tests/<file> [banco]`.
 
 ## Wi-Fi, rete e telefono (34)
 
@@ -40,7 +40,7 @@ Suite: 652. Lancio completo: `python tests/run_tests.py`; una sola: `python test
 - `test_v2318_frecce_bordi.py` (Banco): 0.23.18 (Falcon A1 di Roberto C., freccia oltre lo 0 e riavvio): dopo l'homing i passi delle frecce restano dentro il piano, un aiuto unico per croce, tastiera, Stampa e taglia e telefono; matrice di 5120 casi con la riga $J= vera (angoli, coordinate negative, rotazioni), clic veloci con la posizione in ritardo, senza homing, K40, galvo e rotativo identici; guasti voluti (Banco)
 - `test_v240_telefono_rifiuti.py`: 0.25.0: una richiesta del telefono rifiutata riceve sempre il motivo, anche con una foto grande, e la connessione non cade; tetto a ciò che si legge; guasto voluto
 
-## Telecamera e guardia fiamme (49)
+## Telecamera e guardia fiamme (51)
 
 - `test_v107.py`: Telecamera: la scelta si ricorda, «Nessuna» non accende la webcam
 - `test_v111.py`: Fiamma con il cuore bianco, nomi sotto i comandi
@@ -91,6 +91,8 @@ Suite: 652. Lancio completo: `python tests/run_tests.py`; una sola: `python test
 - `test_v2319_autocal_accesa.py` (Banco): 0.23.19 Autocalibrazione della telecamera sempre accesa, nell'interfaccia Banco
 - `test_v2319_autocal_mano.py`: 0.23.19 Calibrazione della telecamera del piano, i conti: maniglie, spessore del pezzo e altezza della telecamera su una camera 3D nota, disegno su bianco pieno; guasti voluti
 - `test_v240_senza_homing.py`: 0.25.0 (#47): calibrare la telecamera senza homing: rifiuto riconosciuto, conferma dello 0, giro di prova a passi crescenti e a laser spento, fermata e allarme; guasti voluti
+- `test_v251_camera_testa.py`: 0.25.1: camera della testa: telecamera ferma che si riapre da sola, foto a mosaico che si ferma, disegno sul video più leggero, autocalibrazione con l'ultimo lavoro (in prova) su foto finte e sul simulatore; guasti voluti
+- `test_v251_camera_testa.py` (Banco): 0.25.1: camera della testa, interfaccia Banco
 
 ## Nesting e piani di lavoro (19)
 

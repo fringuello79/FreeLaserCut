@@ -98,6 +98,7 @@ Dove sta ogni cosa, per aprire solo i file che servono. Chi usa un file e quali 
 | Calibrazione della camera del piano: finestra unica; conferma dello 0 sulle macchine senza homing | `ui/calibra_piano.py`, `ui/zero_mano.py` |
 | Autocalibrazione dai lavori: conti (testa, clic, a mano, figure, spessore, reticolato) e precisione | `core/autocal_testa.py`, `core/autocal_clic.py`, `core/autocal_mano.py`, `core/autocal_lavori.py`, `core/autocal_figure.py`, `core/autocal_spessore.py`, `core/autocal_reticolo.py`, `ui/autocal_precisione.py` |
 | Camera della testa, mosaico | `head_camera.py`, `head_camera_ui.py`, `head_grid.py` |
+| Autocalibrazione della camera della testa con l'ultimo lavoro (in prova): conti, procedura, finestra | `core/autocal_camera_testa.py`, `head_autocal.py`, `ui/autocal_testa_ui.py` |
 | Telecamere di rete, foto del piano dal telefono | `ui/dialogs_netcam.py`, `plate_photo.py`, `ui/dialogs_plate.py` |
 | Guardia fiamme; controllo dell'area e del coperchio prima di Avvio, Contorno, parcheggio e calibrazioni | `fire_guard.py` + `ui/fire_ui.py`, `ui/area_gate.py` |
 | Rilevatore in testa, registratore USB (in prova) | `rilevatore.py` + `ui/dialogs_rilevatore.py`, `usbrec.py` + `ui/dialogs_usbrec.py` |

@@ -1944,6 +1944,7 @@ class HeadMosaicJob(AutoCam):
     finished(immagine BGR del piano | None, testo)."""
 
     incide = False  # 0.23.18: non incide dischi (messaggio dell'allarme 1)
+    FERMA_DOPO = 2  # 0.25.1: foto mancanti di fila dopo le quali la telecamera è ferma e ci si ferma
 
     def __init__(self, ctl, cam, profile, model, zone, ppm=4.0, overlap=0.3):
         super().__init__(ctl, cam, profile, grid_n=1, method="mosaic")
@@ -1961,6 +1962,14 @@ class HeadMosaicJob(AutoCam):
         try:
             pts = self.positions()
             total = len(pts)
+            # 0.25.1 (B02E): con la telecamera ferma la testa girava tutto il piano per niente, 4 secondi a punto, e
+            # sul piano finiva un'immagine fatta solo di zone «non fotografate»
+            if not self.cam.frames(1, after=time.time()):
+                self._fine(None, tr("Foto del piano non fatta: la telecamera della testa non manda immagini. Apri "
+                                    "la vista della testa e premi «Riapri la telecamera»; se non basta, stacca e "
+                                    "riattacca il suo cavo USB."))
+                return
+            di_fila, ferma = 0, False
             for i, P in enumerate(pts):
                 self._check()
                 self.progress.emit(i, total, tr("Foto {0} di {1}", i + 1, total))
@@ -1981,11 +1990,25 @@ class HeadMosaicJob(AutoCam):
                 frames = self.cam.frames(2, after=time.time() + 0.25)
                 if not frames or L is None:
                     self.skipped += 1
+                    di_fila = 0 if frames else di_fila + 1  # posizione sconosciuta: non è la telecamera
+                    if di_fila >= self.FERMA_DOPO:
+                        ferma = True
+                        break
                     continue
+                di_fila = 0
                 self.mosaic.add(cc._avg(frames).astype(np.uint8), self.model, L)
             self.progress.emit(total, total, tr("Fatto"))
+            if not self.mosaic.count:  # niente immagine: sotto il piano resta quello che c'era
+                self._fine(None, tr("Foto del piano non fatta: dalla telecamera della testa non è arrivata nessuna "
+                                    "foto."))
+                return
             msg = tr("Foto del piano fatta con {0} foto della camera della testa", self.mosaic.count)
-            if self.skipped:
+            if ferma:
+                msg = tr("Foto del piano incompleta: dopo {0} foto la telecamera della testa ha smesso di mandare "
+                         "immagini. Le zone a righe non sono state fotografate: controlla la telecamera e rifai la "
+                         "foto.",
+                         self.mosaic.count)
+            elif self.skipped:
                 msg += " · " + tr("{0} foto mancanti", self.skipped)
             img = self.mosaic.image()  # 0.23.9: qui si pareggia la luce fra le foto
             if self.mosaic.light.get("ok"):

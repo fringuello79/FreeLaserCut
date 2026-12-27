@@ -265,6 +265,41 @@ class HeadCameraCard(QWidget):
             self.model_why = tr("La camera ora si legge in un altro modo ({0}, la calibrazione è stata fatta con {1}): "
                                 "l'immagine può essere tagliata diversamente. Ricalibra.", mode, self.model.camera_mode)
 
+    # ---- 0.25.1 (rapporto B02E): telecamera ferma
+    def ferma(self):
+        """Da quanti secondi la telecamera della testa non manda fotogrammi pur essendo chiesti (0.0 = va). Una volta
+        vista ferma lo resta finché non arriva un fotogramma nuovo o non si riapre."""
+        src = self.src
+        if src is None or not callable(getattr(src, "stalled", None)):
+            self._ferma_vista = None
+            return 0.0
+        s = src.stalled()
+        vista = getattr(self, "_ferma_vista", None)
+        if s:
+            self._ferma_vista = (src, src.frame_time())
+        elif vista is not None and vista[0] is src and vista[1] == src.frame_time():
+            s = max(time.time() - vista[1], 0.001)
+        else:
+            self._ferma_vista = None
+        return s
+
+    def testo_ferma(self):
+        return tr("La telecamera della testa non manda più immagini: quella che vedi è l'ultima arrivata. Provo a "
+                  "riaprirla da solo; se non riparte premi «Riapri la telecamera», e se non basta stacca e riattacca il suo cavo "
+                  "USB.")
+
+    def riapri_se_ferma(self):
+        """⟳: se la telecamera della testa non manda immagini la chiude, così la ricerca la riapre. Mai durante una
+        calibrazione, un controllo o la foto a mosaico. -> True se l'ha chiusa."""
+        src = self.src
+        if src is None or self.busy() or not isinstance(src, CameraSource):
+            return False
+        if not self.ferma() and src.get(after=time.time(), timeout=1.0) is not None:
+            return False
+        camera_mod.cam_log(f"camera {src.index}, testa: ferma, con ⟳ la riapro · {src.health()}")
+        self.close_src()
+        return True
+
     def close_src(self):
         if self.cal is not None:
             self.cal.cancel()
@@ -935,6 +970,9 @@ def calibration_state(model):
     if model.method != "grid":
         return tr("In uso: calibrazione col puntino del {0}", model.created)
     qd = model.quality or {}
+    if qd.get("da_lavoro"):  # 0.25.1
+        return tr("In uso: calibrazione affinata con un lavoro il {0} · scarto {1:.2f} mm", model.created,
+                  qd.get("p95_mm") or 0.0)
     if qd.get("max_mm") is None:
         return tr("In uso: calibrazione completa del {0}", model.created)
     if qd.get("approx"):
@@ -1336,6 +1374,18 @@ class HeadView(QWidget):
             p.drawText(QRectF(0, 6, self.width(), 22), Qt.AlignHCenter, tr("Fai clic sul puntino inciso"))
 
 
+def tratti_vicini(pts, cx, cy, R):
+    """Pezzi di una spezzata (N × 2) che passano nel quadrato di semilato R attorno a (cx, cy): per ogni segmento
+    che lo tocca si tengono i due estremi. -> [array M × 2]"""
+    a, b = pts[:-1], pts[1:]
+    lo, hi = np.minimum(a, b), np.maximum(a, b)
+    ok = (hi[:, 0] >= cx - R) & (lo[:, 0] <= cx + R) & (hi[:, 1] >= cy - R) & (lo[:, 1] <= cy + R)
+    if ok.all():
+        return [pts]
+    e = np.flatnonzero(np.diff(np.concatenate([[0], ok.astype(np.int8), [0]])))
+    return [pts[i:j + 1] for i, j in zip(e[::2], e[1::2])]
+
+
 class HeadCameraWindow(QDialog):
     def __init__(self, card_):
         super().__init__(card_.win)
@@ -1375,6 +1425,16 @@ class HeadCameraWindow(QDialog):
         if qs is not None:
             self.view.auto = str(qs.value("head_view_auto", "1")) != "0"
             self.view.set_manual(qs.value("head_view_manual", ""))
+        self.avviso = QLabel("")  # 0.25.1 (B02E): la telecamera non manda più immagini
+        self.avviso.setWordWrap(True)
+        self.avviso.setStyleSheet(f"color:{C['warn']};")
+        self.avviso.hide()
+        self.b_riapri = QPushButton(tr("Riapri la telecamera"))
+        self.b_riapri.setToolTip(tr("Chiude e riapre la telecamera della testa"))
+        self.b_riapri.clicked.connect(lambda: card_.panel.search(manual=True))
+        self.b_riapri.hide()
+        lay.addWidget(self.avviso)
+        lay.addWidget(self.b_riapri, 0, Qt.AlignLeft)
         lay.addWidget(self.view, 1)
         # 0.20.2: orientamento della vista (discreto, sotto il video)
         vr = QHBoxLayout()
@@ -1458,6 +1518,22 @@ class HeadCameraWindow(QDialog):
         row.addWidget(self.b_check_dot, 1)
         row.addWidget(self.b_stop)
         kl.addLayout(row)
+        # 0.25.1: affinata con l'ultimo lavoro inciso (in prova)
+        from .ui import autocal_testa_ui as ATU
+
+        rl = QHBoxLayout()
+        rl.setSpacing(6)
+        self.b_affina = QPushButton(tr("Affina con l'ultimo lavoro…"))
+        self.b_affina.setToolTip(tr("Appena finito un lavoro, senza spostare il pezzo: la camera lo fotografa da più punti "
+                                    "a laser spento e, se non combacia con il disegno, propone una correzione"))
+        self.b_affina.clicked.connect(lambda: ATU.avvia(card_))
+        self.b_torna = QPushButton(tr("Torna alla precedente"))
+        self.b_torna.setToolTip(tr("Rimette la calibrazione della camera della testa che c'era prima dell'ultima "
+                                   "correzione"))
+        self.b_torna.clicked.connect(lambda: ATU.torna(card_))
+        rl.addWidget(self.b_affina, 1)
+        rl.addWidget(self.b_torna)
+        kl.addLayout(rl)
         # 0.20.2: spessore del materiale, solo per le camere che non salgono e scendono con il laser
         self.th_row = QWidget()
         thl = QHBoxLayout(self.th_row)
@@ -1639,6 +1715,14 @@ class HeadCameraWindow(QDialog):
         self.b_cal.setText(tr("◎  Rifai la calibrazione completa…") if cd.model is not None
                            else tr("◎  Calibrazione completa…"))
         self.b_stop.setVisible(busy)
+        from . import head_autocal
+        from .ui import autocal_testa_ui as ATU
+
+        prova = ATU.attiva(cd.win)
+        self.b_affina.setVisible(prova and cd.model is not None)
+        self.b_affina.setEnabled(not busy)
+        self.b_torna.setVisible(prova and head_autocal.c_e_prima())
+        self.b_torna.setEnabled(not busy)
         if not busy:
             self.bar.hide()
             self.view.ask = False
@@ -1701,6 +1785,11 @@ class HeadCameraWindow(QDialog):
         if cd.src is None or not self.isVisible():
             return
         frame = cd.src.get(after=0, timeout=0.02)
+        ferma = cd.ferma()
+        self.b_riapri.setVisible(bool(ferma))
+        if self.avviso.isVisible() != bool(ferma):
+            self.avviso.setText(cd.testo_ferma() if ferma else "")
+            self.avviso.setVisible(bool(ferma))
         if frame is None:
             return
         head = cd.head()
@@ -1723,28 +1812,47 @@ class HeadCameraWindow(QDialog):
         self.view.set_frame(frame)
 
     def _design(self, m, head):
-        """Il disegno (forme visibili vicino alla zona inquadrata) in pixel della camera."""
+        """Il disegno (forme visibili vicino alla zona inquadrata) in pixel della camera.
+        0.25.1 (rapporto B02E: finestra ferma 6 s a ogni ridisegno con un disegno pesante): i punti di una forma si
+        leggono una volta sola finché la forma non cambia (path() rende lo stesso oggetto), si tengono solo i tratti
+        vicini alla zona inquadrata e, se testa, modello e forme sono gli stessi di prima, si riusa il conto."""
         doc = self.card.win.editor.doc
         vw, vh = m.view_mm()
         cx, cy = m.center(head)
         R = math.hypot(vw, vh) / 2 + 2
-        out = []
-        n = 0
+        vicine = []
         for s in doc.shapes:
             if getattr(s, "hidden", False):
                 continue
             b = s.bounds()
             if b.right() < cx - R or b.left() > cx + R or b.bottom() < cy - R or b.top() > cy + R:
                 continue
-            for poly in s.path().toSubpathPolygons():
-                pts = np.array([(q.x(), q.y()) for q in poly], float)
-                if len(pts) < 2:
-                    continue
-                out.append([tuple(q) for q in m.bed_to_img(head, pts)])
-                n += len(pts)
-                if n > 20000:
-                    return out
+            vicine.append((s, s.path()))
+        chiave = (id(m), round(float(head[0]), 2), round(float(head[1]), 2))
+        prima = getattr(self, "_design_fatto", None)
+        if prima is not None and prima[0] == chiave and len(prima[1]) == len(vicine) \
+                and all(x is y[1] for x, y in zip(prima[1], vicine)):
+            return prima[2]
+        punti = getattr(self, "_design_punti", {})
+        nuovi = {}
+        out, n = [], 0
+        for s, path in vicine:
+            avuti = punti.get(id(s))
+            if avuti is None or avuti[0] is not path:
+                avuti = (path, [np.array([(q.x(), q.y()) for q in poly], float)
+                                for poly in path.toSubpathPolygons() if len(poly) >= 2])
+            nuovi[id(s)] = avuti
+            for pts in avuti[1]:
+                if n > self.DESIGN_MAX:
+                    break
+                for run in tratti_vicini(pts, cx, cy, R):
+                    out.append([tuple(q) for q in m.bed_to_img(head, run)])
+                    n += len(run)
+        self._design_punti = nuovi
+        self._design_fatto = (chiave, [p_ for _s, p_ in vicine], out)
         return out
+
+    DESIGN_MAX = 20000  # punti disegnati sul video al massimo
 
     def closeEvent(self, e):
         self.timer.stop()

@@ -5775,6 +5775,9 @@ class MainWindow(QMainWindow):
         from . import autocal_ui  # 0.23.19: foto «prima» per l'Autocalibrazione (se attiva); non tocca l'invio
 
         autocal_ui.inizio(self, lines)
+        from . import autocal_testa_ui  # 0.25.1: solo un riferimento al lavoro, non tocca l'invio
+
+        autocal_testa_ui.inizio(self, lines)
         self.ctl.stream_job(lines)
         if preview is None:
             job = getattr(self, "job", None)
@@ -6221,6 +6224,9 @@ class MainWindow(QMainWindow):
         from . import autocal_ui  # 0.23.19: Autocalibrazione, a lavoro finito bene foto «dopo» e misura in sottofondo
 
         autocal_ui.fine(self, ok)
+        from . import autocal_testa_ui  # 0.25.1: l'ultimo lavoro inciso, per la camera della testa (in prova)
+
+        autocal_testa_ui.fine(self, ok)
         if getattr(self, "_g55_stop", False) and not ok:
             self._g55_stop = False
             self._interrupted = None

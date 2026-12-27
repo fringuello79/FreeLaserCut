@@ -20,6 +20,8 @@ from freelasercut.i18n import tr  # noqa: E402
 
 os.environ.setdefault("OPENCV_LOG_LEVEL", "OFF")  # niente messaggi mentre si sondano le porte camera
 os.environ.setdefault("OPENCV_VIDEOIO_PRIORITY_OBSENSOR", "0")
+# 0.25.1 (B02E): su Linux OpenCV aspetta 10 s un fotogramma che non arriva prima di dirlo; con 4 ce ne accorgiamo prima
+os.environ.setdefault("OPENCV_VIDEOIO_V4L_SELECT_TIMEOUT", "4")
 # Media Foundation apre molto più in fretta alcune telecamere senza le trasformazioni hardware
 os.environ.setdefault("OPENCV_VIDEOIO_MSMF_ENABLE_HW_TRANSFORMS", "0")
 
@@ -771,6 +773,12 @@ IDLE_AFTER = 3.0
 STALE_S = 0.3  # a riposo, un fotogramma più vecchio di così non è «l'ultimo»: chi chiede after=0 ne aspetta uno nuovo
 FLUSH_FAST = 0.012  # una lettura più veloce di così viene dalla coda del driver, non dalla camera
 FLUSH_MAX = 10
+# 0.25.1 (rapporto B02E): una telecamera USB che non manda più fotogrammi si riapre da sola, poche volte e sempre più di
+# rado; se non basta resta l'avviso, e ⟳ la riapre a mano
+REOPEN_AFTER = 5.0  # secondi di letture fallite di fila, mentre qualcuno chiede fotogrammi, prima di riaprirla
+REOPEN_WAITS = (0.0, 5.0, 15.0)  # attesa prima di ogni tentativo; finiti questi non si riprova più da soli
+REOPEN_AGAIN = 120.0  # secondi dopo i quali i tentativi finiti si possono rifare
+REOPEN_GOOD = 60  # fotogrammi buoni di fila dopo i quali i tentativi si contano di nuovo da zero
 STALL_S = 4.0  # 0.23.14: nessun fotogramma nuovo da così tanto, mentre qualcuno li chiede: la telecamera si è fermata
 
 
@@ -789,6 +797,10 @@ class _FrameSource:
         self.idle = False
         self.n_read = 0  # fotogrammi letti (per il rapporto: quanti al secondo)
         self.t_open = time.time()
+        self.n_fail = 0  # 0.25.1: letture fallite dall'apertura
+        self.n_idle = 0  # riposi dall'apertura
+        self._fail_since = 0.0  # da quando le letture falliscono di fila (0 = l'ultima è riuscita)
+        self._fail_after_idle = False  # la prima lettura fallita è stata subito dopo un riposo
         self.size = (0, 0)
         threading.Thread(target=self._loop, daemon=True).start()
 
@@ -806,23 +818,37 @@ class _FrameSource:
             f = None  # dalla coda: troppo vecchio
         return f
 
+    def _recover(self):
+        """0.25.1: chiamata dal filo di lettura dopo ogni lettura fallita. Le telecamere USB si riaprono (CameraSource)."""
+
     def _loop(self):
         while self._running:
+            svegliata = False
+            t0 = time.time()
             if self.IDLE and time.time() - self._wanted > IDLE_AFTER:
                 with self._lock:
                     self.idle = True
+                    self.n_idle += 1
                     while self._running and time.time() - self._wanted > IDLE_AFTER:
                         self._lock.wait(1.0)
                 if not self._running:
                     break
+                svegliata, t0 = True, time.time()
+                self._fail_since = 0.0  # il tempo passato a riposo non è tempo di letture fallite
                 f = self._flush()
                 with self._lock:
                     self.idle = False
             else:
                 f = self._grab()
             if f is None:
+                self.n_fail += 1
+                if not self._fail_since:
+                    self._fail_since, self._fail_after_idle = t0, svegliata
+                if self._running:
+                    self._recover()
                 time.sleep(0.05)
                 continue
+            self._fail_since = 0.0
             with self._lock:
                 self._frame = f
                 self._t = time.time()
@@ -875,6 +901,16 @@ class _FrameSource:
         """Fotogrammi letti al secondo dall'apertura (per il rapporto)."""
         return self.n_read / max(time.time() - self.t_open, 1e-6)
 
+    def health(self):
+        """0.25.1: una riga per il rapporto e per il registro: quanti fotogrammi, quanti falliti, da quando."""
+        eta = time.time() - self._t if self._t else None
+        txt = f"{self.n_read} fotogrammi letti, ultimo " + ("mai" if eta is None else f"{eta:.1f} s fa")
+        txt += f", {self.n_fail} letture fallite, {self.n_idle} riposi"
+        if self._fail_since:
+            txt += f", ferma da {time.time() - self._fail_since:.1f} s"
+            txt += " (dalla prima lettura dopo un riposo)" if self._fail_after_idle else " (durante la lettura)"
+        return txt
+
     def frames(self, n=3, after=0.0):
         out, t = [], after
         while len(out) < n:
@@ -921,6 +957,11 @@ class CameraSource(_FrameSource):
     """Telecamera USB, letta nel primo modo che non dà un'immagine nera (vedi open_capture)."""
 
     IDLE = True  # 0.20.1: a riposo quando nessuno chiede fotogrammi
+    # 0.25.1: riapertura da sola
+    n_reopen = _tries = _good = 0  # riaperture riuscite, tentativi da quando è ferma, fotogrammi buoni di fila
+    _try_at = 0.0
+    _cap_lock = None  # c'è solo dopo un'apertura vera
+    _ident = ""
 
     def __init__(self, index, width=1920, height=1080, size=None, prefer=None):
         self.index = index
@@ -939,9 +980,12 @@ class CameraSource(_FrameSource):
             raise RuntimeError(tr("camera {0} non disponibile", index))
         self.cap.set(cv2.CAP_PROP_BUFFERSIZE, 1)
         # 0.20.2, camera della testa: la messa a fuoco automatica cambia la scala e la calibrazione salterebbe
-        self.autofocus = self._lock_focus() if size is not None else ""
+        self.lock_focus = size is not None
+        self.autofocus = self._lock_focus() if self.lock_focus else ""
         self._dark_since = time.time() - 2.0 if self.black else None  # aperta nera: resta «nera» da subito
         self._checked = 0.0
+        self._cap_lock = threading.Lock()  # 0.25.1: chiusura e riapertura non si incrociano
+        self._ident = NAMES.get(index, "") if sys.platform == "win32" else device_identity(index)
         super().__init__()
         if frame is not None:
             with self._lock:
@@ -969,10 +1013,79 @@ class CameraSource(_FrameSource):
         cam_log(f"camera {self.index}: messa a fuoco automatica prima {before:g}, dopo {after:g} → {state or '—'}")
         return state
 
-    def _grab(self):
-        ok, f = self.cap.read()
+    def _recover(self):
+        """0.25.1 (rapporto B02E: vista della testa ferma sulla prima immagine). Quando la lettura fallisce di fila la
+        telecamera si chiude e si riapre nello stesso modo e alla stessa risoluzione: con un'altra inquadratura la
+        calibrazione non varrebbe più. Se al suo posto ora c'è un'altra telecamera non si tocca niente."""
+        if self._cap_lock is None or sys.platform == "darwin":
+            return  # sul Mac una telecamera si apre solo dal filo della finestra: lì restano l'avviso e ⟳
+        now = time.time()
+        if self._tries and now - self._try_at > REOPEN_AGAIN:
+            self._tries = 0  # è passato del tempo e qualcuno la chiede di nuovo: vale la pena riprovare
+        if now - self._fail_since < REOPEN_AFTER or self._tries >= len(REOPEN_WAITS):
+            return
+        if not self._tries:
+            cam_log(f"camera {self.index} ({self.mode}): {self.health()}")
+            self._try_at = now + REOPEN_WAITS[0]
+        if now < self._try_at or self.index in OPENING:
+            return
+        self._tries += 1
+        self._try_at = now
+        n, tot = self._tries, len(REOPEN_WAITS)
+        why = self._reopen()
+        if why:
+            cam_log(f"camera {self.index}: riapertura {n} di {tot} non riuscita ({why})")
+            if n < tot:
+                self._try_at = time.time() + REOPEN_WAITS[n]
+        else:
+            self.n_reopen += 1
+            cam_log(f"camera {self.index}: riaperta da sola (tentativo {n} di {tot})")
+
+    def _reopen(self):
+        """Chiude e riapre la telecamera, nel filo di lettura. -> "" se è andata, altrimenti perché no."""
+        want = tuple(self.size)
+        with self._cap_lock:
+            if not self._running:
+                return "chiusa"
+            old, self.cap = self.cap, None
+        if old is not None:
+            old.release()
+        ident = device_identity(self.index)
+        if self._ident and ident != self._ident:
+            return "la telecamera non c'è più" if not ident else "al suo posto c'è un'altra telecamera"
+        OPENING.add(self.index)
+        try:
+            cap, mode, frame, black = open_capture(self.index, warm=1.0, first=self.mode, only_first=True, size=want)
+        finally:
+            OPENING.discard(self.index)
+        if cap is None:
+            return "non si apre"
+        size = None if frame is None else (frame.shape[1], frame.shape[0])
+        with self._cap_lock:
+            ok = self._running and mode == self.mode and size == want
+            if ok:
+                cap.set(cv2.CAP_PROP_BUFFERSIZE, 1)
+                if self.lock_focus:
+                    cap.set(cv2.CAP_PROP_AUTOFOCUS, 0)
+                self.cap = cap
         if not ok:
+            cap.release()
+            return "chiusa" if not self._running else f"altra inquadratura: {mode} {size}, prima {self.mode} {want}"
+        self._fail_since = 0.0
+        self._good = 0
+        return ""
+
+    def _grab(self):
+        cap = self.cap
+        if cap is None:
             return None
+        ok, f = cap.read()
+        if not ok or f is None:
+            self._good = 0
+            return None
+        self._good += 1
+        if self._tries and self._good >= REOPEN_GOOD:
+            self._tries = 0
         now = time.time()
         if now - self._checked > 1.0:  # ogni secondo: l'immagine è diventata nera (o è tornata)?
             self._checked = now
@@ -987,7 +1100,30 @@ class CameraSource(_FrameSource):
     def close(self):
         super().close()
         time.sleep(0.1)
-        self.cap.release()
+        with self._cap_lock:
+            cap, self.cap = self.cap, None
+        if cap is not None:
+            cap.release()
+
+
+def device_identity(index):
+    """0.25.1: a quale porta USB è attaccata la telecamera con questo numero ("" = non si sa). Staccando e riattaccando
+    una telecamera il sistema può dare il suo numero a un'altra: prima di riaprirla si controlla che sia ancora lei.
+    Linux: percorso della porta e nome, dal sistema. Windows: il nome (due telecamere uguali non si distinguono)."""
+    if not isinstance(index, int) or index < 0:
+        return ""
+    try:
+        if sys.platform.startswith("linux"):
+            base = f"/sys/class/video4linux/video{index}"
+            if not os.path.isdir(base):
+                return ""
+            with open(os.path.join(base, "name"), encoding="utf-8", errors="replace") as fh:
+                return os.path.realpath(os.path.join(base, "device")) + "|" + fh.read().strip()
+        if sys.platform == "win32":
+            return str(usb_camera_names().get(index, "") or "")
+    except Exception:  # noqa: BLE001 — senza identità si riapre come farebbe ⟳
+        pass
+    return ""
 
 
 class NetCamera(_FrameSource):

@@ -97,6 +97,13 @@ class Camera:
         return []
 
 
+class CameraViva(Camera):  # 0.25.1: senza nessuna foto il mosaico non fa partire la testa (test_v251_camera_testa.py)
+    def frames(self, n, after=None):
+        import numpy as np
+
+        return [np.zeros((4, 4, 3), np.uint8)] * n
+
+
 def sul_piano(p, andate):
     return [p.to_bed(mx, my) for mx, my in andate]
 
@@ -107,7 +114,7 @@ print("5. Foto a mosaico")
 
 def mosaico(p, zona=None):
     ctl = Scheda()
-    job = HC.HeadMosaicJob(ctl, Camera(), p, Modello(), zona or (0.0, 0.0, p.bed_x, p.bed_y))
+    job = HC.HeadMosaicJob(ctl, CameraViva(), p, Modello(), zona or (0.0, 0.0, p.bed_x, p.bed_y))
     job._check = lambda: None
     job._wait_idle = lambda *a, **k: None
     esito = {}

@@ -350,6 +350,8 @@ class CameraPanel(QWidget):
                 self._close_src()
             else:
                 skip.add(self.src.index)
+        if manual and self.head.riapri_se_ferma():  # 0.25.1 (B02E): chiusa qui, set_cameras la riapre a ricerca finita
+            camera_mod.LAST_PROBE.pop(self.head.wanted(), None)
         if self.head.index() is not None:
             skip.add(self.head.index())  # 0.20.0: la camera della testa è aperta: non si riapre per cercarla
         self._search_t0 = time.time()

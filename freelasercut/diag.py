@@ -392,6 +392,8 @@ def env_text(win=None, code=""):
         if hsrc is not None and callable(getattr(hsrc, "fps", None)):  # 0.20.1
             lines.append(f"Camera della testa: {getattr(hsrc, 'index', '?')} · {getattr(hsrc, 'size', '?')}"
                          f" · {hsrc.fps():.0f} fotogrammi/s{' · a riposo' if getattr(hsrc, 'idle', False) else ''}")
+            if callable(getattr(hsrc, "health", None)):  # 0.25.1 (B02E): la media dall'apertura non basta
+                lines.append(f"Camera della testa, lettura: {hsrc.health()} · riaperture {getattr(hsrc, 'n_reopen', 0)}")
         la = getattr(ctl, "_last_alarm", (0, 0.0))
         if la and la[0]:
             lines.append(f"Ultimo allarme: {la[0]} ({time.strftime('%H:%M:%S', time.localtime(la[1]))})")
@@ -562,6 +564,16 @@ def head_measures_text():
     except Exception:  # noqa: BLE001
         pass
     return ""
+
+
+def head_work_text():
+    """0.25.1: i numeri dell'ultima misura della camera della testa su un lavoro (head_autocal). Niente foto."""
+    try:
+        from .head_autocal import testo_misura
+
+        return testo_misura()
+    except Exception:  # noqa: BLE001
+        return ""
 
 
 _ERR_WORDS = ("Error", "Exception", "ERRORE", "Errore", "Traceback")
@@ -754,6 +766,7 @@ def make_report(path, win=None, comm=None, extra=None, user=None, screenshot=Non
                               ("foto-selezionata.txt", photo_text(win) if photo else ""),
                               ("calibrazione-camera.json", camera_text()),
                               ("camera-testa-misure.json", head_measures_text()),
+                              ("camera-testa-lavoro.json", head_work_text()),
                               ("telecamere.txt", cameras_log_text(win))):
                 if txt and txt.strip():
                     z.writestr(name, sanitize(txt))
