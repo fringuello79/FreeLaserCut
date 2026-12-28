@@ -210,6 +210,48 @@ def tieni_misura(saved):
         TIENI.add((int(w), int(h)))
     except (TypeError, ValueError):
         pass
+    _ripensamento()
+
+
+def ricorda_prima(index, size):
+    """Si cerca un'immagine più nitida per rifare la calibrazione: quello che si sapeva di questa camera si tiene da
+    parte, perché se la calibrazione nuova non si finisce si torna qui (tieni_misura, al prossimo avvio o con ⟳).
+    Si tengono le voci così come sono scritte: all'avvio i nomi delle telecamere non si conoscono ancora."""
+    with _modes_lock:
+        data = _read_modes()
+        chiavi = {f"#{index}", _mode_key(index), _chiave_cercata(index)}
+        data[f"prima:#{index}"] = {"misura": [int(size[0]), int(size[1])], "voci": {k: data.get(k) for k in chiavi}}
+        _write_modes(data)
+
+
+def dimentica_prima(index):
+    """La ricerca non ha trovato di meglio: niente a cui tornare (e resta scritto che è già stata fatta)."""
+    with _modes_lock:
+        data = _read_modes()
+        if data.pop(f"prima:#{index}", None) is not None:
+            _write_modes(data)
+
+
+def _ripensamento():
+    """La calibrazione salvata è ancora quella fatta con il modo messo da parte: si torna a quel modo. Se invece è
+    stata rifatta (altra misura) o non c'è più, il modo messo da parte non serve."""
+    with _modes_lock:
+        data = _read_modes()
+        prima = [k for k in data if k.startswith("prima:")]
+        for k in prima:
+            v = data.pop(k)
+            try:
+                if tuple(v["misura"]) not in TIENI:
+                    continue
+                for chiave, valore in v["voci"].items():
+                    data.pop(chiave, None)
+                    if valore:
+                        data[chiave] = valore
+                cam_log(f"camera {k[7:]}: la calibrazione è ancora quella di prima, torno alla sua misura")
+            except (TypeError, KeyError, AttributeError):
+                continue  # file rovinato: si riparte come se non ci fosse niente da parte
+        if prima:
+            _write_modes(data)
 
 
 def _punti(frame):
@@ -1125,13 +1167,13 @@ class CameraSource(_FrameSource):
             if not self._running:
                 return "chiusa"
             old, self.cap = self.cap, None
-        if old is not None:
-            old.release()
-        ident = device_identity(self.index)
-        if self._ident and ident != self._ident:
-            return "la telecamera non c'è più" if not ident else "al suo posto c'è un'altra telecamera"
-        OPENING.add(self.index)
+        OPENING.add(self.index)  # già da qui: chiudere una telecamera bloccata può durare secondi, e nessuno la apra intanto
         try:
+            if old is not None:
+                old.release()
+            ident = device_identity(self.index)
+            if self._ident and ident != self._ident:
+                return "la telecamera non c'è più" if not ident else "al suo posto c'è un'altra telecamera"
             cap, mode, frame, black = open_capture(self.index, warm=1.0, first=self.mode, only_first=True, size=want)
         finally:
             OPENING.discard(self.index)

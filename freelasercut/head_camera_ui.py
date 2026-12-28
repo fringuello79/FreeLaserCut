@@ -294,6 +294,8 @@ class HeadCameraCard(QWidget):
         src = self.src
         if src is None or self.busy() or not isinstance(src, CameraSource):
             return False
+        if src.index in camera_mod.OPENING:
+            return False  # si sta già riaprendo da sola: due aperture insieme darebbero errore
         if not self.ferma() and src.get(after=time.time(), timeout=1.0) is not None:
             return False
         camera_mod.cam_log(f"camera {src.index}, testa: ferma, con ⟳ la riapro · {src.health()}")

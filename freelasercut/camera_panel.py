@@ -1340,6 +1340,8 @@ class CameraPanel(QWidget):
                 "FreeLaserCut torna tutto com'era.", w, h)) != QMessageBox.Yes:
             return True
         idx = src.index
+        if (w, h) in camera_mod.TIENI:
+            camera_mod.ricorda_prima(idx, src.size)  # se ci ripensa, si torna qui
         self._close_src()
         camera_mod.LAST_PROBE.pop(idx, None)
         camera_mod.TIENI.clear()
@@ -1350,6 +1352,8 @@ class CameraPanel(QWidget):
             self.state.setText(tr("Non riesco ad aprire la camera: {0}", exc))
             return False
         nw, nh = self.src.size
+        if nw * nh <= w * h:
+            camera_mod.dimentica_prima(idx)
         self.cal_text.setText(tr("Telecamera a {0} × {1}.", nw, nh) if nw * nh > w * h else
                               tr("Questa telecamera non dà di più: resta a {0} × {1}.", nw, nh))
         self.update_state()

@@ -186,6 +186,68 @@ check("A14 niente resta aperto", not _vive)
 camera.segna_cercata(2, None)
 check("A15 con ⟳ la ricerca si può rifare", not camera.gia_cercata(2))
 check("A16 il file dei modi resta leggibile dalla versione di prima: modo per camera", camera.remembered_mode(0) == "msmf-1080")
+# il piano è calibrato a 640 × 480 e si cerca un'immagine più nitida, ma la calibrazione nuova non si finisce
+VECCHIA, NUOVA = {"frame_size": [640, 480]}, {"frame_size": [1920, 1080]}
+
+
+def nitida():
+    da_capo()
+    camera.remember_mode(0, "msmf")
+    camera.tieni_misura(VECCHIA)
+    camera.ricorda_prima(0, (640, 480))
+    camera.TIENI.clear()
+    return apri(0)[1]
+
+
+check("A17 «Immagine più nitida»: si passa a 1920 × 1080", nitida() == (1920, 1080))
+camera.tieni_misura(VECCHIA)  # riaperto il programma
+check("A18 …ma se la calibrazione non si finisce, riaprendo torna 640 × 480", apri(0)[1] == (640, 480), APERTE)
+check("A19 …e la prossima volta si può chiedere di nuovo", not camera.gia_cercata(0))
+nitida()
+camera.tieni_misura(NUOVA)
+check("A20 calibrazione rifatta: resta 1920 × 1080, anche dopo", apri(0)[1] == (1920, 1080)
+      and (camera.tieni_misura(NUOVA), apri(0)[1])[1] == (1920, 1080)
+      and not any(k.startswith("prima:") for k in camera._read_modes()))
+nitida()
+camera.tieni_misura(None)
+check("A21 calibrazione tolta: resta la migliore", apri(0)[1] == (1920, 1080))
+
+
+camera.NAMES[0] = "Sculpfun iCAM"  # con il nome: all'avvio non lo si sa ancora
+nitida()
+nome = camera.NAMES.pop(0)
+camera.tieni_misura(VECCHIA)
+camera.NAMES[0] = nome
+check("A21b lo stesso con il nome della telecamera, conosciuto solo dopo", apri(0)[1] == (640, 480), camera._read_modes())
+camera.NAMES.pop(0)
+da_capo()
+camera.ricorda_prima(2, (640, 480))
+apri(2)
+camera.dimentica_prima(2)
+camera.tieni_misura(VECCHIA)
+check("A21d camera che non dà di più: non si richiede a ogni avvio", camera.gia_cercata(2))
+camera._write_modes({"prima:#0": "rovinato", "#0": "msmf"})
+camera.tieni_misura(VECCHIA)
+check("A21c file rovinato: nessun errore", camera._read_modes() == {"#0": "msmf"})
+
+
+class Lenta:
+    """Telecamera bloccata: mentre si chiude deve già risultare «in apertura»."""
+    vista = None
+
+    def release(self):
+        Lenta.vista = 7 in camera.OPENING
+
+
+import threading  # noqa: E402
+
+rotta = types.SimpleNamespace(size=(640, 480), _cap_lock=threading.Lock(), _running=True, cap=Lenta(), index=7,
+                              _ident="porta di prima", mode="msmf", lock_focus=False)
+vera_id, camera.device_identity = camera.device_identity, lambda i: ""
+perche = camera.CameraSource._reopen(rotta)
+camera.device_identity = vera_id
+check("A22 riapertura da sola: nessun altro apre la telecamera mentre si chiude, e alla fine è libera", Lenta.vista is True
+      and perche and 7 not in camera.OPENING, (Lenta.vista, perche))
 da_capo()
 vera_soglia = camera.POCHI_PUNTI
 camera.POCHI_PUNTI = 0
@@ -254,6 +316,9 @@ check("C2 …e la prima scrittura del programma rimette a posto il file", not re
 remote._macchina_ora = None
 with open(remote.scelta_path(), "w", encoding="utf-8") as fh:
     json.dump({"on": True, "macchina": True}, fh)
+remote.RemoteServer(w)
+letto = remote._macchina_ora
+check("C2b il permesso si legge all'avvio, non al primo comando", letto is not None, letto)
 check("C3 all'avvio vale quello che la persona aveva scelto", remote.permesso_macchina())
 rs._domanda, rs._domanda_di = object(), "frame"
 prima = len(w.editor.doc.shapes)

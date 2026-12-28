@@ -173,6 +173,7 @@ class RemoteServer:
     def __init__(self, win, ascolta=False):
         """0.23.19: l'oggetto c'è sempre (comandi e diario della scheda), ma ascolta sulla porta solo se acceso."""
         self.win = win
+        permesso_macchina()  # 0.25.1: si legge adesso, all'avvio, non al primo comando
         self.token = secrets.token_hex(16)
         self.server = QTcpServer()
         self.server.newConnection.connect(self._new)
