@@ -62,6 +62,7 @@ NAMES = (
     "Halantar-git",  # 0.23.19: traduzione russa (PR #45)
     "Brian T.",  # 0.23.19
     "Aniello B.",  # 0.23.19
+    "Nicoletta",  # 0.25.1: rapporti sulla camera
     # mdani76 (Ale, 17/12) è Mauro Dani, già nell'elenco come maurodani76: non si ripete
 )
 # 0.22.2 (Ale, 22/11): i co-sviluppatori. L'UNICO posto in cui stanno; li mostrano Aiuto → Informazioni, la targa dei

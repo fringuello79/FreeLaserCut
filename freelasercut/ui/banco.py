@@ -1617,6 +1617,9 @@ class LayerRail(QWidget):
 
 
 # ============================================================ percorso «dal disegno al pezzo»
+SCROLL_GAP = 6  # px fra i pulsanti dei passi e la barra di scorrimento
+
+
 class JobFlow(QFrame):
     def cool_refresh(self, profile=None):
         """0.23.16: la riga delle pause di raffreddamento (nascosta se sono spente)."""
@@ -1647,6 +1650,9 @@ class JobFlow(QFrame):
         self.scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
         self.scroll.setStyleSheet("QScrollArea#bcStepsScroll, QWidget#bcSteps { background: transparent; border: none; }")
         self.scroll.setWidget(self.steps_host)
+        # 0.25.1 (rinosp, #48): quando c'è, la barra di scorrimento non si appoggia più ai pulsanti
+        self.scroll.verticalScrollBar().rangeChanged.connect(
+            lambda _a, b: v.setContentsMargins(0, 0, SCROLL_GAP if b > 0 else 0, 0))
         outer.addWidget(self.scroll, 1)
         v.addWidget(_label(tr("DAL DISEGNO AL PEZZO"), "bcSection"))
         self.steps = []
@@ -1848,6 +1854,42 @@ class JobFlow(QFrame):
 
 
 # ============================================================ barra contestuale accanto alla selezione
+class _CtxGrip(QWidget):
+    """0.25.1: un bordo della barra delle misure che si trascina (a sinistra la sposta, a destra la allarga). Sta nel
+    margine della barra: non toglie posto alle caselle."""
+
+    W = 8
+
+    def __init__(self, bar, resize):
+        super().__init__(bar)
+        self.bar, self.resize_grip = bar, resize
+        self.setCursor(Qt.SizeHorCursor if resize else Qt.SizeAllCursor)
+        self.setToolTip(tr("Trascina per allargare o stringere la barra. Doppio clic: larghezza automatica") if resize else
+                        tr("Trascina per spostare la barra. Doppio clic: torna accanto alla selezione"))
+
+    def paintEvent(self, _e):
+        p = QPainter(self)
+        p.setRenderHint(QPainter.Antialiasing)
+        p.setPen(Qt.NoPen)
+        p.setBrush(QColor(tc("#6F7D9C")))
+        for k in (-1, 0, 1):
+            p.drawEllipse(QPointF(self.width() / 2, self.height() / 2 + 5 * k), 1.3, 1.3)
+        p.end()
+
+    def mousePressEvent(self, e):
+        if e.button() == Qt.LeftButton:
+            self.bar.presa(e.globalPosition(), self.resize_grip)
+
+    def mouseMoveEvent(self, e):
+        self.bar.trascina(e.globalPosition())
+
+    def mouseReleaseEvent(self, _e):
+        self.bar.lascia()
+
+    def mouseDoubleClickEvent(self, _e):
+        self.bar.automatica(larghezza=self.resize_grip, posto=not self.resize_grip)
+
+
 class ContextBar(QFrame):
     """Misure e comandi della selezione, accanto alla selezione.
 
@@ -1856,6 +1898,7 @@ class ContextBar(QFrame):
     richiusa: resta una riga sola e il piano si vede meglio. Tutti i comandi restano nel menu radiale (tasto destro)
     e nella ricerca (Ctrl+F)."""
 
+    MIN_W = 320  # px: più stretta non si legge niente
     FOLD_BELOW = 700  # altezza del piano (px) sotto la quale la riga dei comandi parte richiusa
 
     def __init__(self, win):
@@ -1966,15 +2009,104 @@ class ContextBar(QFrame):
         row.addStretch(1)
         row.addWidget(_act_button(a["delete"], "bcTool", 18))
         v.addWidget(self.row2)
+        # 0.25.1 (rinosp, #48): la barra si sposta (dal bordo sinistro o da uno spazio vuoto) e si allarga (dal bordo
+        # destro). Vale finché non si rimette in automatico, anche al prossimo avvio
+        self.posto = self._leggi_numeri("banco_ctx_pos", 2, 0.0, 1.0)  # frazioni dello spazio libero, o None
+        larga = self._leggi_numeri("banco_ctx_w", 1, self.MIN_W, 10000)
+        self.larga = int(larga[0]) if larga else None
+        self._presa = None  # (allarga?, punto dello schermo, x, y, larghezza) mentre si trascina
+        self._mossa = False
+        self.g_move, self.g_size = _CtxGrip(self, False), _CtxGrip(self, True)
         self.narrow = False
         self._fold_choice = win.qs.value("banco_ctx_fold", "auto")  # auto | open | closed
         self._apply_fold()
         self.hide()
 
+    # -- 0.25.1: spostata e allargata a mano
+    def _leggi_numeri(self, chiave, quanti, minimo, massimo):
+        try:
+            v = [float(x) for x in str(self.win.qs.value(chiave, "") or "").split(";")]
+        except ValueError:
+            return None
+        return tuple(v) if len(v) == quanti and all(minimo <= x <= massimo for x in v) else None
+
+    def _spazio(self):
+        """(x più a sinistra, y più in alto, quanto si può andare a destra, quanto in basso) per la barra com'è adesso."""
+        cv = self.win.canvas
+        return RULER + 8, 8, max(cv.width() - self.width() - 8 - (RULER + 8), 0), max(cv.height() - self.height() - 96 - 8, 0)
+
+    def presa(self, punto, allarga):
+        self._presa, self._mossa = (allarga, punto, self.x(), self.y(), self.width()), False
+
+    def trascina(self, punto):
+        if self._presa is None:
+            return
+        allarga, da, x, y, w = self._presa
+        d = punto - da
+        if not self._mossa and abs(d.x()) + abs(d.y()) < 5:
+            return  # un clic non sposta niente
+        self._mossa = True
+        x0, y0, dx, dy = self._spazio()
+        if allarga:
+            self.larga = int(max(self.MIN_W, min(w + d.x(), self.win.canvas.width() - 8 - x)))
+            self.expanded = False
+            self._ferma_a = (x, y)  # mentre si allarga il bordo sinistro sta fermo
+        else:
+            self.posto = (min(max((x + d.x() - x0) / dx, 0.0), 1.0) if dx else 0.0,
+                          min(max((y + d.y() - y0) / dy, 0.0), 1.0) if dy else 0.0)
+        self.place(self.win.canvas, *getattr(self, "_last_insets", (300, 300)))
+
+    def lascia(self):
+        mossa, self._presa, self._mossa, self._ferma_a = self._mossa, None, False, None
+        if mossa:
+            self._ricorda()
+
+    def automatica(self, larghezza=False, posto=False):
+        """Di nuovo la larghezza che serve, o di nuovo accanto alla selezione."""
+        self._presa, self._mossa, self._ferma_a = None, False, None
+        if larghezza:
+            self.larga = None
+        if posto:
+            self.posto = None
+        self._ricorda()
+        self.place(self.win.canvas, *getattr(self, "_last_insets", (300, 300)))
+
+    def _ricorda(self):
+        self.win.qs.setValue("banco_ctx_pos", "" if self.posto is None else f"{self.posto[0]:.4f};{self.posto[1]:.4f}")
+        self.win.qs.setValue("banco_ctx_w", "" if self.larga is None else str(self.larga))
+
+    def mousePressEvent(self, e):  # uno spazio vuoto della barra
+        if e.button() == Qt.LeftButton:
+            self.presa(e.globalPosition(), False)
+        e.accept()
+
+    def mouseMoveEvent(self, e):
+        self.trascina(e.globalPosition())
+        e.accept()
+
+    def mouseReleaseEvent(self, e):
+        self.lascia()
+        e.accept()
+
+    def mouseDoubleClickEvent(self, e):
+        self.automatica(posto=True)
+        e.accept()
+
+    def resizeEvent(self, e):
+        super().resizeEvent(e)
+        for g, x in ((self.g_move, 0), (self.g_size, self.width() - _CtxGrip.W)):
+            g.setGeometry(x, 6, _CtxGrip.W, max(self.height() - 12, 10))
+            g.raise_()
+
     # -- 0.23.13: la freccetta delle misure che non entrano
     def eventFilter(self, obj, e):
         if obj is getattr(self, "_ext", None):
             t = e.type()
+            if t in (QEvent.Move, QEvent.Resize):  # 0.25.1 (#48): Qt le lascia meno posto della sua larghezza: era tagliata
+                fuori = obj.x() + obj.width() - self.win.numeric.width()
+                if fuori > 0:
+                    obj.move(obj.x() - fuori, obj.y())
+                return False
             if t in (QEvent.MouseButtonPress, QEvent.MouseButtonDblClick):
                 if e.button() == Qt.LeftButton:
                     QTimer.singleShot(0, lambda: self.set_expanded(not self.expanded))
@@ -2078,12 +2210,12 @@ class ContextBar(QFrame):
             self.adjustSize()
             band_now = room
         else:
-            band_now = band
+            band_now = band if self.larga is None else min(self.larga, room)
         if self.sizeHint().width() > band_now:  # non ci sta: i tre comandi in più passano nel menu «Altro»
             self._set_narrow(True)
             self.adjustSize()
         # mai più larga dello spazio libero: la riga delle misure, se serve, mostra il resto con la freccetta «›»
-        w = min(self.sizeHint().width(), max(band_now, 320))
+        w = min(self.sizeHint().width(), max(band_now, self.MIN_W))
         self.resize(w, self.sizeHint().height())
         h = self.height()
         x = int((left + right) / 2 - w / 2)
@@ -2091,7 +2223,12 @@ class ContextBar(QFrame):
         if y + h > cv.height() - 96:
             y = int(top - h - 16)
         y = max(8, min(y, cv.height() - h - 96))
-        if self.expanded:
+        if getattr(self, "_ferma_a", None):
+            x, y = self._ferma_a
+        elif self.posto is not None:
+            x0, y0, dx, dy = self._spazio()
+            x, y = int(round(x0 + self.posto[0] * dx)), int(round(y0 + self.posto[1] * dy))
+        elif self.expanded or self.larga is not None:
             x = max(RULER + 8, min(x, cv.width() - w - 8))
         else:
             hi = lo + band - w

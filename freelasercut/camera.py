@@ -20,6 +20,8 @@ from freelasercut.i18n import tr  # noqa: E402
 
 os.environ.setdefault("OPENCV_LOG_LEVEL", "OFF")  # niente messaggi mentre si sondano le porte camera
 os.environ.setdefault("OPENCV_VIDEOIO_PRIORITY_OBSENSOR", "0")
+# 0.25.1 (B02E): su Linux OpenCV aspetta 10 s un fotogramma che non arriva prima di dirlo; con 4 ce ne accorgiamo prima
+os.environ.setdefault("OPENCV_VIDEOIO_V4L_SELECT_TIMEOUT", "4")
 # Media Foundation apre molto più in fretta alcune telecamere senza le trasformazioni hardware
 os.environ.setdefault("OPENCV_VIDEOIO_MSMF_ENABLE_HW_TRANSFORMS", "0")
 
@@ -154,21 +156,25 @@ def remembered_mode(index):
     return data.get(f"#{index}")
 
 
-def remember_mode(index, mode):
+def _write_modes(data):
     import json
 
+    try:
+        tmp = _modes_path() + ".tmp"
+        with open(tmp, "w", encoding="utf-8") as fh:
+            json.dump(data, fh, indent=1, ensure_ascii=False)
+        os.replace(tmp, _modes_path())
+    except OSError:
+        pass
+
+
+def remember_mode(index, mode):
     with _modes_lock:
-        try:
-            data = _read_modes()
-            key = _mode_key(index, mode)
-            if data.get(key) != mode:
-                data[key] = mode
-                tmp = _modes_path() + ".tmp"
-                with open(tmp, "w", encoding="utf-8") as fh:
-                    json.dump(data, fh, indent=1, ensure_ascii=False)
-                os.replace(tmp, _modes_path())
-        except OSError:
-            pass
+        data = _read_modes()
+        key = _mode_key(index, mode)
+        if data.get(key) != mode:
+            data[key] = mode
+            _write_modes(data)
 
 
 def _ordered_modes(index, first=None):
@@ -188,83 +194,198 @@ def too_small(frame):
     return frame is not None and (frame.shape[1] < MIN_USABLE[0] or frame.shape[0] < MIN_USABLE[1])
 
 
+# 0.25.1 (rapporti EF96, EF6B, 0649): la ricerca si fermava al primo modo non nero. La Sculpfun iCAM letta con «msmf» e
+# la telecamera dei Falcon con «dshow-nativa» danno 640 × 480, ma le stesse camere con «msmf-1080» danno 1920 × 1080:
+# quasi sette volte i punti. Sotto POCHI_PUNTI si provano tutti i modi, una volta sola, e si tiene il migliore.
+POCHI_PUNTI = 1280 * 720
+TANTI_PUNTI = 1920 * 1080
+TIENI = set()  # misure (w, h) da non cambiare: quella con cui è fatta la calibrazione del piano
+
+
+def tieni_misura(saved):
+    """La misura della calibrazione salvata (o niente) non si tocca: con un'altra la calibrazione non varrebbe più."""
+    TIENI.clear()
+    try:
+        w, h = (saved or {}).get("frame_size") or ()
+        TIENI.add((int(w), int(h)))
+    except (TypeError, ValueError):
+        pass
+    _ripensamento()
+
+
+def ricorda_prima(index, size):
+    """Si cerca un'immagine più nitida per rifare la calibrazione: quello che si sapeva di questa camera si tiene da
+    parte, perché se la calibrazione nuova non si finisce si torna qui (tieni_misura, al prossimo avvio o con ⟳).
+    Si tengono le voci così come sono scritte: all'avvio i nomi delle telecamere non si conoscono ancora."""
+    with _modes_lock:
+        data = _read_modes()
+        chiavi = {f"#{index}", _mode_key(index), _chiave_cercata(index)}
+        data[f"prima:#{index}"] = {"misura": [int(size[0]), int(size[1])], "voci": {k: data.get(k) for k in chiavi}}
+        _write_modes(data)
+
+
+def dimentica_prima(index):
+    """La ricerca non ha trovato di meglio: niente a cui tornare (e resta scritto che è già stata fatta)."""
+    with _modes_lock:
+        data = _read_modes()
+        if data.pop(f"prima:#{index}", None) is not None:
+            _write_modes(data)
+
+
+def _ripensamento():
+    """La calibrazione salvata è ancora quella fatta con il modo messo da parte: si torna a quel modo. Se invece è
+    stata rifatta (altra misura) o non c'è più, il modo messo da parte non serve."""
+    with _modes_lock:
+        data = _read_modes()
+        prima = [k for k in data if k.startswith("prima:")]
+        for k in prima:
+            v = data.pop(k)
+            try:
+                if tuple(v["misura"]) not in TIENI:
+                    continue
+                for chiave, valore in v["voci"].items():
+                    data.pop(chiave, None)
+                    if valore:
+                        data[chiave] = valore
+                cam_log(f"camera {k[7:]}: la calibrazione è ancora quella di prima, torno alla sua misura")
+            except (TypeError, KeyError, AttributeError):
+                continue  # file rovinato: si riparte come se non ci fosse niente da parte
+        if prima:
+            _write_modes(data)
+
+
+def _punti(frame):
+    return frame.shape[0] * frame.shape[1]
+
+
+def poca_risoluzione(size):
+    return bool(size) and 0 < size[0] * size[1] < POCHI_PUNTI
+
+
+def _chiave_cercata(index):
+    return f"cercata:{_mode_key(index)}"
+
+
+def gia_cercata(index):
+    """Per questa camera sono già stati provati tutti i modi in cerca di un'immagine più grande?"""
+    return bool(_read_modes().get(_chiave_cercata(index)))
+
+
+def segna_cercata(index, misura):
+    """misura «1920×1080» = trovata la migliore; None = da rifare (la persona ha premuto ⟳)."""
+    with _modes_lock:
+        data = _read_modes()
+        if data.get(_chiave_cercata(index)) == misura:
+            return
+        data.pop(_chiave_cercata(index), None)
+        if misura:
+            data[_chiave_cercata(index)] = misura
+        _write_modes(data)
+
+
+def _prova_modo(index, modo, warm, want=None):
+    """Apre la camera in un modo e ne legge un'immagine. -> (cap, fotogramma) oppure (None, None) se non si apre."""
+    name, api_name, size, fourcc = modo
+    if want is not None and size is not None:
+        size = tuple(want)
+    t0 = time.time()
+    try:
+        cap = cv2.VideoCapture(index, getattr(cv2, api_name, cv2.CAP_ANY))
+    except Exception as exc:  # noqa: BLE001
+        cam_log(f"camera {index} · {name}: errore all'apertura {exc}")
+        return None, None
+    if not cap.isOpened():
+        cap.release()
+        cam_log(f"camera {index} · {name}: non si apre")
+        return None, None
+    if fourcc:
+        cap.set(cv2.CAP_PROP_FOURCC, cv2.VideoWriter_fourcc(*fourcc))
+    if size:
+        cap.set(cv2.CAP_PROP_FRAME_WIDTH, size[0])
+        cap.set(cv2.CAP_PROP_FRAME_HEIGHT, size[1])
+    frame, reads, end = None, 0, time.time() + warm
+    while True:  # l'esposizione automatica può dare i primi fotogrammi scuri: aspetto un poco
+        ok, f = cap.read()
+        reads += 1
+        if ok and f is not None:
+            frame = f
+            if not is_black(f) and reads >= 3:
+                break
+        if time.time() > end and reads >= 3:
+            break
+    mean, bright = frame_stats(frame)
+    shape = "nessun fotogramma" if frame is None else f"{frame.shape[1]}×{frame.shape[0]}"
+    black = frame is None or is_black(frame)
+    tiny = not black and too_small(frame)
+    cam_log(f"camera {index} · {name}: {shape}, luminosità media {mean:.0f}, chiaro {bright:.0f}"
+            f"{' (NERA)' if black else ''}{' (TROPPO PICCOLA)' if tiny else ''}, {reads} letture in "
+            f"{time.time() - t0:.1f} s")
+    return cap, frame
+
+
 def open_capture(index, warm=2.5, first=None, only_first=False, size=None):
-    """Apre la telecamera nel primo modo che dà un'immagine non nera e non minuscola.
+    """Apre la telecamera nel primo modo che dà un'immagine non nera e abbastanza grande.
     Restituisce (cap, modo, fotogramma, nera) oppure (None, None, None, True) se non si apre in nessun modo.
     Se tutti i modi danno nero, tiene quello con l'immagine più chiara (può essere davvero buio).
     0.23.18: un'immagine sotto MIN_USABLE non ferma la ricerca e non si ricorda; se nessun modo dà di meglio si tiene
-    la più grande. Con only_first, se il primo modo dà un'immagine così, si provano anche gli altri.
+    la più grande. 0.25.1: sotto POCHI_PUNTI si provano, una volta sola, tutti i modi e si tiene il più grande; non se
+    è la misura della calibrazione (TIENI). Con only_first gli altri modi si provano solo in questi due casi.
+    Mai due aperture insieme: la iCAM, tenuta aperta in un modo, negli altri «non si apre» (EF96).
     size (0.20.0, camera della testa): risoluzione chiesta al posto di quella dei modi."""
-    best = None  # (luminosità, cap, modo, fotogramma)
-    small = None  # (punti, cap, modo, fotogramma): la più grande fra le immagini minuscole non nere
+    nere, viste = [], []  # (luminosità, modo) e (punti, modo) delle prove scartate
+    fatta = None  # l'ultima prova, ancora aperta: (cap, modo, fotogramma, nera)
     tried = _ordered_modes(index, first)
-    want = size
-    for n, (name, api_name, size, fourcc) in enumerate(tried):
-        if only_first and n >= 1 and small is None:
+    cerca = size is None and not gia_cercata(index)
+    for n, modo in enumerate(tried):
+        if only_first and n >= 1 and not viste:
             break
-        if want is not None and size is not None:
-            size = tuple(want)
-        api = getattr(cv2, api_name, cv2.CAP_ANY)
-        t0 = time.time()
-        try:
-            cap = cv2.VideoCapture(index, api)
-        except Exception as exc:  # noqa: BLE001
-            cam_log(f"camera {index} · {name}: errore all'apertura {exc}")
+        if fatta is not None:
+            fatta[0].release()
+            fatta = None
+        cap, frame = _prova_modo(index, modo, warm, size)
+        if cap is None:
             continue
-        if not cap.isOpened():
-            cap.release()
-            cam_log(f"camera {index} · {name}: non si apre")
+        if frame is None:
+            nere.append((-1.0, modo[0]))
+            fatta = (cap, modo[0], None, True)
             continue
-        if fourcc:
-            cap.set(cv2.CAP_PROP_FOURCC, cv2.VideoWriter_fourcc(*fourcc))
-        if size:
-            cap.set(cv2.CAP_PROP_FRAME_WIDTH, size[0])
-            cap.set(cv2.CAP_PROP_FRAME_HEIGHT, size[1])
-        frame, reads, end = None, 0, time.time() + warm
-        while True:  # l'esposizione automatica può dare i primi fotogrammi scuri: aspetto un poco
-            ok, f = cap.read()
-            reads += 1
-            if ok and f is not None:
-                frame = f
-                if not is_black(f) and reads >= 3:
-                    break
-            if time.time() > end and reads >= 3:
-                break
-        mean, bright = frame_stats(frame)
-        shape = "nessun fotogramma" if frame is None else f"{frame.shape[1]}×{frame.shape[0]}"
-        black = frame is None or is_black(frame)
-        tiny = not black and too_small(frame)
-        cam_log(f"camera {index} · {name}: {shape}, luminosità media {mean:.0f}, chiaro {bright:.0f}"
-                f"{' (NERA)' if black else ''}{' (TROPPO PICCOLA)' if tiny else ''}, {reads} letture in "
-                f"{time.time() - t0:.1f} s")
-        if frame is not None and not black and not tiny:
-            for other in (best, small):
-                if other is not None:
-                    other[1].release()
-            remember_mode(index, name)
-            return cap, name, frame, False
-        if tiny:
-            area = frame.shape[0] * frame.shape[1]
-            if small is None or area > small[0]:
-                if small is not None:
-                    small[1].release()
-                small = (area, cap, name, frame)
-            else:
-                cap.release()
-        elif frame is not None and (best is None or bright > best[0]):
-            if best is not None:
-                best[1].release()
-            best = (bright, cap, name, frame)
-        else:
-            cap.release()
-    if small is not None:  # meglio un'immagine piccola che una nera; il modo non si ricorda
-        if best is not None:
-            best[1].release()
-        cam_log(f"camera {index}: nessun modo dà più di {small[3].shape[1]}×{small[3].shape[0]}")
-        return small[1], small[2], small[3], False
-    if best is None:
+        if is_black(frame):
+            nere.append((frame_stats(frame)[1], modo[0]))
+            fatta = (cap, modo[0], frame, True)
+            continue
+        punti, misura = _punti(frame), (frame.shape[1], frame.shape[0])
+        fatta = (cap, modo[0], frame, False)
+        if not too_small(frame) and (misura in TIENI or not cerca
+                                     or punti >= (TANTI_PUNTI if viste else POCHI_PUNTI)):
+            remember_mode(index, modo[0])
+            if viste and cerca:
+                segna_cercata(index, f"{misura[0]}×{misura[1]}")
+                cam_log(f"camera {index}: uso {modo[0]}, {misura[0]}×{misura[1]}")
+            return fatta
+        viste.append((punti, modo[0]))
+    if not viste and not any(b >= 0 for b, _m in nere):
+        if fatta is not None:
+            fatta[0].release()
         return None, None, None, True
-    return best[1], best[2], best[3], True
+    # la più grande fra le immagini viste; se sono tutte nere, la più chiara. A parità vince la prima provata
+    scelto = max(viste or nere, key=lambda v: v[0])[1]
+    if fatta is None or fatta[1] != scelto:
+        if fatta is not None:
+            fatta[0].release()
+        cap, frame = _prova_modo(index, next(m for m in tried if m[0] == scelto), warm, size)
+        if cap is None or frame is None:
+            if cap is not None:
+                cap.release()
+            return None, None, None, True
+        fatta = (cap, scelto, frame, is_black(frame))
+    if viste:
+        f = fatta[2]
+        cam_log(f"camera {index}: nessun modo dà più di {f.shape[1]}×{f.shape[0]}")
+        if not fatta[3] and not too_small(f):
+            remember_mode(index, scelto)
+            if cerca:
+                segna_cercata(index, f"{f.shape[1]}×{f.shape[0]}")
+    return fatta
 
 
 def mac_camera_permission(then=None):
@@ -771,6 +892,12 @@ IDLE_AFTER = 3.0
 STALE_S = 0.3  # a riposo, un fotogramma più vecchio di così non è «l'ultimo»: chi chiede after=0 ne aspetta uno nuovo
 FLUSH_FAST = 0.012  # una lettura più veloce di così viene dalla coda del driver, non dalla camera
 FLUSH_MAX = 10
+# 0.25.1 (rapporto B02E): una telecamera USB che non manda più fotogrammi si riapre da sola, poche volte e sempre più di
+# rado; se non basta resta l'avviso, e ⟳ la riapre a mano
+REOPEN_AFTER = 5.0  # secondi di letture fallite di fila, mentre qualcuno chiede fotogrammi, prima di riaprirla
+REOPEN_WAITS = (0.0, 5.0, 15.0)  # attesa prima di ogni tentativo; finiti questi non si riprova più da soli
+REOPEN_AGAIN = 120.0  # secondi dopo i quali i tentativi finiti si possono rifare
+REOPEN_GOOD = 60  # fotogrammi buoni di fila dopo i quali i tentativi si contano di nuovo da zero
 STALL_S = 4.0  # 0.23.14: nessun fotogramma nuovo da così tanto, mentre qualcuno li chiede: la telecamera si è fermata
 
 
@@ -789,6 +916,10 @@ class _FrameSource:
         self.idle = False
         self.n_read = 0  # fotogrammi letti (per il rapporto: quanti al secondo)
         self.t_open = time.time()
+        self.n_fail = 0  # 0.25.1: letture fallite dall'apertura
+        self.n_idle = 0  # riposi dall'apertura
+        self._fail_since = 0.0  # da quando le letture falliscono di fila (0 = l'ultima è riuscita)
+        self._fail_after_idle = False  # la prima lettura fallita è stata subito dopo un riposo
         self.size = (0, 0)
         threading.Thread(target=self._loop, daemon=True).start()
 
@@ -806,23 +937,37 @@ class _FrameSource:
             f = None  # dalla coda: troppo vecchio
         return f
 
+    def _recover(self):
+        """0.25.1: chiamata dal filo di lettura dopo ogni lettura fallita. Le telecamere USB si riaprono (CameraSource)."""
+
     def _loop(self):
         while self._running:
+            svegliata = False
+            t0 = time.time()
             if self.IDLE and time.time() - self._wanted > IDLE_AFTER:
                 with self._lock:
                     self.idle = True
+                    self.n_idle += 1
                     while self._running and time.time() - self._wanted > IDLE_AFTER:
                         self._lock.wait(1.0)
                 if not self._running:
                     break
+                svegliata, t0 = True, time.time()
+                self._fail_since = 0.0  # il tempo passato a riposo non è tempo di letture fallite
                 f = self._flush()
                 with self._lock:
                     self.idle = False
             else:
                 f = self._grab()
             if f is None:
+                self.n_fail += 1
+                if not self._fail_since:
+                    self._fail_since, self._fail_after_idle = t0, svegliata
+                if self._running:
+                    self._recover()
                 time.sleep(0.05)
                 continue
+            self._fail_since = 0.0
             with self._lock:
                 self._frame = f
                 self._t = time.time()
@@ -875,6 +1020,16 @@ class _FrameSource:
         """Fotogrammi letti al secondo dall'apertura (per il rapporto)."""
         return self.n_read / max(time.time() - self.t_open, 1e-6)
 
+    def health(self):
+        """0.25.1: una riga per il rapporto e per il registro: quanti fotogrammi, quanti falliti, da quando."""
+        eta = time.time() - self._t if self._t else None
+        txt = f"{self.n_read} fotogrammi letti, ultimo " + ("mai" if eta is None else f"{eta:.1f} s fa")
+        txt += f", {self.n_fail} letture fallite, {self.n_idle} riposi"
+        if self._fail_since:
+            txt += f", ferma da {time.time() - self._fail_since:.1f} s"
+            txt += " (dalla prima lettura dopo un riposo)" if self._fail_after_idle else " (durante la lettura)"
+        return txt
+
     def frames(self, n=3, after=0.0):
         out, t = [], after
         while len(out) < n:
@@ -921,6 +1076,11 @@ class CameraSource(_FrameSource):
     """Telecamera USB, letta nel primo modo che non dà un'immagine nera (vedi open_capture)."""
 
     IDLE = True  # 0.20.1: a riposo quando nessuno chiede fotogrammi
+    # 0.25.1: riapertura da sola
+    n_reopen = _tries = _good = 0  # riaperture riuscite, tentativi da quando è ferma, fotogrammi buoni di fila
+    _try_at = 0.0
+    _cap_lock = None  # c'è solo dopo un'apertura vera
+    _ident = ""
 
     def __init__(self, index, width=1920, height=1080, size=None, prefer=None):
         self.index = index
@@ -939,9 +1099,12 @@ class CameraSource(_FrameSource):
             raise RuntimeError(tr("camera {0} non disponibile", index))
         self.cap.set(cv2.CAP_PROP_BUFFERSIZE, 1)
         # 0.20.2, camera della testa: la messa a fuoco automatica cambia la scala e la calibrazione salterebbe
-        self.autofocus = self._lock_focus() if size is not None else ""
+        self.lock_focus = size is not None
+        self.autofocus = self._lock_focus() if self.lock_focus else ""
         self._dark_since = time.time() - 2.0 if self.black else None  # aperta nera: resta «nera» da subito
         self._checked = 0.0
+        self._cap_lock = threading.Lock()  # 0.25.1: chiusura e riapertura non si incrociano
+        self._ident = NAMES.get(index, "") if sys.platform == "win32" else device_identity(index)
         super().__init__()
         if frame is not None:
             with self._lock:
@@ -969,10 +1132,79 @@ class CameraSource(_FrameSource):
         cam_log(f"camera {self.index}: messa a fuoco automatica prima {before:g}, dopo {after:g} → {state or '—'}")
         return state
 
-    def _grab(self):
-        ok, f = self.cap.read()
+    def _recover(self):
+        """0.25.1 (rapporto B02E: vista della testa ferma sulla prima immagine). Quando la lettura fallisce di fila la
+        telecamera si chiude e si riapre nello stesso modo e alla stessa risoluzione: con un'altra inquadratura la
+        calibrazione non varrebbe più. Se al suo posto ora c'è un'altra telecamera non si tocca niente."""
+        if self._cap_lock is None or sys.platform == "darwin":
+            return  # sul Mac una telecamera si apre solo dal filo della finestra: lì restano l'avviso e ⟳
+        now = time.time()
+        if self._tries and now - self._try_at > REOPEN_AGAIN:
+            self._tries = 0  # è passato del tempo e qualcuno la chiede di nuovo: vale la pena riprovare
+        if now - self._fail_since < REOPEN_AFTER or self._tries >= len(REOPEN_WAITS):
+            return
+        if not self._tries:
+            cam_log(f"camera {self.index} ({self.mode}): {self.health()}")
+            self._try_at = now + REOPEN_WAITS[0]
+        if now < self._try_at or self.index in OPENING:
+            return
+        self._tries += 1
+        self._try_at = now
+        n, tot = self._tries, len(REOPEN_WAITS)
+        why = self._reopen()
+        if why:
+            cam_log(f"camera {self.index}: riapertura {n} di {tot} non riuscita ({why})")
+            if n < tot:
+                self._try_at = time.time() + REOPEN_WAITS[n]
+        else:
+            self.n_reopen += 1
+            cam_log(f"camera {self.index}: riaperta da sola (tentativo {n} di {tot})")
+
+    def _reopen(self):
+        """Chiude e riapre la telecamera, nel filo di lettura. -> "" se è andata, altrimenti perché no."""
+        want = tuple(self.size)
+        with self._cap_lock:
+            if not self._running:
+                return "chiusa"
+            old, self.cap = self.cap, None
+        OPENING.add(self.index)  # già da qui: chiudere una telecamera bloccata può durare secondi, e nessuno la apra intanto
+        try:
+            if old is not None:
+                old.release()
+            ident = device_identity(self.index)
+            if self._ident and ident != self._ident:
+                return "la telecamera non c'è più" if not ident else "al suo posto c'è un'altra telecamera"
+            cap, mode, frame, black = open_capture(self.index, warm=1.0, first=self.mode, only_first=True, size=want)
+        finally:
+            OPENING.discard(self.index)
+        if cap is None:
+            return "non si apre"
+        size = None if frame is None else (frame.shape[1], frame.shape[0])
+        with self._cap_lock:
+            ok = self._running and mode == self.mode and size == want
+            if ok:
+                cap.set(cv2.CAP_PROP_BUFFERSIZE, 1)
+                if self.lock_focus:
+                    cap.set(cv2.CAP_PROP_AUTOFOCUS, 0)
+                self.cap = cap
         if not ok:
+            cap.release()
+            return "chiusa" if not self._running else f"altra inquadratura: {mode} {size}, prima {self.mode} {want}"
+        self._fail_since = 0.0
+        self._good = 0
+        return ""
+
+    def _grab(self):
+        cap = self.cap
+        if cap is None:
             return None
+        ok, f = cap.read()
+        if not ok or f is None:
+            self._good = 0
+            return None
+        self._good += 1
+        if self._tries and self._good >= REOPEN_GOOD:
+            self._tries = 0
         now = time.time()
         if now - self._checked > 1.0:  # ogni secondo: l'immagine è diventata nera (o è tornata)?
             self._checked = now
@@ -987,7 +1219,30 @@ class CameraSource(_FrameSource):
     def close(self):
         super().close()
         time.sleep(0.1)
-        self.cap.release()
+        with self._cap_lock:
+            cap, self.cap = self.cap, None
+        if cap is not None:
+            cap.release()
+
+
+def device_identity(index):
+    """0.25.1: a quale porta USB è attaccata la telecamera con questo numero ("" = non si sa). Staccando e riattaccando
+    una telecamera il sistema può dare il suo numero a un'altra: prima di riaprirla si controlla che sia ancora lei.
+    Linux: percorso della porta e nome, dal sistema. Windows: il nome (due telecamere uguali non si distinguono)."""
+    if not isinstance(index, int) or index < 0:
+        return ""
+    try:
+        if sys.platform.startswith("linux"):
+            base = f"/sys/class/video4linux/video{index}"
+            if not os.path.isdir(base):
+                return ""
+            with open(os.path.join(base, "name"), encoding="utf-8", errors="replace") as fh:
+                return os.path.realpath(os.path.join(base, "device")) + "|" + fh.read().strip()
+        if sys.platform == "win32":
+            return str(usb_camera_names().get(index, "") or "")
+    except Exception:  # noqa: BLE001 — senza identità si riapre come farebbe ⟳
+        pass
+    return ""
 
 
 class NetCamera(_FrameSource):

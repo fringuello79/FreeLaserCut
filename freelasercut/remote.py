@@ -67,10 +67,25 @@ def leggi_macchina():
     return isinstance(v, dict) and v.get("macchina") is True
 
 
+_macchina_ora = None  # 0.25.1: il permesso in uso, tenuto in memoria
+
+
+def permesso_macchina():
+    """0.25.1: il permesso dei comandi della macchina che vale adesso. Il file si legge una volta sola, all'avvio; poi
+    lo cambia soltanto la casella della finestra (scrivi_scelta). Prima si rileggeva a ogni comando, e un altro programma
+    capace di scrivere quel file poteva darsi il permesso da solo a programma aperto."""
+    global _macchina_ora
+    if _macchina_ora is None:
+        _macchina_ora = leggi_macchina()
+    return _macchina_ora
+
+
 def scrivi_scelta(on, macchina=None):
     """`macchina` None = resta com'era."""
+    global _macchina_ora
     if macchina is None:
-        macchina = leggi_macchina()
+        macchina = permesso_macchina()
+    _macchina_ora = bool(macchina)
     try:
         os.makedirs(config_dir(), exist_ok=True)
         with open(scelta_path(), "w", encoding="utf-8") as fh:
@@ -135,6 +150,11 @@ FIDUCIA_S = 600  # «Consenti per 10 minuti»
 # si chiede ogni volta, anche in quei dieci minuti: cambiare la scheda e riaccendere il laser su un lavoro in pausa
 MACCHINA_SEMPRE_CHIEDI = frozenset({"setting", "resume"})
 
+# 0.25.1: finché la domanda del Contorno è aperta il disegno non si cambia da fuori: la persona dice di sì a quello che
+# vede, e il giro sarebbe un altro. Restano i comandi che leggono soltanto e quelli della macchina (Pausa e Stop)
+CON_DOMANDA_LIBERI = frozenset({"status", "list_shapes", "list_layers", "list_forms", "list_fonts", "list_materials",
+                                "snapshot", "camera", "machine"})
+
 
 # 0.23.15: comandi che lavorano sulle forme del piano attivo e accettano «plate» (numero da 1 o nome del piano).
 # Senza «plate» resta tutto come prima (piano attivo). Con «plate», quelli di sola lettura leggono quel piano senza
@@ -153,12 +173,14 @@ class RemoteServer:
     def __init__(self, win, ascolta=False):
         """0.23.19: l'oggetto c'è sempre (comandi e diario della scheda), ma ascolta sulla porta solo se acceso."""
         self.win = win
+        permesso_macchina()  # 0.25.1: si legge adesso, all'avvio, non al primo comando
         self.token = secrets.token_hex(16)
         self.server = QTcpServer()
         self.server.newConnection.connect(self._new)
         self.port = None
         self._socks = []
         self._domanda = None  # 0.25.0: conferma di un movimento aperta sullo schermo
+        self._domanda_di = ""  # e per quale azione
         self._fiducia_fino = 0.0  # «Consenti per 10 minuti» (orologio monotono)
         if ascolta:
             self.accendi()
@@ -262,6 +284,7 @@ class RemoteServer:
             return {"ok": False, "error": f"comando sconosciuto: {cmd}", "code": "comando"}
         try:
             args = dict(req.get("args") or {})
+            self._disegno_fermo(cmd, args)
             if cmd in PIANO_CMDS and args.get("plate") is not None:
                 res = self._on_plate(cmd, fn, args.pop("plate"), args)
             else:
@@ -269,7 +292,7 @@ class RemoteServer:
                     args.pop("plate", None)
                 elif cmd == "machine" and "plate" in args:
                     ref = args.pop("plate")
-                    if ref is not None and args.get("action") in PIANO_MACCHINA and leggi_macchina():
+                    if ref is not None and args.get("action") in PIANO_MACCHINA and permesso_macchina():
                         self._activate(self._plate_index(ref))
                 res = fn(**args)
             self.win.statusBar().showMessage(f"Claude: {cmd.replace('_', ' ')}", 4000)
@@ -282,6 +305,16 @@ class RemoteServer:
             return {"ok": False, "error": f"{type(ex).__name__}: {ex}", "code": "interno"}
 
     # ------------------------------------------------------------ aiuti
+    def _disegno_fermo(self, cmd, args):
+        """0.25.1: RemoteError se è aperta la domanda del Contorno e il comando può cambiare il disegno o il piano."""
+        if self._domanda is None or self._domanda_di != "frame" or cmd in CON_DOMANDA_LIBERI and not (
+                cmd == "machine" and args.get("action") in PIANO_MACCHINA and args.get("plate") is not None):
+            return
+        if cmd == "plate" and args.get("action", "list") == "list" or cmd == "notes" and args.get("action", "get") == "get":
+            return
+        raise RemoteError("sullo schermo di FreeLaserCut è aperta la conferma del Contorno: finché la persona non "
+                          "risponde il disegno non si cambia. Riprova dopo", "conferma_aperta")
+
     @property
     def ed(self):
         return self.win.editor
@@ -440,8 +473,9 @@ class RemoteServer:
             raise RemoteError(f"il nome del piano è una riga sola, al massimo di {NOME_PIANO_MAX} caratteri")
         return name
 
-    def c_plate(self, action="list", plate=None, name=None, ids=None, confirm=False):
-        """action: list | new | select | rename | duplicate | delete | move (ids sul piano plate).
+    def c_plate(self, action="list", plate=None, name=None, ids=None, confirm=False, position=None):
+        """action: list | new | select | rename | duplicate | delete | move (ids sul piano plate) |
+        reorder (il piano plate va al posto position, 1 = primo; si annulla come dal programma).
         plate = numero (1 = primo) o nome. Creare, rinominare ed eliminare un piano non passano dall'annulla (come
         dal programma): per questo eliminare un piano con delle forme chiede confirm=true."""
         ed, doc = self.ed, self.doc
@@ -498,8 +532,16 @@ class RemoteServer:
             if not n:
                 raise RemoteError("nessuna forma spostata")
             return {"moved": n, "to": doc.plate_name(i), **self._plates_list()}
+        elif a == "reorder":  # 0.25.1: come trascinare la linguetta
+            if plate is None:
+                raise RemoteError("serve plate (il piano da spostare)")
+            i, n = self._plate_index(plate), len(doc.plates)
+            if isinstance(position, bool) or not isinstance(position, int) or not 1 <= position <= n:
+                raise RemoteError(f"serve position: il posto nuovo del piano, un numero intero da 1 a {n}")
+            self._no_drag()
+            ed.move_plate(i, position - 1)
         else:
-            raise RemoteError("action deve essere list, new, select, rename, duplicate, delete o move")
+            raise RemoteError("action deve essere list, new, select, rename, duplicate, delete, move o reorder")
         return self._plates_list()
 
     def _plates_list(self):
@@ -573,7 +615,7 @@ class RemoteServer:
                 "plate_number": self.doc.current + 1, "notes_chars": len(getattr(self.doc, "notes", "") or ""),
                 "bed_mm": [p.bed_x, p.bed_y], "units": "mm, origine in basso a sinistra (davanti a sinistra), Y verso l'alto",
                 "machine": {"connected": ctl.connected, "state": st.get("state"), "homed": ctl.homed,
-                            "commands_allowed": leggi_macchina(),
+                            "commands_allowed": permesso_macchina(),
                             "head_bed_mm": (lambda h: [round(h.x(), 2), round(h.y(), 2)] if h is not None else None)(
                                 self.win.canvas.head_pos())},
                 "layers": self.c_list_layers(), "undo": self.ed.undo_label()}
@@ -1024,7 +1066,7 @@ class RemoteServer:
         if src is None:
             raise RemoteError("nessuna camera aperta: scegline una nella scheda Camera")
         if action == "calibrate":
-            if not leggi_macchina():  # 0.25.0: muove la testa e accende il laser, come i comandi della macchina
+            if not permesso_macchina():  # 0.25.0: muove la testa e accende il laser, come i comandi della macchina
                 raise RemoteError(
                     "la calibrazione muove la macchina e non è permessa: la persona accende in FreeLaserCut, Aiuto → "
                     "Collega a Claude (MCP) → «Permetti anche i comandi della macchina»", "permesso_macchina")
@@ -1079,7 +1121,7 @@ class RemoteServer:
             raise RemoteError(f"azione sconosciuta: {action}", "azione")
         if action in MACCHINA_LIBERE:
             return self._macchina(action, x, y, laser, feed)
-        if not leggi_macchina():
+        if not permesso_macchina():
             raise RemoteError(
                 "i comandi della macchina non sono permessi: la persona li accende in FreeLaserCut, Aiuto → Collega a "
                 "Claude (MCP) → «Permetti anche i comandi della macchina». Leggere, mettere in pausa e fermare si può "
@@ -1135,7 +1177,7 @@ class RemoteServer:
         box.setEscapeButton(no)
         piano = (self.doc, self.doc.current)  # il Contorno vale per il piano che la persona vede mentre dice di sì
         chiave = self.token  # se nel frattempo il collegamento viene spento la chiave cambia: il sì non vale più
-        self._domanda = box
+        self._domanda, self._domanda_di = box, action
         scadenza = QTimer(box)
         scadenza.setSingleShot(True)
         scadenza.timeout.connect(box.reject)
@@ -1145,7 +1187,7 @@ class RemoteServer:
             premuto = box.clickedButton()
             self._domanda = None
             box.deleteLater()
-            if premuto is None or premuto not in (una, dieci) or chiave != self.token or not leggi_macchina():
+            if premuto is None or premuto not in (una, dieci) or chiave != self.token or not permesso_macchina():
                 self._cons("!", f"{action}: non consentito")
                 return
             if action == "frame" and piano != (self.doc, self.doc.current):

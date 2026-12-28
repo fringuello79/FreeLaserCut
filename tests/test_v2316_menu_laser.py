@@ -54,12 +54,13 @@ OLD = ["connect", "home", "unlock_m", "frame", "verify", "preview", "start", "pa
        "materials_export", "materials_import",  # 0.23.18: esporta e importa la libreria dei materiali
        "autocal", "calibra_piano",  # 0.23.19: Autocalibrazione, Calibra la telecamera del piano
        "axis_calib",  # 0.23.19: Calibra gli assi (in prova)
-       "kerf_test"]  # 0.25.0: Test del kerf (in prova)
+       "kerf_test",  # 0.25.0: Test del kerf (in prova)
+       "pointer", "laser_on_cross"]  # 0.25.1: puntatore rosso (in prova)
 GROUPS = {"Materiali": ["materials", "taratura", "material_test", "kerf_test", "learned", "materials_export",
                         "materials_import"],
           "Livelli": ["layers_as_default", "layers_factory"], "Sicurezza": ["fire_guard", "zones", "cool"],
           "Telecamere": ["calibra_piano", "autocal", "head_cam", "camera_calib"], "Ore, costi e manutenzione": ["costs", "hours"],
-          "Configurazione della macchina": ["identify", "serial_speed", "k40_connect", "scan_offset", "axis_calib",
+          "Configurazione della macchina": ["identify", "serial_speed", "k40_connect", "scan_offset", "axis_calib", "pointer",
                                             "autofocus", "board_backup", "profile_export", "profile_import"]}
 
 

@@ -130,7 +130,9 @@ d = nuova("tts", "laser radiation avoid", board=False)
 check("D3 senza scheda: c'è solo l'avviso dell'etichetta", "scritta di sicurezza" in d.hint.text()
       and "Forse c'è già" not in d.hint.text() and d.maybe_known() == [])
 d = nuova("Artilume", "T1", board=False)
-check("D4 «Artilume T1»: proposto il T1-P, nessun avviso dell'etichetta", d.maybe_known() == ["Artilume T1-P 7W"]
+# 0.25.1: la T1 adesso è nell'elenco: si propone lei per prima
+check("D4 «Artilume T1»: proposta la T1 con il T1-P, nessun avviso dell'etichetta",
+      sorted(d.maybe_known()) == ["Artilume T1 (3W / 7W / 12W)", "Artilume T1-P 7W"]
       and "scritta di sicurezza" not in d.hint.text())
 d = nuova("Pinco", "Pallino 5", board=False)
 check("D5 un laser che non c'è: nessun avviso", d.hint.isHidden() and d.maybe_known() == [])

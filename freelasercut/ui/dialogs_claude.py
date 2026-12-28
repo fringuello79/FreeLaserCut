@@ -128,7 +128,7 @@ def build_mcpb(out_path):
 def _leggi_macchina():
     from .. import remote
 
-    return remote.leggi_macchina()
+    return remote.permesso_macchina()
 
 
 class ClaudeDialog(QDialog):

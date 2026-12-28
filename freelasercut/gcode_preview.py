@@ -86,8 +86,9 @@ def shifted(pv, dx, dy):
     return q
 
 
-def parse(lines, travel_rate=6000.0, profile=None):
-    """profile: MachineProfile (accelerazioni, velocità massime, $11) per una stima dei tempi realistica."""
+def parse(lines, travel_rate=6000.0, profile=None, tick=None):
+    """profile: MachineProfile (accelerazioni, velocità massime, $11) per una stima dei tempi realistica.
+    tick (0.25.1): funzione chiamata ogni tanto, per tenere viva la finestra con le foto grandi (vedi ui/busy)."""
     if profile is not None:
         ax, ay = profile.accel_x, profile.accel_y
         rx, ry = profile.max_rate_x, profile.max_rate_y
@@ -110,6 +111,8 @@ def parse(lines, travel_rate=6000.0, profile=None):
     max_power = 0.0
     fast = _FAST.fullmatch
     for li, raw in enumerate(lines):
+        if tick is not None and not li & 8191:
+            tick()
         m = fast(raw)
         if m is not None:  # corsia veloce: stesso risultato del caso generale, senza dizionari né regex multiple
             n_lines += 1

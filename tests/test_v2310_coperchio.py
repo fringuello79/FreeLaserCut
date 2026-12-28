@@ -104,7 +104,7 @@ w.ctl.disconnect_port()
 
 # ------------------------------------------------------------------ D guasto voluto
 orig = G.alarm_text
-G.alarm_text = lambda line, door_seen=False: G.ALARMS.get(13, "Allarme sconosciuto")
+G.alarm_text = lambda line, door_seen=False, fw="": G.ALARMS.get(13, "Allarme sconosciuto")
 check("D1 guasto voluto «come prima»: A1 se ne accorge", G.alarm_text("ALARM:Door Open") != G.DOOR_ALARM)
 G.alarm_text = orig
 

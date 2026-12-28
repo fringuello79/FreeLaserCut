@@ -1817,3 +1817,59 @@ for _sc in SCHEDE:
     _sc['risposta'] = _sc['risposta'] + _CODE_240B.get(_sc['id'], '')
     if _sc['id'] in _IN_PIU_240B:
         _sc['domande'] = _sc['domande'] + _IN_PIU_240B[_sc['id']]
+
+# 0.25.1: Fragen an Lucio und Berichte vom 24. bis 27.12.
+SCHEDE += [{'id': 'kerf_segno',
+  'titolo': 'Schnittfugen-Ausgleich: positiv oder negativ',
+  'risposta': 'Gib eine positive Zahl ein: Sie ist die ganze Breite des Streifens, den der Laser wegnimmt, zum Beispiel '
+              '0,15 mm. FreeLaserCut macht die Teile um die Hälfte größer und die Löcher um die Hälfte kleiner, so '
+              'stimmen beide. Ist ein Loch zu weit, erhöhe die Zahl. Eine negative Zahl bewirkt das Gegenteil und hilft '
+              'nur, wenn du kleinere Teile und weitere Löcher willst. Gilt für geschlossene Konturen im Modus Linie. '
+              'Probiere es zuerst an einem Reststück.',
+  'refs': ['T:Compensazione kerf', 'H:layers:settings'],
+  'domande': ['kerf positiv oder negativ',
+              'was bedeutet kerf',
+              'welches vorzeichen hat die schnittfuge',
+              'loch mit dem kerf kleiner machen',
+              'die löcher werden zu groß',
+              'macht positiver kerf die schlitze enger oder weiter',
+              'schnittbreite ausgleichen']},
+ {'id': 'disinstallare',
+  'titolo': 'FreeLaserCut vom Computer entfernen',
+  'risposta': 'Unter Windows: Windows-Einstellungen → Apps → Installierte Apps → FreeLaserCut → Deinstallieren. Unter '
+              'Linux lösche die AppImage-Datei. Auf dem Mac ziehe FreeLaserCut aus dem Ordner Programme in den '
+              'Papierkorb. Deine gespeicherten Projekte bleiben, wo sie sind.',
+  'refs': [],
+  'domande': ['wie lösche ich freelasercut',
+              'freelasercut deinstallieren',
+              'wie deinstalliere ich das programm',
+              'freelasercut vom pc entfernen',
+              'das programm vom computer löschen']},
+ {'id': 'due_passate',
+  'titolo': 'Er macht zwei Durchgänge, obwohl einer eingestellt ist',
+  'risposta': 'Meist liegen zwei gleiche Formen übereinander, und der Laser graviert beide. Nimm Bearbeiten → Duplikate '
+              'löschen (Alt+D). Bleibt es dabei, prüfe, ob dieselbe Form auch auf einer anderen Ebene liegt. Vor dem '
+              'Start warnt FreeLaserCut, wenn es doppelte Formen auf derselben Ebene findet.',
+  'refs': ['A:duplicates'],
+  'domande': ['ein durchgang eingestellt aber er macht zwei',
+              'der laser fährt zweimal über dieselbe linie',
+              'warum schneidet er dieselbe kontur zweimal',
+              'durchgänge auf eins aber er macht zwei',
+              'alles wird doppelt graviert']},
+ {'id': 'testa_ferma',
+  'titolo': 'Die Kopfansicht bleibt stehen',
+  'risposta': 'Sendet die Kopfkamera keine Bilder mehr, schreibt FreeLaserCut das in die Ansicht und versucht unter '
+              'Windows und Linux, sie selbst neu zu öffnen. Du kannst es auch mit «Kamera neu öffnen» im selben Fenster '
+              'tun. Passiert es oft, schließe die Kamera an einen anderen USB-Anschluss ohne Hub an und sende uns einen '
+              'Bericht (Hilfe → Supportbericht senden).',
+  'refs': ['T:Riapri la telecamera', 'H:send_report'],
+  'domande': ['die kopfkamera ist eingefroren',
+              'das bild der kopfansicht wird nicht aktualisiert',
+              'die kopfkamera bleibt beim ersten bild stehen',
+              'das mosaik ist ganz grau mit streifen']}]
+_RISPOSTE_251 = {'camera_risoluzione': 'Die Auflösung wählt FreeLaserCut: Es probiert die Modi der Kamera und behält den '
+  'größten, meist 1920 × 1080. Ist die Kamera schon mit einer kleineren Größe kalibriert, bleibt es dabei, damit die '
+  'Kalibrierung nicht verloren geht: Beim nächsten Kalibrieren fragt es, ob es eine bessere suchen soll. ⟳ wiederholt die '
+  'Suche. Ändert sich die Auflösung, steht im Kamera-Panel «Die Kameraauflösung hat sich geändert: Bitte neu kalibrieren».'}
+for _sc in SCHEDE:
+    _sc['risposta'] = _RISPOSTE_251.get(_sc['id'], _sc['risposta'])

@@ -1221,11 +1221,11 @@ class Editor(QObject):
     def delete_duplicates(self):
         dup = ops.find_duplicates(self.doc.shapes)
         if not dup:
-            self.message.emit("Nessun duplicato")
+            self.message.emit(tr("Nessun duplicato"))
             return
         self.run(tr("Elimina duplicati"), self.doc.remove, dup)
         self.select([s for s in self.selection if s not in dup])
-        self.message.emit(f"Eliminati {len(dup)} duplicati")
+        self.message.emit(tr("Eliminati {0} duplicati", len(dup)))
 
     # ================================================================ semplifica tracciati (0.19.6)
     def apply_simplified(self, changes):
@@ -1261,16 +1261,17 @@ class Editor(QObject):
                              st.nodes_after))
         return st
 
-    def trim_shape(self, shape, subs):
+    def trim_shape(self, shape, subs, tenuto=None):
         """Forbici (0.17.16): la forma diventa il tracciato rimasto (stesso id e livello), o sparisce se non resta niente.
         0.17.17: il resto si aggancia alle forme dello stesso livello che tocca con gli estremi (core/trim.connect): una
-        forma sola, con gli anelli chiusi, che si sposta e si riempie come un pezzo unico. Un passo nella cronologia."""
+        forma sola, con gli anelli chiusi, che si sposta e si riempie come un pezzo unico. Un passo nella cronologia.
+        tenuto (0.25.1, rapporto 058A): il tratto tolto (Subpath) non si butta, diventa una linea sul livello attivo."""
         from ..core import nodes as _nodes, trim as _trim
         from ..core.document import PathShape
 
         if shape not in self.doc.shapes:
             return
-        self.begin(tr("Taglia eccedenza"))
+        self.begin(tr("Taglia eccedenza") if tenuto is None else tr("Tratto su un altro livello"))
         idx = self.doc.shapes.index(shape)
         if subs:
             new = PathShape(_nodes.to_path(subs), layer=shape.layer)
@@ -1290,8 +1291,16 @@ class Editor(QObject):
         else:
             del self.doc.shapes[idx]
             self.selection = [s for s in self.selection if s is not shape]
+        mostrati = []
+        if tenuto is not None:
+            linea = PathShape(_nodes.to_path([tenuto]), layer=self.current_layer)
+            self.doc.shapes.append(linea)
+            mostrati = self._show_layers_of([linea])
         self.commit()
         self.selection_changed.emit()
+        if mostrati:
+            self.message.emit(tr("Il livello {0} era nascosto: ora si vede, altrimenti quello che hai appena spostato lì "
+                                 "sparirebbe dal piano.", ", ".join(mostrati)))
 
     def align(self, kind):
         """0.23.6 (Schivo): la forma scelta per prima resta ferma e le altre si allineano a lei. Una forma bloccata

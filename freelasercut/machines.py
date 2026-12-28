@@ -414,6 +414,20 @@ CATALOG = (
     # 0.25.0 (LASER-20261223-1225-D776). AlgoLaser Pixi: pagine ufficiali (SOURCES, lette il 24/12/2026): macchina
     # chiusa, area 100 × 100 mm, moduli da 3, 5 e 10 W, 6000 mm/min. Nessun dato di una scheda vera.
     ("AlgoLaser Pixi (3W / 5W / 10W)", "AlgoLaser", 100, 100, "3–10 W", 6000),
+    # 0.25.1, richieste del 24–27/12/2026. Dalle fonti del produttore (SOURCES, lette il 28/12/2026), senza i dati di una
+    # scheda vera: si scelgono dall'elenco (SOLO_ELENCO); collegata, vale quello che dice la scheda.
+    # Sculpfun S6 Pro (6E89, F70E): manuale Sculpfun «S6/S6 Pro»: area 410 × 420 mm, circa 5,5 W, punto quadrato da
+    # 0,08 mm, GRBL a 115200 con chip CH340, nessun finecorsa. La velocità massima non la dichiara: 6000 per prudenza.
+    ("Sculpfun S6 Pro", "Sculpfun", 410, 420, "5,5 W", 6000),
+    # NEJE Max 4 con il modulo E80 (7927, 6B55): pagina ufficiale: titolo «720×450mm» (un'immagine dice 700 × 460, i
+    # negozi 750 × 460: si tiene il titolo), 24 W, punto 0,09 mm, «1000mm/s High-Speed Stability» = 60 000 mm/min. Il
+    # lato lungo è la X (telaio 970 × 582 mm). Asse Z motorizzato: lo dice la persona, qui non si accende niente.
+    ("NEJE Max 4 E80 24W", "NEJE", 720, 450, "24 W", 60000),
+    # Artilume T1 (FD03): sito ufficiale: 6 × 8 pollici, 10 000 mm/min, moduli da 3, 7 e 12 W. È il telaio della T1-P
+    # senza rialzo e coperchio; quale lato è X non lo dice (AREA_NOTE).
+    ("Artilume T1 (3W / 7W / 12W)", "Artilume", 150, 150, "3–12 W", 10000),
+    # Laser Tree K1 Mini Plus (84D9): pagina ufficiale: 20 W, 400 × 800 mm, 10 000 mm/min. Quale lato è X non lo dice.
+    ("Laser Tree K1 Mini Plus 20W", "Laser Tree", 400, 400, "20 W", 10000),
 )
 # area dichiarata dal produttore, quando è stata ridotta per prudenza (vedi sopra)
 # 0.23.15: modelli messi nel catalogo dalla sola pagina del produttore, senza aver mai visto che cosa scrive la loro
@@ -433,7 +447,10 @@ SOLO_ELENCO = frozenset({"AlgoLaser DIY KIT MK3 15W", "Artilume U1", "Acmer K1 (
                          # 0.23.19
                          "iKier K1 Pro 24W", "Acmer P1 S Pro 6W", "Two Trees TS2 20W", "VEVOR A7 10W",
                          # 0.25.0
-                         "Acmer S2 Pro 36W", "Acmer S2 Pro 48W", "AlgoLaser Pixi (3W / 5W / 10W)"})
+                         "Acmer S2 Pro 36W", "Acmer S2 Pro 48W", "AlgoLaser Pixi (3W / 5W / 10W)",
+                         # 0.25.1
+                         "Sculpfun S6 Pro", "NEJE Max 4 E80 24W", "Artilume T1 (3W / 7W / 12W)",
+                         "Laser Tree K1 Mini Plus 20W"})
 
 AREA_NOTE = {
     "Mecpow X3 5W": (410, 400), "Mecpow X3 Pro 10W": (410, 400), "Mecpow X4 22W / X4 Pro 22W": (410, 400),
@@ -442,11 +459,18 @@ AREA_NOTE = {
     "Sculpfun C1 3W": (150, 130), "Sculpfun C1 6W": (150, 130),
     "TOOCAA L2 10W": (400, 395), "TOOCAA L2 20W": (400, 395),  # 0.23.16
     "BlazeX M3": (150, 200),  # 0.23.17
+    "Artilume T1 (3W / 7W / 12W)": (150, 200), "Laser Tree K1 Mini Plus 20W": (400, 800),  # 0.25.1
     "Sculpfun iCube Ultra Dual 12W": (150, 135), "Sculpfun iCube Ultra Dual 1.2W IR": (150, 135),
     "Sculpfun S30 Ultra 11W": (600, 600), "Sculpfun S30 Ultra 22W": (600, 600), "Sculpfun S30 Ultra 33W": (600, 600),
 }
 # pagine ufficiali da cui vengono i valori dei modelli aggiunti nella 0.12.0
 SOURCES = {
+    # 0.25.1
+    "Sculpfun S6 Pro": "https://manuals.plus/m/8a349c24381682e4c4d264f605e93e447760f778e8c61d7a55063c6af20e7cae_optim.pdf",
+    "NEJE Max 4 E80 24W": ("https://neje.shop/products/neje-max-4-e80-laser-engraver-performance-monster-designed-for-"
+                           "fast-cutting-and-engraving-for-large-projects"),
+    "Artilume T1 (3W / 7W / 12W)": "https://artilumelab.com/products/artilume-t1-foldable-laser-engraver",
+    "Laser Tree K1 Mini Plus 20W": "https://lasertree.com/products/laser-tree-k1-mini-plus-20w-laser-cutting-engraving-machine",
     # 0.25.0
     "Acmer S2 Pro 36W": "https://acmerlaser.com/products/acmer-s2-pro-laser-engraver",
     "Acmer S2 Pro 48W": "https://acmerlaser.com/products/acmer-s2-pro-laser-engraver",
@@ -701,6 +725,9 @@ for _n, (_ax, _ay) in AREA_NOTE.items():
     NOTES.setdefault(_n, tr("Area dichiarata dal produttore {0} × {1} mm: qui {2} × {3} per prudenza, perché non è "
                             "indicato quale lato è l'asse X. Collegando la macchina, l'area vera si legge dalla scheda.",
                             _ax, _ay, _bx, _by))
+NOTES["Sculpfun S6 Pro"] = tr(  # 0.25.1
+    "Sculpfun S6 Pro: non ha i finecorsa, quindi lo zero è il punto dove si trova la testa quando accendi la macchina. "
+    "Prima di accendere porta la testa nell'angolo davanti a sinistra.")
 NOTES["Atomstack Maker A10 V2"] = NOTES["Atomstack Maker A5 V2"] = tr(  # 0.23.11
     "Atomstack Maker A5 V2 e A10 V2: area 400 × 400 mm e 24000 mm/min dalle schede dei rivenditori (la pagina del "
     "prodotto Atomstack non c'è più); appena colleghi la macchina valgono area e velocità lette dalla scheda. Si "
@@ -748,6 +775,7 @@ SPOTS = {"Mecpow X3 5W": (0.05, 0.07), "Mecpow X3 Pro 10W": (0.06, 0.08), "Mecpo
          "Longer Ray5 MiniS 10W": (0.06, 0.06), "Longer Ray5 MiniS 5,5W": (0.08, 0.08),
          "Laservii M1s 12W": (0.05, 0.08), "Laservii M1s 24W": (0.08, 0.10),
          "Elegoo Phecda 10W": (0.06, 0.06), "Elegoo Phecda 20W": (0.07, 0.13),  # 0.23.17
+         "Sculpfun S6 Pro": (0.08, 0.08), "NEJE Max 4 E80 24W": (0.09, 0.09),  # 0.25.1
          "AlgoLaser DIY KIT 5W": (0.04, 0.09), "AlgoLaser DIY KIT 10W": (0.05, 0.10)}
 # velocità della porta seriale dichiarata dal produttore, dove non è la solita (115200)
 BAUD = {"Atomstack Swift 7W": 460800, "Atomstack Swift 12W": 460800, "Atomstack Hurricane 55W CO2": 460800}

@@ -1,7 +1,7 @@
 # Prove automatiche di FreeLaserCut, per area
 
 Generato da `tests/run_tests.py` (non modificare a mano): ogni suite sta nell'area della sua descrizione.
-Suite: 652. Lancio completo: `python tests/run_tests.py`; una sola: `python tests/<file> [banco]`.
+Suite: 657. Lancio completo: `python tests/run_tests.py`; una sola: `python tests/<file> [banco]`.
 
 ## Wi-Fi, rete e telefono (34)
 
@@ -40,7 +40,7 @@ Suite: 652. Lancio completo: `python tests/run_tests.py`; una sola: `python test
 - `test_v2318_frecce_bordi.py` (Banco): 0.23.18 (Falcon A1 di Roberto C., freccia oltre lo 0 e riavvio): dopo l'homing i passi delle frecce restano dentro il piano, un aiuto unico per croce, tastiera, Stampa e taglia e telefono; matrice di 5120 casi con la riga $J= vera (angoli, coordinate negative, rotazioni), clic veloci con la posizione in ritardo, senza homing, K40, galvo e rotativo identici; guasti voluti (Banco)
 - `test_v240_telefono_rifiuti.py`: 0.25.0: una richiesta del telefono rifiutata riceve sempre il motivo, anche con una foto grande, e la connessione non cade; tetto a ciò che si legge; guasto voluto
 
-## Telecamera e guardia fiamme (49)
+## Telecamera e guardia fiamme (52)
 
 - `test_v107.py`: Telecamera: la scelta si ricorda, «Nessuna» non accende la webcam
 - `test_v111.py`: Fiamma con il cuore bianco, nomi sotto i comandi
@@ -91,6 +91,9 @@ Suite: 652. Lancio completo: `python tests/run_tests.py`; una sola: `python test
 - `test_v2319_autocal_accesa.py` (Banco): 0.23.19 Autocalibrazione della telecamera sempre accesa, nell'interfaccia Banco
 - `test_v2319_autocal_mano.py`: 0.23.19 Calibrazione della telecamera del piano, i conti: maniglie, spessore del pezzo e altezza della telecamera su una camera 3D nota, disegno su bianco pieno; guasti voluti
 - `test_v240_senza_homing.py`: 0.25.0 (#47): calibrare la telecamera senza homing: rifiuto riconosciuto, conferma dello 0, giro di prova a passi crescenti e a laser spento, fermata e allarme; guasti voluti
+- `test_v251_camera_testa.py`: 0.25.1: camera della testa: telecamera ferma che si riapre da sola, foto a mosaico che si ferma, disegno sul video più leggero, autocalibrazione con l'ultimo lavoro (in prova) su foto finte e sul simulatore; guasti voluti
+- `test_v251_camera_testa.py` (Banco): 0.25.1: camera della testa, interfaccia Banco
+- `test_v251_rapporti.py`: 0.25.1: telecamera letta alla risoluzione più alta che dà (iCAM, Falcon), senza toccare chi è calibrato; allarmi ed errori di grblHAL e FluidNC; permesso della macchina in memoria e disegno fermo durante la domanda; puntatore rosso; forme doppie prima dell'avvio; Forbici con Ctrl; catalogo; segno del kerf; guasti voluti
 
 ## Nesting e piani di lavoro (19)
 
@@ -524,7 +527,7 @@ Suite: 652. Lancio completo: `python tests/run_tests.py`; una sola: `python test
 - `test_v240_nodi_posizione.py`: 0.25.0 (Evoluzione2): nodi con le frecce e con X e Y; linea con Maiusc ferma sul nodo; guasto voluto
 - `test_v240_nodi_posizione.py` (Banco): 0.25.0: nodi con le frecce e con X e Y, interfaccia Banco
 
-## Interfaccia (130)
+## Interfaccia (132)
 
 - `test_v06.py`: Lingue: inglese, italiano, spagnolo, francese, portoghese, tedesco
 - `test_v07.py`: Interfaccia Banco: ricerca comandi, strati, percorso, menu radiale, cabina, Officina
@@ -653,6 +656,8 @@ Suite: 652. Lancio completo: `python tests/run_tests.py`; una sola: `python test
 - `test_v2319_autocal_finestra.py` (Banco): 0.23.19 Autocalibrazione nel programma vero, nell'interfaccia Banco
 - `test_v2319_barra_compatta.py`: 0.23.19 barra in basso: numeri su due righe con nome e valore (i più lunghi si leggono interi, niente si sovrappone né si sposta), messaggi lunghi che vanno a capo e scorrono a ciclo; guasti voluti
 - `test_v2319_barra_compatta.py` (Banco): 0.23.19 barra in basso compatta e messaggi che scorrono, nell'interfaccia Banco
+- `test_v251_barra_banco.py`: Banco (rinosp, 48): barra delle misure spostata e allargata con il mouse, freccetta intera, spazio per la barra di scorrimento
+- `test_v251_rapporti.py` (Banco): 0.25.1: rapporti di fine dicembre, interfaccia Banco
 - `test_v240_kerf.py` (Banco): 0.25.0: Test del kerf, interfaccia Banco
 - `test_v240_piccole_cose.py` (Banco): 0.25.0: piccole cose, interfaccia Banco
 - `test_v250_galleria_anteprime.py` (Banco): 0.25.0: anteprime della Galleria tenute, interfaccia Banco

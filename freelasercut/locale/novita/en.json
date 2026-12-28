@@ -228,5 +228,17 @@
  "Calibrazione della telecamera anche senza homing": "Camera calibration even without homing",
  "Collegamento con Claude: muovere la macchina è un permesso a parte": "Connection with Claude: moving the machine is a separate permission",
  "Piccole migliorie nel disegno": "Small drawing improvements",
- "Laser nuovi: Acmer S2 Pro, AlgoLaser Pixi": "New lasers: Acmer S2 Pro, AlgoLaser Pixi"
+ "Laser nuovi: Acmer S2 Pro, AlgoLaser Pixi": "New lasers: Acmer S2 Pro, AlgoLaser Pixi",
+ "Telecamere alla risoluzione piena": "Cameras at full resolution",
+ "La telecamera che si ferma riparte da sola": "A camera that stops restarts by itself",
+ "Foto grandi: il programma non si blocca più": "Large photos: the program no longer freezes",
+ "Forme doppie: un avviso prima di partire": "Doubled shapes: a warning before starting",
+ "Forbici: un tratto può passare su un altro livello": "Trim: a section can move to another layer",
+ "Banco: la barra delle misure si sposta e si allarga": "Workbench: the size bar can be moved and widened",
+ "Allarmi ed errori giusti anche su grblHAL e FluidNC": "Correct alarms and errors on grblHAL and FluidNC too",
+ "Collegamento con Claude: i piani si riordinano, il disegno resta fermo durante la domanda": "Connection with Claude: plates can be reordered, the design stays put during the question",
+ "Laser nuovi: Sculpfun S6 Pro, NEJE Max 4 E80, Artilume T1, Laser Tree K1 Mini Plus": "New lasers: Sculpfun S6 Pro, NEJE Max 4 E80, Artilume T1, Laser Tree K1 Mini Plus",
+ "Novità delle versioni anche in polacco": "What's new in Polish too",
+ "Per i tester: camera della testa e puntatore rosso": "For testers: head camera and red pointer",
+ "Grazie a Nicoletta, ora nei ringraziamenti.": "Thanks to Nicoletta, now in the acknowledgements."
 }

@@ -2395,3 +2395,59 @@ for _sc in SCHEDE:
     _sc['risposta'] = _sc['risposta'] + _CODE_240B.get(_sc['id'], '')
     if _sc['id'] in _IN_PIU_240B:
         _sc['domande'] = _sc['domande'] + _IN_PIU_240B[_sc['id']]
+
+# 0.25.1: domande arrivate a Lucio e rapporti dal 24 al 27/12
+SCHEDE += [{'id': 'kerf_segno',
+  'titolo': 'Compensazione kerf: positiva o negativa',
+  'risposta': 'Scrivi un numero positivo: è la larghezza totale della striscia che il laser toglie, per esempio 0,15 mm. '
+              'FreeLaserCut allarga da solo i pezzi e restringe i fori della metà, così gli uni e gli altri escono a '
+              'misura. Un foro troppo largo vuol dire che il numero va aumentato. Un numero negativo fa il contrario '
+              'e serve solo se vuoi i pezzi più piccoli e i fori più larghi. Vale per i contorni chiusi in modalità '
+              'Linea. Provalo prima su uno scarto.',
+  'refs': ['T:Compensazione kerf', 'H:layers:settings'],
+  'domande': ['kerf positivo o negativo',
+              'spiegazione del kerf',
+              'che segno ha il kerf',
+              'diminuire il diametro di un foro con il kerf',
+              'i fori vengono troppo larghi',
+              "kerf negli incastri femmina allarga o stringe",
+              'compensare la larghezza del taglio']},
+ {'id': 'disinstallare',
+  'titolo': 'Togliere FreeLaserCut dal computer',
+  'risposta': 'Su Windows: Impostazioni di Windows → App → App installate → FreeLaserCut → Disinstalla. Su Linux '
+              "cancella il file AppImage. Su Mac trascina FreeLaserCut dalla cartella Applicazioni nel Cestino. I "
+              'progetti che hai salvato restano dove sono.',
+  'refs': [],
+  'domande': ['come cancellare freelasercut',
+              'disinstallare freelasercut',
+              'come si disinstalla il programma',
+              'rimuovere freelasercut dal pc',
+              'togliere il programma dal computer']},
+ {'id': 'due_passate',
+  'titolo': 'Fa due passate anche se ne ho messa una',
+  'risposta': "Di solito ci sono due forme identiche una sopra l'altra: il laser le incide tutte e due. Usa Modifica → "
+              'Elimina duplicati (Alt+D). Se resta, guarda che la stessa forma non sia anche su un altro livello. '
+              "Prima dell'avvio FreeLaserCut avvisa quando trova forme doppie sullo stesso livello.",
+  'refs': ['A:duplicates'],
+  'domande': ['ho messo una passata ma ne fa due',
+              'il laser ripassa due volte sulla stessa linea',
+              'perché taglia due volte lo stesso contorno',
+              'le passate sono a uno ma ne esegue due',
+              'incide tutto doppio']},
+ {'id': 'testa_ferma',
+  'titolo': 'La vista della testa resta ferma',
+  'risposta': 'Se la telecamera della testa smette di mandare immagini FreeLaserCut lo scrive nella vista e, su Windows '
+              'e Linux, prova a riaprirla da solo. Puoi farlo anche tu con «Riapri la telecamera», nella stessa '
+              'finestra. Se succede spesso, collega la telecamera a un\'altra porta USB, senza hub, e mandaci un '
+              'rapporto (Aiuto → Invia un rapporto).',
+  'refs': ['T:Riapri la telecamera', 'H:send_report'],
+  'domande': ['la camera della testa è bloccata',
+              "l'immagine della vista della testa non si aggiorna",
+              'la telecamera della testa resta ferma sulla prima immagine',
+              'il mosaico viene tutto grigio a righe']}]
+_RISPOSTE_251 = {'camera_risoluzione': 'La risoluzione la sceglie FreeLaserCut: prova i modi della telecamera e tiene il '
+  'più grande, di solito 1920 × 1080. Se la telecamera è già calibrata a una misura più bassa la lascia com\'è, per non '
+  'perdere la calibrazione: quando la rifai con «Calibra» ti chiede se cercarne una migliore. Con ⟳ la ricerca si '
+  'ripete. Se la risoluzione cambia, nel pannello Camera compare «La risoluzione della camera è cambiata: ricalibra».'}
+for _sc in SCHEDE:
+    _sc['risposta'] = _RISPOSTE_251.get(_sc['id'], _sc['risposta'])

@@ -464,6 +464,16 @@ HELP = {
     "kerf_test": (tr("Test del kerf (in prova)"), tr(
         "Misura quanto è larga la striscia tolta dal taglio: un quadrato, quattro misure con il calibro, e il valore va "
         "nella «Compensazione kerf» del livello. Così i pezzi escono a misura e gli incastri entrano."), None),
+    "pointer": (tr("Puntatore rosso (in prova)"), tr(
+        "Per i laser con una croce rossa montata di fianco. Fai un segno con il laser, porta la croce sul segno: "
+        "FreeLaserCut ricava di quanto è spostata. Poi «Porta il laser sulla croce rossa» mette il laser dove vedi la "
+        "croce, anche in Stampa e taglia."), None),
+    "laser_on_cross": (tr("Porta il laser sulla croce rossa"), tr(
+        "Con il puntatore rosso misurato e la macchina ferma: la testa si sposta, a laser spento, e mette il laser dove "
+        "adesso vedi la croce rossa. Se quel punto è fuori dal piano la testa resta dov'è."), None),
+    "cross_here": (tr("Porta la croce rossa qui"), tr(
+        "Tasto destro sul piano, con la macchina connessa e il puntatore rosso misurato: la croce rossa va nel punto dove "
+        "hai fatto clic, per controllare con gli occhi se il pezzo è al posto giusto."), None),
     "axis_calib": (tr("Calibra gli assi (in prova)"), tr(
         "Per quando un pezzo da 100 mm esce da 99 o da 101. Incidi quattro righe su un cartoncino, misura la distanza "
         "fra le righe di ogni asse e FreeLaserCut corregge i passi per millimetro della scheda ($100 e $101): prima fa "
@@ -769,7 +779,8 @@ HELP = {
     "tool:trim": (tr("Forbici (X)"), tr("Toglie le eccedenze dove le linee si incrociano: passando sopra una linea si colora "
                   "di rosso il tratto fra i due incroci più vicini (o fino all'estremo), clic = lo togli. Le curve restano "
                   "curve. Una linea senza incroci si toglie tutta. Ogni clic si annulla con Ctrl+Z."),
-                  [(tr("Maiusc"), tr("si ferma anche agli angoli")), (tr("Gruppi"), tr("prima Disponi → Separa"))]),
+                  [(tr("Maiusc"), tr("si ferma anche agli angoli")),
+                   (tr("Ctrl+clic"), tr("il tratto non si toglie: passa sul livello attivo")), (tr("Gruppi"), tr("prima Disponi → Separa"))]),
     "tool:line": (tr("Linee e curve (L)"), tr("Ogni clic aggiunge un nodo; clic e trascina crea una curva. Clic sul primo "
                   "nodo per chiudere, tasto destro o Esc per finire. Tieni premuto Maiusc per una linea orizzontale, "
                   "verticale o a 45°: una guida tratteggiata mostra la direzione. I nodi si attaccano a nodi, angoli e "

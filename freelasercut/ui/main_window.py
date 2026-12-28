@@ -249,6 +249,8 @@ KB_STEPS = (0.1, 1.0, 10.0, 50.0, 100.0)  # Alt+1 … Alt+5, gli stessi passi de
 
 RIPRESA_ANSWER = None  # solo per le prove: "riprendi", "capo" o "annulla" alla domanda di _chiedi_ripresa
 
+DOPPIE_MAX = 5000  # forme: oltre non si cercano le doppie prima dell'avvio
+
 
 class MainWindow(QMainWindow):
     # dopo la connessione: se la scheda non ha ancora risposto, avviso (velocità della porta). 0.17.3: 9 s, perché prima
@@ -757,6 +759,13 @@ class MainWindow(QMainWindow):
                              tr("Allinea le righe incise andando e tornando: bordi dritti e scritte nitide nei "
                                 "riempimenti e nelle foto")),
             # 0.23.19: funzione in prova (scrive $100/$101 nella scheda): visibile solo con la password
+            # 0.25.1: puntatore rosso a croce di fianco al laser, in prova
+            "pointer": A(tr("Puntatore rosso…"), lambda *_: self.pointer_dialog(), None, None,
+                         tr("Misura di quanto la croce rossa è spostata rispetto al punto dove incide il laser")),
+            "laser_on_cross": A(tr("Porta il laser sulla croce rossa"), lambda *_: self.laser_on_cross(), None, "position",
+                                tr("La testa si sposta, a laser spento, finché il laser è dove ora vedi la croce")),
+            "cross_here": A(tr("Porta la croce rossa qui"), lambda *_: self.cross_here(), None, None,
+                            tr("La croce rossa va nel punto del piano dove hai fatto clic")),
             "axis_calib": A(tr("Calibra gli assi…"), lambda *_: self.calibra_assi_dialog(), None, None,
                             tr("Corregge i passi per millimetro quando i pezzi escono più grandi o più piccoli")),
             "phone": A(tr("Controllo dal telefono…"), self.phone_dialog, None, "smartphone",
@@ -1070,11 +1079,11 @@ class MainWindow(QMainWindow):
             (tr("Livelli"), ["layers_as_default", "layers_factory"]),
             (tr("Sicurezza"), ["fire_guard", "zones", "cool"]),
             (tr("Telecamere"), ["calibra_piano", "autocal", "head_cam", "camera_calib"]),
-            "rotary", "phone",
+            "laser_on_cross", "rotary", "phone",
             (tr("Ore, costi e manutenzione"), ["costs", "hours"]),
             "-",
             (tr("Configurazione della macchina"), ["identify", "serial_speed", "k40_connect", "scan_offset",
-                                                   "axis_calib", "autofocus", "board_backup", "profile_export", "profile_import"])])
+                                                   "axis_calib", "pointer", "autofocus", "board_backup", "profile_export", "profile_import"])])
         self.m_laser_groups = {a.text(): a.menu() for a in self.m_laser.actions() if a.menu() is not None}
         self.m_view = menu(tr("&Visualizza"), ["zoom_in", "zoom_out", "fit", "fit_sel", "-", "filled", "grid", "light_bed",
                                            "snap_grid", "snap_obj", "dither_prev", "show_trail", "-", "guides_show",
@@ -4152,6 +4161,8 @@ class MainWindow(QMainWindow):
             hc_card = getattr(getattr(self, "camera", None), "head", None)
             if hc_card is not None and hc_card.ready():
                 head.append("head_camera_here")
+            if self.acts["laser_on_cross"].isVisible():
+                head.append("cross_here")
         if not sel:
             return ["paste", "paste_in_place", "-", "undo", "redo", "-", "select_all", "-", "import", "-", "fit"] + head
         keys = ["cut", "copy", "paste", "duplicate", "delete", "-"]
@@ -4265,6 +4276,7 @@ class MainWindow(QMainWindow):
 
         self.acts["kerf_test"].setVisible(dialogs_kerf.PER_TUTTI or admin.unlocked(self.qs))  # 0.25.0, in prova
         self.acts["axis_calib"].setVisible(admin.unlocked(self.qs))  # 0.23.19: Calibra gli assi, in prova
+        self.pointer_visible()
         from . import autocal_ui
 
         if not admin.unlocked(self.qs) and getattr(self, "_riordino", None) is not None:
@@ -4837,6 +4849,8 @@ class MainWindow(QMainWindow):
         rail = getattr(getattr(self, "banco", None), "rail", None)
         if rail is not None:
             rail.schedule()
+        if getattr(self, "acts", None) and "pointer" in self.acts:
+            self.pointer_visible()  # 0.25.1: lo scarto della croce è di questa macchina
         if getattr(self, "acts", None) and hasattr(self, "move"):
             self.update_rotary_state()  # 0.22.6: il rotativo sulla Z vale solo con la Z motorizzata del profilo
         self._sync_axes()
@@ -5135,20 +5149,54 @@ class MainWindow(QMainWindow):
         card_ = self.camera.head
         return card_.laser_to(p.x(), p.y()) if what == "laser" else card_.camera_to(p.x(), p.y())
 
+    # ================================================================ 0.25.1: puntatore rosso a croce (in prova)
+    def pointer_dialog(self):
+        from . import puntatore_ui
+
+        return puntatore_ui.apri(self)
+
+    def pointer_ready(self):
+        """Funzioni in prova sbloccate e scarto della croce misurato."""
+        from .. import admin
+        from . import puntatore_ui
+
+        return admin.unlocked(self.qs) and puntatore_ui.scarto(self.profile) is not None
+
+    def pointer_visible(self):
+        from .. import admin
+
+        self.acts["pointer"].setVisible(admin.unlocked(self.qs))
+        for k in ("laser_on_cross", "cross_here"):
+            self.acts[k].setVisible(self.pointer_ready())
+
+    def laser_on_cross(self):
+        from . import puntatore_ui
+
+        return puntatore_ui.laser_sulla_croce(self)
+
+    def cross_here(self):
+        """Menu del tasto destro: la croce rossa nel punto del clic."""
+        from . import puntatore_ui
+
+        p = getattr(self.canvas, "cursor_bed", None)
+        return None if p is None else puntatore_ui.croce_qui(self, p.x(), p.y())
+
     def goto_bed(self, x, y):
+        """-> True se il movimento è partito."""
         if not self.ctl.connected:
             self.statusBar().showMessage(tr("Connetti la macchina per muovere la testa"), 3000)
-            return
+            return False
         if self.ctl.job_active or self.ctl.checking:
-            return
+            return False
         from . import area_gate
 
         if not area_gate.ready(self, self, "spostamento della testa"):  # 0.25.0
-            return
+            return False
         x = min(max(x, 0.0), self.profile.bed_x)
         y = min(max(y, 0.0), self.profile.bed_y)
         mx, my = self.profile.to_machine(x, y)
         self.ctl.goto_machine(mx, my, max(self.move.feed.value(), 3000))
+        return True
 
     def head_to_selection(self, anchor):
         b = self.editor.selection_bounds()
@@ -5519,6 +5567,10 @@ class MainWindow(QMainWindow):
                            "scelta, controlla con il Contorno dove si trova."))
         elif job is not None and self.laser.start_from.currentData() == "absolute" and not self.ctl.homed and self.profile.homing:
             warn.append(tr("Non hai fatto l'homing in questa sessione: la posizione sul piano potrebbe non corrispondere."))
+        n = self._doppie_da_incidere() if job is not None and job.lines else 0
+        if n:
+            warn.append(tr("{0} forme sono identiche ad altre dello stesso livello e stanno una sopra l'altra: verranno "
+                           "incise due volte. Se non lo vuoi: Modifica → Elimina duplicati (Alt+D).", n))
         if not self.profile.laser_mode:
             warn.append(tr("La modalità laser della scheda è disattivata ($32=0): attivala nella scheda Macchina."))
         if job is not None and job.lines:
@@ -5526,6 +5578,26 @@ class MainWindow(QMainWindow):
             block += rb
             warn += rw
         return block, warn
+
+    def _doppie_da_incidere(self):
+        """0.25.1 (rapporto 4A91, «passate a 1 ma ne fa due»): quante forme da incidere ne ripetono un'altra, uguale,
+        nello stesso posto e sullo stesso livello. Su livelli diversi è voluto (riempimento e contorno); nei
+        riempimenti due forme uguali non fanno due passate."""
+        from .editor import TOOL_LAYER
+
+        doc = self.editor.doc
+        scelte = self.editor.selection if self.laser.only_sel.isChecked() else doc.shapes
+        per = {}
+        for s in scelte:
+            if s.hidden or isinstance(s, ImageShape):
+                continue
+            # di un gruppo contano i livelli delle forme che ha dentro, non il suo
+            suoi = tuple(leaf.layer for leaf, _tf in s.leaves() if not isinstance(leaf, ImageShape))
+            if any(k != TOOL_LAYER and doc.layer(k).output and doc.layer(k).mode == "line" for k in set(suoi)):
+                per.setdefault(suoi, []).append(s)
+        if sum(map(len, per.values())) > DOPPIE_MAX:
+            return 0  # disegno enorme: il controllo non deve far aspettare l'avvio
+        return sum(len(ops.find_duplicates(v)) for v in per.values() if len(v) > 1)
 
     def _lost_after_reboot(self):
         """0.23.18 (riavvii da soli del Falcon A1 di Roberto C., rapporto 7DE2): la scheda si è riavviata senza che lo
@@ -5775,6 +5847,9 @@ class MainWindow(QMainWindow):
         from . import autocal_ui  # 0.23.19: foto «prima» per l'Autocalibrazione (se attiva); non tocca l'invio
 
         autocal_ui.inizio(self, lines)
+        from . import autocal_testa_ui  # 0.25.1: solo un riferimento al lavoro, non tocca l'invio
+
+        autocal_testa_ui.inizio(self, lines)
         self.ctl.stream_job(lines)
         if preview is None:
             job = getattr(self, "job", None)
@@ -6221,6 +6296,9 @@ class MainWindow(QMainWindow):
         from . import autocal_ui  # 0.23.19: Autocalibrazione, a lavoro finito bene foto «dopo» e misura in sottofondo
 
         autocal_ui.fine(self, ok)
+        from . import autocal_testa_ui  # 0.25.1: l'ultimo lavoro inciso, per la camera della testa (in prova)
+
+        autocal_testa_ui.fine(self, ok)
         if getattr(self, "_g55_stop", False) and not ok:
             self._g55_stop = False
             self._interrupted = None

@@ -206,6 +206,9 @@ class MachineProfile:
     zone_lift: float = 0.0
     zone_lift_tested: float = 0.0
     zone_lift_sign: int = 0
+    # 0.25.1 (Leone, Mauro): puntatore rosso a croce di fianco al laser: (croce − laser) nei versi della macchina, mm;
+    # [] = non misurato (ui/puntatore_ui.py)
+    pointer: list = field(default_factory=list)
     # 0.23.10 (Mauro, 30/11): potenza (%) e velocità dei dischi incisi dalla calibrazione della camera dall'alto.
     # 0 = scelta da FreeLaserCut secondo la potenza del laser (prima era sempre il 40%: su un laser forte passava il
     # cartone e incideva il piano)

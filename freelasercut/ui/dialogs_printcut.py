@@ -92,7 +92,7 @@ class PrintCutDialog(QDialog):
         jr.addSpacing(12)
         jr.addWidget(self.l_pos, 1)
         l3.addLayout(jr)
-        self.b_take, self.l_take, self.b_cam = [], [], []
+        self.b_take, self.l_take, self.b_cam, self.b_red = [], [], [], []
         for i, txt in enumerate((tr("La testa è sulla crocetta 1 (un cerchio)"),
                                  tr("La testa è sulla crocetta 2 (due cerchi)"))):
             b = QPushButton(txt)
@@ -103,10 +103,15 @@ class PrintCutDialog(QDialog):
             bc.setToolTip(tr("Il centro della crocetta è il punto sotto il mirino della camera della testa (serve la "
                              "camera calibrata)"))
             bc.clicked.connect(lambda _=False, i=i: self.take_from_camera(i + 1))
+            br = QPushButton(tr("✛ Dalla croce rossa"))  # 0.25.1, in prova: puntatore rosso con lo scarto misurato
+            br.setToolTip(tr("Il centro della crocetta è dove ora vedi la croce rossa del puntatore"))
+            br.clicked.connect(lambda _=False, i=i: self.take_from_cross(i + 1))
+            self.b_red.append(br)
             lab = QLabel("—")
             r = QHBoxLayout()
             r.addWidget(b, 1)
             r.addWidget(bc)
+            r.addWidget(br)
             r.addWidget(lab)
             l3.addLayout(r)
             self.b_take.append(b)
@@ -201,6 +206,10 @@ class PrintCutDialog(QDialog):
             b.setVisible(cam_why != "none")
             b.setEnabled(have and why is None and cam_why is None)
             b.setObjectName("primary" if cam_why is None else "")
+        rosso = self.main.pointer_ready()
+        for b in self.b_red:
+            b.setVisible(rosso)
+            b.setEnabled(have and why is None)
         self.l_cam.setVisible(cam_why is None)
         h = self.head()
         self.l_pos.setText(tr("Testa: X {0:.2f}  Y {1:.2f}", round(h[0], 2) + 0.0, round(h[1], 2) + 0.0) if h else (why or ""))
@@ -342,6 +351,16 @@ class PrintCutDialog(QDialog):
         card_ = self.head_card()
         c = card_.model.center(self.head())
         return self.take(number, pos=(float(c[0]), float(c[1])))
+
+    def take_from_cross(self, number):
+        """0.25.1: crocetta presa dove cade la croce rossa del puntatore."""
+        from .puntatore_ui import scarto
+
+        why, d = self.machine_ready(), scarto(self.main.profile)
+        if why or d is None:
+            return self.say(why or tr("Non ancora misurato."), True)
+        h = self.head()
+        return self.take(number, pos=(h[0] + d[0], h[1] + d[1]))
 
     def kb_take_point(self, number):
         """0.21.0: Ctrl+1 / Ctrl+2. Vale come il pulsante: senza crocette sul disegno o con la macchina non pronta lo

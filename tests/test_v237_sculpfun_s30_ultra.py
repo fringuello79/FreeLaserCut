@@ -52,7 +52,8 @@ check("1 le tre voci della S30 Ultra sono nel catalogo, sceglibili, senza doppio
       and names[-1] == machines.GENERIC, len(machines.CATALOG))
 check("1 …nell'elenco stanno insieme, subito dopo la S30 di prima e prima della S9",
       [names.index(n) for n in S30U] == [names.index(OLD) + 1, names.index(OLD) + 2, names.index(OLD) + 3]
-      and names.index("Sculpfun S9") == names.index(OLD) + 4, [n for n in names if "Sculpfun S" in n])
+      and names.index("Sculpfun S9") in (names.index(OLD) + 4, names.index(OLD) + 5),  # 0.25.1: in mezzo la S6 Pro
+      [n for n in names if "Sculpfun S" in n])
 check("1 …la famiglia dichiarata è quella, con l'11 W per primo; le famiglie di prima ci sono ancora",
       machines.S30U == S30U and S30U in machines.FAMILIES and machines.E1 in machines.FAMILIES
       and machines.ICUBE_DUAL in machines.FAMILIES)
