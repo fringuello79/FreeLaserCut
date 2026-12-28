@@ -124,6 +124,7 @@ camera.REOPEN_AFTER, camera.REOPEN_WAITS, camera.STALL_S, camera.REOPEN_GOOD = 0
 def nuova():
     apri.update(size=(640, 480), ok=True, modo="any", n=0)
     chi["id"] = "porta 1|camera A"
+    camera.NAMES[3] = chi["id"]  # su Windows, all'apertura, vale il nome già letto dalla ricerca
     righe.clear()
     Cap.tutte.clear()
     return camera.CameraSource(3, size=(640, 480))
@@ -210,6 +211,7 @@ check("A10 il numero non resta segnato come «in apertura»", 3 not in camera.OP
 for k, v in vero.items():
     if k not in ("cam_log",):
         setattr(camera, k, v)
+camera.NAMES.pop(3, None)
 
 # ------------------------------------------------------------------ finestra e simulatore
 from freelasercut.grbl import SIM_PORT  # noqa: E402

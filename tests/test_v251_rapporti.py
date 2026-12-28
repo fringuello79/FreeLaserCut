@@ -49,7 +49,7 @@ results = []
 
 def check(name, cond, info=""):
     results.append(bool(cond))
-    print(("OK   " if cond else "FALLITO ") + name + (f"  → {info}" if info != "" and not cond else ""))
+    print(("OK   " if cond else "KO   ") + name + (f"  → {info}" if info != "" and not cond else ""))
 
 
 def pompa(s=0.1):

@@ -33,7 +33,7 @@ results = []
 
 def check(name, cond, info=""):
     results.append(bool(cond))
-    print(("  ok   " if cond else "FALLITO ") + name + ("" if cond else f"  → {info}"))
+    print(("  OK   " if cond else "  KO   ") + name + ("" if cond else f"  → {info}"))
 
 
 def pompa(t):
@@ -96,7 +96,9 @@ forma = ed.selection_bounds()
 tira(c.g_size, QPoint(3, 10), 250, 0)
 check("B1 dal bordo destro si allarga e il sinistro resta fermo", c.width() > serie.width() + 150 and c.x() == serie.x(),
       (serie, c.geometry()))
-check("B2 …e ci stanno tutte le misure", not ext.isVisible())
+tira(c.g_size, QPoint(3, 10), 5000, 0)  # quanto serve dipende dai caratteri del sistema
+check("B2 …e ci stanno tutte le misure, o è larga fino al bordo del piano", not ext.isVisible()
+      or c.x() + c.width() >= w.canvas.width() - 9, (c.geometry(), w.canvas.width()))
 tira(c.g_size, QPoint(3, 10), -3000, 0)
 check("B3 stretta al massimo resta leggibile", c.width() == c.MIN_W, c.width())
 tira(c.g_size, QPoint(3, 10), 5000, 0)
@@ -108,7 +110,8 @@ x, y = c.x(), c.y()
 tira(c.g_move, QPoint(3, 10), -40, -200)
 check("C1 dal bordo sinistro si sposta di quanto si trascina", abs(c.x() - x + 40) <= 1 and abs(c.y() - y + 200) <= 1, c.pos())
 x, y = c.x(), c.y()
-vuoto = QPoint(c.row2.width() - 70, c.row2.height() // 2)
+vuoto = next((QPoint(k, c.row2.height() // 2) for k in range(c.row2.width() - 1, 0, -1)
+              if c.row2.childAt(QPoint(k, c.row2.height() // 2)) is None), QPoint(0, 0))
 check("C2 (il punto usato è davvero vuoto)", c.row2.childAt(vuoto) is None)
 tira(c.row2, vuoto, 30, 60)
 check("C3 anche da uno spazio vuoto fra i pulsanti", abs(c.x() - x - 30) <= 1 and abs(c.y() - y - 60) <= 1, c.pos())
