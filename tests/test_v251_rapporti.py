@@ -4,7 +4,7 @@
 A telecamera letta a bassa risoluzione anche se ne ha una piena (EF96, EF6B, 0649); B allarmi ed errori di grblHAL e
 FluidNC; C permesso della macchina in memoria e disegno fermo mentre è aperta la domanda del Contorno; D puntatore
 rosso; E forme doppie prima dell'avvio (4A91); F Forbici con Ctrl (058A); G catalogo; H novità con un augurio in cima;
-I segno del kerf; X guasti voluti.
+I segno del kerf; L foto grandi, ordine dei piani dai comandi, novità in polacco; X guasti voluti.
 Uso: python tests/test_v251_rapporti.py [banco]
 """
 import json
@@ -476,6 +476,87 @@ rd.modello.setText("M3 Nano")
 pompa(0.2)
 check("G6 la finestra dice dov'è il comando", "Collega una K40" in rd.hint.text() and not rd.hint.isHidden(), rd.hint.text())
 rd.close()
+
+# ================================================================ L  foto grandi, ordine dei piani dai comandi, novità in polacco
+from freelasercut import gcode_preview  # noqa: E402
+from freelasercut.core import gcode  # noqa: E402
+
+
+def tratti_di_prima(vals, origin, step, shrink):
+    """Com'era fino alla 0.25.0: un punto per volta. Il risultato nuovo deve essere identico, cifra per cifra."""
+    nz = np.nonzero(vals > 0)[0]
+    if not len(nz):
+        return []
+    segs, j, end = [], nz[0], nz[-1]
+    while j <= end:
+        v, k = vals[j], j
+        while k + 1 <= end and vals[k + 1] == v:
+            k += 1
+        a, b = origin + (j - 0.5) * step, origin + (k + 0.5) * step
+        if v > 0:
+            if shrink and b - a > 2 * shrink + 0.02:
+                a += shrink
+                b -= shrink
+            segs.append((a, b, float(v)))
+        j = k + 1
+    return segs
+
+
+rng = np.random.default_rng(251)
+diversi = 0
+for giro in range(600):
+    n = int(rng.integers(1, 90))
+    riga = rng.choice([0.0, 0.0, 12.5, 40.0, 60.0], n) if giro % 2 else np.round(rng.random(n) * 60, 1)
+    riga = riga.astype(np.float32 if giro % 3 else np.float64)
+    arg = (float(rng.random() * 300), 25.4 / float(rng.integers(100, 600)), float(rng.choice([0.0, 0.03, 0.1])))
+    diversi += gcode._runs(riga, *arg) != tratti_di_prima(riga, *arg)
+check("L1 righe di una foto: 600 righe a caso, tratti identici a quelli di prima", diversi == 0, diversi)
+check("L1b riga vuota e riga di un punto solo", gcode._runs(np.zeros(5), 0, 0.1, 0) == []
+      and len(gcode._runs(np.array([0, 3.0, 0]), 0, 0.1, 0)) == 1)
+colpi = []
+righe = ["G21", "G90", "M4 S0", "G1 X0 Y0 F1000"] + [f"X{i % 50} S{i % 9}" for i in range(40000)]
+con, senza = gcode_preview.parse(righe, tick=lambda: colpi.append(1)), gcode_preview.parse(righe)
+check("L2 lettura del lavoro: dà segni di vita e il risultato non cambia", len(colpi) >= 4
+      and con.segs.tobytes() == senza.segs.tobytes() and con.seconds == senza.seconds, len(colpi))
+
+
+class Basta(Exception):
+    pass
+
+
+def ferma():
+    raise Basta
+
+
+try:
+    gcode_preview.parse(righe, tick=ferma)
+    fermato = False
+except Basta:
+    fermato = True
+check("L3 Annulla vale anche durante la lettura", fermato)
+
+ed_ = w.editor
+while len(ed_.doc.plates) < 3:
+    ed_.add_plate()
+rs_ = w.remote
+nomi = lambda: [ed_.doc.plate_name(i) for i in range(len(ed_.doc.plates))]  # noqa: E731
+for i, nm in enumerate(("Uno", "Due", "Tre")):
+    ed_.rename_plate(i, nm)
+da = lambda **k: json.loads(json.dumps(rs_.handle(json.dumps(  # noqa: E731
+    {"token": rs_.token, "cmd": "plate", "args": k}).encode())))
+r = da(action="reorder", plate="Tre", position=1)
+check("L4 comandi: un piano cambia posto", r.get("ok") and nomi()[:3] == ["Tre", "Uno", "Due"], (r, nomi()))
+ed_.undo()
+check("L5 …e Annulla lo rimette", nomi()[:3] == ["Uno", "Due", "Tre"], nomi())
+prima = nomi()
+rifiuti = [da(action="reorder", plate=1, position=p).get("ok") for p in (0, 99, -1, 1.5, "2", True, None)]
+rifiuti.append(da(action="reorder", position=1).get("ok"))
+check("L6 posti impossibili rifiutati, niente cambia", not any(rifiuti) and nomi() == prima, (rifiuti, nomi()))
+tutte = novita.carica()
+tutte = tutte[0] if isinstance(tutte, tuple) else tutte
+recenti = [v for x in tutte[:7] for v in x.voci]
+manca = [v.mostrato for v in recenti if v.mostrato not in novita.titoli("pl")]
+check("L7 Novità in polacco: tutte le voci dalla 0.23.14 in poi", recenti and not manca, manca[:3])
 
 # ================================================================ H  novità
 V = [novita.Voce(t, t, t, evidenza=e, sicurezza=s) for t, e, s in (

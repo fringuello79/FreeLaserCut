@@ -472,8 +472,9 @@ class RemoteServer:
             raise RemoteError(f"il nome del piano è una riga sola, al massimo di {NOME_PIANO_MAX} caratteri")
         return name
 
-    def c_plate(self, action="list", plate=None, name=None, ids=None, confirm=False):
-        """action: list | new | select | rename | duplicate | delete | move (ids sul piano plate).
+    def c_plate(self, action="list", plate=None, name=None, ids=None, confirm=False, position=None):
+        """action: list | new | select | rename | duplicate | delete | move (ids sul piano plate) |
+        reorder (il piano plate va al posto position, 1 = primo; si annulla come dal programma).
         plate = numero (1 = primo) o nome. Creare, rinominare ed eliminare un piano non passano dall'annulla (come
         dal programma): per questo eliminare un piano con delle forme chiede confirm=true."""
         ed, doc = self.ed, self.doc
@@ -530,8 +531,16 @@ class RemoteServer:
             if not n:
                 raise RemoteError("nessuna forma spostata")
             return {"moved": n, "to": doc.plate_name(i), **self._plates_list()}
+        elif a == "reorder":  # 0.25.1: come trascinare la linguetta
+            if plate is None:
+                raise RemoteError("serve plate (il piano da spostare)")
+            i, n = self._plate_index(plate), len(doc.plates)
+            if isinstance(position, bool) or not isinstance(position, int) or not 1 <= position <= n:
+                raise RemoteError(f"serve position: il posto nuovo del piano, un numero intero da 1 a {n}")
+            self._no_drag()
+            ed.move_plate(i, position - 1)
         else:
-            raise RemoteError("action deve essere list, new, select, rename, duplicate, delete o move")
+            raise RemoteError("action deve essere list, new, select, rename, duplicate, delete, move o reorder")
         return self._plates_list()
 
     def _plates_list(self):

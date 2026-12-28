@@ -1077,25 +1077,23 @@ def _moves_of(lines, x0, y0):
 
 def _runs(vals, origin, step, shrink):
     """Una riga (o colonna) di potenze -> tratti [(da, a, potenza%)]; i buchi spenti li percorre _emit_scan a S0."""
-    nz = np.nonzero(vals > 0)[0]
+    vals = np.asarray(vals)
+    nz = np.flatnonzero(vals > 0)
     if not len(nz):
         return []
-    segs = []
-    j, end = nz[0], nz[-1]
-    while j <= end:
-        v = vals[j]
-        k = j
-        while k + 1 <= end and vals[k + 1] == v:
-            k += 1
-        a = origin + (j - 0.5) * step
-        b = origin + (k + 0.5) * step
-        if v > 0:
-            if shrink and b - a > 2 * shrink + 0.02:
-                a += shrink
-                b -= shrink
-            segs.append((a, b, float(v)))
-        j = k + 1
-    return segs
+    # 0.25.1: i cambi di potenza si cercano tutti insieme, non un punto per volta (foto grandi: stessi tratti, meno attesa)
+    first, last = int(nz[0]), int(nz[-1])
+    v = vals[first:last + 1]
+    starts = np.concatenate(([0], np.flatnonzero(v[1:] != v[:-1]) + 1))
+    ends = np.append(starts[1:] - 1, len(v) - 1)
+    on = v[starts] > 0
+    starts, ends = starts[on], ends[on]
+    a = origin + (starts + first - 0.5) * step
+    b = origin + (ends + first + 0.5) * step
+    if shrink:
+        cut = b - a > 2 * shrink + 0.02
+        a, b = np.where(cut, a + shrink, a), np.where(cut, b - shrink, b)
+    return list(zip(a.tolist(), b.tolist(), v[starts].astype(float).tolist()))
 
 
 def _merge_images(photos, step, falling):
@@ -1235,12 +1233,14 @@ def _image_lines(leaf, tf, cs, s_levels, bed, compact=1):
         # righe verticali: nel sistema ruotato di 90° la riga è a v = −x e i tratti corrono lungo y
         cols = range(nx) if start == "left" else range(nx - 1, -1, -1)
         for j in cols:
+            _tick()
             segs = _runs(power[:, j], y0, step, shrink)
             if segs:
                 lines.append((-(x0 + j * step), segs))
         return lines, (0.0, 1.0), False
     rows = range(ny - 1, -1, -1) if start != "bottom" else range(ny)  # di partenza dall'alto verso il basso
     for i in rows:
+        _tick()
         segs = _runs(power[i], x0, step, shrink)
         if segs:
             lines.append((y0 + i * step, segs))
@@ -1663,7 +1663,7 @@ def _generate(doc: Document, profile, opts: JobOptions = None) -> GcodeJob:
     job.gen_ms = (time.time() - t0) * 1000
     from .. import gcode_preview
 
-    job.preview = gcode_preview.parse(job.lines, profile=profile)  # riusata dall'interfaccia: una sola lettura
+    job.preview = gcode_preview.parse(job.lines, profile=profile, tick=_TICK)  # riusata dall'interfaccia: una sola lettura
     orient_job_preview(job, profile, placed_map)
     job.seconds = job.preview.seconds
     if rot_z:

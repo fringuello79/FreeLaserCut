@@ -72,12 +72,13 @@ TOOLS = [
      "Piani di lavoro del progetto (ogni piano è un lavoro a sé; macchina e livelli sono in comune). action: list "
      "(numero, nome, quante forme, quale è attivo), new (name facoltativo; diventa attivo), select, rename (name), "
      "duplicate (copia le forme su un piano nuovo, che diventa attivo), delete, move (porta le forme ids dal piano "
-     "attivo al piano plate, nella stessa posizione). plate = numero (1 = primo) o nome. Creare, rinominare ed "
-     "eliminare un piano non si annullano: delete su un piano con delle forme chiede confirm=true, da dare solo "
+     "attivo al piano plate, nella stessa posizione), reorder (il piano plate va al posto position, 1 = primo). "
+     "plate = numero (1 = primo) o nome. Creare, rinominare ed eliminare un piano non si annullano: delete su un piano con delle forme chiede confirm=true, da dare solo "
      "dopo che la persona ha detto di sì; l'ultimo piano e quello in incisione non si eliminano.",
-     _obj({"action": {"type": "string", "enum": ["list", "new", "select", "rename", "duplicate", "delete", "move"]},
+     _obj({"action": {"type": "string", "enum": ["list", "new", "select", "rename", "duplicate", "delete", "move",
+                                                 "reorder"]},
            "plate": {"description": "numero (1 = primo) o nome del piano", "anyOf": _PLATE_T}, "name": S, "ids": IDS,
-           "confirm": B}, ["action"])),
+           "position": I, "confirm": B}, ["action"])),
     ("flc_notes", "notes",
      "Note del progetto: un testo libero, uno solo per tutto il progetto (non per piano), salvato nel file e mai "
      "inciso; la persona lo apre con la linguetta «Note». action: get (legge), append (aggiunge in fondo), set "
