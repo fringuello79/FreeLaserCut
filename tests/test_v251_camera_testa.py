@@ -406,6 +406,14 @@ sh = w.editor.doc.shapes[-2]
 sh.tf = sh.tf * QTransform.fromTranslate(4, 0)
 sh.invalidate()
 check("D4 una forma si sposta: si vede subito", segmenti(win._design(VERO, head2)) == segmenti(come_prima(VERO, head2)))
+# camera che non sale con il laser: cambia solo lo spessore del materiale, a testa ferma
+alta = VERO.copy()
+alta.moves_with_head, alta.height_mm, alta.nadir = False, 60.0, [0.0, 0.0]
+alta.set_thickness(0.0)
+prima = segmenti(win._design(alta, head2))
+alta.set_thickness(12.0)
+dopo = segmenti(win._design(alta, head2))
+check("D5 cambia lo spessore: le linee si spostano subito", dopo == segmenti(come_prima(alta, head2)) and dopo != prima)
 del w.editor.doc.shapes[-3:]
 
 

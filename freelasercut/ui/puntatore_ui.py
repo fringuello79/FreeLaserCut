@@ -76,7 +76,8 @@ def _vai(win, x, y, detto):
         win.statusBar().showMessage(tr("Fin lì la testa non arriva: mancano {0:.1f} mm. Resta dov'è.",
                                        math.hypot(tx - x, ty - y)), 9000)
         return None
-    win.goto_bed(x, y)
+    if not win.goto_bed(x, y):
+        return None  # coperchio aperto o area da correggere: il motivo è già scritto
     win.statusBar().showMessage(detto, 6000)
     return (x, y)
 
@@ -160,10 +161,26 @@ class PuntatoreDialog(QDialog):
         r.addWidget(chiudi)
         v.addLayout(r)
         self.t = QTimer(self, interval=400, timeout=self._stato)
-        self.t.start()
         self._mostra()
 
+    def showEvent(self, e):
+        self.t.start()
+        super().showEvent(e)
+
+    def hideEvent(self, e):
+        self.t.stop()
+        super().hideEvent(e)
+
+    def _quale(self):
+        """La macchina e il verso in cui la si guarda (il profilo si può rileggere: non basta l'oggetto)."""
+        p = self.win.profile
+        return (p.name, p.bed_x, p.bed_y, getattr(p, "view_rot", 0))
+
     def _stato(self):
+        if self.di != self._quale() or self.visto != scarto(self.win.profile):
+            # altra macchina o piano girato a finestra aperta: i numeri scritti qui non valgono più
+            self.segno = None
+            return self._mostra()
         why = perche_no(self.win, False)
         self.b_segno.setEnabled(not why)
         self.b_croce.setEnabled(not why and self.segno is not None)
@@ -172,7 +189,8 @@ class PuntatoreDialog(QDialog):
         self.b_prova.setEnabled(not why and scarto(self.win.profile) is not None)
 
     def _mostra(self, detto=""):
-        d = scarto(self.win.profile)
+        self.di, self.visto = self._quale(), scarto(self.win.profile)
+        d = self.visto
         for w, val in ((self.dx, d and d[0]), (self.dy, d and d[1])):
             w.blockSignals(True)
             w.setValue(val or 0.0)
@@ -190,13 +208,15 @@ class PuntatoreDialog(QDialog):
         self._stato()
 
     def prendi_croce(self):
-        if self.segno is None or perche_no(self.win, False):
+        if self.segno is None or self.di != self._quale() or perche_no(self.win, False):
             return self._stato()
         h = self.win.canvas.head_pos()
         # la croce ora è sul segno: croce = testa + scarto = segno
         self._salva(self.segno[0] - h.x(), self.segno[1] - h.y())
 
     def a_mano(self):
+        if self.di != self._quale():
+            return self._stato()
         d = scarto(self.win.profile) or (0.0, 0.0)
         if abs(self.dx.value() - d[0]) > 0.004 or abs(self.dy.value() - d[1]) > 0.004:
             self._salva(self.dx.value(), self.dy.value())

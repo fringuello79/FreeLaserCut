@@ -1291,10 +1291,16 @@ class Editor(QObject):
         else:
             del self.doc.shapes[idx]
             self.selection = [s for s in self.selection if s is not shape]
+        mostrati = []
         if tenuto is not None:
-            self.doc.shapes.append(PathShape(_nodes.to_path([tenuto]), layer=self.current_layer))
+            linea = PathShape(_nodes.to_path([tenuto]), layer=self.current_layer)
+            self.doc.shapes.append(linea)
+            mostrati = self._show_layers_of([linea])
         self.commit()
         self.selection_changed.emit()
+        if mostrati:
+            self.message.emit(tr("Il livello {0} era nascosto: ora si vede, altrimenti quello che hai appena spostato "
+                                 "sparirebbe dal piano.", ", ".join(mostrati)))
 
     def align(self, kind):
         """0.23.6 (Schivo): la forma scelta per prima resta ferma e le altre si allineano a lei. Una forma bloccata

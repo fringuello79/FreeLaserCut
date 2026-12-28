@@ -5182,19 +5182,21 @@ class MainWindow(QMainWindow):
         return None if p is None else puntatore_ui.croce_qui(self, p.x(), p.y())
 
     def goto_bed(self, x, y):
+        """-> True se il movimento è partito."""
         if not self.ctl.connected:
             self.statusBar().showMessage(tr("Connetti la macchina per muovere la testa"), 3000)
-            return
+            return False
         if self.ctl.job_active or self.ctl.checking:
-            return
+            return False
         from . import area_gate
 
         if not area_gate.ready(self, self, "spostamento della testa"):  # 0.25.0
-            return
+            return False
         x = min(max(x, 0.0), self.profile.bed_x)
         y = min(max(y, 0.0), self.profile.bed_y)
         mx, my = self.profile.to_machine(x, y)
         self.ctl.goto_machine(mx, my, max(self.move.feed.value(), 3000))
+        return True
 
     def head_to_selection(self, anchor):
         b = self.editor.selection_bounds()
@@ -5587,9 +5589,12 @@ class MainWindow(QMainWindow):
         scelte = self.editor.selection if self.laser.only_sel.isChecked() else doc.shapes
         per = {}
         for s in scelte:
-            if (not s.hidden and s.layer != TOOL_LAYER and not isinstance(s, ImageShape) and doc.layer(s.layer).output
-                    and doc.layer(s.layer).mode == "line"):
-                per.setdefault(s.layer, []).append(s)
+            if s.hidden or isinstance(s, ImageShape):
+                continue
+            # di un gruppo contano i livelli delle forme che ha dentro, non il suo
+            suoi = tuple(leaf.layer for leaf, _tf in s.leaves() if not isinstance(leaf, ImageShape))
+            if any(k != TOOL_LAYER and doc.layer(k).output and doc.layer(k).mode == "line" for k in set(suoi)):
+                per.setdefault(suoi, []).append(s)
         if sum(map(len, per.values())) > DOPPIE_MAX:
             return 0  # disegno enorme: il controllo non deve far aspettare l'avvio
         return sum(len(ops.find_duplicates(v)) for v in per.values() if len(v) > 1)

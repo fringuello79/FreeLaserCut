@@ -53,7 +53,8 @@ RESET = {"tested_x": False, "tested_y": False, "axes_tested": False, "negative_s
          # chi esporta: chi importa il profilo le rifà sulla sua (una prova fatta da un altro non vale)
          "zones": [], "head_box": [0.0, 0.0, 0.0, 0.0], "zone_lift": 0.0, "zone_lift_tested": 0.0, "zone_lift_sign": 0,
          # 0.23.19: la calibrazione degli assi è della macchina di chi esporta
-         "kinematics": "", "axis_cal": {}, "axis_redo": []}
+         "kinematics": "", "axis_cal": {}, "axis_redo": [],
+         "pointer": []}  # 0.25.1: anche lo scarto del puntatore rosso
 
 
 def export_profile(profile, path):

@@ -1830,7 +1830,9 @@ class HeadCameraWindow(QDialog):
             if b.right() < cx - R or b.left() > cx + R or b.bottom() < cy - R or b.top() > cy + R:
                 continue
             vicine.append((s, s.path()))
-        chiave = (id(m), round(float(head[0]), 2), round(float(head[1]), 2))
+        # il modello stesso, non il suo id (che può tornare uguale dopo una calibrazione nuova), e lo spessore del
+        # materiale: con una camera che non sale con il laser sposta il disegno anche a testa ferma
+        chiave = (m, m.thickness, round(float(head[0]), 2), round(float(head[1]), 2))
         prima = getattr(self, "_design_fatto", None)
         if prima is not None and prima[0] == chiave and len(prima[1]) == len(vicine) \
                 and all(x is y[1] for x, y in zip(prima[1], vicine)):

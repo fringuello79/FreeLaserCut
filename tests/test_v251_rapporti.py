@@ -437,6 +437,44 @@ PU.laser_sulla_croce(w)
 finche(lambda: fermo() and testa() != (88.0, 95.0), 3)
 check("X2 guasto voluto (segno al contrario): il laser non finisce sulla croce e D13 se ne accorge", testa() != (100.0, 100.0))
 PU.scarto = vero_scarto
+# collaudo: spostamento rifiutato (coperchio aperto), altra macchina a finestra aperta, profilo per altri
+finche(fermo)
+ctl.lid_open = True
+w.goto_bed(100, 100)
+qui = testa()
+check("D20 coperchio aperto: non si muove e non dice «Il laser va…»", PU.laser_sulla_croce(w) is None
+      and "coperchio" in w.statusBar().currentMessage() and (pompa(0.6) or testa()) == qui, w.statusBar().currentMessage())
+ctl.lid_open = None
+mio, altra = w.profile, MachineProfile()
+altra.name, altra.bed_x = "Altra macchina", 300.0
+PU.salva(mio, 12.0, 5.0)
+dlg._mostra()
+dlg.prendi_segno()
+w.profile = altra
+dlg.dx.editingFinished.emit()  # basta uscire dalla casella
+dlg.prendi_croce()
+check("D21 cambiata macchina a finestra aperta: lo scarto dell'altra non passa a questa", altra.pointer == [] and dlg.dx.value() == 0
+      and dlg.segno is None, (altra.pointer, dlg.dx.value(), dlg.segno))
+w.profile = mio
+dlg._stato()
+check("D22 …e tornando alla prima si rivede il suo", abs(dlg.dx.value() - 12) < 0.01 and PU.scarto(mio) is not None)
+ruotato = mio.view_rot
+mio.view_rot = 90
+dlg._stato()
+check("D23 piano girato a finestra aperta: numeri nel verso nuovo", math.dist((dlg.dx.value(), dlg.dy.value()), PU.scarto(mio)) < 0.01
+      and abs(dlg.dx.value() - 12) > 1, (dlg.dx.value(), dlg.dy.value()))
+mio.view_rot = ruotato
+dlg._stato()
+gira = dlg.t.isActive()
+dlg.hide()
+check("D24 finestra chiusa: niente controlli a vuoto", gira and not dlg.t.isActive())
+dlg.show()
+from freelasercut import profile_share  # noqa: E402
+
+f = os.path.join(tempfile.mkdtemp(), "per-altri.json")
+profile_share.export_profile(mio, f)
+with open(f, encoding="utf-8") as fh:
+    check("D25 il profilo per altri non porta lo scarto", "pointer" not in json.load(fh)["profile"])
 dlg.togli()
 check("D19 «Non ho il puntatore» toglie misura e comandi", w.profile.pointer == [] and not w.acts["laser_on_cross"].isVisible())
 dlg.close()
@@ -474,6 +512,17 @@ ed.delete_duplicates()
 check("E6 dopo «Elimina duplicati» l'avviso sparisce", w._doppie_da_incidere() == 0 and len(doc.shapes) == 2)
 ed.add([rett(30, 30, 1)], "prova")
 check("E7 la stessa forma su un altro livello è voluta", w._doppie_da_incidere() == 0)
+from freelasercut.core.document import GroupShape  # noqa: E402
+
+prima, doc.shapes[:] = list(doc.shapes), []
+doc.layer(0).mode, doc.layer(0).output, doc.layer(2).mode = "line", True, "fill"
+for lay, attese in ((0, 1), (2, 0)):
+    doc.shapes[:] = [GroupShape([rett(20, 20, lay), rett(60, 20, lay)]) for _ in range(2)]
+    check(f"E8 due gruppi uguali, dentro livello {'linea' if attese else 'riempimento'}: {attese}",
+          w._doppie_da_incidere() == attese, (w._doppie_da_incidere(), doc.shapes[0].layer))
+doc.shapes[:] = [GroupShape([rett(20, 20, 0)]), GroupShape([rett(20, 20, 2)])]
+check("E9 gruppi uguali su livelli diversi: voluto", w._doppie_da_incidere() == 0)
+doc.shapes[:] = prima
 
 # ================================================================ F  Forbici con Ctrl
 ed.select(list(doc.shapes))
@@ -515,6 +564,16 @@ ed.current_layer = 0
 T.activate()
 T.press(Clic(Qt.ControlModifier), QPointF(115, 105))
 check("F4 stesso livello: non cambia niente", abs(lunghezza(0) - tot) < 0.05 and len(doc.shapes) == 2)
+ed.current_layer = 1
+doc.layer(1).show = False
+T.activate()
+T.press(Clic(Qt.ControlModifier), QPointF(115, 105))
+check("F5 livello attivo nascosto: il tratto spostato si vede", lunghezza(1) > 1 and doc.layer(1).show)
+ed.undo()
+check("F6 …e un solo annulla rimette tutto, livello nascosto compreso", lunghezza(1) == 0 and not doc.layer(1).show
+      and abs(lunghezza(0) - tot) < 0.05)
+doc.layer(1).show = True
+ed.current_layer = 0
 T.deactivate()
 
 # ================================================================ G  catalogo
