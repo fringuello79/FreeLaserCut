@@ -228,5 +228,16 @@
  "Calibrazione della telecamera anche senza homing": "Calibration de la caméra même sans homing",
  "Collegamento con Claude: muovere la macchina è un permesso a parte": "Connexion avec Claude : déplacer la machine est une autorisation à part",
  "Piccole migliorie nel disegno": "Petites améliorations du dessin",
- "Laser nuovi: Acmer S2 Pro, AlgoLaser Pixi": "Nouveaux lasers : Acmer S2 Pro, AlgoLaser Pixi"
+ "Laser nuovi: Acmer S2 Pro, AlgoLaser Pixi": "Nouveaux lasers : Acmer S2 Pro, AlgoLaser Pixi",
+ "Telecamere alla risoluzione piena": "Caméras à pleine résolution",
+ "La telecamera che si ferma riparte da sola": "Une caméra qui s'arrête redémarre toute seule",
+ "Foto grandi: il programma non si blocca più": "Grandes photos : le programme ne se bloque plus",
+ "Forme doppie: un avviso prima di partire": "Formes en double : un avertissement avant de démarrer",
+ "Forbici: un tratto può passare su un altro livello": "Ciseaux : une section peut passer sur un autre calque",
+ "Banco: la barra delle misure si sposta e si allarga": "Établi : la barre des mesures se déplace et s'élargit",
+ "Allarmi ed errori giusti anche su grblHAL e FluidNC": "Alarmes et erreurs correctes aussi sur grblHAL et FluidNC",
+ "Collegamento con Claude: i piani si riordinano, il disegno resta fermo durante la domanda": "Liaison avec Claude : les plateaux se réordonnent, le dessin ne change pas pendant la question",
+ "Laser nuovi: Sculpfun S6 Pro, NEJE Max 4 E80, Artilume T1, Laser Tree K1 Mini Plus": "Nouveaux lasers : Sculpfun S6 Pro, NEJE Max 4 E80, Artilume T1, Laser Tree K1 Mini Plus",
+ "Novità delle versioni anche in polacco": "Nouveautés aussi en polonais",
+ "Per i tester: camera della testa e puntatore rosso": "Pour les testeurs : caméra de la tête et pointeur rouge"
 }

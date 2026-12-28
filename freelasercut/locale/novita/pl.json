@@ -105,5 +105,16 @@
  "Calibrazione della telecamera anche senza homing": "Kalibracja kamery także bez bazowania",
  "Collegamento con Claude: muovere la macchina è un permesso a parte": "Połączenie z Claude: ruch maszyny to osobne pozwolenie",
  "Piccole migliorie nel disegno": "Drobne usprawnienia rysowania",
- "Laser nuovi: Acmer S2 Pro, AlgoLaser Pixi": "Nowe lasery: Acmer S2 Pro, AlgoLaser Pixi"
+ "Laser nuovi: Acmer S2 Pro, AlgoLaser Pixi": "Nowe lasery: Acmer S2 Pro, AlgoLaser Pixi",
+ "Telecamere alla risoluzione piena": "Kamery w pełnej rozdzielczości",
+ "La telecamera che si ferma riparte da sola": "Kamera, która się zatrzyma, sama rusza ponownie",
+ "Foto grandi: il programma non si blocca più": "Duże zdjęcia: program już się nie zawiesza",
+ "Forme doppie: un avviso prima di partire": "Podwójne kształty: ostrzeżenie przed startem",
+ "Forbici: un tratto può passare su un altro livello": "Nożyczki: odcinek można przenieść na inną warstwę",
+ "Banco: la barra delle misure si sposta e si allarga": "Warsztat: pasek wymiarów można przesuwać i poszerzać",
+ "Allarmi ed errori giusti anche su grblHAL e FluidNC": "Właściwe alarmy i błędy także w grblHAL i FluidNC",
+ "Collegamento con Claude: i piani si riordinano, il disegno resta fermo durante la domanda": "Połączenie z Claude: zmiana kolejności stołów, projekt nie zmienia się podczas pytania",
+ "Laser nuovi: Sculpfun S6 Pro, NEJE Max 4 E80, Artilume T1, Laser Tree K1 Mini Plus": "Nowe lasery: Sculpfun S6 Pro, NEJE Max 4 E80, Artilume T1, Laser Tree K1 Mini Plus",
+ "Novità delle versioni anche in polacco": "Nowości także po polsku",
+ "Per i tester: camera della testa e puntatore rosso": "Dla testerów: kamera głowicy i czerwony wskaźnik"
 }

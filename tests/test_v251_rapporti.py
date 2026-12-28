@@ -437,8 +437,10 @@ PU.laser_sulla_croce(w)
 finche(lambda: fermo() and testa() != (88.0, 95.0), 3)
 check("X2 guasto voluto (segno al contrario): il laser non finisce sulla croce e D13 se ne accorge", testa() != (100.0, 100.0))
 PU.scarto = vero_scarto
-# collaudo: spostamento rifiutato (coperchio aperto), altra macchina a finestra aperta, profilo per altri
-finche(fermo)
+# spostamento rifiutato (coperchio aperto), altra macchina a finestra aperta, profilo per altri
+pompa(0.4)
+posti = [testa()]
+finche(lambda: (pompa(0.3), posti.append(testa()))[1] is None and fermo() and posti[-1] == posti[-2])  # ferma davvero
 ctl.lid_open = True
 w.goto_bed(100, 100)
 qui = testa()
