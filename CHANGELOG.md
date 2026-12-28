@@ -14,6 +14,7 @@
 - **Lucio: risposte nuove.** Il segno della compensazione kerf, il laser che ripassa due volte, la vista della testa ferma, la risoluzione della telecamera e come togliere il programma dal computer.
 - **Per i tester: camera della testa e puntatore rosso.** (richiesta di leone2805) Con le funzioni in prova sbloccate ci sono la correzione della camera della testa con l'ultimo lavoro e il puntatore rosso a croce.
 - **Correzioni minori di stabilità.**
+- **Grazie** a Nicoletta, ora nei ringraziamenti.
 
 ## 0.25.0 — 25/12/2026
 - **Buon Natale da FreeLaserCut!** Questa versione esce il 25 dicembre: grazie a chi la prova, segnala i problemi e sostiene il progetto. Buone feste e buoni lavori!
