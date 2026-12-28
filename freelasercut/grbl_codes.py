@@ -114,7 +114,7 @@ DOOR_ALARM = tr("Coperchio o porta della macchina aperti: chiudili. Con il coper
 # Protocol.cpp e ProcessSettings.cpp.
 GRBLHAL, FLUIDNC = "grblhal", "fluidnc"
 
-_EMERGENZA = tr("Pulsante di emergenza premuto: rilascialo quando è tutto a posto, poi premi Sblocca")
+_PULSANTE_FERMO = tr("Pulsante di emergenza premuto: rilascialo quando è tutto a posto, poi premi Sblocca")
 _SERVE_HOMING = tr("La scheda vuole l'homing prima di muoversi: premi Homing")
 _FINECORSA = tr("Un finecorsa risulta premuto: allontana la testa dal bordo, poi riprova")
 _ACCENSIONE = tr("Un finecorsa o un pulsante della macchina risulta premuto già all'accensione: controllalo, poi premi "
@@ -133,7 +133,7 @@ _ESPRESSIONE = tr("La scheda non capisce un'espressione o un comando di programm
 _NON_SUPPORTATO = tr("Comando G-code non supportato")
 
 ALARMS_FW = {
-    GRBLHAL: {10: _EMERGENZA, 11: _SERVE_HOMING, 12: _FINECORSA, 13: _SONDA, 14: _LASER_PRONTO,
+    GRBLHAL: {10: _PULSANTE_FERMO, 11: _SERVE_HOMING, 12: _FINECORSA, 13: _SONDA, 14: _LASER_PRONTO,
               15: tr("Homing fallito: finecorsa doppio"), 16: _AUTOTEST, 17: _MOTORE,
               18: tr("Homing fallito: configurazione della scheda sbagliata"), 19: _MODULO, 20: _MODULO,
               21: tr("La memoria delle impostazioni della scheda non funziona"),
@@ -141,7 +141,7 @@ ALARMS_FW = {
     FLUIDNC: {10: _LASER_PRONTO, 11: _ACCENSIONE,
               12: tr("Un finecorsa è premuto e la scheda non sa da che parte: allontana la testa dal bordo a mano, a "
                      "macchina spenta"),
-              13: _EMERGENZA, 14: _SERVE_HOMING, 15: _CONFIG, 16: _MODULO,
+              13: _PULSANTE_FERMO, 14: _SERVE_HOMING, 15: _CONFIG, 16: _MODULO,
               17: tr("La scheda si è fermata per una riga di G-code che non accetta"), 18: _SONDA},
 }
 # allarmi dopo i quali la posizione letta non è più affidabile: 1-10 come in GRBL, poi quelli di ogni firmware
@@ -153,7 +153,7 @@ ERRORS_FW = {
               40: tr("La scheda aspetta un cambio utensile"),
               42: _NON_SUPPORTATO, 43: tr("Velocità più alta di quella massima della scheda"),
               44: tr("Potenza fuori dai limiti della scheda ($30 e $31)"), 45: _FINECORSA, 46: _SERVE_HOMING,
-              48: tr("Comandi in conflitto nella stessa riga"), 49: _AUTOTEST, 50: _EMERGENZA, 51: _MOTORE,
+              48: tr("Comandi in conflitto nella stessa riga"), 49: _AUTOTEST, 50: _PULSANTE_FERMO, 51: _MOTORE,
               52: _FUORI_LIMITI, 53: _NON_DISPONIBILE, 58: _NON_DISPONIBILE, 77: _PASSWORD, 78: _PASSWORD,
               79: tr("La scheda è ferma per un allarme grave: sistema la causa, poi premi Sblocca"),
               84: _MEMORIA_FILE, 85: _MEMORIA_FILE, 86: _NON_DISPONIBILE, 89: _MEMORIA_FILE,

@@ -6609,7 +6609,7 @@
  "La telecamera è usata a {0} × {1}. Cerco una risoluzione più alta? Può volerci mezzo minuto.\n\nSe la trovo, la calibrazione di adesso non vale più e va finita quella nuova. Se ci ripensi, riaprendo FreeLaserCut torna tutto com'era.": "Die Kamera wird mit {0} × {1} benutzt. Soll ich eine höhere Auflösung suchen? Das kann eine halbe Minute dauern.\n\nWird eine gefunden, gilt die jetzige Kalibrierung nicht mehr und die neue muss abgeschlossen werden. Wenn du es dir anders überlegst: Nach einem Neustart von FreeLaserCut ist alles wie vorher.",
  "Telecamera a {0} × {1}.": "Kamera mit {0} × {1}.",
  "Questa telecamera non dà di più: resta a {0} × {1}.": "Mehr liefert diese Kamera nicht: Es bleibt bei {0} × {1}.",
- "Pulsante di emergenza premuto: rilascialo quando è tutto a posto, poi premi Sblocca": "Not-Aus gedrückt: Löse ihn, wenn alles in Ordnung ist, dann drücke Entsperren",
+ "Pulsante di emergenza premuto: rilascialo quando è tutto a posto, poi premi Sblocca": "Not-Aus-Taster gedrückt: Löse ihn, wenn alles in Ordnung ist, dann drücke Entsperren",
  "La scheda vuole l'homing prima di muoversi: premi Homing": "Die Steuerung verlangt vor dem Bewegen eine Referenzfahrt: Drücke Referenzfahrt",
  "Un finecorsa risulta premuto: allontana la testa dal bordo, poi riprova": "Ein Endschalter ist gedrückt: Bring den Kopf vom Rand weg und versuche es erneut",
  "Un finecorsa o un pulsante della macchina risulta premuto già all'accensione: controllalo, poi premi Sblocca": "Ein Endschalter oder eine Taste der Maschine war schon beim Einschalten gedrückt: Prüfe das, dann drücke Entsperren",

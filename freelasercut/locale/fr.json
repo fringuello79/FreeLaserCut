@@ -6609,7 +6609,7 @@
  "La telecamera è usata a {0} × {1}. Cerco una risoluzione più alta? Può volerci mezzo minuto.\n\nSe la trovo, la calibrazione di adesso non vale più e va finita quella nuova. Se ci ripensi, riaprendo FreeLaserCut torna tutto com'era.": "La caméra est utilisée en {0} × {1}. Chercher une résolution plus élevée ? Cela peut prendre une demi-minute.\n\nSi elle est trouvée, l'étalonnage actuel n'est plus valable et il faut terminer le nouveau. Si vous changez d'avis, rouvrir FreeLaserCut remet tout comme avant.",
  "Telecamera a {0} × {1}.": "Caméra en {0} × {1}.",
  "Questa telecamera non dà di più: resta a {0} × {1}.": "Cette caméra ne donne pas mieux : elle reste en {0} × {1}.",
- "Pulsante di emergenza premuto: rilascialo quando è tutto a posto, poi premi Sblocca": "Bouton d'urgence enfoncé : relâchez-le quand tout est en ordre, puis appuyez sur Déverrouiller",
+ "Pulsante di emergenza premuto: rilascialo quando è tutto a posto, poi premi Sblocca": "Bouton d'arrêt d'urgence enfoncé : relâchez-le quand tout est en ordre, puis appuyez sur Déverrouiller",
  "La scheda vuole l'homing prima di muoversi: premi Homing": "La carte demande le homing avant de bouger : appuyez sur Homing",
  "Un finecorsa risulta premuto: allontana la testa dal bordo, poi riprova": "Un fin de course est enfoncé : éloignez la tête du bord, puis réessayez",
  "Un finecorsa o un pulsante della macchina risulta premuto già all'accensione: controllalo, poi premi Sblocca": "Un fin de course ou un bouton de la machine était déjà enfoncé à l'allumage : vérifiez-le, puis appuyez sur Déverrouiller",

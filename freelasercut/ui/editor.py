@@ -1299,7 +1299,7 @@ class Editor(QObject):
         self.commit()
         self.selection_changed.emit()
         if mostrati:
-            self.message.emit(tr("Il livello {0} era nascosto: ora si vede, altrimenti quello che hai appena spostato "
+            self.message.emit(tr("Il livello {0} era nascosto: ora si vede, altrimenti quello che hai appena spostato lì "
                                  "sparirebbe dal piano.", ", ".join(mostrati)))
 
     def align(self, kind):
