@@ -23,7 +23,7 @@ except ImportError:  # pragma: no cover
     serial = None
     list_ports = None
 
-from .grbl_codes import ALARMS, ERRORS, alarm_text, bad_travel
+from .grbl_codes import alarm_text, bad_travel, error_text, firmware_di, posizione_persa
 from .blackbox import BlackBox
 from .job_clock import RIGHE_NEL_BUFFER, JobClock, cumulative_from_preview
 from .sim import SimSerial
@@ -340,6 +340,7 @@ class GrblController(QObject):
         self._zone_rot_told = None
         self.reset_count = 0  # 0.22.6: reset chiesti da noi (Stop compreso): chi aspetta di partire se ne accorge
         self.board_info = []  # ultimo $I
+        self.firmware = ""  # 0.25.1: grblHAL o FluidNC, dal saluto o da $I (grbl_codes.firmware_di)
         self.no_homing = False  # 0.25.0: in questo collegamento la scheda ha rifiutato l'homing (error:5)
         # 0.25.0: righe già fatte prima di una ripresa. Serve solo a chi mostra l'avanzamento (barra, percento): un
         # lavoro ripreso continua dal punto dello Stop invece di ripartire da 0 %. L'invio non lo guarda mai
@@ -455,6 +456,7 @@ class GrblController(QObject):
         self._check_space = False
         self.board_settings = {}
         self.board_info = []
+        self.firmware = ""
         self.no_homing = False
         self._backup_done = False
         self.stale_check_exit = False
@@ -2560,7 +2562,7 @@ class GrblController(QObject):
                 self.line_received.emit(line)  # 0.23.2: gli «ok» della verifica come quelli del lavoro: non uno per uno
             if is_err:
                 code = _code(line)
-                text = ERRORS.get(code, "Errore sconosciuto")
+                text = error_text(code, self.firmware)
                 chk = self._check
                 if code == 5 and head is not None and head.line.strip().upper().replace(" ", "") == "$H":
                     self.no_homing = True
@@ -2659,7 +2661,7 @@ class GrblController(QObject):
             self.realtime(0x18)  # reset: la scheda torna in coordinate assolute (G90), resta da sbloccare
         if line.startswith("ALARM"):
             code = _code(line)
-            alarm_txt = alarm_text(line, self._door_seen())
+            alarm_txt = alarm_text(line, self._door_seen(), self.firmware)
             with self._lock:
                 homing = any(c.line.strip().upper().replace(" ", "") == "$H" for c in list(self._inflight) + list(self._pending))
             self._last_alarm = (code, time.time())
@@ -2684,7 +2686,7 @@ class GrblController(QObject):
                 self._check = None
                 self._check_end_t = time.time()
                 self.realtime(0x18)  # esce dallo stato critico: la testa è ferma (verifica), resta solo da sbloccare
-            if code in (1, 2, 3, 6, 7, 8, 9, 10) and self.homed:
+            if posizione_persa(code, self.firmware) and self.homed:
                 self.homed = False  # posizione non più garantita
                 self.homed_changed.emit(False, self.negative_space)
             if self._job_active and self._job_done >= self._job_total:
@@ -2711,6 +2713,7 @@ class GrblController(QObject):
             # saluto che arriverà fra qualche secondo è di questo riavvio, già contato qui
             self._crash_t = time.time()
         if crash or _GREET_RE.search(line):
+            self.firmware = firmware_di(line) or self.firmware
             self._reset_wait = 0.0  # 0.23.12 (N1): il reset ha avuto la sua risposta
             # la scheda si è riavviata: tutto ciò che era in volo è perso (anche un homing a metà)
             # 0.21.2 (rapporti E933 e 44A1): se non l'abbiamo chiesto noi è un riavvio da solo (cavo, hub, alimentazione,
@@ -2744,7 +2747,7 @@ class GrblController(QObject):
                 if code and (time.time() - t < 3.0 or t >= getattr(self, "_job_t0", float("inf"))):
                     self.job_finished.emit(False, tr("Lavoro interrotto dall'allarme {0}: {1}", code,
                                                      getattr(self, "_last_alarm_txt", None)
-                                                     or ALARMS.get(code, "Allarme sconosciuto")))
+                                                     or alarm_text(f"ALARM:{code}", fw=self.firmware)))
                 else:
                     self.job_finished.emit(False, tr("La scheda si è riavviata durante il lavoro: lavoro interrotto"))
                 if not crash:  # la scheda che va in errore riparte da capo: il laser è spento e non ascolta ancora
@@ -2828,6 +2831,7 @@ class GrblController(QObject):
                     self.rx_buffer = full if self.trusted_buffer else RX_BUFFER
                     self.buffer_declared = int(m.group(3))
             self.board_info = list(cmd.data)
+            self.firmware = firmware_di(*cmd.data) or self.firmware
             self._probe_plan()
             self.info_ready.emit(list(cmd.data))
         elif ok and cmd.line.upper().replace(" ", "") == "$H":

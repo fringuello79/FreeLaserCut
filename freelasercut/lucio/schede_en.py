@@ -1749,3 +1749,57 @@ for _sc in SCHEDE:
     _sc['risposta'] = _sc['risposta'] + _CODE_240B.get(_sc['id'], '')
     if _sc['id'] in _IN_PIU_240B:
         _sc['domande'] = _sc['domande'] + _IN_PIU_240B[_sc['id']]
+
+# 0.25.1: questions asked to Lucio and reports, 24–27/12
+SCHEDE += [{'id': 'kerf_segno',
+  'titolo': 'Kerf offset: positive or negative',
+  'risposta': 'Enter a positive number: it is the full width of the strip the laser removes, for example 0.15 mm. '
+              'FreeLaserCut makes the pieces larger and the holes smaller by half of it, so both come out to size. If a '
+              'hole is too wide, increase the number. A negative number does the opposite and is only useful if you want '
+              'smaller pieces and wider holes. It works on closed outlines in Line mode. Try it on a scrap first.',
+  'refs': ['T:Compensazione kerf', 'H:layers:settings'],
+  'domande': ['kerf positive or negative',
+              'kerf explained',
+              'which sign for the kerf',
+              'make a hole smaller with the kerf',
+              'the holes come out too wide',
+              'does positive kerf widen or tighten slots',
+              'compensate the width of the cut']},
+ {'id': 'disinstallare',
+  'titolo': 'Remove FreeLaserCut from the computer',
+  'risposta': 'On Windows: Windows Settings → Apps → Installed apps → FreeLaserCut → Uninstall. On Linux delete the '
+              'AppImage file. On a Mac drag FreeLaserCut from the Applications folder to the Bin. The projects you saved '
+              'stay where they are.',
+  'refs': [],
+  'domande': ['how to delete freelasercut',
+              'uninstall freelasercut',
+              'how do i uninstall the program',
+              'remove freelasercut from my pc',
+              'remove the program from the computer']},
+ {'id': 'due_passate',
+  'titolo': 'It makes two passes although I set one',
+  'risposta': 'Usually there are two identical shapes on top of each other and the laser engraves both. Use Edit → Delete '
+              'duplicates (Alt+D). If it still happens, check that the same shape is not on another layer too. Before '
+              'starting, FreeLaserCut warns you when it finds duplicate shapes on the same layer.',
+  'refs': ['A:duplicates'],
+  'domande': ['i set one pass but it makes two',
+              'the laser goes over the same line twice',
+              'why does it cut the same outline twice',
+              'passes set to one but it runs two',
+              'everything is engraved twice']},
+ {'id': 'testa_ferma',
+  'titolo': 'The head view is frozen',
+  'risposta': 'If the head camera stops sending pictures, FreeLaserCut says so in the view and, on Windows and Linux, tries '
+              'to reopen it by itself. You can also do it with «Reopen the camera» in the same window. If it happens '
+              'often, use another USB port for the camera, without a hub, and send us a report (Help → Send a report).',
+  'refs': ['T:Riapri la telecamera', 'H:send_report'],
+  'domande': ['the head camera is frozen',
+              'the head view picture does not update',
+              'the head camera stays on the first picture',
+              'the mosaic comes out grey with stripes']}]
+_RISPOSTE_251 = {'camera_risoluzione': 'FreeLaserCut chooses the resolution: it tries the camera modes and keeps the largest, '
+  'usually 1920 × 1080. If the camera is already calibrated at a lower size it leaves it alone, so the calibration is not '
+  'lost: when you calibrate again it asks whether to look for a better one. ⟳ repeats the search. If the resolution '
+  'changes, the Camera panel shows «The camera resolution has changed: recalibrate».'}
+for _sc in SCHEDE:
+    _sc['risposta'] = _RISPOSTE_251.get(_sc['id'], _sc['risposta'])

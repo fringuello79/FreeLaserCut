@@ -314,12 +314,12 @@ check("G con il permesso si apre la procedura sullo schermo (le conferme restano
       and _Pannello.partite == 1, r)
 w.camera = vero_pannello
 remote.scrivi_scelta(True, macchina=False)
-buono = remote.leggi_macchina
-remote.leggi_macchina = lambda: True
+buono = remote.permesso_macchina
+remote.permesso_macchina = lambda: True
 fatti.clear()
 cmd("connect")
 check("X guasto voluto: permesso ignorato, le prove A se ne accorgono", bool(fatti))
-remote.leggi_macchina = buono
+remote.permesso_macchina = buono
 remote.RemoteServer._macchina = vera
 
 print(f"{sum(results)}/{len(results)} superati")

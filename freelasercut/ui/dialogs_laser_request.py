@@ -208,6 +208,13 @@ class LaserRequestDialog(QDialog):
         if laser_request.label_text(p["marca"], p["modello"]):
             rows.append(tr("Sembra la scritta di sicurezza dell'etichetta, non il nome del modello. Il nome di solito è "
                            "sulla targhetta con il numero di serie (sotto o dietro la macchina) o sulla scatola."))
+        if laser_request.scheda_k40(p["marca"], p["modello"]):  # 0.25.1
+            rows.append(tr("Questa è la scheda delle K40: non sta nell'elenco dei modelli, ha un "
+                           "comando suo. Laser → Configurazione della macchina → «Collega una K40 "
+                           "(scheda M2 Nano)…», con il cavo USB. La M3 Nano usa gli stessi comandi "
+                           "della M2, ma non l'abbiamo ancora provata su una macchina vera: la prima "
+                           "volta resta vicino, pronto a premere Stop. La potenza si regola dalla "
+                           "macchina."))
         same = self.maybe_known(p)
         if same:
             rows.append(tr("Forse c'è già: {0}. Se è lui, sceglilo nell'elenco dei modelli; se è un altro, "

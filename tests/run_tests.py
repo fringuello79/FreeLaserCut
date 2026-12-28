@@ -1048,6 +1048,8 @@ if __name__ == "__main__":
     run_suite("test_v240_senza_homing.py", "0.25.0 (#47): calibrazione senza homing, interfaccia Banco", "banco")
     run_suite("test_v251_camera_testa.py", "0.25.1: camera della testa: telecamera ferma che si riapre da sola, foto a mosaico che si ferma, disegno sul video più leggero, autocalibrazione con l'ultimo lavoro (in prova) su foto finte e sul simulatore; guasti voluti")
     run_suite("test_v251_camera_testa.py", "0.25.1: camera della testa, interfaccia Banco", "banco")
+    run_suite("test_v251_rapporti.py", "0.25.1: telecamera letta alla risoluzione più alta che dà (iCAM, Falcon), senza toccare chi è calibrato; allarmi ed errori di grblHAL e FluidNC; permesso della macchina in memoria e disegno fermo durante la domanda; puntatore rosso; forme doppie prima dell'avvio; Forbici con Ctrl; catalogo; segno del kerf; guasti voluti")
+    run_suite("test_v251_rapporti.py", "0.25.1: rapporti di fine dicembre, interfaccia Banco", "banco")
     run_suite("test_v240_kerf.py", "0.25.0: Test del kerf (in prova): conti, lavoro uguale a un quadrato disegnato a mano, taglio simulato e pezzo che esce a misura; guasti voluti")
     run_suite("test_v240_kerf.py", "0.25.0: Test del kerf, interfaccia Banco", "banco")
     run_suite("test_v240_foto_insieme.py", "0.25.0 (Evoluzione2): foto dello stesso livello con le righe in comune: stessi punti e stessa potenza, di serie niente cambia; guasti voluti")

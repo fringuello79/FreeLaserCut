@@ -108,13 +108,94 @@ DOOR_ALARM = tr("Coperchio o porta della macchina aperti: chiudili. Con il coper
                 "laser e si ferma")
 
 
-def alarm_text(line, door_seen=False):
-    """Testo di una riga «ALARM:…» della scheda."""
+# 0.25.1: dal 10 in su i numeri degli allarmi, e dal 18 quelli degli errori, cambiano da un firmware all'altro. Con una
+# tabella sola il pulsante di emergenza di una grblHAL («ALARM:10») diventava «Homing fallito: finecorsa doppio».
+# Fonti, lette il 28/12/2026: grblHAL core, alarms.h, alarms.c, errors.h, errors.c; FluidNC, Alarm.h, Error.h, Error.cpp,
+# Protocol.cpp e ProcessSettings.cpp.
+GRBLHAL, FLUIDNC = "grblhal", "fluidnc"
+
+_EMERGENZA = tr("Pulsante di emergenza premuto: rilascialo quando è tutto a posto, poi premi Sblocca")
+_SERVE_HOMING = tr("La scheda vuole l'homing prima di muoversi: premi Homing")
+_FINECORSA = tr("Un finecorsa risulta premuto: allontana la testa dal bordo, poi riprova")
+_ACCENSIONE = tr("Un finecorsa o un pulsante della macchina risulta premuto già all'accensione: controllalo, poi premi "
+                 "Sblocca")
+_SONDA = tr("Protezione della sonda intervenuta: controlla la sonda, poi premi Sblocca")
+_LASER_PRONTO = tr("Il laser o il mandrino non ha risposto alla scheda nel tempo previsto")
+_MODULO = tr("Un modulo collegato alla scheda non risponde: spegni la macchina e controlla i collegamenti")
+_AUTOTEST = tr("La scheda non ha superato il controllo dell'accensione: spegnila e riaccendila")
+_MOTORE = tr("Guasto segnalato da un motore: spegni la macchina e controlla motori e cavi")
+_CONFIG = tr("La configurazione della scheda ha un errore: guarda i messaggi dell'accensione nella Console")
+_FUORI_LIMITI = tr("Valore fuori dai limiti accettati dalla scheda")
+_NON_DISPONIBILE = tr("Funzione spenta o assente su questa scheda")
+_MEMORIA_FILE = tr("La scheda non riesce a leggere o scrivere la sua memoria o la scheda SD")
+_PASSWORD = tr("La scheda chiede una password per questo comando")
+_ESPRESSIONE = tr("La scheda non capisce un'espressione o un comando di programma nella riga")
+_NON_SUPPORTATO = tr("Comando G-code non supportato")
+
+ALARMS_FW = {
+    GRBLHAL: {10: _EMERGENZA, 11: _SERVE_HOMING, 12: _FINECORSA, 13: _SONDA, 14: _LASER_PRONTO,
+              15: tr("Homing fallito: finecorsa doppio"), 16: _AUTOTEST, 17: _MOTORE,
+              18: tr("Homing fallito: configurazione della scheda sbagliata"), 19: _MODULO, 20: _MODULO,
+              21: tr("La memoria delle impostazioni della scheda non funziona"),
+              22: tr("La scheda ha ricevuto più dati di quanti ne può tenere")},
+    FLUIDNC: {10: _LASER_PRONTO, 11: _ACCENSIONE,
+              12: tr("Un finecorsa è premuto e la scheda non sa da che parte: allontana la testa dal bordo a mano, a "
+                     "macchina spenta"),
+              13: _EMERGENZA, 14: _SERVE_HOMING, 15: _CONFIG, 16: _MODULO,
+              17: tr("La scheda si è fermata per una riga di G-code che non accetta"), 18: _SONDA},
+}
+# allarmi dopo i quali la posizione letta non è più affidabile: 1-10 come in GRBL, poi quelli di ogni firmware
+_POSIZIONE_PERSA = frozenset({1, 2, 3, 6, 7, 8, 9, 10})
+_POSIZIONE_PERSA_FW = {GRBLHAL: frozenset({11, 15, 16, 17, 18}), FLUIDNC: frozenset({12, 13, 14, 16})}
+
+ERRORS_FW = {
+    GRBLHAL: {18: tr("La scheda si sta riavviando"), 19: _FUORI_LIMITI, 39: _FUORI_LIMITI,
+              40: tr("La scheda aspetta un cambio utensile"),
+              42: _NON_SUPPORTATO, 43: tr("Velocità più alta di quella massima della scheda"),
+              44: tr("Potenza fuori dai limiti della scheda ($30 e $31)"), 45: _FINECORSA, 46: _SERVE_HOMING,
+              48: tr("Comandi in conflitto nella stessa riga"), 49: _AUTOTEST, 50: _EMERGENZA, 51: _MOTORE,
+              52: _FUORI_LIMITI, 53: _NON_DISPONIBILE, 58: _NON_DISPONIBILE, 77: _PASSWORD, 78: _PASSWORD,
+              79: tr("La scheda è ferma per un allarme grave: sistema la causa, poi premi Sblocca"),
+              84: _MEMORIA_FILE, 85: _MEMORIA_FILE, 86: _NON_DISPONIBILE, 89: _MEMORIA_FILE,
+              **{n: _MEMORIA_FILE for n in range(60, 67)}, **{n: _ESPRESSIONE for n in range(71, 77)},
+              **{n: _ESPRESSIONE for n in range(80, 84)}, 93: _ESPRESSIONE},
+    FLUIDNC: {5: _NON_DISPONIBILE,
+              18: tr("Nella configurazione della scheda non c'è nessun homing"),
+              19: tr("La scheda non permette l'homing di un asse solo"),
+              38: _FUORI_LIMITI, 39: _FUORI_LIMITI, 40: _ACCENSIONE, 80: _FUORI_LIMITI, 81: _FUORI_LIMITI,
+              82: _MEMORIA_FILE, 83: _MEMORIA_FILE, 100: _MEMORIA_FILE, 101: _MEMORIA_FILE, 110: _PASSWORD,
+              113: tr("La scheda si sta riavviando"),
+              120: tr("La scheda è occupata da un altro programma o dalla sua pagina web"),
+              130: tr("Spostamento annullato"), 150: _CONFIG, 151: _CONFIG, 152: _CONFIG,
+              160: _MEMORIA_FILE, 161: _MEMORIA_FILE, 162: _NON_DISPONIBILE, 182: _NON_SUPPORTATO,
+              **{n: _MEMORIA_FILE for n in range(60, 71)}, **{n: _ESPRESSIONE for n in range(170, 182)}},
+}
+
+
+def firmware_di(*testi):
+    """Il firmware dal saluto della scheda e dalle righe di $I: GRBLHAL, FLUIDNC oppure "" (GRBL e tutti gli altri)."""
+    t = " ".join(str(x) for x in testi if x).lower()
+    return FLUIDNC if "fluidnc" in t else GRBLHAL if "grblhal" in t else ""
+
+
+def posizione_persa(code, fw=""):
+    return code in _POSIZIONE_PERSA or code in _POSIZIONE_PERSA_FW.get(fw, ())
+
+
+def error_text(code, fw=""):
+    """Testo di «error:N». Il numero resta sempre scritto accanto: se non è in tabella si dice che non lo si conosce."""
+    return ERRORS_FW.get(fw, {}).get(code) or ERRORS.get(code) or tr("Errore sconosciuto")
+
+
+def alarm_text(line, door_seen=False, fw=""):
+    """Testo di una riga «ALARM:…» della scheda. `fw`: vedi firmware_di."""
     body = line.split(":", 1)[1].strip() if ":" in line else ""
     try:
         code = int(body)
     except ValueError:
         code = None
+    if code in ALARMS_FW.get(fw, {}):
+        return ALARMS_FW[fw][code]
     if code in ALARMS:
         return ALARMS[code]
     if "door" in body.lower() or (code == 13 and door_seen):

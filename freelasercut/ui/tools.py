@@ -2142,7 +2142,7 @@ class TrimTool(Tool):
     @staticmethod
     def _hint():
         return tr("Forbici: passa sopra una linea, il tratto fra due incroci diventa rosso; clic = lo togli. "
-                  "Maiusc = fermati anche agli angoli. Esc = Selezione")
+                  "Ctrl+clic = lo metti sul livello attivo. Maiusc = fermati anche agli angoli. Esc = Selezione")
 
     def trimmer(self, shape):
         from ..core import trim
@@ -2186,13 +2186,19 @@ class TrimTool(Tool):
     def press(self, e, p):
         if e.button() != Qt.LeftButton:
             return
-        shift, _, _ = _mods(e)
+        shift, ctrl, _ = _mods(e)
         h = self.find(p, shift)
         if h is None:
             return
         s, si, u, corners, _path = h
-        subs = self.trimmer(s).remaining(si, u, corners)
-        self.ed.trim_shape(s, subs)
+        T = self.trimmer(s)
+        tenuto = None
+        if ctrl:  # 0.25.1 (rapporto 058A): il tratto non si toglie, passa sul livello attivo
+            if s.layer == self.ed.current_layer:
+                self.cv.status.emit(tr("Il tratto è già sul livello attivo: scegli prima un altro livello, poi Ctrl+clic"))
+                return
+            tenuto = T.piece_subpath(si, *T.piece(si, u, corners))
+        self.ed.trim_shape(s, T.remaining(si, u, corners), tenuto)
         self.hover = None
         self.find(p, shift)  # il tratto successivo sotto il mouse
 

@@ -46,6 +46,8 @@ _VERSIONE = re.compile(r"^##\s+(\d+)\.(\d+)(?:\.(\d+))?\b(.*)$")
 _DATA = re.compile(r"(\d{1,2})/(\d{1,2})/(\d{4})\s*$")
 _FRASE = re.compile(r"(?<=[.!?…])\s+(?=[A-ZÀ-Ý«*\[(])")
 
+_SALUTO = re.compile(r"^(buon natale|buone feste|buon anno|buona pasqua)\b", re.I)
+
 
 @dataclass
 class Voce:
@@ -56,6 +58,10 @@ class Voce:
     ha_titolo: bool = True  # False: voce senza grassetto, il titolo è la prima frase
     sicurezza: bool = False
     evidenza: bool = False  # «★» davanti al titolo: la funzione principale della versione
+
+    def saluto(self):
+        """0.25.1: un augurio in cima alla versione («Buon Natale da FreeLaserCut!»), non una novità."""
+        return bool(_SALUTO.match(self.titolo))
 
     def credito_it(self):
         return self.credito[0].format(self.credito[1]) if self.credito else ""
@@ -283,8 +289,9 @@ def nuove_per(versioni, ultima_vista, attuale):
 
 def principali(versione):
     """«Solo le principali»: le prime due voci della versione più quelle in evidenza e di sicurezza, nell'ordine del
-    file."""
-    return [v for i, v in enumerate(versione.voci) if i < 2 or v.sicurezza or v.evidenza]
+    file. 0.25.1: un augurio in cima si mostra ma non prende il posto di una novità."""
+    prime = [v for v in versione.voci if not v.saluto()][:2]
+    return [v for v in versione.voci if v.saluto() or v in prime or v.sicurezza or v.evidenza]
 
 
 def senza_accenti(s):

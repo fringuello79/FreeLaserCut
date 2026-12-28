@@ -162,22 +162,24 @@ check("D6 «solo il primo modo» con il primo buono: uno solo", OPENED == [(2, "
 check("D7 camera che non c'è: nessuna apertura", camera.open_capture(9, warm=0.1)[0] is None)
 pulisci()
 cap, mode, frame, black = camera.open_capture(5, warm=0.2)
-check("D8 320 × 240 giusti: basta, non si cerca oltre", mode == "dshow" and frame.shape[:2] == (240, 320)
-      and OPENED == [(5, "dshow")], (mode, OPENED))
+# 0.25.1: prima bastava; ora si guarda una volta se un altro modo dà un'immagine più grande (rapporti EF96, 0649)
+check("D8 320 × 240 giusti: si usa il modo più grande che c'è", mode == "msmf" and frame.shape[:2] == (1080, 1920),
+      (mode, OPENED))
 pulisci()
 camera.remember_mode(5, "dshow-mjpg")
 cap, mode, frame, black = camera.open_capture(5, warm=0.2)
 check("D9 319 × 240 ricordato: un punto sotto la soglia, si passa a un altro modo", mode != "dshow-mjpg", mode)
 
 # ---------------------------------------------------------------- X  guasti messi apposta
-vera = camera.too_small
+vera, vera_soglia = camera.too_small, camera.POCHI_PUNTI
 camera.too_small = lambda frame: False  # la misura non si guarda (il comportamento di prima)
+camera.POCHI_PUNTI = 0
 pulisci()
 camera.remember_mode(0, "dshow-mjpg")
 cap, mode, frame, black = camera.open_capture(0, warm=0.2)
 check("X1 guasto voluto (misura ignorata): torna l'immagine di 160 × 120 — B1 lo coglie",
       mode == "dshow-mjpg" and frame.shape[:2] == (120, 160), (mode, frame.shape))
-camera.too_small = vera
+camera.too_small, camera.POCHI_PUNTI = vera, vera_soglia
 
 vero_ricorda = camera.remember_mode
 ricordati = []

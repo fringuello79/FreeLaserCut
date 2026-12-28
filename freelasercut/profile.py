@@ -203,6 +203,9 @@ class MachineProfile:
     # vale solo se la persona ha fatto la «prova dell'alzata» e ha confermato che la testa SALE: zone_lift_tested =
     # mm provati, zone_lift_sign = verso della Z con cui è stata fatta la prova (+1 = Z+ sale). Se poi il verso della
     # Z del profilo cambia (af_toward_minus), la prova non vale più e la testa torna a girare intorno
+    # 0.25.1 (Leone, Mauro): puntatore rosso a croce di fianco al laser: (croce − laser) nei versi della macchina, mm;
+    # [] = non misurato (ui/puntatore_ui.py)
+    pointer: list = field(default_factory=list)
     zone_lift: float = 0.0
     zone_lift_tested: float = 0.0
     zone_lift_sign: int = 0

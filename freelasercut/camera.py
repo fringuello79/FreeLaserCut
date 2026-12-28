@@ -156,21 +156,25 @@ def remembered_mode(index):
     return data.get(f"#{index}")
 
 
-def remember_mode(index, mode):
+def _write_modes(data):
     import json
 
+    try:
+        tmp = _modes_path() + ".tmp"
+        with open(tmp, "w", encoding="utf-8") as fh:
+            json.dump(data, fh, indent=1, ensure_ascii=False)
+        os.replace(tmp, _modes_path())
+    except OSError:
+        pass
+
+
+def remember_mode(index, mode):
     with _modes_lock:
-        try:
-            data = _read_modes()
-            key = _mode_key(index, mode)
-            if data.get(key) != mode:
-                data[key] = mode
-                tmp = _modes_path() + ".tmp"
-                with open(tmp, "w", encoding="utf-8") as fh:
-                    json.dump(data, fh, indent=1, ensure_ascii=False)
-                os.replace(tmp, _modes_path())
-        except OSError:
-            pass
+        data = _read_modes()
+        key = _mode_key(index, mode)
+        if data.get(key) != mode:
+            data[key] = mode
+            _write_modes(data)
 
 
 def _ordered_modes(index, first=None):
@@ -190,83 +194,156 @@ def too_small(frame):
     return frame is not None and (frame.shape[1] < MIN_USABLE[0] or frame.shape[0] < MIN_USABLE[1])
 
 
+# 0.25.1 (rapporti EF96, EF6B, 0649): la ricerca si fermava al primo modo non nero. La Sculpfun iCAM letta con «msmf» e
+# la telecamera dei Falcon con «dshow-nativa» danno 640 × 480, ma le stesse camere con «msmf-1080» danno 1920 × 1080:
+# quasi sette volte i punti. Sotto POCHI_PUNTI si provano tutti i modi, una volta sola, e si tiene il migliore.
+POCHI_PUNTI = 1280 * 720
+TANTI_PUNTI = 1920 * 1080
+TIENI = set()  # misure (w, h) da non cambiare: quella con cui è fatta la calibrazione del piano
+
+
+def tieni_misura(saved):
+    """La misura della calibrazione salvata (o niente) non si tocca: con un'altra la calibrazione non varrebbe più."""
+    TIENI.clear()
+    try:
+        w, h = (saved or {}).get("frame_size") or ()
+        TIENI.add((int(w), int(h)))
+    except (TypeError, ValueError):
+        pass
+
+
+def _punti(frame):
+    return frame.shape[0] * frame.shape[1]
+
+
+def poca_risoluzione(size):
+    return bool(size) and 0 < size[0] * size[1] < POCHI_PUNTI
+
+
+def _chiave_cercata(index):
+    return f"cercata:{_mode_key(index)}"
+
+
+def gia_cercata(index):
+    """Per questa camera sono già stati provati tutti i modi in cerca di un'immagine più grande?"""
+    return bool(_read_modes().get(_chiave_cercata(index)))
+
+
+def segna_cercata(index, misura):
+    """misura «1920×1080» = trovata la migliore; None = da rifare (la persona ha premuto ⟳)."""
+    with _modes_lock:
+        data = _read_modes()
+        if data.get(_chiave_cercata(index)) == misura:
+            return
+        data.pop(_chiave_cercata(index), None)
+        if misura:
+            data[_chiave_cercata(index)] = misura
+        _write_modes(data)
+
+
+def _prova_modo(index, modo, warm, want=None):
+    """Apre la camera in un modo e ne legge un'immagine. -> (cap, fotogramma) oppure (None, None) se non si apre."""
+    name, api_name, size, fourcc = modo
+    if want is not None and size is not None:
+        size = tuple(want)
+    t0 = time.time()
+    try:
+        cap = cv2.VideoCapture(index, getattr(cv2, api_name, cv2.CAP_ANY))
+    except Exception as exc:  # noqa: BLE001
+        cam_log(f"camera {index} · {name}: errore all'apertura {exc}")
+        return None, None
+    if not cap.isOpened():
+        cap.release()
+        cam_log(f"camera {index} · {name}: non si apre")
+        return None, None
+    if fourcc:
+        cap.set(cv2.CAP_PROP_FOURCC, cv2.VideoWriter_fourcc(*fourcc))
+    if size:
+        cap.set(cv2.CAP_PROP_FRAME_WIDTH, size[0])
+        cap.set(cv2.CAP_PROP_FRAME_HEIGHT, size[1])
+    frame, reads, end = None, 0, time.time() + warm
+    while True:  # l'esposizione automatica può dare i primi fotogrammi scuri: aspetto un poco
+        ok, f = cap.read()
+        reads += 1
+        if ok and f is not None:
+            frame = f
+            if not is_black(f) and reads >= 3:
+                break
+        if time.time() > end and reads >= 3:
+            break
+    mean, bright = frame_stats(frame)
+    shape = "nessun fotogramma" if frame is None else f"{frame.shape[1]}×{frame.shape[0]}"
+    black = frame is None or is_black(frame)
+    tiny = not black and too_small(frame)
+    cam_log(f"camera {index} · {name}: {shape}, luminosità media {mean:.0f}, chiaro {bright:.0f}"
+            f"{' (NERA)' if black else ''}{' (TROPPO PICCOLA)' if tiny else ''}, {reads} letture in "
+            f"{time.time() - t0:.1f} s")
+    return cap, frame
+
+
 def open_capture(index, warm=2.5, first=None, only_first=False, size=None):
-    """Apre la telecamera nel primo modo che dà un'immagine non nera e non minuscola.
+    """Apre la telecamera nel primo modo che dà un'immagine non nera e abbastanza grande.
     Restituisce (cap, modo, fotogramma, nera) oppure (None, None, None, True) se non si apre in nessun modo.
     Se tutti i modi danno nero, tiene quello con l'immagine più chiara (può essere davvero buio).
     0.23.18: un'immagine sotto MIN_USABLE non ferma la ricerca e non si ricorda; se nessun modo dà di meglio si tiene
-    la più grande. Con only_first, se il primo modo dà un'immagine così, si provano anche gli altri.
+    la più grande. 0.25.1: sotto POCHI_PUNTI si provano, una volta sola, tutti i modi e si tiene il più grande; non se
+    è la misura della calibrazione (TIENI). Con only_first gli altri modi si provano solo in questi due casi.
+    Mai due aperture insieme: la iCAM, tenuta aperta in un modo, negli altri «non si apre» (EF96).
     size (0.20.0, camera della testa): risoluzione chiesta al posto di quella dei modi."""
-    best = None  # (luminosità, cap, modo, fotogramma)
-    small = None  # (punti, cap, modo, fotogramma): la più grande fra le immagini minuscole non nere
+    nere, viste = [], []  # (luminosità, modo) e (punti, modo) delle prove scartate
+    fatta = None  # l'ultima prova, ancora aperta: (cap, modo, fotogramma, nera)
     tried = _ordered_modes(index, first)
-    want = size
-    for n, (name, api_name, size, fourcc) in enumerate(tried):
-        if only_first and n >= 1 and small is None:
+    cerca = size is None and not gia_cercata(index)
+    for n, modo in enumerate(tried):
+        if only_first and n >= 1 and not viste:
             break
-        if want is not None and size is not None:
-            size = tuple(want)
-        api = getattr(cv2, api_name, cv2.CAP_ANY)
-        t0 = time.time()
-        try:
-            cap = cv2.VideoCapture(index, api)
-        except Exception as exc:  # noqa: BLE001
-            cam_log(f"camera {index} · {name}: errore all'apertura {exc}")
+        if fatta is not None:
+            fatta[0].release()
+            fatta = None
+        cap, frame = _prova_modo(index, modo, warm, size)
+        if cap is None:
             continue
-        if not cap.isOpened():
-            cap.release()
-            cam_log(f"camera {index} · {name}: non si apre")
+        if frame is None:
+            nere.append((-1.0, modo[0]))
+            fatta = (cap, modo[0], None, True)
             continue
-        if fourcc:
-            cap.set(cv2.CAP_PROP_FOURCC, cv2.VideoWriter_fourcc(*fourcc))
-        if size:
-            cap.set(cv2.CAP_PROP_FRAME_WIDTH, size[0])
-            cap.set(cv2.CAP_PROP_FRAME_HEIGHT, size[1])
-        frame, reads, end = None, 0, time.time() + warm
-        while True:  # l'esposizione automatica può dare i primi fotogrammi scuri: aspetto un poco
-            ok, f = cap.read()
-            reads += 1
-            if ok and f is not None:
-                frame = f
-                if not is_black(f) and reads >= 3:
-                    break
-            if time.time() > end and reads >= 3:
-                break
-        mean, bright = frame_stats(frame)
-        shape = "nessun fotogramma" if frame is None else f"{frame.shape[1]}×{frame.shape[0]}"
-        black = frame is None or is_black(frame)
-        tiny = not black and too_small(frame)
-        cam_log(f"camera {index} · {name}: {shape}, luminosità media {mean:.0f}, chiaro {bright:.0f}"
-                f"{' (NERA)' if black else ''}{' (TROPPO PICCOLA)' if tiny else ''}, {reads} letture in "
-                f"{time.time() - t0:.1f} s")
-        if frame is not None and not black and not tiny:
-            for other in (best, small):
-                if other is not None:
-                    other[1].release()
-            remember_mode(index, name)
-            return cap, name, frame, False
-        if tiny:
-            area = frame.shape[0] * frame.shape[1]
-            if small is None or area > small[0]:
-                if small is not None:
-                    small[1].release()
-                small = (area, cap, name, frame)
-            else:
-                cap.release()
-        elif frame is not None and (best is None or bright > best[0]):
-            if best is not None:
-                best[1].release()
-            best = (bright, cap, name, frame)
-        else:
-            cap.release()
-    if small is not None:  # meglio un'immagine piccola che una nera; il modo non si ricorda
-        if best is not None:
-            best[1].release()
-        cam_log(f"camera {index}: nessun modo dà più di {small[3].shape[1]}×{small[3].shape[0]}")
-        return small[1], small[2], small[3], False
-    if best is None:
+        if is_black(frame):
+            nere.append((frame_stats(frame)[1], modo[0]))
+            fatta = (cap, modo[0], frame, True)
+            continue
+        punti, misura = _punti(frame), (frame.shape[1], frame.shape[0])
+        fatta = (cap, modo[0], frame, False)
+        if not too_small(frame) and (misura in TIENI or not cerca
+                                     or punti >= (TANTI_PUNTI if viste else POCHI_PUNTI)):
+            remember_mode(index, modo[0])
+            if viste and cerca:
+                segna_cercata(index, f"{misura[0]}×{misura[1]}")
+                cam_log(f"camera {index}: uso {modo[0]}, {misura[0]}×{misura[1]}")
+            return fatta
+        viste.append((punti, modo[0]))
+    if not viste and not any(b >= 0 for b, _m in nere):
+        if fatta is not None:
+            fatta[0].release()
         return None, None, None, True
-    return best[1], best[2], best[3], True
+    # la più grande fra le immagini viste; se sono tutte nere, la più chiara. A parità vince la prima provata
+    scelto = max(viste or nere, key=lambda v: v[0])[1]
+    if fatta is None or fatta[1] != scelto:
+        if fatta is not None:
+            fatta[0].release()
+        cap, frame = _prova_modo(index, next(m for m in tried if m[0] == scelto), warm, size)
+        if cap is None or frame is None:
+            if cap is not None:
+                cap.release()
+            return None, None, None, True
+        fatta = (cap, scelto, frame, is_black(frame))
+    if viste:
+        f = fatta[2]
+        cam_log(f"camera {index}: nessun modo dà più di {f.shape[1]}×{f.shape[0]}")
+        if not fatta[3] and not too_small(f):
+            remember_mode(index, scelto)
+            if cerca:
+                segna_cercata(index, f"{f.shape[1]}×{f.shape[0]}")
+    return fatta
 
 
 def mac_camera_permission(then=None):

@@ -39,6 +39,15 @@ def clean(text, limit, lines=False):
     return t[:limit].rstrip()
 
 
+_K40_RE = re.compile(r"lihuiyu|lhystudios|lhymicro|6c6879|\bm[23][\s-]*nano", re.I)
+
+
+def scheda_k40(marca, modello):
+    """0.25.1: ha scritto il nome della scheda delle K40 (Lihuiyu M2 o M3 Nano), non quello di un laser? Per quella c'è
+    già un comando a parte. La stessa persona l'aveva chiesta cinque volte (3F5E, 4EE2, 8835, 115A…)."""
+    return bool(_K40_RE.search(f"{marca or ''} {modello or ''}"))
+
+
 def _tokens(text):
     return [t for t in re.split(r"[^a-z0-9]+", str(text or "").lower()) if t]
 

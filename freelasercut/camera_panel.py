@@ -335,6 +335,10 @@ class CameraPanel(QWidget):
             self.state.setText(tr("macOS chiede se FreeLaserCut può usare la camera: rispondi «Consenti»"))
             return
         self._searching = True
+        camera_mod.tieni_misura(self.saved)  # 0.25.1: la misura della calibrazione non si cambia
+        if manual:  # ⟳: si riprovano tutti i modi anche per le camere a bassa risoluzione
+            for i in range(8):
+                camera_mod.segna_cercata(i, None)
         self.state.setText(tr("Cerco le telecamere…"))
         if perm == "denied":
             self.state.setText(tr("macOS non lascia usare la camera a FreeLaserCut: Impostazioni di Sistema → Privacy e "
@@ -590,6 +594,7 @@ class CameraPanel(QWidget):
                 self.src = NetCamera(idx)
             else:
                 self.state.setText(tr("Apro la telecamera…"))  # 0.23.13: si legge se l'apertura è lunga
+                camera_mod.tieni_misura(self.saved)
                 self.src = CameraSource(idx)
         except Exception as exc:  # noqa: BLE001
             self.src = None
@@ -1320,6 +1325,36 @@ class CameraPanel(QWidget):
         QMessageBox.information(self, tr("AutoCam"), msg + tr("\n\nLa foto del piano ora è raddrizzata e in scala 1:1."))
         return model
 
+    def _piu_nitida(self):
+        """0.25.1: si sta per rifare la calibrazione con una camera letta a bassa risoluzione, tenuta così solo perché
+        la calibrazione di adesso è fatta a quella misura. È il momento giusto per cercarne una migliore: si chiede.
+        -> False se la camera non si è più riaperta."""
+        src = self.src
+        if (not isinstance(src, camera_mod.CameraSource) or not camera_mod.poca_risoluzione(src.size)
+                or camera_mod.gia_cercata(src.index)):
+            return True
+        w, h = src.size
+        if QMessageBox.question(self, tr("Immagine più nitida"), tr(
+                "La telecamera è usata a {0} × {1}. Cerco una risoluzione più alta? Può volerci mezzo minuto.\n\nSe la "
+                "trovo, la calibrazione di adesso non vale più e va finita quella nuova. Se ci ripensi, riaprendo "
+                "FreeLaserCut torna tutto com'era.", w, h)) != QMessageBox.Yes:
+            return True
+        idx = src.index
+        self._close_src()
+        camera_mod.LAST_PROBE.pop(idx, None)
+        camera_mod.TIENI.clear()
+        self.state.setText(tr("Apro la telecamera…"))
+        try:
+            self.src = camera_mod.CameraSource(idx)
+        except Exception as exc:  # noqa: BLE001
+            self.state.setText(tr("Non riesco ad aprire la camera: {0}", exc))
+            return False
+        nw, nh = self.src.size
+        self.cal_text.setText(tr("Telecamera a {0} × {1}.", nw, nh) if nw * nh > w * h else
+                              tr("Questa telecamera non dà di più: resta a {0} × {1}.", nw, nh))
+        self.update_state()
+        return True
+
     def calibrate(self):
         why = self._cal_missing()
         if why:
@@ -1341,6 +1376,8 @@ class CameraPanel(QWidget):
             QMessageBox.warning(self, tr("AutoCam"), tr(
                 "La macchina dice che il coperchio è aperto. Chiudilo prima di calibrare: con il coperchio aperto la "
                 "scheda non accende il laser, e una camera montata sul coperchio guarda il piano solo da chiuso."))
+            return
+        if not self._piu_nitida():
             return
         method = self.method.currentData()
         txt = (tr("La testa visiterà 25 punti del piano. In ogni punto il laser si accende "
