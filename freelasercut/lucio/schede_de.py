@@ -831,6 +831,8 @@ DOMANDE_COMANDI = {
     "whats_new": ["was ist neu", "was hat sich in dieser version geaendert", "liste der aktualisierungen",
                   "versionshinweise", "changelog"],
     "thanks": ["danksagungen", "wer hat geholfen"],
+    "kerf_test": ["schnittspalt messen", "wie breit ist der schnitt", "teile werden kleiner als die zeichnung",
+                  "teile massgenau schneiden"],
     "avvertenze": ["sicherheitshinweise", "haftungsbeschränkung", "wer haftet für schäden",
                    "die akzeptierten bedingungen nochmals lesen"],
     "send_report": ["ein problem melden", "einen fehler senden", "support kontaktieren"],

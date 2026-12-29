@@ -789,6 +789,8 @@ DOMANDE_COMANDI = {
     "about": ["which version do I have", "information about the program"],
     "whats_new": ["what's new", "what changed in this version", "list of updates", "release notes", "changelog"],
     "thanks": ["thanks", "who helped"],
+    "kerf_test": ["measure the kerf", "how wide is the cut", "parts come out smaller than the drawing",
+                  "cut parts to exact size"],
     "avvertenze": ["safety warnings", "limitation of liability", "who is liable for damage",
                    "read the accepted terms again"],
     "send_report": ["report a problem", "send an error", "contact support"],

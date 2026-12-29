@@ -461,7 +461,7 @@ HELP = {
         "indichi tu la testa nella foto. A mano: trascini quattro punti finché la foto combacia con il piano, anche a "
         "macchina spenta. Questi tre sono approssimati e li perfeziona l'Autocalibrazione dal primo lavoro. Di precisione: "
         "puntino laser, dischi incisi o punti messi a mano."), None),
-    "kerf_test": (tr("Test del kerf (in prova)"), tr(
+    "kerf_test": (tr("Test del kerf"), tr(
         "Misura quanto è larga la striscia tolta dal taglio: un quadrato, quattro misure con il calibro, e il valore va "
         "nella «Compensazione kerf» del livello. Così i pezzi escono a misura e gli incastri entrano."), None),
     "pointer": (tr("Puntatore rosso (in prova)"), tr(

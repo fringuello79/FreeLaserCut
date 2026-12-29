@@ -68,7 +68,7 @@ Dove sta ogni cosa, per aprire solo i file che servono. Chi usa un file e quali 
 | --- | --- |
 | Libreria materiali, test materiale | `core/materials.py`, `core/material_test.py`, `ui/dialogs_materials.py` |
 | Avvertenze da accettare al primo avvio, occhiali e raggio invisibile | `avvertenze.py` + `ui/dialogs_avvertenze.py`, `occhiali.py` |
-| Test del kerf (in prova) | `core/kerf_test.py`, `ui/dialogs_kerf.py` |
+| Test del kerf | `core/kerf_test.py`, `ui/dialogs_kerf.py` |
 | Taratura da foto, materiali imparati | `core/test_photo.py`, `core/burn_curve.py`, `ui/dialogs_testphoto.py`, `ui/dialogs_curves.py` |
 | Taratura in un colpo (camera), limiti di sicurezza | `core/taratura.py`, `core/taratura_limiti.py`, `ui/dialogs_taratura.py` |
 | Correzione della scansione | `core/scan_test.py` + `ui/dialogs_scan.py` |
