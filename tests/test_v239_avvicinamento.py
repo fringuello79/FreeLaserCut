@@ -156,8 +156,10 @@ for nome, fdoc in (("forme", doc_forme), ("foto", doc_foto)):
         k_on = prima_accesa(on)
         k_off = prima_accesa(off)
         prima = strade(on, 0, k_on)
-        dopo_g0_on = sum(1 for l in on[k_on:] if l.upper().startswith("G0 "))
-        dopo_g0_off = sum(1 for l in off[k_off:] if l.upper().startswith("G0 "))
+        # 1.0: il lavoro finisce all'ultimo M5; quello che resta è il ritorno della testa, che ora va piano anche lui
+        f_on, f_off = (max(i for i, l in enumerate(x) if l.startswith("M5")) for x in (on, off))
+        dopo_g0_on = sum(1 for l in on[k_on:f_on] if l.upper().startswith("G0 "))
+        dopo_g0_off = sum(1 for l in off[k_off:f_off] if l.upper().startswith("G0 "))
         check(f"B1 {nome}/{sf}: prima del primo tratto acceso nessun G0", prima and
               not any(l.upper().startswith("G0") for l in prima), prima[:4])
         check(f"B2 {nome}/{sf}: la strada fino al disegno va a 3000 mm/min, laser spento",
@@ -168,7 +170,11 @@ for nome, fdoc in (("forme", doc_forme), ("foto", doc_foto)):
               (dopo_g0_on, dopo_g0_off))
         check(f"B4 {nome}/{sf}: stessi tratti accesi di prima", bruciato(on) == bruciato(off))
         check(f"B5 {nome}/{sf}: dopo il primo tratto acceso niente F3000 (non è rimasto lento)",
-              not any("F3000" in l for l in on[k_on:]))
+              not any("F3000" in l for l in on[k_on:f_on]))
+        ritorno = strade(on, f_on, len(on))
+        check(f"B5b {nome}/{sf}: 1.0, il ritorno a fine lavoro è lento e a laser spento", len(ritorno) == 1
+              and "F3000" in ritorno[0] and not ritorno[0].startswith("G0") and not re.search(r"S0*[1-9]", ritorno[0]),
+              ritorno)
         check(f"B6 {nome}/{sf}: spento = G-code di prima, riga per riga", off == righe(fdoc(), False, sf))
         if nome == "forme" and sf == "absolute":
             print("    " + " | ".join(on[5:11]), flush=True)

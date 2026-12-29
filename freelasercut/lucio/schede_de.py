@@ -831,6 +831,8 @@ DOMANDE_COMANDI = {
     "whats_new": ["was ist neu", "was hat sich in dieser version geaendert", "liste der aktualisierungen",
                   "versionshinweise", "changelog"],
     "thanks": ["danksagungen", "wer hat geholfen"],
+    "avvertenze": ["sicherheitshinweise", "haftungsbeschränkung", "wer haftet für schäden",
+                   "die akzeptierten bedingungen nochmals lesen"],
     "send_report": ["ein problem melden", "einen fehler senden", "support kontaktieren"],
     "rilevatore": ["den kopfsensor kalibrieren", "die rote linie des sensors", "kopf zu hoch oder zu tief"],
     "request_laser": ["mein laser ist nicht in der liste", "mein graviergeraet fehlt bei den modellen",

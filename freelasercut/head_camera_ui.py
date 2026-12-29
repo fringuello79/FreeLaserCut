@@ -23,6 +23,7 @@ from PySide6.QtWidgets import (
 from . import camera as camera_mod
 from . import head_camera as hc
 from . import head_grid as hg
+from . import occhiali
 from .camera import CameraSource
 from .i18n import tr
 from .theme import C, css
@@ -1052,8 +1053,8 @@ class HeadCalDialog(QDialog):
                   "sotto l'ugello e a fuoco. FreeLaserCut incide un puntino di prova, controlla la luce e che il cartone "
                   "copra la zona, poi incide una griglia di puntini (1–2 minuti) e la fotografa in più punti "
                   "dell'immagine. In tutto 3–5 minuti; alla fine dice quanto è precisa.\n•  occhiali protettivi per "
-                  "450 nm indossati, aspirazione accesa\n•  una luce sopra il piano (con il coperchio chiuso la "
-                  "camera vede poco)")
+                  "{0} indossati, aspirazione accesa\n•  una luce sopra il piano (con il coperchio chiuso la "
+                  "camera vede poco)", occhiali.per())
         if getattr(card_.src, "autofocus", "") == "on":
             note += "\n" + tr("•  questa camera ha la messa a fuoco automatica e non si lascia spegnere: la "
                               "calibrazione controlla che l'immagine resti ferma")

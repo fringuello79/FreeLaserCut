@@ -14,7 +14,7 @@ from PySide6.QtWidgets import (
 )
 
 from . import camera as camera_mod
-from . import plate_photo
+from . import occhiali, plate_photo
 from .camera import (
     PHONE_CAMERA, SIM_CAMERA, AutoCam, CameraSource, NetCamera, PhonePhoto, SimCamera, camera_file, is_net, list_cameras,
 )
@@ -1392,7 +1392,7 @@ class CameraPanel(QWidget):
             self, tr("Calibrazione AutoCam"),
             txt + tr("\nPrima di iniziare:\n•  non spostare la camera durante la calibrazione\n"
                   "•  luce della stanza stabile (niente sole diretto sul piano)\n"
-                  "•  occhiali protettivi per 450 nm indossati\n\nIniziare?"))
+                  "•  occhiali protettivi per {0} indossati\n\nIniziare?", occhiali.per()))
         if ans != QMessageBox.Yes:
             return
         self._start_autocam(method)

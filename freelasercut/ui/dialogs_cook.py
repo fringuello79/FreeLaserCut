@@ -15,6 +15,7 @@ from PySide6.QtWidgets import (QCheckBox, QComboBox, QDialog, QDoubleSpinBox, QF
                                QHBoxLayout, QInputDialog, QLabel, QLineEdit, QMessageBox, QPushButton, QScrollArea,
                                QSpinBox, QVBoxLayout, QWidget)
 
+from .. import occhiali
 from ..core import cook as C
 from ..core import geom
 from freelasercut.i18n import tr  # noqa: E402
@@ -47,7 +48,8 @@ def _ispin(lo, hi, val, suffix=""):
 def checklist():
     """Le accortezze da spuntare prima di accendere: (chiave, testo)."""
     return [
-        ("eyes", tr("Occhiali per 450 nm indossati (o carter chiuso): il cibo umido riflette più del legno")),
+        ("eyes", tr("Occhiali per {0} indossati (o carter chiuso): il cibo umido riflette più del legno",
+                    occhiali.per())),
         ("support", tr("Il cibo è su un supporto pulito e solo suo (ardesia, ghisa, legno massello non trattato), "
                        "mai sul piano del laser")),
         ("air", tr("Aria compressa spenta e aspirazione accesa: è fumo di cucina, ma dentro un laser")),

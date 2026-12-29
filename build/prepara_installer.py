@@ -90,6 +90,19 @@ def scarica(url, dest, tentativi=6):
             time.sleep(pausa)
 
 
+def scrivi_avvertenze(cartella):
+    """1.0: il testo della pagina «Avvertenze» dell'installatore, lo stesso del programma, in italiano e in inglese
+    (l'installatore ha una lingua sola). Con il BOM: senza, NSIS sbaglia le lettere accentate. -> il percorso"""
+    if ROOT not in sys.path:
+        sys.path.insert(0, ROOT)
+    from freelasercut import avvertenze
+
+    path = os.path.join(cartella, "AVVERTENZE.txt")
+    with open(path, "w", encoding="utf-8-sig", newline="\r\n") as fh:
+        fh.write(avvertenze.testo("it") + "\n" + "-" * 60 + "\n\n" + avvertenze.testo("en"))
+    return path
+
+
 def main():
     ver = version()
     step(f"FreeLaserCut {ver}: preparo {STAGE}")
@@ -144,6 +157,7 @@ def main():
     for f in ("LICENSE", "README.md", "LICENZE-TERZE-PARTI.md", "CHANGELOG.md"):
         shutil.copy2(os.path.join(ROOT, f), STAGE)
     shutil.copytree(os.path.join(ROOT, "licenze-terze-parti"), os.path.join(STAGE, "licenze-terze-parti"))
+    scrivi_avvertenze(STAGE)
 
     size = sum(os.path.getsize(os.path.join(d, f)) for d, _, fs in os.walk(STAGE) for f in fs)
     step(f"Pronto: {size / 1e6:.0f} MB in {STAGE}")

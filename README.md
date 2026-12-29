@@ -336,6 +336,19 @@ Gli stessi nomi compaiono sulla schermata di avvio e in *Aiuto → Ringraziament
 
 FreeLaserCut è software libero: puoi usarlo, studiarlo, modificarlo e ridistribuirlo alle condizioni della GNU GPL 3.0 o successiva. È fornito **così com'è, senza alcuna garanzia**: chi usa la macchina ne resta responsabile.
 
+### Avvertenze di sicurezza e limitazione di responsabilità
+
+Il programma le fa accettare al primo avvio e le tiene in *Aiuto → Avvertenze e responsabilità*. [In English](https://www.freelasercut.it/avvertenze.html).
+
+1. FreeLaserCut è un programma libero e gratuito, distribuito senza scopo di lucro con licenza GNU GPL 3.0, «così com'è», senza alcuna garanzia di funzionamento, di idoneità a uno scopo o di sicurezza.
+2. Un incisore laser è una macchina pericolosa: può causare incendi, ustioni, danni permanenti alla vista, fumi nocivi e danni a persone, animali e cose. FreeLaserCut non sostituisce le protezioni della macchina, le istruzioni del costruttore né le norme di sicurezza. Il comando Stop del programma non sostituisce il pulsante di emergenza della macchina.
+3. Chi usa FreeLaserCut lo fa sotto la propria esclusiva responsabilità. Si impegna a usare la macchina secondo il manuale del costruttore; a non lasciarla mai senza sorveglianza durante il lavoro; a usare occhiali di protezione adatti alla lunghezza d'onda del laser, aspirazione dei fumi ed estintore a portata di mano; a controllare ogni lavoro prima di avviarlo (anteprima, cornice a potenza zero); a non lavorare materiali che producono gas tossici o corrosivi (per esempio PVC).
+4. Nei limiti massimi consentiti dalla legge, l'autore e chi contribuisce a FreeLaserCut non rispondono di alcun danno, diretto o indiretto, a persone, animali, cose, macchine o dati, compresi i danni a terzi, derivante dall'uso o dal mancato funzionamento del programma. Restano fermi solo i casi di dolo o colpa grave, per i quali la legge non consente esclusioni.
+5. L'utente risponde dei danni a terzi causati dal proprio uso del programma e della macchina e tiene indenne l'autore e chi contribuisce da ogni richiesta al riguardo.
+6. Usare FreeLaserCut al posto del software del costruttore può far decadere la garanzia della macchina.
+7. I nomi di marchi e di macchine servono solo a indicare la compatibilità: FreeLaserCut non è affiliato né approvato da alcun costruttore.
+8. Le funzioni in prova (sbloccabili con password) e i moduli aggiuntivi sono sperimentali, incompleti e non verificati, presenti solo a scopo di studio e di prova: chi li attiva li usa a proprio esclusivo rischio.
+
 Caratteri Inter e JetBrains Mono (SIL OFL), icone Lucide (ISC), font a linea singola Hershey: licenze in `freelasercut/assets/licenses`. L'installatore include Python, Qt/PySide6 e altre librerie con le loro licenze: elenco e testi in `LICENZE-TERZE-PARTI.md` e nella cartella `licenze-terze-parti/`.
 
 **Nome e logo.** Il nome *FreeLaserCut* e il logo restano di fringuello79 e non sono concessi con la GPL: chi distribuisce una versione modificata deve darle un altro nome e un altro logo.

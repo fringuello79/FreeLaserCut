@@ -374,10 +374,27 @@ jobs:
           retention-days: 14
 
   # Solo per i tag vX.Y.Z: Release pubblica con installatore e SHA256SUMS.txt; le note vengono dal CHANGELOG.
+  # 1.0: la 0.25.0 e la 0.25.1 sono uscite mentre le prove automatiche giravano ancora. Ora la Release aspetta un giro
+  # verde su questo stesso codice (anche quello del ramo di lavoro, se i file sono identici: allora non aspetta niente).
+  attendi-prove:
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 230
+    permissions:
+      contents: read
+      actions: read
+    steps:
+      - uses: actions/checkout@v5
+      - name: Prove automatiche verdi su questo codice
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: python3 build/attendi_prove.py
+
   release:
     # Windows è la versione principale: senza la sua prova non esce niente. Linux entra solo se la sua prova è riuscita.
-    if: ${{ !cancelled() && startsWith(github.ref, 'refs/tags/v') && needs.prova-windows.result == 'success' }}
-    needs: [build, prova-windows, build-linux, prova-linux, build-mac]
+    # 1.0: e niente senza le prove automatiche verdi
+    if: ${{ !cancelled() && startsWith(github.ref, 'refs/tags/v') && needs.prova-windows.result == 'success' && needs.attendi-prove.result == 'success' }}
+    needs: [build, prova-windows, build-linux, prova-linux, build-mac, attendi-prove]
     runs-on: ubuntu-24.04
     permissions:
       contents: write

@@ -253,7 +253,8 @@ w2.close()
 # ------------------------------------------------------------------ installatore e pubblicazione
 nsi = open(os.path.join(ROOT, "build", "installer.nsi"), encoding="utf-8").read()
 check("installatore: riconosce /AGGIORNA", '${GetOptions} $R9 "/AGGIORNA" $R8' in nsi and "Var Aggiorna" in nsi)
-check("installatore: in aggiornamento salta benvenuto, licenza, cartella e fine", nsi.count("MUI_PAGE_CUSTOMFUNCTION_PRE SaltaSeAggiorna") == 4)
+check("installatore: in aggiornamento salta benvenuto, licenza, avvertenze, cartella e fine",
+      nsi.count("MUI_PAGE_CUSTOMFUNCTION_PRE SaltaSeAggiorna") == 5)
 check("installatore: aspetta fino a 30 s che FreeLaserCut si chiuda, poi chiede", "IntCmp $R2 60 flc_chiedi" in nsi and "Sleep 500" in nsi)
 check("installatore: a fine aggiornamento si chiude e riapre FreeLaserCut", "SetAutoClose true" in nsi and
       "Function .onInstSuccess" in nsi and "Exec '\"$INSTDIR\\python\\pythonw.exe\" -P -m freelasercut'" in nsi)

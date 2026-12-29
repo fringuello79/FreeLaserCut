@@ -57,6 +57,15 @@ FileErrorText "Non riesco a scrivere il file:$\r$\n$\r$\n$0$\r$\n$\r$\nDi solito
 !insertmacro MUI_PAGE_WELCOME
 !define MUI_PAGE_CUSTOMFUNCTION_PRE SaltaSeAggiorna
 !insertmacro MUI_PAGE_LICENSE "stage\LICENSE"
+; 1.0: avvertenze di sicurezza e responsabilità, con la casella da spuntare (nel programma, al primo avvio, si
+; approvano anche i punti che la legge vuole a parte). Il testo lo scrive prepara_installer.py da avvertenze.py
+!define MUI_PAGE_CUSTOMFUNCTION_PRE SaltaSeAggiorna
+!define MUI_PAGE_HEADER_TEXT "Avvertenze di sicurezza e responsabilità"
+!define MUI_PAGE_HEADER_SUBTEXT "Leggile prima di installare ${APP}."
+!define MUI_LICENSEPAGE_TEXT_BOTTOM "Per continuare spunta la casella qui sotto."
+!define MUI_LICENSEPAGE_CHECKBOX
+!define MUI_LICENSEPAGE_CHECKBOX_TEXT "Ho letto e accetto le avvertenze"
+!insertmacro MUI_PAGE_LICENSE "stage\AVVERTENZE.txt"
 !define MUI_PAGE_CUSTOMFUNCTION_PRE SaltaSeAggiorna
 !define MUI_PAGE_CUSTOMFUNCTION_LEAVE DirLeave
 !insertmacro MUI_PAGE_DIRECTORY

@@ -156,6 +156,8 @@ check("D il risultato si legge e niente è ancora scritto", "0.20" in dlg.esito.
       and w.editor.doc.layer(2).kerf == 0.0, dlg.esito.text())
 n = w.editor.doc.layer(2)
 dlg.b_usa.click()
+check("D dopo «Usa nel livello» dice che vale solo in questo progetto e come averla sempre",
+      "solo in questo progetto" in dlg.esito.text() and "progetti nuovi" in dlg.esito.text(), dlg.esito.text())
 check("D «Usa nel livello» scrive 0,2 nel livello scelto e in nessun altro", w.editor.doc.layer(2).kerf == 0.2
       and all(c.kerf == 0 for i, c in w.editor.doc.layers.items() if i != 2), {i: c.kerf for i, c in w.editor.doc.layers.items()})
 w.editor.undo()

@@ -678,6 +678,9 @@ HELP = {
                "consigli: gli stessi che compaiono sulla schermata di avvio. Ci entra chi aiuta in modo attivo e con "
                "regolarità, o con una donazione: quando mandi un rapporto all'assistenza puoi scrivere il nome da "
                "usare per un eventuale ringraziamento."), None),
+    "avvertenze": (tr("Avvertenze e responsabilità"), tr("Le avvertenze di sicurezza e la limitazione di "
+                   "responsabilità accettate al primo avvio, da rileggere quando vuoi. Tornano da accettare solo se il "
+                   "testo cambia."), None),
     "updates": (tr("Cerca aggiornamenti…"), tr("Controlla su GitHub se c'è una versione più nuova di FreeLaserCut e, se vuoi, la scarica "
                 "e la installa: FreeLaserCut si chiude e si riapre da solo."), None),
     "update_auto": (tr("Controlla gli aggiornamenti ogni giorno"), tr("All'avvio, al massimo una volta al giorno, FreeLaserCut chiede "

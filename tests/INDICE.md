@@ -1,7 +1,7 @@
 # Prove automatiche di FreeLaserCut, per area
 
 Generato da `tests/run_tests.py` (non modificare a mano): ogni suite sta nell'area della sua descrizione.
-Suite: 661. Lancio completo: `python tests/run_tests.py`; una sola: `python tests/<file> [banco]`.
+Suite: 664. Lancio completo: `python tests/run_tests.py`; una sola: `python tests/<file> [banco]`.
 
 ## Wi-Fi, rete e telefono (34)
 
@@ -40,7 +40,7 @@ Suite: 661. Lancio completo: `python tests/run_tests.py`; una sola: `python test
 - `test_v2318_frecce_bordi.py` (Banco): 0.23.18 (Falcon A1 di Roberto C., freccia oltre lo 0 e riavvio): dopo l'homing i passi delle frecce restano dentro il piano, un aiuto unico per croce, tastiera, Stampa e taglia e telefono; matrice di 5120 casi con la riga $J= vera (angoli, coordinate negative, rotazioni), clic veloci con la posizione in ritardo, senza homing, K40, galvo e rotativo identici; guasti voluti (Banco)
 - `test_v240_telefono_rifiuti.py`: 0.25.0: una richiesta del telefono rifiutata riceve sempre il motivo, anche con una foto grande, e la connessione non cade; tetto a ciò che si legge; guasto voluto
 
-## Telecamera e guardia fiamme (52)
+## Telecamera e guardia fiamme (53)
 
 - `test_v107.py`: Telecamera: la scelta si ricorda, «Nessuna» non accende la webcam
 - `test_v111.py`: Fiamma con il cuore bianco, nomi sotto i comandi
@@ -94,6 +94,7 @@ Suite: 661. Lancio completo: `python tests/run_tests.py`; una sola: `python test
 - `test_v251_camera_testa.py`: 0.25.1: camera della testa: telecamera ferma che si riapre da sola, foto a mosaico che si ferma, disegno sul video più leggero, autocalibrazione con l'ultimo lavoro (in prova) su foto finte e sul simulatore; guasti voluti
 - `test_v251_camera_testa.py` (Banco): 0.25.1: camera della testa, interfaccia Banco
 - `test_v251_rapporti.py`: 0.25.1: telecamera letta alla risoluzione più alta che dà (iCAM, Falcon), senza toccare chi è calibrato; allarmi ed errori di grblHAL e FluidNC; permesso della macchina in memoria e disegno fermo durante la domanda; puntatore rosso; forme doppie prima dell'avvio; Forbici con Ctrl; catalogo; segno del kerf; guasti voluti
+- `test_v252_camere_testa.py`: 1.0: camera della testa, «Affina con l'ultimo lavoro» con 16 telecamere molto diverse (risoluzione, campo, verso, lente), foto simulate; guasto voluto
 
 ## Nesting e piani di lavoro (19)
 
@@ -333,7 +334,7 @@ Suite: 661. Lancio completo: `python tests/run_tests.py`; una sola: `python test
 - `test_v240_piccole_cose.py`: 0.25.0: freccette dell'1 %, anteprima delle prove dove verranno incise, proprietà che non escono dal pannello; guasto voluto
 - `test_v250_galleria_anteprime.py`: Galleria, l'anteprima già vista di un lavoro resta sul computer (0.25.0, Ale): si scaricano solo le nuove (tetto di peso e numero, file rovinati o vecchi non usati, «I miei lavori» esclusi); guasto voluto
 
-## Macchina, connessione e profili (140)
+## Macchina, connessione e profili (141)
 
 - `test_v104.py`: Rapporto per l'assistenza, registro della comunicazione, installatore
 - `test_v122.py`: Assi invertibili, velocità in mm/s, MKS DLC32
@@ -475,6 +476,7 @@ Suite: 661. Lancio completo: `python tests/run_tests.py`; una sola: `python test
 - `test_v240_assi_segno.py` (Banco): 0.25.0 (#46): assi con segno diverso, interfaccia Banco
 - `test_v240_senza_homing.py` (Banco): 0.25.0 (#47): calibrazione senza homing, interfaccia Banco
 - `test_v252_partenza_lenta.py`: 0.25.2: passi persi negli spostamenti veloci (Evoluzione2, Alberto): macchine nuove con l'avvicinamento lento, ripresa e «Parti da qui» alla velocità scelta, avviso al primo avvio, Lucio; «Riconosci la macchina» che non cancella zone vietate e scelte della persona; guasti voluti
+- `test_v252_verso_1_0.py`: 1.0: avvertenze da accettare con due caselle, occhiali giusti per ogni laser, Puntino e Lucciola spenti con raggio invisibile, avviso della potenza costante, ritorni lenti, Release solo con le prove verdi, pagine del sito; guasti voluti
 
 ## Disegno e modifica (51)
 
@@ -530,7 +532,7 @@ Suite: 661. Lancio completo: `python tests/run_tests.py`; una sola: `python test
 - `test_v240_nodi_posizione.py`: 0.25.0 (Evoluzione2): nodi con le frecce e con X e Y; linea con Maiusc ferma sul nodo; guasto voluto
 - `test_v240_nodi_posizione.py` (Banco): 0.25.0: nodi con le frecce e con X e Y, interfaccia Banco
 
-## Interfaccia (133)
+## Interfaccia (134)
 
 - `test_v06.py`: Lingue: inglese, italiano, spagnolo, francese, portoghese, tedesco
 - `test_v07.py`: Interfaccia Banco: ricerca comandi, strati, percorso, menu radiale, cabina, Officina
@@ -662,6 +664,7 @@ Suite: 661. Lancio completo: `python tests/run_tests.py`; una sola: `python test
 - `test_v251_barra_banco.py`: Banco (rinosp, 48): barra delle misure spostata e allargata con il mouse, freccetta intera, spazio per la barra di scorrimento
 - `test_v251_rapporti.py` (Banco): 0.25.1: rapporti di fine dicembre, interfaccia Banco
 - `test_v252_partenza_lenta.py` (Banco): 0.25.2: avvicinamento lento, interfaccia Banco
+- `test_v252_verso_1_0.py` (Banco): 1.0: sicurezza e responsabilità, interfaccia Banco
 - `test_v240_kerf.py` (Banco): 0.25.0: Test del kerf, interfaccia Banco
 - `test_v240_piccole_cose.py` (Banco): 0.25.0: piccole cose, interfaccia Banco
 - `test_v250_galleria_anteprime.py` (Banco): 0.25.0: anteprime della Galleria tenute, interfaccia Banco

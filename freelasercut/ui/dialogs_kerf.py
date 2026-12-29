@@ -251,7 +251,9 @@ class KerfDialog(QDialog):
             cs.clean()
 
         self.win.editor.run(tr("Kerf dal test"), fai)
-        self.esito.setText("<b>" + tr("Fatto: compensazione kerf {0:g} mm nel livello {1}.", k, cs.label()) + "</b>")
+        self.esito.setText("<b>" + tr("Fatto: compensazione kerf {0:g} mm nel livello {1}.", k, cs.label()) + "</b><br>"
+                           + tr("Vale solo in questo progetto: salvalo, perché un progetto nuovo riparte senza. Per averla "
+                                "sempre: Laser → Livelli → «Usa questi livelli per i progetti nuovi»."))  # 1.0
         return True
 
     def showEvent(self, ev):
