@@ -1053,6 +1053,8 @@ if __name__ == "__main__":
     run_suite("test_v251_rapporti.py", "0.25.1: rapporti di fine dicembre, interfaccia Banco", "banco")
     run_suite("test_v252_partenza_lenta.py", "0.25.2: passi persi negli spostamenti veloci (Evoluzione2, Alberto): macchine nuove con l'avvicinamento lento, ripresa e «Parti da qui» alla velocità scelta, avviso al primo avvio, Lucio; «Riconosci la macchina» che non cancella zone vietate e scelte della persona; guasti voluti")
     run_suite("test_v252_partenza_lenta.py", "0.25.2: avvicinamento lento, interfaccia Banco", "banco")
+    run_suite("test_v252_nodi_annulla.py", "0.25.2: Annulla e Ripeti con lo strumento Nodi (rapporto 804A): i nodi disegnati sono quelli del documento, la scelta resta e le frecce funzionano subito; guasti voluti")
+    run_suite("test_v252_nodi_annulla.py", "0.25.2: Annulla con i nodi, interfaccia Banco", "banco")
     run_suite("test_v240_kerf.py", "0.25.0: Test del kerf (in prova): conti, lavoro uguale a un quadrato disegnato a mano, taglio simulato e pezzo che esce a misura; guasti voluti")
     run_suite("test_v240_kerf.py", "0.25.0: Test del kerf, interfaccia Banco", "banco")
     run_suite("test_v240_foto_insieme.py", "0.25.0 (Evoluzione2): foto dello stesso livello con le righe in comune: stessi punti e stessa potenza, di serie niente cambia; guasti voluti")

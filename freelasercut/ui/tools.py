@@ -549,8 +549,16 @@ class NodeTool(Tool):
             self._told = now
             self.cv.nodes_changed.emit()
 
+    def _fresh(self):
+        """0.25.2 (rapporto 804A): dopo Annulla/Ripeti le forme del documento sono oggetti nuovi; i nodi si ricaricano
+        da quelle, tenendo la scelta. Prima restavano disegnati e scelti i nodi di prima dell'Annulla, e le frecce non
+        muovevano più niente finché non si deselezionava tutto. Mai a metà di un trascinamento o di un passo aperto."""
+        if self.items and self.drag is None and not self._txn and self._stale():
+            self._load(keep=True)
+
     def chosen(self):
         """I nodi scelti ancora validi, ognuno una volta."""
+        self._fresh()
         if self._stale():
             return []
         return list(dict.fromkeys(tuple(r) for r in self.sel if self._valid(r)))
@@ -1304,6 +1312,7 @@ class NodeTool(Tool):
         self.sel = []
 
     def draw(self, p, tf):
+        self._fresh()
         self._tell()
         if not self.items:
             return

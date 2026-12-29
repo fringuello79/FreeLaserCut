@@ -1,7 +1,7 @@
 # Prove automatiche di FreeLaserCut, per area
 
 Generato da `tests/run_tests.py` (non modificare a mano): ogni suite sta nell'area della sua descrizione.
-Suite: 659. Lancio completo: `python tests/run_tests.py`; una sola: `python tests/<file> [banco]`.
+Suite: 661. Lancio completo: `python tests/run_tests.py`; una sola: `python tests/<file> [banco]`.
 
 ## Wi-Fi, rete e telefono (34)
 
@@ -476,7 +476,7 @@ Suite: 659. Lancio completo: `python tests/run_tests.py`; una sola: `python test
 - `test_v240_senza_homing.py` (Banco): 0.25.0 (#47): calibrazione senza homing, interfaccia Banco
 - `test_v252_partenza_lenta.py`: 0.25.2: passi persi negli spostamenti veloci (Evoluzione2, Alberto): macchine nuove con l'avvicinamento lento, ripresa e «Parti da qui» alla velocità scelta, avviso al primo avvio, Lucio; «Riconosci la macchina» che non cancella zone vietate e scelte della persona; guasti voluti
 
-## Disegno e modifica (49)
+## Disegno e modifica (51)
 
 - `test_editor_ui.py`: Editor: mouse e tastiera sulla tela
 - `test_v04.py`: Progetti .lbrn2, galleria forme, comandi da Claude (MCP)
@@ -525,6 +525,8 @@ Suite: 659. Lancio completo: `python tests/run_tests.py`; una sola: `python test
 - `test_v2315_linea_guide_bordi.py` (Banco): Guida e bordi dello strumento Linea, nell'interfaccia Banco
 - `test_v2319_lucio_lotto_2212.py`: 0.23.19 Lucio: sei schede nuove (strumento Misura, aprire un file ricevuto, risoluzione, velocità in mm/s, salvare il progetto, antivirus) e domande in più per otto schede che c'erano già, dalle domande rimaste senza risposta, nelle tre lingue di Lucio; guasto voluto
 - `test_mappa.py`: 0.25.0 mappa del codice (ARCHITETTURA.md) completa e strumento d'impatto (tools/impatto.py): ogni modulo citato, niente file inventati; guasti messi apposta
+- `test_v252_nodi_annulla.py`: 0.25.2: Annulla e Ripeti con lo strumento Nodi (rapporto 804A): i nodi disegnati sono quelli del documento, la scelta resta e le frecce funzionano subito; guasti voluti
+- `test_v252_nodi_annulla.py` (Banco): 0.25.2: Annulla con i nodi, interfaccia Banco
 - `test_v240_nodi_posizione.py`: 0.25.0 (Evoluzione2): nodi con le frecce e con X e Y; linea con Maiusc ferma sul nodo; guasto voluto
 - `test_v240_nodi_posizione.py` (Banco): 0.25.0: nodi con le frecce e con X e Y, interfaccia Banco
 
