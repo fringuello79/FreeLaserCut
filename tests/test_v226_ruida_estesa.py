@@ -101,7 +101,7 @@ check("C quelli che la scheda non conosce sono contati come senza risposta",
 check("C i valori delle zone ci sono ancora (modello della scheda, piano)",
       r4["letti"]["057E"][0] == 0x65106510 and r4["letti"]["0026"][0] == 600000)
 lette = [c for c in rf.ricevuti]
-check("C alla scheda sono arrivate solo letture, una per indirizzo", len(lette) == attesi
+check("C alla scheda sono arrivate solo letture, una per indirizzo più quella di controllo", len(lette) == attesi + 1
       and all(len(c) == 4 and c[:2] == b"\xDA\x00" for c in lette) and len(set(lette)) == attesi, len(lette))
 check("C nessun comando pericoloso e nessun pacchetto storto", not rf.pericoli and not rf.estranei)
 check("C la funzione restituisce gli stessi valori", letti == r4["letti"])
@@ -129,7 +129,7 @@ def ferma():
 
 
 R.prova_r4(ds, R.Usb(porta="finta", apri_seriale=lambda *a, **k: SerialeFinta(rs), attesa=0.02), 0x88, ferma)
-check("D Ferma a metà: si ferma subito e scrive quello che ha letto", len(rs.ricevuti) == 20
+check("D Ferma a metà: si ferma subito e scrive quello che ha letto", len(rs.ricevuti) == 21
       and last(ds, "R4")["totale"] == attesi, len(rs.ricevuti))
 
 print(f"\n{sum(results)}/{len(results)} OK")
