@@ -1796,7 +1796,23 @@ SCHEDE += [{'id': 'kerf_segno',
   'domande': ['the head camera is frozen',
               'the head view picture does not update',
               'the head camera stays on the first picture',
-              'the mosaic comes out grey with stripes']}]
+              'the mosaic comes out grey with stripes']},
+ {'id': 'partenza_lenta',
+  'titolo': 'The head travels slowly to the start of the design',
+  'risposta': 'That is «Slow approach to the design»: the head travels to the start of the design at the chosen '
+              'speed (3000 mm/min to begin with) instead of full speed, so it is less likely to lose steps. On '
+              'machines added from 0.25.2 on it is already on, and the job start window tells you the first time. '
+              'To turn it off: Laser tab, «Travel moves» section, untick it. If the head loses steps between one '
+              'shape and the next, turn on «Slower travel moves» there instead.',
+  'refs': ['T:Avvicinamento lento al disegno', 'T:Spostamenti a vuoto', 'T:Spostamenti a vuoto più lenti'],
+  'domande': ['why does the head move slowly at the start of the job',
+              'the head takes long to reach the design',
+              'how do i turn off the slow approach',
+              'disable the slow start of the head',
+              'what is the slow approach to the design for',
+              'the head starts at full speed and loses steps',
+              'it loses steps when it starts from homing',
+              'the laser loses steps during travel moves']}]
 _RISPOSTE_251 = {'camera_risoluzione': 'FreeLaserCut chooses the resolution: it tries the camera modes and keeps the largest, '
   'usually 1920 × 1080. If the camera is already calibrated at a lower size it leaves it alone, so the calibration is not '
   'lost: when you calibrate again it asks whether to look for a better one. ⟳ repeats the search. If the resolution '

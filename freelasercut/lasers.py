@@ -139,7 +139,7 @@ def create(new_name, model=None, like=None):
     else:
         from . import machines
 
-        p = machines.preset_profile(model) if model else MachineProfile()
+        p = (machines.preset_profile(model) if model else MachineProfile()).nuova_macchina()  # 0.25.2
     p.name = new_name
     p.save()
     return p

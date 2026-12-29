@@ -1,7 +1,7 @@
 # Prove automatiche di FreeLaserCut, per area
 
 Generato da `tests/run_tests.py` (non modificare a mano): ogni suite sta nell'area della sua descrizione.
-Suite: 657. Lancio completo: `python tests/run_tests.py`; una sola: `python tests/<file> [banco]`.
+Suite: 659. Lancio completo: `python tests/run_tests.py`; una sola: `python tests/<file> [banco]`.
 
 ## Wi-Fi, rete e telefono (34)
 
@@ -333,7 +333,7 @@ Suite: 657. Lancio completo: `python tests/run_tests.py`; una sola: `python test
 - `test_v240_piccole_cose.py`: 0.25.0: freccette dell'1 %, anteprima delle prove dove verranno incise, proprietà che non escono dal pannello; guasto voluto
 - `test_v250_galleria_anteprime.py`: Galleria, l'anteprima già vista di un lavoro resta sul computer (0.25.0, Ale): si scaricano solo le nuove (tetto di peso e numero, file rovinati o vecchi non usati, «I miei lavori» esclusi); guasto voluto
 
-## Macchina, connessione e profili (139)
+## Macchina, connessione e profili (140)
 
 - `test_v104.py`: Rapporto per l'assistenza, registro della comunicazione, installatore
 - `test_v122.py`: Assi invertibili, velocità in mm/s, MKS DLC32
@@ -474,6 +474,7 @@ Suite: 657. Lancio completo: `python tests/run_tests.py`; una sola: `python test
 - `test_v240_assi_segno.py`: 0.25.0 (#46): un asse in positivo e l'altro in negativo: riconoscimento, 64 casi di conti, homing, movimenti e lavoro sul simulatore; guasto voluto
 - `test_v240_assi_segno.py` (Banco): 0.25.0 (#46): assi con segno diverso, interfaccia Banco
 - `test_v240_senza_homing.py` (Banco): 0.25.0 (#47): calibrazione senza homing, interfaccia Banco
+- `test_v252_partenza_lenta.py`: 0.25.2: passi persi negli spostamenti veloci (Evoluzione2, Alberto): macchine nuove con l'avvicinamento lento, ripresa e «Parti da qui» alla velocità scelta, avviso al primo avvio, Lucio; guasti voluti
 
 ## Disegno e modifica (49)
 
@@ -527,7 +528,7 @@ Suite: 657. Lancio completo: `python tests/run_tests.py`; una sola: `python test
 - `test_v240_nodi_posizione.py`: 0.25.0 (Evoluzione2): nodi con le frecce e con X e Y; linea con Maiusc ferma sul nodo; guasto voluto
 - `test_v240_nodi_posizione.py` (Banco): 0.25.0: nodi con le frecce e con X e Y, interfaccia Banco
 
-## Interfaccia (132)
+## Interfaccia (133)
 
 - `test_v06.py`: Lingue: inglese, italiano, spagnolo, francese, portoghese, tedesco
 - `test_v07.py`: Interfaccia Banco: ricerca comandi, strati, percorso, menu radiale, cabina, Officina
@@ -658,6 +659,7 @@ Suite: 657. Lancio completo: `python tests/run_tests.py`; una sola: `python test
 - `test_v2319_barra_compatta.py` (Banco): 0.23.19 barra in basso compatta e messaggi che scorrono, nell'interfaccia Banco
 - `test_v251_barra_banco.py`: Banco (rinosp, 48): barra delle misure spostata e allargata con il mouse, freccetta intera, spazio per la barra di scorrimento
 - `test_v251_rapporti.py` (Banco): 0.25.1: rapporti di fine dicembre, interfaccia Banco
+- `test_v252_partenza_lenta.py` (Banco): 0.25.2: avvicinamento lento, interfaccia Banco
 - `test_v240_kerf.py` (Banco): 0.25.0: Test del kerf, interfaccia Banco
 - `test_v240_piccole_cose.py` (Banco): 0.25.0: piccole cose, interfaccia Banco
 - `test_v250_galleria_anteprime.py` (Banco): 0.25.0: anteprime della Galleria tenute, interfaccia Banco

@@ -10,7 +10,7 @@ import time
 from PySide6.QtCore import QPointF, QRectF, QSettings, QSize, Qt, QTimer
 from PySide6.QtGui import QAction, QActionGroup, QColor, QGuiApplication, QIcon, QKeySequence, QTransform
 from PySide6.QtWidgets import (
-    QApplication, QComboBox, QDialog, QDockWidget, QFileDialog, QFrame, QHBoxLayout, QInputDialog, QLabel,
+    QApplication, QCheckBox, QComboBox, QDialog, QDockWidget, QFileDialog, QFrame, QHBoxLayout, QInputDialog, QLabel,
     QMainWindow, QMenu, QMessageBox, QPushButton, QScrollArea, QSizePolicy, QToolBar, QToolButton, QVBoxLayout, QWidget,
     QWidgetAction,
 )
@@ -5007,6 +5007,7 @@ class MainWindow(QMainWindow):
         if p.slow_travel is on and p.slow_approach is near and abs(float(p.travel_feed) - feed) < 0.5:
             return
         p.slow_travel, p.slow_approach, p.travel_feed = on, near, feed
+        p.approach_note = False  # 0.25.2: ci ha messo mano la persona: non serve più dirglielo
         try:
             p.save()
         except OSError:
@@ -5021,6 +5022,22 @@ class MainWindow(QMainWindow):
         self.statusBar().showMessage(msg, 6000)
         if self.job is not None and not getattr(self, "_job_is_external", False):
             self.build_job()
+
+    def _approach_da_dire(self):
+        """0.25.2: l'«Avvicinamento lento» si è acceso da solo su questa macchina e la persona non lo sa ancora?"""
+        p = self.profile
+        return p.approach_note is True and p.slow_approach is True and p.slow_travel is not True
+
+    def _approach_detto(self, tieni):
+        """La persona l'ha letto e ha avviato: non si ripete più. tieni=False: l'ha tolto. -> resta acceso?"""
+        p = self.profile
+        p.approach_note, p.slow_approach = False, bool(tieni)
+        try:
+            p.save()
+        except OSError:
+            pass
+        self._sync_axes()
+        return bool(tieni)
 
     def set_axis_inverted(self, axis, on):
         """Spunta «Inverti l'asse»: si salva nel profilo della macchina e rifà l'anteprima del lavoro."""
@@ -5742,6 +5759,7 @@ class MainWindow(QMainWindow):
         zw = zone_ui.avviso_partenza(self, self.laser.start_from.currentData()) if plate is not None else ""
         if zw:  # 0.23.10: zone del progetto ferme sul piano, disegno che parte dalla testa
             warn = list(warn) + [zw]
+        dillo = plate is not None and self._approach_da_dire()  # 0.25.2
         # 0.23.13 (Tutorial 8): la prima riga era fuori da tr(): restava in italiano in tutte le lingue
         txt = (tr("<b>Tempo stimato {0}</b> · {1:.1f} × {2:.1f} mm · {3} righe", _hms(job.seconds), b.width(),
                   b.height(), len(job.lines)) + "<br><br>"
@@ -5749,6 +5767,10 @@ class MainWindow(QMainWindow):
                + stream
                + (tr("<b>⟳ Rotativo sulla Z: l'interruttore della macchina è su «Rotary»? Il piano non deve "
                      "muoversi.</b><br><br>") if getattr(job, "rotary_axis", "") == "Z" else "")
+               + (tr("<b>Avvicinamento lento:</b> su questa macchina la testa va piano fino all'inizio del disegno "
+                     "({0:g} mm/min), così è più difficile che perda passi. Se non lo vuoi togli la spunta qui sotto; "
+                     "lo ritrovi quando vuoi nella scheda Laser, in «Spostamenti a vuoto».",
+                     self.profile.approach_speed()) + "<br><br>" if dillo else "")
                + tr("Prima di partire:<br>• occhiali protettivi per 450 nm indossati da chi è vicino<br>"
                  "• materiale fissato e a fuoco (lente 50 mm)<br>• air assist e aspirazione fumi attivi<br>"
                  "• non lasciare la macchina incustodita"))
@@ -5766,10 +5788,20 @@ class MainWindow(QMainWindow):
         box.addButton(tr("Annulla"), QMessageBox.RejectRole)
         if squeeze is not None:
             box.setDefaultButton(squeeze)
+        lento = None
+        if dillo:
+            lento = QCheckBox(tr("Avvicinamento lento al disegno"))
+            lento.setChecked(True)
+            box.setCheckBox(lento)
         box.exec()
         clicked = box.clickedButton()
         if clicked is not go and (squeeze is None or clicked is not squeeze):
             return
+        if lento is not None and not self._approach_detto(lento.isChecked()):
+            job = self.build_job()  # tolto adesso: il lavoro si rifà senza
+            if job is None or not job.lines:
+                return
+            verify = self.laser.verify_first.isChecked() and self._check_fits(job.lines)
         if squeeze is not None and clicked is squeeze:
             job = self.build_job(compact=True)
             if job is None or not job.lines:
@@ -6438,7 +6470,7 @@ class MainWindow(QMainWindow):
             return None
         if self._ferma_per_calibrazione():  # partita mentre la domanda era aperta: il lavoro interrotto non si perde
             return None
-        prog = resume.resume_program(lines, line, 0)
+        prog = resume.resume_program(lines, line, 0, feed=self.profile.approach_speed())
         self.banner.hide()
         self._interrupted = None
         self._ripresa_prossima = self._base_interrotto(lines) + len(lines) - len(prog)
@@ -6564,7 +6596,7 @@ class MainWindow(QMainWindow):
             return
         if self._ferma_per_calibrazione():  # partita mentre la domanda era aperta: resta da riprendere
             return
-        prog = resume.resume_program(lines, at, back)
+        prog = resume.resume_program(lines, at, back, feed=self.profile.approach_speed())
         raw = self._interrupted_raw if self._interrupted_raw is not None else lines
         self.banner.hide()
         self._interrupted = None
@@ -7904,6 +7936,8 @@ class MainWindow(QMainWindow):
         while os.path.exists(p.path()):  # non sovrascrivo un profilo che c'è già
             p.name = f"{base} ({n})"
             n += 1
+        if p.source == profile_share.MAKER:  # 0.25.2: quello di un altro utente resta come l'ha provato lui
+            p.nuova_macchina()
         try:
             os.makedirs(os.path.dirname(p.path()), exist_ok=True)
             p.save()

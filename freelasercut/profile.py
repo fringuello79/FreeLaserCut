@@ -194,6 +194,9 @@ class MachineProfile:
     # 0.23.9 (Evoluzione2): solo la strada fino al disegno a quella velocità (dalla posizione della testa al primo
     # tratto acceso, e l'andata al primo punto del Contorno); dentro il lavoro gli spostamenti restano veloci
     slow_approach: bool = False
+    # 0.25.2: l'avvicinamento lento si è acceso da solo (macchina nuova) e la persona non l'ha ancora saputo: lo dice la
+    # finestra «Avvio del lavoro», la prima volta. False = già detto, o scelto da lei
+    approach_note: bool = False
     # 0.23.9 (Ale): zone vietate alla testa che valgono per questa macchina (un perno fisso, un morsetto): nel TELAIO
     # della macchina (core/zona.py), così restano dove sono anche con il piano ruotato. E l'ingombro della testa:
     # quanto sporge dal punto del laser a sinistra, a destra, davanti e dietro (mm)
@@ -302,6 +305,14 @@ class MachineProfile:
         except (TypeError, ValueError):
             v = 1000.0
         return min(max(v, 100.0), 20000.0)
+
+    def nuova_macchina(self):
+        """0.25.2 (Evoluzione2, Alberto: passi persi negli spostamenti veloci): una macchina aggiunta adesso parte con
+        l'«Avvicinamento lento» acceso. Non si chiama mai su un profilo che c'è già. Fuori la K40 (gli spostamenti veloci
+        li fa la scheda, alla velocità sua) e i galvo (specchi, nessuna testa da spostare). -> self"""
+        if not self.k40_board and not self.galvo and self.slow_travel is not True:
+            self.slow_approach = self.approach_note = True
+        return self
 
     def approach_speed(self):
         """0.23.9: velocità dell'avvicinamento al disegno (prima del primo tratto acceso), None = veloce.
@@ -608,6 +619,9 @@ class MachineProfile:
             self.invert_y, self.tested_y = old.invert_y, True
         self.axes_tested = bool(self.tested_x and self.tested_y)
         self.recompute_untested_axes()
+        # 0.25.2: anche gli spostamenti a vuoto: prima rifare il profilo li riportava alla velocità massima, senza dirlo
+        self.slow_travel, self.travel_feed = old.slow_travel, old.travel_feed
+        self.slow_approach, self.approach_note = old.slow_approach, old.approach_note
         # 0.20.1: anche il comando dell'aria, se l'ha scelto la persona o se non è quello di partenza di prima (M8):
         # prima della 0.20.1 rifare il profilo lo riportava sempre a M8 (rapporti del 15/11, MKS DLC32 che vuole M7)
         if old.air_chosen or str(old.air_on or "").strip().upper() != "M8":

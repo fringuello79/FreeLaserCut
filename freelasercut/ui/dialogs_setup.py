@@ -964,6 +964,8 @@ class SetupWizard(QDialog):
             if p is not None:
                 main.set_active_profile(p)
         p = main.profile
+        if self.first and not os.path.exists(p.path()):  # 0.25.2: PC nuovo, macchina di partenza mai salvata
+            p.nuova_macchina()
         p.invert_x, p.invert_y = bool(ix), bool(iy)
         p.tested_x, p.tested_y = bool(self.tested[0]), bool(self.tested[1])
         p.axes_tested = all(self.tested)

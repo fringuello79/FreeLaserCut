@@ -52,7 +52,7 @@ def use_preset(qs, name):
     try:
         os.makedirs(os.path.dirname(path), exist_ok=True)
         if not os.path.exists(path):
-            p.save()
+            p.nuova_macchina().save()  # 0.25.2
     except OSError:
         return None
     qs.setValue("profile_path", path)
@@ -466,6 +466,8 @@ class MachineWizard(QDialog):
                 p.keep_user_orientation(MachineProfile.load(p.path()))
             except (OSError, ValueError, TypeError):
                 pass
+        else:
+            p.nuova_macchina()  # 0.25.2
         try:
             path = p.save()
         except OSError as exc:

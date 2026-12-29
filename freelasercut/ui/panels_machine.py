@@ -310,7 +310,9 @@ class LaserPanel(QWidget):
         self.slow_approach = QCheckBox(tr("Avvicinamento lento al disegno"))
         self.slow_approach.setToolTip(tr(
             "All'avvio del lavoro e del Contorno la testa va fino all'inizio del disegno alla velocità scelta, invece "
-            "che alla velocità massima. Dentro il lavoro gli spostamenti restano veloci. Jog e homing non cambiano."))
+            "che alla velocità massima: è più difficile che perda passi. Vale anche quando riprendi un lavoro. Dentro il "
+            "lavoro gli spostamenti restano veloci. Jog e homing non cambiano. Sulle macchine nuove è già acceso: per "
+            "andare alla velocità massima togli la spunta."))
 
         def _feed_on(*_):
             self.travel_feed.setEnabled(self.slow_travel.isChecked() or self.slow_approach.isChecked())

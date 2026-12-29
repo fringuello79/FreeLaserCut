@@ -2444,7 +2444,23 @@ SCHEDE += [{'id': 'kerf_segno',
   'domande': ['la camera della testa è bloccata',
               "l'immagine della vista della testa non si aggiorna",
               'la telecamera della testa resta ferma sulla prima immagine',
-              'il mosaico viene tutto grigio a righe']}]
+              'il mosaico viene tutto grigio a righe']},
+ {'id': 'partenza_lenta',
+  'titolo': "La testa va piano fino all'inizio del disegno",
+  'risposta': "È l'«Avvicinamento lento al disegno»: la testa va fino all'inizio del disegno alla velocità scelta "
+              '(3000 mm/min di partenza) invece che alla massima, così è più difficile che perda passi. Sulle '
+              'macchine aggiunte dalla 0.25.2 è già acceso, e la prima volta te lo dice la finestra «Avvio del '
+              'lavoro». Per toglierlo: scheda Laser, sezione «Spostamenti a vuoto», leva la spunta. Se invece la '
+              "testa perde passi fra una forma e l'altra, lì accendi «Spostamenti a vuoto più lenti».",
+  'refs': ['T:Avvicinamento lento al disegno', 'T:Spostamenti a vuoto', 'T:Spostamenti a vuoto più lenti'],
+  'domande': ["perché la testa va piano all'inizio del lavoro",
+              'la testa ci mette tanto ad arrivare al disegno',
+              "come tolgo l'avvicinamento lento",
+              'disattivare la partenza lenta della testa',
+              "a che serve l'avvicinamento lento al disegno",
+              'la testa parte a velocità massima e perde i passi',
+              "perde i passi quando parte dall'homing",
+              'il laser perde passi negli spostamenti a vuoto']}]
 _RISPOSTE_251 = {'camera_risoluzione': 'La risoluzione la sceglie FreeLaserCut: prova i modi della telecamera e tiene il '
   'più grande, di solito 1920 × 1080. Se la telecamera è già calibrata a una misura più bassa la lascia com\'è, per non '
   'perdere la calibrazione: quando la rifai con «Calibra» ti chiede se cercarne una migliore. Con ⟳ la ricerca si '

@@ -1866,7 +1866,24 @@ SCHEDE += [{'id': 'kerf_segno',
   'domande': ['die kopfkamera ist eingefroren',
               'das bild der kopfansicht wird nicht aktualisiert',
               'die kopfkamera bleibt beim ersten bild stehen',
-              'das mosaik ist ganz grau mit streifen']}]
+              'das mosaik ist ganz grau mit streifen']},
+ {'id': 'partenza_lenta',
+  'titolo': 'Der Kopf fährt langsam zum Anfang des Motivs',
+  'risposta': 'Das ist die «Langsame Anfahrt zum Motiv»: Der Kopf fährt mit der gewählten Geschwindigkeit (anfangs '
+              '3000 mm/min) statt mit Höchstgeschwindigkeit zum Anfang des Motivs und verliert so weniger leicht '
+              'Schritte. Bei Maschinen, die ab 0.25.2 hinzugefügt werden, ist sie schon eingeschaltet, und das '
+              'Startfenster des Auftrags sagt es beim ersten Mal. Ausschalten: Reiter Laser, Abschnitt '
+              '«Leerfahrten», Häkchen entfernen. Verliert der Kopf zwischen zwei Formen Schritte, schalte dort '
+              '«Langsamere Leerfahrten» ein.',
+  'refs': ['T:Avvicinamento lento al disegno', 'T:Spostamenti a vuoto', 'T:Spostamenti a vuoto più lenti'],
+  'domande': ['warum fährt der kopf am anfang des auftrags so langsam',
+              'der kopf braucht lange bis zum motiv',
+              'wie schalte ich die langsame anfahrt aus',
+              'langsamen start des kopfes abschalten',
+              'wozu dient die langsame anfahrt zum motiv',
+              'der kopf startet mit höchstgeschwindigkeit und verliert schritte',
+              'er verliert schritte wenn er von der referenzfahrt startet',
+              'der laser verliert schritte bei leerfahrten']}]
 _RISPOSTE_251 = {'camera_risoluzione': 'Die Auflösung wählt FreeLaserCut: Es probiert die Modi der Kamera und behält den '
   'größten, meist 1920 × 1080. Ist die Kamera schon mit einer kleineren Größe kalibriert, bleibt es dabei, damit die '
   'Kalibrierung nicht verloren geht: Beim nächsten Kalibrieren fragt es, ob es eine bessere suchen soll. ⟳ wiederholt die '
