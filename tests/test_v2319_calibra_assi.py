@@ -380,6 +380,12 @@ w.profile.axis_cal = {"prima": [80.0, 80.0], "dopo": [80.32, 80.32], "correzione
 w.banner.hide()
 check("G1 riconnessione con i valori di prima: avviso", w._check_axis_cal({100: "80.000", 101: "80.000"}) == "persa"
       and w.banner.isVisible())
+w.show_banner("Fai l'homing", "info", [], hint=True)
+w._check_axis_cal({100: "80.000", 101: "80.000"})
+check("G1b l'avviso passa davanti al suggerimento «Fai l'homing»", "80.000" in w.banner_text.text(), w.banner_text.text())
+w.show_banner("Allarme 1", "alarm")
+w._check_axis_cal({100: "80.000", 101: "80.000"})
+check("G1c …ma non copre un allarme", w.banner_text.text() == "Allarme 1")
 w.banner.hide()
 check("G2 con i valori nuovi: niente", w._check_axis_cal({100: "80.320", 101: "80.320"}) == "tenuta" and not w.banner.isVisible())
 check("G3 con un terzo valore: la calibrazione si dimentica in silenzio", w._check_axis_cal({100: "81.000", 101: "80.000"}) == "altro"

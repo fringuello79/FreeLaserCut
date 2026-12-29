@@ -7409,7 +7409,8 @@ class MainWindow(QMainWindow):
         if all(abs(a - b) <= toll for a, b in zip(ora, cal["dopo"])):
             return "tenuta"
         if all(abs(a - b) <= toll for a, b in zip(ora, cal["prima"])):
-            if not self.banner.isVisible():
+            # 1.0: «Fai l'homing» è solo un suggerimento e dopo un'accensione c'è sempre: non deve coprire questo avviso
+            if not self.banner.isVisible() or getattr(self, "_banner_hint", False):
                 self.show_banner(tr("La scheda non ha conservato la calibrazione degli assi (X è tornato a {0:.3f}).",
                                     ora[0]), "info", [(tr("Apri Calibra gli assi"), lambda: (self.banner.hide(),
                                                                                             self.calibra_assi_dialog()))])
