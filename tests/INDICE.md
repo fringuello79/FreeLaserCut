@@ -1,7 +1,7 @@
 # Prove automatiche di FreeLaserCut, per area
 
 Generato da `tests/run_tests.py` (non modificare a mano): ogni suite sta nell'area della sua descrizione.
-Suite: 666. Lancio completo: `python tests/run_tests.py`; una sola: `python tests/<file> [banco]`.
+Suite: 668. Lancio completo: `python tests/run_tests.py`; una sola: `python tests/<file> [banco]`.
 
 ## Wi-Fi, rete e telefono (34)
 
@@ -40,7 +40,7 @@ Suite: 666. Lancio completo: `python tests/run_tests.py`; una sola: `python test
 - `test_v2318_frecce_bordi.py` (Banco): 0.23.18 (Falcon A1 di Roberto C., freccia oltre lo 0 e riavvio): dopo l'homing i passi delle frecce restano dentro il piano, un aiuto unico per croce, tastiera, Stampa e taglia e telefono; matrice di 5120 casi con la riga $J= vera (angoli, coordinate negative, rotazioni), clic veloci con la posizione in ritardo, senza homing, K40, galvo e rotativo identici; guasti voluti (Banco)
 - `test_v240_telefono_rifiuti.py`: 0.25.0: una richiesta del telefono rifiutata riceve sempre il motivo, anche con una foto grande, e la connessione non cade; tetto a ciò che si legge; guasto voluto
 
-## Telecamera e guardia fiamme (53)
+## Telecamera e guardia fiamme (55)
 
 - `test_v107.py`: Telecamera: la scelta si ricorda, «Nessuna» non accende la webcam
 - `test_v111.py`: Fiamma con il cuore bianco, nomi sotto i comandi
@@ -95,6 +95,8 @@ Suite: 666. Lancio completo: `python tests/run_tests.py`; una sola: `python test
 - `test_v251_camera_testa.py` (Banco): 0.25.1: camera della testa, interfaccia Banco
 - `test_v251_rapporti.py`: 0.25.1: telecamera letta alla risoluzione più alta che dà (iCAM, Falcon), senza toccare chi è calibrato; allarmi ed errori di grblHAL e FluidNC; permesso della macchina in memoria e disegno fermo durante la domanda; puntatore rosso; forme doppie prima dell'avvio; Forbici con Ctrl; catalogo; segno del kerf; guasti voluti
 - `test_v252_camere_testa.py`: 1.0: camera della testa, «Affina con l'ultimo lavoro» con 16 telecamere molto diverse (risoluzione, campo, verso, lente), foto simulate; guasto voluto
+- `test_v252_risoluzione.py`: 1.0: risoluzione delle telecamere (Falcon A1 2CDA, UCB EA2A): la ricerca non passa a un'immagine che taglia il piano, finestra con le foto a confronto, scelta ricordata, camera della testa, calibrazione di un'altra misura non usata; allarme del sensore di fiamma (Longer 5570); guasti voluti
+- `test_v252_risoluzione.py` (Banco): 1.0: risoluzione delle telecamere, interfaccia Banco
 
 ## Nesting e piani di lavoro (19)
 

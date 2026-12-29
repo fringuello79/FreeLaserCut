@@ -85,6 +85,10 @@ class HeadCameraCard(QWidget):
         bl.addLayout(crow)
         self.state = muted("")
         bl.addWidget(self.state)
+        from .ui import risoluzione_ui
+
+        self.res_link = risoluzione_ui.collegamento(self.scegli_risoluzione, testa=True)  # 1.0
+        bl.addWidget(self.res_link)
         self.note = muted("")  # che cosa manca per fare quello che hai chiesto (prima il pulsante era solo spento)
         self.note.hide()
         bl.addWidget(self.note)
@@ -235,7 +239,9 @@ class HeadCameraCard(QWidget):
             return True
         self.close_src()
         try:
-            self.src = CameraSource(idx, size=hc.HEAD_SIZE, prefer="dshow-mjpg")
+            m = self.model
+            self.src = CameraSource(idx, size=hc.HEAD_SIZE, prefer="dshow-mjpg",
+                                    tieni=(m.camera_mode, m.frame_size) if m is not None else None)
         except Exception as exc:  # noqa: BLE001
             self.src = None
             self.last_msg = tr("Non riesco ad aprire la camera della testa: {0}", exc)
@@ -250,6 +256,31 @@ class HeadCameraCard(QWidget):
         self.src = src
         self._check_model_size()
         self.update_state()
+
+    def scegli_risoluzione(self):
+        """1.0: come per la camera del piano (camera_panel.scegli_risoluzione). La calibrazione resta salvata."""
+        from .ui import risoluzione_ui
+
+        src, chi = self.src, self.window or self
+        if not isinstance(src, camera_mod.CameraSource) or src.index in camera_mod.OPENING:
+            return
+        if self.busy() or self.ctl.job_active or self.ctl.checking or self.panel._searching:
+            QMessageBox.warning(chi, tr("Risoluzione della telecamera"),
+                                tr("La telecamera è occupata: riprova quando ha finito."))
+            return
+        idx, prima = src.index, tuple(src.size)
+        self.close_src()
+        self.panel._searching, self.panel._search_t0 = True, float("inf")
+        try:
+            scelta = risoluzione_ui.chiedi(chi, idx, prima, self.model.frame_size if self.model else None, testa=True)
+        finally:
+            self.panel._searching = False
+        if scelta is not None:
+            camera_mod.scegli_misura(idx, scelta["modo"], scelta["chiedi"], scelta["misura"])
+            camera_mod.LAST_PROBE.pop(idx, None)
+        self._open(idx)
+        self.update_state()
+        self.changed.emit()
 
     def _check_model_size(self):
         size = tuple(getattr(self.src, "size", (0, 0)) or (0, 0))
@@ -341,6 +372,7 @@ class HeadCameraCard(QWidget):
         self.state.setText(txt)
         self.state.setStyleSheet(f"color:{col};" if col else "")
         self.btn_view.setEnabled(self.src is not None)
+        self.res_link.setVisible(isinstance(self.src, camera_mod.CameraSource) and not busy)
         # 0.20.3: «Calibra» si può sempre premere (anche con una calibrazione già fatta): se manca qualcosa lo dice,
         # invece di restare spento senza spiegare perché
         self.btn_cal.setEnabled(not busy)

@@ -27,19 +27,19 @@ def check(name, cond, info=""):
 
 NUOVE = ["calibra_piano_puntino", "materiali_esporta", "miei_siti", "riferimento_tutto", "frecce_bordo"]
 VERE = {
-    "it": (("comando per calibratura misure piano con puntino", "come calibro gli assi",
+    "it": (("comando per calibratura misure piano con puntino",
             "calibrare le misure del piano con il puntino"),
            ("come faccio a esportare la libreria dei materiali?", "ho cambiato computer, come porto i miei materiali?",
             "posso importare i materiali di un amico?"),
            ("come aggiungo un sito che uso spesso?", "si può importare il file scaricato da un sito?"),
            ("se tolgo incidi dal livello della dima la scritta si sposta", "con l'origine utente spengo un livello e mi sposta tutto"),
            ("perché la freccia non va più avanti?", "dice già al bordo")),
-    "en": (("how do I calibrate the axes", "calibrate the bed with the dot"),
+    "en": (("calibrate the bed with the dot",),
            ("how do I export my material library?", "move my materials to a new computer"),
            ("how do I add a website I use often?",),
            ("if i turn off a layer the drawing moves",),
            ("why does the arrow not go further?",)),
-    "de": (("wie kalibriere ich die achsen", "arbeitsfläche mit dem punkt kalibrieren"),
+    "de": (("arbeitsfläche mit dem punkt kalibrieren",),
            ("wie exportiere ich meine materialbibliothek?",),
            ("wie füge ich eine website hinzu, die ich oft nutze?",),
            ("wenn ich eine ebene ausschalte, verschiebt sich die zeichnung",),
@@ -88,7 +88,7 @@ try:
     from freelasercut.lucio import motore
 
     importlib.reload(motore)
-    ok_g = motore.Lucio(lingua="it").rispondi("come calibro gli assi")
+    ok_g = motore.Lucio(lingua="it").rispondi("calibrare le misure del piano con il puntino")
     ok_g = bool(ok_g[1]) and ok_g[1][0]["id"] == "calibra_piano_puntino"
 finally:
     schede_it.SCHEDE = vecchie

@@ -93,6 +93,10 @@ class CameraPanel(QWidget):
         cl.addLayout(row)
         self.state = muted(tr("Cerco le telecamere…"))
         cl.addWidget(self.state)
+        from .ui import risoluzione_ui
+
+        self.res_link = risoluzione_ui.collegamento(self.scegli_risoluzione)  # 1.0
+        cl.addWidget(self.res_link)
         # 0.20.3 (Ale, 15/11): da qui si vede anche quale telecamera è quella della testa, e si va a sceglierla
         self.head_line = QLabel()
         self.head_line.setTextFormat(Qt.RichText)
@@ -672,7 +676,13 @@ class CameraPanel(QWidget):
             return False
         if self.is_phone():
             return self.phone_top is not None
-        return self.is_raw() or self.model is not None
+        return self.is_raw() or self.model is not None and not self.misura_diversa()
+
+    def misura_diversa(self):
+        """1.0: la telecamera è a una misura diversa da quella della calibrazione: la foto raddrizzata sarebbe falsa."""
+        if self.model is None or not isinstance(self.src, camera_mod.CameraSource) or not self.src.size[0]:
+            return False
+        return tuple(self.model.frame_size) != tuple(self.src.size)
 
     def bed_size(self):
         p = self.win.profile
@@ -753,6 +763,7 @@ class CameraPanel(QWidget):
         cam_ok = self.src is not None
         cal_ok = self.model is not None
         phone, raw = self.is_phone(), self.is_raw()
+        self.res_link.setVisible(isinstance(self.src, camera_mod.CameraSource) and self.autocam is None)
         self.chk_live.setEnabled(self.can_show())
         self.btn_shot.setEnabled(self.can_show() and not phone)
         # 0.20.3: i due pulsanti si possono premere anche senza telecamera o senza laser: dicono che cosa manca
@@ -784,6 +795,10 @@ class CameraPanel(QWidget):
         if not cam_ok:
             self.state.setText(self._closed_note or tr("Nessuna telecamera selezionata"))
             self.state.setStyleSheet(f"color:{C['warn']};" if self._closed_note else "")
+        elif self.misura_diversa():
+            self.state.setText(tr("La calibrazione è fatta a {0} × {1} e ora la telecamera è a {2} × {3}: calibra di "
+                                  "nuovo, oppure torna alla risoluzione di prima.", *self.model.frame_size, *self.src.size))
+            self.state.setStyleSheet(f"color:{C['warn']};")
         elif cal_ok:
             m = self.model
             how = (self.saved or {}).get("method", "")
@@ -945,7 +960,7 @@ class CameraPanel(QWidget):
             if self.isVisible():
                 self._show_preview(frame)
             return
-        if (self.model is not None and not self.is_raw()
+        if (self.model is not None and not self.is_raw() and not isinstance(self.src, camera_mod.CameraSource)
                 and tuple(self.model.frame_size) != tuple(self.src.size)):
             self.state.setText(tr("La risoluzione della camera è cambiata: ricalibra"))
         if self.isVisible():
@@ -1108,7 +1123,7 @@ class CameraPanel(QWidget):
 
     def can_align(self):
         """Si può allineare la foto del piano con la camera della testa? None oppure il motivo."""
-        if self.src is None or self.is_raw() or self.is_phone() or self.model is None:
+        if self.src is None or self.is_raw() or self.is_phone() or self.model is None or self.misura_diversa():
             return tr("Serve la camera del piano calibrata")
         return None
 
@@ -1325,13 +1340,55 @@ class CameraPanel(QWidget):
         QMessageBox.information(self, tr("AutoCam"), msg + tr("\n\nLa foto del piano ora è raddrizzata e in scala 1:1."))
         return model
 
+    def scegli_risoluzione(self):
+        """1.0: le foto della telecamera a ogni risoluzione, una accanto all'altra: si sceglie quella che vede tutto il
+        piano. La calibrazione resta salvata: tornando alla sua misura vale di nuovo."""
+        from .ui import risoluzione_ui
+
+        src = self.src
+        if not isinstance(src, camera_mod.CameraSource):
+            return
+        if (self.autocam is not None or self._searching or self.win.calibrazione_in_corso()
+                or src.index in camera_mod.OPENING):
+            self.cal_text.setText(tr("La telecamera è occupata: riprova quando ha finito."))
+            return
+        if self.ctl.job_active or self.ctl.checking:
+            QMessageBox.warning(self, tr("Risoluzione della telecamera"), tr("C'è un lavoro in corso."))
+            return
+        idx, prima = src.index, tuple(src.size)
+        self._close_src()
+        self._searching = True  # niente altre aperture della stessa camera nel frattempo
+        self._search_t0 = float("inf")  # finché la finestra è aperta non è una ricerca che non risponde
+        try:
+            scelta = risoluzione_ui.chiedi(self, idx, prima, self.model.frame_size if self.model else None)
+        finally:
+            self._searching = False
+        if scelta is not None:
+            camera_mod.scegli_misura(idx, scelta["modo"], scelta["chiedi"], scelta["misura"])
+            camera_mod.dimentica_prima(idx)  # scelta della persona: al prossimo avvio non si torna indietro
+            camera_mod.LAST_PROBE.pop(idx, None)
+        self.state.setText(tr("Apro la telecamera…"))
+        try:
+            self.src = camera_mod.CameraSource(idx)
+        except Exception as exc:  # noqa: BLE001
+            self.src = None
+            self.state.setText(tr("Non riesco ad aprire la camera: {0}", exc))
+            return
+        self.update_state()
+        if self.can_show():
+            if self.model is not None:
+                self.chk_live.setChecked(True)
+        elif self.chk_live.isChecked():
+            self.chk_live.setChecked(False)
+        self._tell_head()
+
     def _piu_nitida(self):
         """0.25.1: si sta per rifare la calibrazione con una camera letta a bassa risoluzione, tenuta così solo perché
         la calibrazione di adesso è fatta a quella misura. È il momento giusto per cercarne una migliore: si chiede.
         -> False se la camera non si è più riaperta."""
         src = self.src
         if (not isinstance(src, camera_mod.CameraSource) or not camera_mod.poca_risoluzione(src.size)
-                or camera_mod.gia_cercata(src.index)):
+                or camera_mod.gia_cercata(src.index) or camera_mod.misura_scelta(src.index)):
             return True
         w, h = src.size
         if QMessageBox.question(self, tr("Immagine più nitida"), tr(
@@ -1355,7 +1412,7 @@ class CameraPanel(QWidget):
         if nw * nh <= w * h:
             camera_mod.dimentica_prima(idx)
         self.cal_text.setText(tr("Telecamera a {0} × {1}.", nw, nh) if nw * nh > w * h else
-                              tr("Questa telecamera non dà di più: resta a {0} × {1}.", nw, nh))
+                              tr("Non ho trovato di meglio che veda tutto il piano: resta a {0} × {1}.", nw, nh))
         self.update_state()
         return True
 

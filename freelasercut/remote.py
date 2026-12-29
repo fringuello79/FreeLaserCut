@@ -1083,6 +1083,8 @@ class RemoteServer:
         if rectified:
             if panel.model is None:
                 raise RemoteError("camera non ancora calibrata")
+            if tuple(panel.model.frame_size) != (frame.shape[1], frame.shape[0]):  # 1.0
+                raise RemoteError("la calibrazione è fatta a un'altra risoluzione della camera: va rifatta")
             frame = panel.modello_ora().rectify(frame, 2.0)
         import cv2
 

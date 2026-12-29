@@ -99,6 +99,7 @@ Dove sta ogni cosa, per aprire solo i file che servono. Chi usa un file e quali 
 | Camera del piano, calibrazione AutoCam | `camera.py`, `camera_calib.py`, `camera_panel.py`, `ui/dialogs_calibrazione.py`, `ui/dialogs_campoints.py` |
 | Calibrazione della camera del piano: finestra unica; conferma dello 0 sulle macchine senza homing | `ui/calibra_piano.py`, `ui/zero_mano.py` |
 | Autocalibrazione dai lavori: conti (testa, clic, a mano, figure, spessore, reticolato) e precisione | `core/autocal_testa.py`, `core/autocal_clic.py`, `core/autocal_mano.py`, `core/autocal_lavori.py`, `core/autocal_figure.py`, `core/autocal_spessore.py`, `core/autocal_reticolo.py`, `ui/autocal_precisione.py` |
+| Risoluzione delle telecamere: confronto delle inquadrature, finestra con le foto | `camera_misure.py`, `ui/risoluzione_ui.py` |
 | Camera della testa, mosaico | `head_camera.py`, `head_camera_ui.py`, `head_grid.py` |
 | Autocalibrazione della camera della testa con l'ultimo lavoro: conti, procedura, finestra | `core/autocal_camera_testa.py`, `head_autocal.py`, `ui/autocal_testa_ui.py` |
 | Puntatore rosso accanto al laser (in prova): misura, laser sulla croce, croce nel punto scelto | `ui/puntatore_ui.py`, `profile.py` (`pointer`) |

@@ -1623,13 +1623,19 @@ SCHEDE += [{'id': 'misura_strumento',
               'ein freund hat mir ein projekt gegeben']},
  {'id': 'camera_risoluzione',
   'titolo': 'Auflösung der Kamera',
-  'risposta': 'Die Auflösung wird nicht von Hand eingestellt: FreeLaserCut fragt die Kamera selbst nach 1920 × 1080 '
-              'und nimmt, wenn sie das nicht liefert, was sie sendet. Ändert sich die Auflösung nach der '
-              'Kalibrierung, steht im Kamera-Panel «Die Kameraauflösung hat sich geändert: Bitte neu kalibrieren»: '
-              'kalibriere erneut. Bleibt das Bild klein oder körnig, öffne die Kamera und sende uns einen Bericht '
-              '(Hilfe → Supportbericht senden): Darin steht, wie die Kamera geöffnet wurde.',
-  'refs': ['T:La risoluzione della camera è cambiata: ricalibra', 'H:send_report'],
-  'domande': ['ich kann die kameraauflösung nicht einstellen',
+  'risposta': 'Die Auflösung wählt FreeLaserCut, du kannst sie aber ändern: Drücke im Kamera-Panel unter der '
+              'gewählten Kamera «Nur ein Teil der Arbeitsfläche oder unscharf? Auflösung ändern…». Die Auflösungen '
+              'werden nacheinander ausprobiert (etwa eine Minute) und die Fotos nebeneinander gezeigt: Tippe eines '
+              'an, das die ganze Arbeitsfläche zeigt, davon das schärfste, dann «Diese verwenden». Manche Kameras '
+              'schneiden bei 1920 × 1080 oben und unten einen Streifen ab: Das steht neben dem Foto. Für die '
+              'Kopfkamera gibt es denselben Befehl in ihrem Feld, dort zählt die Schärfe. Mit einer anderen '
+              'Auflösung muss neu kalibriert werden; die vorherige Kalibrierung bleibt gespeichert und gilt wieder,'
+              ' sobald du zu ihrer Auflösung zurückkehrst.',
+  'refs': ['T:Vedi solo una parte del piano, o poco nitido? Cambia risoluzione…', 'T:Usa questa'],
+  'domande': ['die kamera sieht nicht die ganze arbeitsfläche',
+              'die kamera schneidet die arbeitsfläche oben und unten ab',
+              'zur vorherigen kameraauflösung zurück',
+              'ich kann die kameraauflösung nicht einstellen',
               'kameraauflösung einstellen',
               'maximale auflösung der kamera',
               'auflösung der webcam ändern',
@@ -1930,9 +1936,18 @@ SCHEDE += [{'id': 'affina_testa',  # 1.0
               'kopfkamera mit einem auftrag korrigieren',
               'kalibrierung der kopfkamera verfeinern',
               'die kamera am kopf ist leicht daneben']}]
-_RISPOSTE_251 = {'camera_risoluzione': 'Die Auflösung wählt FreeLaserCut: Es probiert die Modi der Kamera und behält den '
-  'größten, meist 1920 × 1080. Ist die Kamera schon mit einer kleineren Größe kalibriert, bleibt es dabei, damit die '
-  'Kalibrierung nicht verloren geht: Beim nächsten Kalibrieren fragt es, ob es eine bessere suchen soll. ⟳ wiederholt die '
-  'Suche. Ändert sich die Auflösung, steht im Kamera-Panel «Die Kameraauflösung hat sich geändert: Bitte neu kalibrieren».'}
-for _sc in SCHEDE:
-    _sc['risposta'] = _RISPOSTE_251.get(_sc['id'], _sc['risposta'])
+SCHEDE += [{'id': 'sensore_fiamma',  # 1.0
+  'titolo': 'Alarm 12: der Flammensensor der Maschine',
+  'risposta': 'Manche Maschinen, zum Beispiel von Longer, haben einen Flammensensor: Löst er aus, halten sie den '
+              'Auftrag an und senden Alarm 3 und gleich danach Alarm 12. 1) Sieh sofort nach, ob es wirklich '
+              'brennt, und lösche. 2) Wenn nicht, kann starkes Licht (Sonne, Strahler, eine Lampe in der Nähe) oder'
+              ' Schmutz den Sensor getäuscht haben: Entferne das Licht und reinige ihn bei ausgeschalteter '
+              'Maschine. 3) Löst er beim Schneiden aus, ist die kleine Flamme unter dem Strahl zu groß: mehr Luft, '
+              'mehr Geschwindigkeit oder weniger Leistung. 4) Dann die Maschine entsperren ($X) und die '
+              'Referenzfahrt wiederholen, denn die Position ist verloren. Baue ihn nicht aus: Er schützt dich.',
+  'refs': ['A:unlock_m', 'H:home', 'H:fire_guard'],
+  'domande': ['alarm 12',
+              'die maschine stoppt mit flame sensor',
+              'der flammensensor löst von selbst aus',
+              'alarm 3 und dann alarm 12',
+              'der longer hält an und meldet flame sensor']}]

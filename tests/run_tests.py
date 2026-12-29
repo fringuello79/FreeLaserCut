@@ -1060,6 +1060,8 @@ if __name__ == "__main__":
     run_suite("test_v252_verso_1_0.py", "1.0: avvertenze da accettare con due caselle, occhiali giusti per ogni laser, Puntino e Lucciola spenti con raggio invisibile, avviso della potenza costante, ritorni lenti, Release solo con le prove verdi, pagine del sito; guasti voluti")
     run_suite("test_v252_verso_1_0.py", "1.0: sicurezza e responsabilità, interfaccia Banco", "banco")
     run_suite("test_v252_camere_testa.py", "1.0: camera della testa, «Affina con l'ultimo lavoro» con 16 telecamere molto diverse (risoluzione, campo, verso, lente), foto simulate; guasto voluto")
+    run_suite("test_v252_risoluzione.py", "1.0: risoluzione delle telecamere (Falcon A1 2CDA, UCB EA2A): la ricerca non passa a un'immagine che taglia il piano, finestra con le foto a confronto, scelta ricordata, camera della testa, calibrazione di un'altra misura non usata; allarme del sensore di fiamma (Longer 5570); guasti voluti")
+    run_suite("test_v252_risoluzione.py", "1.0: risoluzione delle telecamere, interfaccia Banco", "banco")
     run_suite("test_v240_kerf.py", "0.25.0: Test del kerf (in prova): conti, lavoro uguale a un quadrato disegnato a mano, taglio simulato e pezzo che esce a misura; guasti voluti")
     run_suite("test_v240_kerf.py", "0.25.0: Test del kerf, interfaccia Banco", "banco")
     run_suite("test_v240_foto_insieme.py", "0.25.0 (Evoluzione2): foto dello stesso livello con le righe in comune: stessi punti e stessa potenza, di serie niente cambia; guasti voluti")

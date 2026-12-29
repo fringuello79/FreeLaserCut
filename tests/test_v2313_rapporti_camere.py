@@ -494,9 +494,9 @@ th.join()
 cam.open_capture = REAL_OPEN
 check("E7 chiesta da un altro filo l'apertura resta dov'è", lg and lg[0][1] == "altro-filo" and box.get("r"))
 csrc = open(os.path.join(ROOT, "freelasercut", "camera.py"), encoding="utf-8").read()
-body = csrc[csrc.index("class CameraSource("):csrc.index("        if self.cap is None:")]
+body = csrc[csrc.index("class CameraSource("):csrc.index("    def _lock_focus(")]  # 1.0: con _apri_testa
 check("E8 la camera USB si apre sempre con open_patient (pannello, finestra della testa, calibrazione)",
-      body.count("open_patient(") == 3 and "open_capture(" not in body)
+      body.count("open_patient(") >= 5 and "open_capture(" not in body.replace("(vedi open_capture)", ""))
 
 # ------------------------------------------------------------ F. aggiornamenti
 U = urllib.error.URLError

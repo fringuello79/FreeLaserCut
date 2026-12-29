@@ -1561,13 +1561,18 @@ SCHEDE += [{'id': 'misura_strumento',
               'a friend gave me a project']},
  {'id': 'camera_risoluzione',
   'titolo': 'Camera resolution',
-  'risposta': 'The resolution is not set by hand: FreeLaserCut asks the camera for 1920 × 1080 by itself and, if the '
-              'camera does not give it, uses what it sends. If the resolution changes after calibration, the Camera '
-              'panel shows «The camera resolution has changed: recalibrate»: calibrate again. If the picture stays '
-              'small or grainy, open the camera and send us a report (Help → Send a report): it says how the camera '
-              'was opened.',
-  'refs': ['T:La risoluzione della camera è cambiata: ricalibra', 'H:send_report'],
-  'domande': ["i can't set the camera resolution",
+  'risposta': 'FreeLaserCut chooses the resolution, but you can change it: in the Camera panel, under the chosen '
+              'camera, press «Seeing only part of the bed, or not sharp? Change resolution…». It tries the '
+              'resolutions one at a time (about a minute) and shows the photos side by side: tap one that shows the'
+              ' whole bed, the sharpest of those, then «Use this one». Some cameras at 1920 × 1080 cut a strip at '
+              'the top and one at the bottom: it is written next to the photo. The head camera has the same command'
+              ' in its own box, and there sharpness matters most. If you change the resolution the calibration must'
+              ' be redone; the previous one stays saved and is valid again if you go back to its resolution.',
+  'refs': ['T:Vedi solo una parte del piano, o poco nitido? Cambia risoluzione…', 'T:Usa questa'],
+  'domande': ['the camera does not see the whole bed',
+              'the camera cuts the bed at the top and bottom',
+              'go back to the previous camera resolution',
+              "i can't set the camera resolution",
               'set the camera resolution',
               'maximum camera resolution',
               'change the webcam resolution',
@@ -1859,9 +1864,18 @@ SCHEDE += [{'id': 'affina_testa',  # 1.0
               'correct the head camera with a job',
               'refine the head camera calibration',
               'the camera on the head is slightly off']}]
-_RISPOSTE_251 = {'camera_risoluzione': 'FreeLaserCut chooses the resolution: it tries the camera modes and keeps the largest, '
-  'usually 1920 × 1080. If the camera is already calibrated at a lower size it leaves it alone, so the calibration is not '
-  'lost: when you calibrate again it asks whether to look for a better one. ⟳ repeats the search. If the resolution '
-  'changes, the Camera panel shows «The camera resolution has changed: recalibrate».'}
-for _sc in SCHEDE:
-    _sc['risposta'] = _RISPOSTE_251.get(_sc['id'], _sc['risposta'])
+SCHEDE += [{'id': 'sensore_fiamma',  # 1.0
+  'titolo': "Alarm 12: the machine's flame sensor",
+  'risposta': 'Some machines, for example Longer ones, have a flame sensor: when it trips they stop the job and '
+              'send alarm 3 and right after it alarm 12. 1) Check right away whether there is a real fire and put '
+              "it out. 2) If there isn't, the sensor may have been fooled by strong light (sun, spotlight, a lamp "
+              'nearby) or by dirt: remove the light and clean it with the machine off. 3) If it trips while '
+              'cutting, the small flame under the beam is too big: more air, more speed or less power. 4) Then '
+              'unlock the machine ($X) and home again, because the position is lost. Do not remove it: it protects '
+              'you.',
+  'refs': ['A:unlock_m', 'H:home', 'H:fire_guard'],
+  'domande': ['alarm 12',
+              'the machine stops with flame sensor',
+              'the flame sensor trips by itself',
+              'alarm 3 and then alarm 12',
+              'the longer stops and says flame sensor']}]

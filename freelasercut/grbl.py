@@ -23,7 +23,7 @@ except ImportError:  # pragma: no cover
     serial = None
     list_ports = None
 
-from .grbl_codes import alarm_text, bad_travel, error_text, firmware_di, posizione_persa
+from .grbl_codes import alarm_text, bad_travel, error_text, fiamma_nel_testo, firmware_di, posizione_persa
 from .blackbox import BlackBox
 from .job_clock import RIGHE_NEL_BUFFER, JobClock, cumulative_from_preview
 from .sim import SimSerial
@@ -2675,9 +2675,12 @@ class GrblController(QObject):
                 self._inflight.clear()
             self._af_fail(af.explain_alarm(code))
             self.realtime(0x18)  # reset: la scheda torna in coordinate assolute (G90), resta da sbloccare
+        if fiamma_nel_testo(line):
+            self._fiamma_t = time.time()  # 1.0: la riga arriva subito prima di ALARM:3 e ALARM:12
         if line.startswith("ALARM"):
             code = _code(line)
-            alarm_txt = alarm_text(line, self._door_seen(), self.firmware)
+            alarm_txt = alarm_text(line, self._door_seen(), self.firmware,
+                                   time.time() - getattr(self, "_fiamma_t", 0.0) < 3.0)
             with self._lock:
                 homing = any(c.line.strip().upper().replace(" ", "") == "$H" for c in list(self._inflight) + list(self._pending))
             self._last_alarm = (code, time.time())

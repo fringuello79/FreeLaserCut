@@ -2191,13 +2191,20 @@ SCHEDE += [{'id': 'misura_strumento',
               'un amico mi ha passato un progetto']},
  {'id': 'camera_risoluzione',
   'titolo': 'Risoluzione della telecamera',
-  'risposta': 'La risoluzione non si imposta a mano: FreeLaserCut chiede da solo alla telecamera 1920 × 1080 e, se '
-              'lei non la dà, usa quella che manda. Se la risoluzione cambia dopo la calibrazione, nel pannello '
-              'Camera compare «La risoluzione della camera è cambiata: ricalibra»: rifai la calibrazione. Se '
-              "l'immagine resta piccola o sgranata, apri la camera e mandaci un rapporto (Aiuto → Invia un "
-              "rapporto): dentro c'è come la camera è stata aperta.",
-  'refs': ['T:La risoluzione della camera è cambiata: ricalibra', 'H:send_report'],
-  'domande': ['non riesco a impostare la risoluzione della fotocamera',
+  'risposta': 'La risoluzione la sceglie FreeLaserCut, ma puoi cambiarla tu: nel pannello Camera, sotto la '
+              'telecamera scelta, premi «Vedi solo una parte del piano, o poco nitido? Cambia risoluzione…». Prova '
+              "le risoluzioni una alla volta (circa un minuto) e mostra le foto una accanto all'altra: tocca quella"
+              ' in cui si vede tutto il piano, e fra quelle la più nitida, poi «Usa questa». Alcune telecamere a '
+              "1920 × 1080 tagliano una fascia sopra e una sotto: accanto alla foto c'è scritto. Per la camera "
+              'della testa il comando è lo stesso, nel suo riquadro, e lì conta la nitidezza. Cambiando risoluzione'
+              ' la calibrazione va rifatta; quella di prima resta salvata e vale di nuovo se rimetti la sua '
+              'risoluzione.',
+  'refs': ['T:Vedi solo una parte del piano, o poco nitido? Cambia risoluzione…', 'T:Usa questa'],
+  'domande': ['la telecamera non vede tutto il piano',
+              'la camera taglia il piano sopra e sotto',
+              'la camera non inquadra tutto il piano di lavoro',
+              'tornare alla risoluzione di prima della camera',
+              'non riesco a impostare la risoluzione della fotocamera',
               'impostare la risoluzione della camera',
               'risoluzione massima della telecamera',
               'cambiare la risoluzione della webcam',
@@ -2508,9 +2515,18 @@ SCHEDE += [{'id': 'affina_testa',  # 1.0
               'correggere la camera della testa con un lavoro',
               'affinare la calibrazione della camera della testa',
               'la telecamera sulla testa è leggermente fuori']}]
-_RISPOSTE_251 = {'camera_risoluzione': 'La risoluzione la sceglie FreeLaserCut: prova i modi della telecamera e tiene il '
-  'più grande, di solito 1920 × 1080. Se la telecamera è già calibrata a una misura più bassa la lascia com\'è, per non '
-  'perdere la calibrazione: quando la rifai con «Calibra» ti chiede se cercarne una migliore. Con ⟳ la ricerca si '
-  'ripete. Se la risoluzione cambia, nel pannello Camera compare «La risoluzione della camera è cambiata: ricalibra».'}
-for _sc in SCHEDE:
-    _sc['risposta'] = _RISPOSTE_251.get(_sc['id'], _sc['risposta'])
+SCHEDE += [{'id': 'sensore_fiamma',  # 1.0
+  'titolo': 'Allarme 12: il sensore di fiamma della macchina',
+  'risposta': 'Alcune macchine, per esempio i Longer, hanno un sensore di fiamma: quando scatta fermano il lavoro e'
+              " mandano l'allarme 3 e subito dopo il 12. 1) Guarda subito se c'è fuoco vero e spegnilo. 2) Se non "
+              "c'è, il sensore può essere stato ingannato da una luce forte (sole, faretto, lampada vicina) o dallo"
+              ' sporco: togli la luce e puliscilo con la macchina spenta. 3) Se scatta mentre tagli, la fiammella '
+              'sotto il raggio è troppo grande: più aria, più velocità o meno potenza. 4) Poi «Sblocca macchina '
+              "($X)» e rifai l'homing, perché la posizione è persa. Non toglierlo: è una protezione.",
+  'refs': ['A:unlock_m', 'H:home', 'H:fire_guard'],
+  'domande': ['allarme 12',
+              'alarm 12',
+              'la macchina si ferma con flame sensor',
+              'il sensore di fiamma scatta da solo',
+              'allarme 3 e poi allarme 12',
+              'il longer si ferma e dice flame sensor']}]

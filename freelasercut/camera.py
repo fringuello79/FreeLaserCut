@@ -54,6 +54,7 @@ import numpy as np
 from PySide6.QtCore import QObject, Signal
 
 from . import camera_calib as cc
+from . import camera_misure
 from .profile import config_dir
 
 SIM_CAMERA = -1
@@ -219,7 +220,7 @@ def ricorda_prima(index, size):
     Si tengono le voci così come sono scritte: all'avvio i nomi delle telecamere non si conoscono ancora."""
     with _modes_lock:
         data = _read_modes()
-        chiavi = {f"#{index}", _mode_key(index), _chiave_cercata(index)}
+        chiavi = {f"#{index}", _mode_key(index), _chiave_cercata(index), _chiave_scelta(index)}
         data[f"prima:#{index}"] = {"misura": [int(size[0]), int(size[1])], "voci": {k: data.get(k) for k in chiavi}}
         _write_modes(data)
 
@@ -283,6 +284,93 @@ def segna_cercata(index, misura):
         _write_modes(data)
 
 
+# ---- 1.0: la misura scelta guardando le foto (ui/risoluzione_ui.py) o trovata dalla ricerca
+def _chiave_scelta(index):
+    return f"scelta:{_mode_key(index)}"
+
+
+def misura_scelta(index):
+    """{"modo", "chiedi", "misura"} della risoluzione da usare con questa camera, o None."""
+    data = _read_modes()
+    v = data.get(_chiave_scelta(index))
+    try:
+        chiedi = v["chiedi"] and (int(v["chiedi"][0]), int(v["chiedi"][1]))
+        misura = (int(v["misura"][0]), int(v["misura"][1]))
+        if v["modo"] not in [m[0] for m in modes()] or min(misura) <= 0:
+            return None
+        return {"modo": v["modo"], "chiedi": chiedi, "misura": misura}
+    except (TypeError, KeyError, ValueError, IndexError):
+        return None
+
+
+def scegli_misura(index, modo, chiedi, misura):
+    """Da adesso questa camera si apre così. `chiedi`: la misura da chiederle (None = quella che dà da sola)."""
+    with _modes_lock:
+        data = _read_modes()
+        data[_chiave_scelta(index)] = {"modo": modo, "chiedi": list(chiedi) if chiedi else None,
+                                       "misura": [int(misura[0]), int(misura[1])]}
+        _write_modes(data)
+    cam_log(f"camera {index}: misura scelta {misura[0]}×{misura[1]} ({modo})")
+
+
+def _apri_scelta(index, warm, scelta):
+    """-> (cap, modo, fotogramma, nera) alla misura scelta, o None se la camera adesso ne dà un'altra."""
+    modo = next(m for m in modes() if m[0] == scelta["modo"])
+    cap, frame = _prova_modo(index, modo, warm, scelta["chiedi"])
+    if cap is None:
+        return None
+    if frame is None or (frame.shape[1], frame.shape[0]) != scelta["misura"]:
+        cap.release()
+        cam_log(f"camera {index}: non dà la misura scelta, cerco come sempre")
+        return None
+    return cap, modo[0], frame, is_black(frame)
+
+
+def misure_possibili(index, warm=1.0, basta=None, testa=False):
+    """Prova le misure una alla volta (la camera dev'essere chiusa) e dà {"modo", "chiedi", "misura", "foto"} per ogni
+    misura nuova. Conta quella che arriva davvero, non quella chiesta: molte camere rispondono con la più vicina.
+    `basta`: funzione che dice di smettere. testa: prima il formato compresso, che occupa meno l'USB."""
+    win = sys.platform == "win32"
+    nomi = ("dshow-mjpg", "msmf-1080", "dshow") if testa else ("msmf-1080", "dshow-mjpg", "dshow")
+    prove = [("msmf", None), ("dshow-nativa", None)] if win else [("any-nativa", None)]
+    prove += [(n, w) for w in camera_misure.MISURE for n in (nomi if win else ("any",))]
+    per_nome = {m[0]: m for m in modes()}
+    viste, rotti = set(), {}
+    for nome, chiedi in prove:
+        if basta is not None and basta():
+            return
+        if chiedi in viste or rotti.get(nome, 0) >= 2:
+            continue  # misura già avuta, o un modo che con questa camera non va (nero o non si apre)
+        cap, frame = _prova_modo(index, per_nome[nome], warm, chiedi)
+        if cap is not None:
+            cap.release()
+        if frame is None or is_black(frame) or too_small(frame):
+            rotti[nome] = rotti.get(nome, 0) + 1
+            continue
+        rotti[nome] = 0
+        misura = (frame.shape[1], frame.shape[0])
+        if misura not in viste:
+            viste.add(misura)
+            yield {"modo": nome, "chiedi": chiedi, "misura": misura, "foto": frame}
+
+
+def _senza_tagli(index, modo, warm):
+    """La camera, chiusa, in una misura 4:3 con molti punti: inquadra tutto quello che vede il sensore.
+    -> (cap, modo, fotogramma, nera) o None."""
+    if modo[2] is None:
+        return None
+    for want in camera_misure.QUATTRO_TERZI:
+        cap, frame = _prova_modo(index, modo, warm, want)
+        if cap is None:
+            return None
+        m = None if frame is None or is_black(frame) else (frame.shape[1], frame.shape[0])
+        if m and m[0] * m[1] >= POCHI_PUNTI and camera_misure.piu_alta(m, (16, 9)):
+            scegli_misura(index, modo[0], want, m)
+            return cap, modo[0], frame, False
+        cap.release()
+    return None
+
+
 def _prova_modo(index, modo, warm, want=None):
     """Apre la camera in un modo e ne legge un'immagine. -> (cap, fotogramma) oppure (None, None) se non si apre."""
     name, api_name, size, fourcc = modo
@@ -323,6 +411,21 @@ def _prova_modo(index, modo, warm, want=None):
     return cap, frame
 
 
+def _confronto(viste, frame):
+    """La foto nuova inquadra tutto quello che si vedeva nelle precedenti di forma più alta? True, False, None = boh."""
+    esito = True
+    qui = (frame.shape[1], frame.shape[0])
+    for _p, _m, prima in viste:
+        if not camera_misure.piu_alta((prima.shape[1], prima.shape[0]), qui):
+            continue
+        v = camera_misure.quanto_vede(prima, frame)
+        if v is not None and v < camera_misure.TUTTO:
+            return False
+        if v is None:
+            esito = None
+    return esito
+
+
 def open_capture(index, warm=2.5, first=None, only_first=False, size=None):
     """Apre la telecamera nel primo modo che dà un'immagine non nera e abbastanza grande.
     Restituisce (cap, modo, fotogramma, nera) oppure (None, None, None, True) se non si apre in nessun modo.
@@ -331,8 +434,15 @@ def open_capture(index, warm=2.5, first=None, only_first=False, size=None):
     la più grande. 0.25.1: sotto POCHI_PUNTI si provano, una volta sola, tutti i modi e si tiene il più grande; non se
     è la misura della calibrazione (TIENI). Con only_first gli altri modi si provano solo in questi due casi.
     Mai due aperture insieme: la iCAM, tenuta aperta in un modo, negli altri «non si apre» (EF96).
+    1.0: se c'è una misura scelta si apre quella; e la ricerca non passa a un'immagine più grande che inquadra meno
+    piano (Falcon A1, 2CDA): prova prima una misura 4:3 grande, e se non c'è resta com'era.
     size (0.20.0, camera della testa): risoluzione chiesta al posto di quella dei modi."""
-    nere, viste = [], []  # (luminosità, modo) e (punti, modo) delle prove scartate
+    nere, viste = [], []  # (luminosità, modo) e (punti, modo, fotogramma) delle prove scartate
+    scelta = misura_scelta(index) if size is None else None
+    if scelta is not None:
+        r = _apri_scelta(index, warm, scelta)
+        if r is not None:
+            return r
     fatta = None  # l'ultima prova, ancora aperta: (cap, modo, fotogramma, nera)
     tried = _ordered_modes(index, first)
     cerca = size is None and not gia_cercata(index)
@@ -357,12 +467,35 @@ def open_capture(index, warm=2.5, first=None, only_first=False, size=None):
         fatta = (cap, modo[0], frame, False)
         if not too_small(frame) and (misura in TIENI or not cerca
                                      or punti >= (TANTI_PUNTI if viste else POCHI_PUNTI)):
+            if cerca and misura not in TIENI:
+                vede = _confronto(viste, frame)
+                if vede is not True:
+                    cap.release()
+                    fatta = None
+                    larga = _senza_tagli(index, modo, warm)
+                    if larga is not None:
+                        m = larga[2].shape
+                        segna_cercata(index, f"{m[1]}×{m[0]}")
+                        cam_log(f"camera {index}: {misura[0]}×{misura[1]} può tagliare il piano, uso {m[1]}×{m[0]}")
+                        return larga
+                    if vede is False:
+                        cam_log(f"camera {index}: {misura[0]}×{misura[1]} inquadra meno piano, non la uso")
+                        continue
+                    cap, frame = _prova_modo(index, modo, warm, size)  # non si sa: vale quella con più punti
+                    if cap is None:
+                        continue
+                    if frame is None or is_black(frame):
+                        cap.release()
+                        continue
+                    fatta = (cap, modo[0], frame, False)
             remember_mode(index, modo[0])
             if viste and cerca:
                 segna_cercata(index, f"{misura[0]}×{misura[1]}")
                 cam_log(f"camera {index}: uso {modo[0]}, {misura[0]}×{misura[1]}")
             return fatta
-        viste.append((punti, modo[0]))
+        if cerca and _confronto(viste, frame) is False:
+            continue
+        viste.append((punti, modo[0], frame))
     if not viste and not any(b >= 0 for b, _m in nere):
         if fatta is not None:
             fatta[0].release()
@@ -1082,13 +1215,13 @@ class CameraSource(_FrameSource):
     _cap_lock = None  # c'è solo dopo un'apertura vera
     _ident = ""
 
-    def __init__(self, index, width=1920, height=1080, size=None, prefer=None):
+    def __init__(self, index, width=1920, height=1080, size=None, prefer=None, tieni=None):
+        """tieni (1.0, testa): (modo, misura) della sua calibrazione, da ritrovare se si può."""
         self.index = index
         self.black = False
         probe = LAST_PROBE.get(index)
         if size is not None:  # 0.20.0, camera della testa: 1280 × 720, di preferenza MJPG (meno banda USB)
-            first = remembered_mode(index) if remembered_mode(index) in [m[0] for m in modes()] else prefer
-            self.cap, self.mode, frame, self.black = open_patient(index, warm=1.0, first=first, size=size)
+            self.cap, self.mode, frame, self.black = self._apri_testa(index, size, prefer, tieni)
         elif probe and probe.get("mode"):  # la ricerca (in un thread a parte) ha già provato i modi: niente attese qui
             warm = 0.5 if probe.get("black") else 1.0  # già vista nera: inutile aspettare l'esposizione
             self.cap, self.mode, frame, self.black = open_patient(index, warm=warm, first=probe["mode"],
@@ -1110,6 +1243,36 @@ class CameraSource(_FrameSource):
             with self._lock:
                 self._frame, self._t = frame, time.time()
                 self.size = (frame.shape[1], frame.shape[0])
+
+    @staticmethod
+    def _apri_testa(index, size, prefer, tieni):
+        """1.0: la misura scelta con le foto; se no come sempre. Un modo «nativo» non ascolta la misura chiesta (la
+        U20CAM restava a 640 × 480): senza una calibrazione da rispettare si parte da uno che la ascolta."""
+        noti = {m[0]: m for m in modes()}
+        scelta = misura_scelta(index)
+        if scelta is not None:
+            r = open_patient(index, warm=1.0, first=scelta["modo"], only_first=True,
+                             size=scelta["chiedi"] or scelta["misura"])
+            if r[0] is not None and r[2] is not None and (r[2].shape[1], r[2].shape[0]) == scelta["misura"]:
+                return r
+            if r[0] is not None:
+                r[0].release()
+        first = remembered_mode(index)
+        if first not in noti or (tieni is None and noti[first][2] is None and prefer in noti):
+            first = prefer
+        r = open_patient(index, warm=1.0, first=first, size=size)
+        if tieni is None or r[0] is None or r[2] is None or tieni[0] not in noti:
+            return r
+        vuole = (tieni[0], tuple(tieni[1]))
+        if (r[1], (r[2].shape[1], r[2].shape[0])) == vuole:
+            return r
+        r[0].release()
+        t = open_patient(index, warm=1.0, first=tieni[0], only_first=True, size=vuole[1])
+        if t[0] is not None and t[2] is not None and (t[1], (t[2].shape[1], t[2].shape[0])) == vuole:
+            return t
+        if t[0] is not None:
+            t[0].release()
+        return open_patient(index, warm=1.0, first=first, size=size)
 
     def _lock_focus(self):
         """Spegne la messa a fuoco automatica, se la camera lo permette (prima che parta la lettura).
