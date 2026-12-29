@@ -2,7 +2,7 @@
 """Versione 0.25.2, passi persi negli spostamenti veloci (Evoluzione2, Alberto).
 
 (A) le macchine nuove partono con l'«Avvicinamento lento al disegno», quelle che ci sono già non cambiano; rifare il
-profilo («Riconosci la macchina») tiene gli spostamenti scelti; (B) «Parti da qui» e la ripresa vanno al punto alla
+profilo («Riconosci la macchina») tiene le zone vietate e tutto quello che ha messo la persona; (B) «Parti da qui» e la ripresa vanno al punto alla
 velocità scelta, con le stesse incisioni di prima; (C) la finestra «Avvio del lavoro» lo dice una volta e lo fa togliere;
 (D) Lucio e le traduzioni; (E) guasti voluti.
 Uso: python tests/test_v252_partenza_lenta.py [classica|banco]
@@ -95,6 +95,50 @@ nuovo = MachineProfile()
 nuovo.keep_user_orientation(old)
 check("A9 rifare il profilo dalla scheda tiene gli spostamenti scelti", (nuovo.slow_travel, nuovo.slow_approach,
       nuovo.travel_feed) == (True, True, 2200.0))
+
+# rifare il profilo («Riconosci la macchina»): resta tutto quello che ha messo la persona
+IMPOSTATI = dict(zones=[{"forma": "rett", "x": 50.0, "y": 60.0, "w": 30.0, "h": 20.0, "nome": "perno", "sopra": True}],
+                 head_box=[10.0, 20.0, 30.0, 5.0], zone_lift=8.0, zone_lift_tested=8.0, zone_lift_sign=1,
+                 zone_zero_noask=True, z_motor=True, af_probe=True, af_distance=9.0, af_travel=21.0, af_feed=150.0,
+                 af_slow=33.0, af_toward_minus=False, park_after_home="br", cool_on=True, cool_every_min=12.0,
+                 cool_for_min=4.0, cool_auto=False, cool_air_off=False, cool_park=True, target_pct=22.0, target_feed=1800.0,
+                 pointer=[12.0, 5.0], kinematics="corexy", axis_cal={"quando": "x"}, axis_redo=["zone"], slow_travel=True,
+                 travel_feed=2200.0, slow_approach=True, approach_note=True)
+check("A9a la prova guarda tutte le scelte tenute", set(IMPOSTATI) == set(MachineProfile.SCELTE),
+      set(IMPOSTATI) ^ set(MachineProfile.SCELTE))
+DATI = {3: "1", 30: "1000", 32: "1", 102: "400", 110: "9000", 111: "9000", 130: "420", 131: "400"}
+INFO = ["[VER:1.1h.20190830:]", "[MSG:FW:PROVA V1|MB:SCHEDA]"]
+
+
+def letta(dati=DATI, info=INFO):
+    p_ = MachineProfile.from_machine(dict(dati), list(info), base=MachineProfile(name="Rifatta", model="Rifatta"))
+    return p_
+
+
+prima_ = letta()
+for k_, v_ in IMPOSTATI.items():
+    setattr(prima_, k_, v_)
+prima_.scan_offsets, prima_.area_kept, prima_.bordi_toccati = [[3000.0, 0.1]], [420.0, 400.0], {"x0": 3.0}
+dopo = letta({**DATI, 110: "8000"})
+dopo.keep_user_orientation(prima_)
+persi = [k_ for k_, v_ in IMPOSTATI.items() if getattr(dopo, k_) != v_]
+check("A9b zone vietate, parcheggio, pause, autofocus e il resto non si perdono", not persi, persi)
+check("A9c correzione della scansione e risposte sull'area anche", dopo.scan_offsets == [[3000.0, 0.1]]
+      and dopo.area_kept == [420.0, 400.0] and dopo.bordi_toccati == {"x0": 3.0})
+check("A9d quello che dice la scheda si aggiorna", dopo.max_rate_x == 8000.0 and dopo.travel() == (420.0, 400.0))
+dopo.zones[0]["x"] = 1.0
+check("A9e sono copie: cambiare il nuovo non tocca il vecchio", prima_.zones[0]["x"] == 50.0)
+for nome, dd, ii in (("un'altra scheda", DATI, ["[VER:1.1f:]", "[MSG:FW:ALTRA|MB:B]"]), ("verso della Z cambiato", {**DATI, 3: "5"}, INFO),
+                     ("passi della Z cambiati", {**DATI, 102: "200"}, INFO),
+                     ("scheda che non dice la Z", {k_: v_ for k_, v_ in DATI.items() if k_ != 102}, INFO), ("scheda che non si presenta", DATI, [])):
+    dopo = letta(dd, ii)
+    dopo.keep_user_orientation(prima_)
+    check(f"A9f {nome}: le zone restano, la prova dell'alzata è da rifare", len(dopo.zones) == 1 and dopo.zone_lift == 8.0
+          and dopo.zone_lift_tested == 0.0 and dopo.zone_lift_sign == 0)
+dopo = letta({**DATI, 130: "800"})
+dopo.keep_user_orientation(prima_)
+check("A9g area cambiata: zone tenute, bordi e risposte sull'area no", len(dopo.zones) == 1 and not dopo.area_kept
+      and not dopo.bordi_toccati and dopo.travel() == (800.0, 400.0))
 f = os.path.join(tempfile.mkdtemp(), "a" + profile_share.EXT)
 q = MachineProfile(name="Condiviso").nuova_macchina()
 profile_share.export_profile(q, f)
@@ -321,7 +365,39 @@ rotto = [x for x in resume.resume_program(EST, 4, feed=3000.0) if x != "G0"]  # 
 sano = resume.resume_program(EST, 4)
 check("E2 guasto: G1 lasciato in vigore → si vede", [t[0] for t in esegui(rotto)][1:] != [t[0] for t in esegui(sano)][1:],
       resume.resume_program(EST, 4, feed=3000.0))
+
+# ================================================================ C (seguito)
+# «Riconosci la macchina → Applica» con la finestra vera, due volte
+from freelasercut.ui.dialogs_machine import MachineWizard  # noqa: E402
+
 w.toggle_connection(quiet=True)
+spin(0.4)
+
+
+def riconosci():
+    mw = MachineWizard(w)
+    mw._done(dict(baud=115200, banner=["Grbl 1.1h"], info=list(INFO), settings=dict(DATI)),
+             machines.PortInfo("COM99", "Prova"))
+    mw.name.setText("Riconosciuta")
+    mw.apply(connect=False)
+    mw.deleteLater()
+
+
+riconosci()
+check("C16 macchina riconosciuta la prima volta: avvicinamento lento acceso e da dire", w.profile.name == "Riconosciuta"
+      and w.profile.slow_approach is True and w.profile.approach_note is True, w.profile.name)
+w.profile.slow_approach = w.profile.approach_note = False
+w.profile.zones, w.profile.park_after_home, w.profile.cool_on = [dict(IMPOSTATI["zones"][0])], "br", True
+w.profile.save()
+riconosci()
+su = MachineProfile.load(w.profile.path())
+check("C17 riconosciuta di nuovo: zona vietata, parcheggio, pause e la scelta sull'avvicinamento restano (anche nel file)",
+      all(len(x.zones) == 1 and x.park_after_home == "br" and x.cool_on is True and x.slow_approach is False
+          for x in (w.profile, su)))
+from freelasercut.ui import zone_ui  # noqa: E402
+
+check("C18 …e la zona vale ancora per la testa", zone_ui.guardia(w) is not None)
+
 spin(0.3)
 print(f"{sum(results)}/{len(results)} superati", flush=True)
 os._exit(0 if all(results) else 1)

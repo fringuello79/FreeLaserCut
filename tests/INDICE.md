@@ -474,7 +474,7 @@ Suite: 659. Lancio completo: `python tests/run_tests.py`; una sola: `python test
 - `test_v240_assi_segno.py`: 0.25.0 (#46): un asse in positivo e l'altro in negativo: riconoscimento, 64 casi di conti, homing, movimenti e lavoro sul simulatore; guasto voluto
 - `test_v240_assi_segno.py` (Banco): 0.25.0 (#46): assi con segno diverso, interfaccia Banco
 - `test_v240_senza_homing.py` (Banco): 0.25.0 (#47): calibrazione senza homing, interfaccia Banco
-- `test_v252_partenza_lenta.py`: 0.25.2: passi persi negli spostamenti veloci (Evoluzione2, Alberto): macchine nuove con l'avvicinamento lento, ripresa e «Parti da qui» alla velocità scelta, avviso al primo avvio, Lucio; guasti voluti
+- `test_v252_partenza_lenta.py`: 0.25.2: passi persi negli spostamenti veloci (Evoluzione2, Alberto): macchine nuove con l'avvicinamento lento, ripresa e «Parti da qui» alla velocità scelta, avviso al primo avvio, Lucio; «Riconosci la macchina» che non cancella zone vietate e scelte della persona; guasti voluti
 
 ## Disegno e modifica (49)
 

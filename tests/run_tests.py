@@ -1051,7 +1051,7 @@ if __name__ == "__main__":
     run_suite("test_v251_barra_banco.py", "Banco (rinosp, 48): barra delle misure spostata e allargata con il mouse, freccetta intera, spazio per la barra di scorrimento")
     run_suite("test_v251_rapporti.py", "0.25.1: telecamera letta alla risoluzione più alta che dà (iCAM, Falcon), senza toccare chi è calibrato; allarmi ed errori di grblHAL e FluidNC; permesso della macchina in memoria e disegno fermo durante la domanda; puntatore rosso; forme doppie prima dell'avvio; Forbici con Ctrl; catalogo; segno del kerf; guasti voluti")
     run_suite("test_v251_rapporti.py", "0.25.1: rapporti di fine dicembre, interfaccia Banco", "banco")
-    run_suite("test_v252_partenza_lenta.py", "0.25.2: passi persi negli spostamenti veloci (Evoluzione2, Alberto): macchine nuove con l'avvicinamento lento, ripresa e «Parti da qui» alla velocità scelta, avviso al primo avvio, Lucio; guasti voluti")
+    run_suite("test_v252_partenza_lenta.py", "0.25.2: passi persi negli spostamenti veloci (Evoluzione2, Alberto): macchine nuove con l'avvicinamento lento, ripresa e «Parti da qui» alla velocità scelta, avviso al primo avvio, Lucio; «Riconosci la macchina» che non cancella zone vietate e scelte della persona; guasti voluti")
     run_suite("test_v252_partenza_lenta.py", "0.25.2: avvicinamento lento, interfaccia Banco", "banco")
     run_suite("test_v240_kerf.py", "0.25.0: Test del kerf (in prova): conti, lavoro uguale a un quadrato disegnato a mano, taglio simulato e pezzo che esce a misura; guasti voluti")
     run_suite("test_v240_kerf.py", "0.25.0: Test del kerf, interfaccia Banco", "banco")

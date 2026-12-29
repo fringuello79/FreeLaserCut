@@ -4,6 +4,7 @@
 Il profilo "Longer B1 40W" nasce con i valori di targa e viene poi
 riscritto con i valori reali letti dalla macchina ($I e $$).
 """
+import copy
 import json
 import os
 import re
@@ -604,6 +605,26 @@ class MachineProfile:
         self.origin_corner = corner
         return (self.invert_x, self.invert_y, self.tested_x, self.tested_y, self.origin_corner) != old
 
+    # 0.25.2: quello che nel profilo ha deciso o misurato la persona, e che la scheda non può dire
+    SCELTE = ("slow_travel", "travel_feed", "slow_approach", "approach_note", "zones", "head_box", "zone_lift",
+              "zone_lift_tested", "zone_lift_sign", "zone_zero_noask", "z_motor", "af_probe", "af_distance", "af_travel",
+              "af_feed", "af_slow", "af_toward_minus", "park_after_home", "cool_on", "cool_every_min", "cool_for_min",
+              "cool_auto", "cool_air_off", "cool_park", "target_pct", "target_feed", "pointer", "kinematics", "axis_cal",
+              "axis_redo")
+
+    def _stessa_z(self, old):
+        """Stessa scheda, con la Z impostata allo stesso modo? False anche quando non si sa."""
+        if not (self.vendor_fw or self.board or self.firmware) or \
+                (self.vendor_fw, self.board, self.firmware) != (old.vendor_fw, old.board, old.firmware):
+            return False
+        for n in ("3", "102"):
+            try:
+                if abs(float(self.raw_settings[n]) - float(old.raw_settings[n])) > 1e-3:
+                    return False
+            except (KeyError, TypeError, ValueError):
+                return False
+        return True
+
     def keep_user_orientation(self, old):
         """0.19.5: «Riconosci la macchina → Applica» rifà il profilo dalla scheda; quello che l'utente ha deciso per la
         stessa macchina non va perso: piano ruotato, angolo dello 0, assi provati con le frecce (o decisi a mano) e
@@ -619,9 +640,19 @@ class MachineProfile:
             self.invert_y, self.tested_y = old.invert_y, True
         self.axes_tested = bool(self.tested_x and self.tested_y)
         self.recompute_untested_axes()
-        # 0.25.2: anche gli spostamenti a vuoto: prima rifare il profilo li riportava alla velocità massima, senza dirlo
-        self.slow_travel, self.travel_feed = old.slow_travel, old.travel_feed
-        self.slow_approach, self.approach_note = old.slow_approach, old.approach_note
+        # 0.25.2: anche tutto il resto che ha messo la persona: prima rifare il profilo cancellava senza dirlo le zone
+        # vietate, il parcheggio, le pause di raffreddamento, gli spostamenti lenti…
+        for k in self.SCELTE:
+            setattr(self, k, copy.deepcopy(getattr(old, k)))
+        if old.scan_offsets:  # misurata su questa macchina: vale più di quella del catalogo
+            self.scan_offsets = copy.deepcopy(old.scan_offsets)
+        if all(abs(a - b) < 0.01 for a, b in zip(self.travel(), old.travel())):  # stessa area: anche le risposte date
+            for k in ("area_kept", "area_kept_board", "area_board_ignored", "bordi_toccati"):
+                setattr(self, k, copy.deepcopy(getattr(old, k)))
+        # la «prova dell'alzata» dice che con quel verso della Z la testa SALE: resta valida solo se la scheda è la stessa
+        # e la Z è impostata come allora ($3 verso, $102 passi). Con qualunque dubbio si rifà
+        if not self._stessa_z(old):
+            self.zone_lift_tested, self.zone_lift_sign = 0.0, 0
         # 0.20.1: anche il comando dell'aria, se l'ha scelto la persona o se non è quello di partenza di prima (M8):
         # prima della 0.20.1 rifare il profilo lo riportava sempre a M8 (rapporti del 15/11, MKS DLC32 che vuole M7)
         if old.air_chosen or str(old.air_on or "").strip().upper() != "M8":
