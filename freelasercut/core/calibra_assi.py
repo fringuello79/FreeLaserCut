@@ -81,7 +81,7 @@ def valuta(chiesta_mm, misurata_mm, passi, strumento="righello"):
     nuovi = round(p * fattore, DECIMALI)
     out.update(passi_nuovi=nuovi, correzione=fattore - 1.0, macchina=m / c - 1.0)
     a = abs(fattore - 1.0)
-    if a <= u or nuovi == round(p, DECIMALI):
+    if a <= u + 1e-9 or nuovi == round(p, DECIMALI):  # 1e-9: 0,1 mm con il calibro sta ancora dentro, in più e in meno
         out["esito"] = "giusta"
         out["passi_nuovi"] = round(p, DECIMALI)
     elif a <= SOGLIA_NORMALE:

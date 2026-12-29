@@ -47,6 +47,11 @@ check("V1 scala giusta: niente da cambiare", ok["esito"] == "giusta" and ok["pas
 # la Mecpow di Stefano: geometria 80, valori veri 80,159 (+0,20 %) e 80,308 (+0,39 %)
 m_x = macchina(80.0, 80.159, 300.0)
 vx = CA.valuta(300, m_x, 80.0, "calibro")
+limite = [(d, m) for d in (20, 50, 75, 100, 150, 200, 250, 300, 400) for m in (round(d - 0.1, 2), round(d + 0.1, 2))
+          if CA.valuta(d, m, 80.107, "calibro")["esito"] != "giusta"]
+check("V1b (Longer, 29/12) scarto uguale all'incertezza dello strumento (149,90 su 150 col calibro): non si cambia niente",
+      not limite, limite)
+check("V1c …appena oltre (149,88) si applica", CA.valuta(150, 149.88, 80.107, "calibro")["esito"] == "applica")
 check("V2 +0,2 % misurato con il calibro su 300 mm: si applica, e il valore nuovo è quello vero (80,159)",
       vx["esito"] == "applica" and abs(vx["passi_nuovi"] - 80.159) < 0.0011 and abs(vx["correzione"] - 0.0019875) < 1e-6
       and vx["macchina"] < 0, vx)
