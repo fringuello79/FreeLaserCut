@@ -1888,6 +1888,20 @@ SCHEDE += [{'id': 'kerf_segno',
               'der kopf startet mit höchstgeschwindigkeit und verliert schritte',
               'er verliert schritte wenn er von der referenzfahrt startet',
               'der laser verliert schritte bei leerfahrten']}]
+SCHEDE += [{'id': 'affina_testa',  # 1.0
+  'titolo': 'Das Motiv passt in der Kopfansicht nicht zur Gravur',
+  'risposta': 'Benutze «Mit dem letzten Auftrag verfeinern…» in der Kopfansicht, im Feld «Kalibrierung». Graviere '
+              'ein Motiv von einigen Zentimetern auf hellem Material und bewege das Werkstück nicht: Der Kopf '
+              'fotografiert es bei ausgeschaltetem Laser von mehreren Punkten und schlägt eine Korrektur vor, wenn '
+              'sich die Kamera verschoben hat. «Diese verwenden» behält sie, «Zur vorherigen zurück» macht sie '
+              'rückgängig. Die Kamera muss schon einmal kalibriert sein und mit dem Laser auf und ab fahren. Es '
+              'geht bis eine Stunde nach dem Ende des Auftrags.',
+  'refs': ["T:Affina con l'ultimo lavoro…", 'T:Usa questa', 'T:Torna alla precedente'],
+  'domande': ['das motiv im video passt nicht zur gravur',
+              'die kopfkamera hat sich verschoben',
+              'kopfkamera mit einem auftrag korrigieren',
+              'kalibrierung der kopfkamera verfeinern',
+              'die kamera am kopf ist leicht daneben']}]
 _RISPOSTE_251 = {'camera_risoluzione': 'Die Auflösung wählt FreeLaserCut: Es probiert die Modi der Kamera und behält den '
   'größten, meist 1920 × 1080. Ist die Kamera schon mit einer kleineren Größe kalibriert, bleibt es dabei, damit die '
   'Kalibrierung nicht verloren geht: Beim nächsten Kalibrieren fragt es, ob es eine bessere suchen soll. ⟳ wiederholt die '

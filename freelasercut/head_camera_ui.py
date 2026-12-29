@@ -1521,7 +1521,7 @@ class HeadCameraWindow(QDialog):
         row.addWidget(self.b_check_dot, 1)
         row.addWidget(self.b_stop)
         kl.addLayout(row)
-        # 0.25.1: affinata con l'ultimo lavoro inciso (in prova)
+        # 0.25.1: affinata con l'ultimo lavoro inciso
         from .ui import autocal_testa_ui as ATU
 
         rl = QHBoxLayout()

@@ -2465,6 +2465,19 @@ SCHEDE += [{'id': 'kerf_segno',
               'la testa parte a velocità massima e perde i passi',
               "perde i passi quando parte dall'homing",
               'il laser perde passi negli spostamenti a vuoto']}]
+SCHEDE += [{'id': 'affina_testa',  # 1.0
+  'titolo': "Il disegno non cade sull'incisione nella vista della testa",
+  'risposta': "Usa «Affina con l'ultimo lavoro…» nella vista della testa, nel riquadro «Calibrazione». Incidi un "
+              'disegno di qualche centimetro su un materiale chiaro e non spostare il pezzo: la testa lo fotografa '
+              'da più punti a laser spento e, se la camera si è spostata, propone la correzione. Con «Usa questa» '
+              'la tieni, con «Torna alla precedente» torni indietro. Serve che la camera sia già calibrata una '
+              "volta e che salga e scenda con il laser. Vale entro un'ora dalla fine del lavoro.",
+  'refs': ["T:Affina con l'ultimo lavoro…", 'T:Usa questa', 'T:Torna alla precedente'],
+  'domande': ["il disegno sul video non coincide con l'incisione",
+              'la camera della testa si è spostata',
+              'correggere la camera della testa con un lavoro',
+              'affinare la calibrazione della camera della testa',
+              'la telecamera sulla testa è leggermente fuori']}]
 _RISPOSTE_251 = {'camera_risoluzione': 'La risoluzione la sceglie FreeLaserCut: prova i modi della telecamera e tiene il '
   'più grande, di solito 1920 × 1080. Se la telecamera è già calibrata a una misura più bassa la lascia com\'è, per non '
   'perdere la calibrazione: quando la rifai con «Calibra» ti chiede se cercarne una migliore. Con ⟳ la ricerca si '

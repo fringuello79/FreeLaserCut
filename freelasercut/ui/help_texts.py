@@ -329,6 +329,8 @@ HELP = {
                  "ingrandisce con la rotella."),
                  [(tr("Calibrazione"), tr("vale finché non sposti la camera o il supporto; «Controlla» la verifica in "
                                           "10 secondi")),
+                  (tr("Affina con l'ultimo lavoro"), tr("a fine lavoro, senza spostare il pezzo: la camera lo fotografa "
+                                                        "a laser spento e propone la correzione se non combacia")),
                   (tr("Spessore"), tr("conta solo se la camera non sale e scende con il laser")),
                   (tr("Tavola"), tr("angoli A e B sullo stesso lato"))]),
     "clear_mosaic": (tr("Togli la foto a mosaico dal piano"), tr("Toglie da sotto il piano la foto fatta con la camera "

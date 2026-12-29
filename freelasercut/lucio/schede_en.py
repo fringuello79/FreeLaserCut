@@ -1817,6 +1817,19 @@ SCHEDE += [{'id': 'kerf_segno',
               'the head starts at full speed and loses steps',
               'it loses steps when it starts from homing',
               'the laser loses steps during travel moves']}]
+SCHEDE += [{'id': 'affina_testa',  # 1.0
+  'titolo': 'The design does not match the engraving in the head view',
+  'risposta': 'Use «Refine with the last job…» in the head view, in the «Calibration» box. Engrave a design a few '
+              'centimetres wide on a light material and do not move the workpiece: the head photographs it from '
+              'several points with the laser off and, if the camera has shifted, suggests a correction. «Use this '
+              'one» keeps it, «Back to the previous one» undoes it. The camera must already be calibrated once and '
+              'must move up and down with the laser. It works within an hour of the end of the job.',
+  'refs': ["T:Affina con l'ultimo lavoro…", 'T:Usa questa', 'T:Torna alla precedente'],
+  'domande': ['the design on the video does not match the engraving',
+              'the head camera has shifted',
+              'correct the head camera with a job',
+              'refine the head camera calibration',
+              'the camera on the head is slightly off']}]
 _RISPOSTE_251 = {'camera_risoluzione': 'FreeLaserCut chooses the resolution: it tries the camera modes and keeps the largest, '
   'usually 1920 × 1080. If the camera is already calibrated at a lower size it leaves it alone, so the calibration is not '
   'lost: when you calibrate again it asks whether to look for a better one. ⟳ repeats the search. If the resolution '

@@ -1,5 +1,5 @@
 # FreeLaserCut — © 2026 fringuello79 — GPL-3.0-or-later
-"""Autocalibrazione della camera della testa con l'ultimo lavoro inciso (funzione in prova). Solo conti: niente Qt,
+"""Autocalibrazione della camera della testa con l'ultimo lavoro inciso. Solo conti: niente Qt,
 niente movimenti, niente file.
 
 Il dato. La camera viaggia con la testa: un punto dell'immagine sta sempre alla stessa distanza dal laser. Il modello
