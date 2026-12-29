@@ -1991,8 +1991,8 @@ class ContextBar(QFrame):
         row.addWidget(_menu_button(tr("Allinea"), [a["align_left"], a["align_hcenter"], a["align_right"], None, a["align_top"],
                                                    a["align_vcenter"], a["align_bottom"], None, a["align_center"], None,
                                                    a["dist_h"], a["dist_v"], a["dist_hc"], a["dist_vc"], None,
-                                                   a["same_w"], a["same_h"], None, a["distance"],
-                                                   a["ties_clear"]]))  # 0.23.0 (in prova)
+                                                   a["same_w"], a["same_h"], None, self.win.tool_actions["quota"],
+                                                   a["ties_clear"]]))
         row.addWidget(_menu_button(tr("Combina"), [a["union"], a["difference"], a["intersection"], a["xor"], None,
                                                    a["crop_shape"], a["crop_bed"], None,  # 0.21.0
                                                    a["photo_clip"], a["photo_unclip"], a["photo_cut_outline"]]))  # 0.20.3
@@ -2788,8 +2788,12 @@ class Banco(QObject):
         for k in ("import", "photo", "trace", "exact_shape", "code", "text_path", "puzzle", "sculpt", "variables"):
             h.addWidget(_act_button(win.acts[k]))
         h.addWidget(_sep())
-        for name in ("measure", "position"):
-            h.addWidget(_act_button(win.tool_actions[name]))
+        from .righello_barra import RulerButton
+        self.ruler = RulerButton(win, "top")  # 1.0: un pulsante per i due righelli, Misura e Quota
+        self.ruler.setObjectName("bcTool")
+        self.ruler.setIconSize(QSize(20, 20))
+        h.addWidget(self.ruler)
+        h.addWidget(_act_button(win.tool_actions["position"]))
         h.addWidget(_sep())
         self.tool_label = _label("", "bcMuted")
         self.tool_label.setMinimumWidth(150)

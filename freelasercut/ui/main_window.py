@@ -609,14 +609,10 @@ class MainWindow(QMainWindow):
             "dist_vc": A(tr("Distribuisci centri verticali"), lambda: self._arrange("distribute", "v", "center")),
             "same_w": A(tr("Stessa larghezza della prima selezionata"), lambda: e.same_size("w")),
             "same_h": A(tr("Stessa altezza della prima selezionata"), lambda: e.same_size("h")),
-            "distance": A(tr("Distanza esatta…"), self.distance_dialog, None, None,
-                          tr("Mette un oggetto a una distanza precisa da un altro: spazio fra i bordi, fra i centri o fra "
-                             "i bordi scelti")),
-            # 0.23.0 (in prova): distanze fisse
-            "ties_clear": A(tr("Togli le distanze fisse"), self.clear_ties, None, None,
+            "ties_clear": A(tr("Togli le quote"), self.clear_ties, None, None,
                             tr("Gli oggetti selezionati smettono di seguire il loro riferimento")),
-            "ties_show": A(tr("Distanze fisse"), self._toggle_ties, None, None,
-                           tr("Mostra le quote delle distanze fisse sul piano (non si incidono)"), checkable=True),
+            "ties_show": A(tr("Quote"), self._toggle_ties, None, None,
+                           tr("Mostra le quote sul piano (non si incidono)"), checkable=True),
             "grid_array": A(tr("Serie a griglia…"), self.grid_array_dialog, "Alt+A", "grid_array"),
             "circ_array": A(tr("Serie circolare…"), self.circ_array_dialog, None, "circ_array"),
             "along_path": A(tr("Copia lungo un tracciato…"), self.along_path_dialog),
@@ -920,6 +916,7 @@ class MainWindow(QMainWindow):
                                        ("polygon", tr("Poligono"), "polygon", "P"), ("star", tr("Stella"), "star", "S"),
                                        ("special", tr("Forme: frecce, cuore, scudo, medaglia, ingranaggio…"), "shapes", "F"),
                                        ("text", tr("Testo"), "text", "T"), ("measure", tr("Misura"), "measure", "M"),
+                                       ("quota", tr("Quota (tiene la distanza)"), "quota", "D"),
                                        ("position", tr("Posiziona laser (clic = la testa va lì)"), "position", "Q")):
             a = QAction(style.icon(icon), label, self)
             a.setShortcut(QKeySequence(key))
@@ -1000,6 +997,8 @@ class MainWindow(QMainWindow):
                             kk(sub)
                         else:
                             sub.addAction(a[kk])
+                elif k.startswith("tool:"):
+                    m.addAction(self.tool_actions[k[5:]])
                 else:
                     m.addAction(a[k])
             return m
@@ -1046,12 +1045,12 @@ class MainWindow(QMainWindow):
                           (tr("Allinea"), ["align_left", "align_hcenter", "align_right", "-", "align_top", "align_vcenter",
                                        "align_bottom", "-", "align_center"]),
                           (tr("Distribuisci"), ["dist_h", "dist_v", "dist_hc", "dist_vc"]),
-                          (tr("Stessa misura"), ["same_w", "same_h"]), "distance", "ties_clear",
+                          (tr("Stessa misura"), ["same_w", "same_h"]), "tool:quota", "ties_clear",
                           (tr("Sposta sul piano"), [anchors_move]), (tr("Porta la testa sulla selezione"), [anchors_head]), "-",
                           "grid_array", "circ_array", "along_path", "-", "nest", "common_lines", "-", "front", "back"])
         m = mb.addMenu(tr("&Strumenti"))
         for name in ("select", "nodes", "trim", "line", "freehand", "rect", "ellipse", "polygon", "star", "special", "text",
-                     "measure", "position"):
+                     "measure", "quota", "position"):
             m.addAction(self.tool_actions[name])
         m.addSeparator()
         for k in self.TOOLS_MENU[:self.TOOLS_MENU.index("-")]:
@@ -1465,6 +1464,13 @@ class MainWindow(QMainWindow):
                      "measure", "position"):
             if name == "-":
                 tools.addSeparator()
+            elif name == "measure":  # 1.0: un pulsante per i due righelli, Misura e Quota
+                from .righello_barra import RulerButton
+                self.ruler = RulerButton(self, "right")
+                self.ruler.setIconSize(tools.iconSize())
+                self.ruler.setToolButtonStyle(tools.toolButtonStyle())
+                tools.toolButtonStyleChanged.connect(self.ruler.setToolButtonStyle)
+                tools.addWidget(self.ruler)
             else:
                 tools.addAction(self.tool_actions[name])
         # 0.23.18 (Ale, 16/12): passando sul pulsante Nodi, la barretta con tutti i comandi dei nodi
@@ -1987,7 +1993,7 @@ class MainWindow(QMainWindow):
         for k in ("align_left", "align_right", "align_top", "align_bottom", "align_hcenter", "align_vcenter",
                   "align_center"):
             self.acts[k].setEnabled(n >= (1 if nodes_tool else 2))
-        for k in ("union", "difference", "intersection", "xor", "distance"):
+        for k in ("union", "difference", "intersection", "xor"):
             self.acts[k].setEnabled(n == 2)
         self.acts["crop_shape"].setEnabled(n >= 2)
         for k in ("dist_h", "dist_v", "dist_hc", "dist_vc"):
@@ -3275,26 +3281,17 @@ class MainWindow(QMainWindow):
             self.ctl._air_sync = False
 
     def clear_ties(self, *_):
-        """0.23.0: Disponi → Togli le distanze fisse (della selezione). -> quante tolte."""
+        """0.23.0: Disponi → Togli le quote (della selezione). -> quante tolte."""
         n = self.editor.remove_ties()
-        self.editor.message.emit(tr("Tolte {0} distanze fisse", n) if n else
-                                 tr("Gli oggetti selezionati non hanno distanze fisse"))
+        self.editor.message.emit(tr("Tolte {0} quote", n) if n else
+                                 tr("Gli oggetti selezionati non hanno quote"))
         return n
 
     def _toggle_ties(self, on):
-        """0.23.0: quote delle distanze fisse visibili o no (resta nelle preferenze)."""
+        """0.23.0: quote visibili o no (resta nelle preferenze)."""
         self.canvas.show_ties = bool(on)
         self.qs.setValue("show_ties", bool(on))
         self.canvas.viewport().update()
-
-    def distance_dialog(self, *_):
-        """Disponi → Distanza esatta (0.17.16). Ritorna la finestra (già chiusa) o None se la selezione non va bene."""
-        from .dialogs_distance import make_distance_dialog
-
-        dlg = make_distance_dialog(self)
-        if dlg is not None:
-            dlg.exec()
-        return dlg
 
     def text_path_dialog(self, *_):
         from .dialogs_textpath import run_text_path
@@ -4292,11 +4289,6 @@ class MainWindow(QMainWindow):
 
         for k in ("drive_open", "drive_save"):  # 0.23.8: Google Drive, in prova; 0.23.11: per tutti con l'app verificata
             self.acts[k].setVisible(admin.unlocked(self.qs) or gdrive.per_tutti())
-        # 0.23.0: distanze fisse, in prova. Senza codice non si creano, ma quelle di un progetto aperto guidano e si
-        # vedono lo stesso (si possono anche cambiare o togliere dal tasto destro sulla quota)
-        for k in ("ties_clear", "ties_show"):
-            self.acts[k].setVisible(admin.unlocked(self.qs))
-        self.canvas.ties_create = admin.unlocked(self.qs)
         # 0.19.2: MakerHub non è più fra le funzioni in prova: le sue voci si vedono sempre
         # 0.19.5: nemmeno Stampa e taglia (resta in prova solo il Rilievo 3D)
 

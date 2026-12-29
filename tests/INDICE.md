@@ -1,7 +1,7 @@
 # Prove automatiche di FreeLaserCut, per area
 
 Generato da `tests/run_tests.py` (non modificare a mano): ogni suite sta nell'area della sua descrizione.
-Suite: 664. Lancio completo: `python tests/run_tests.py`; una sola: `python tests/<file> [banco]`.
+Suite: 666. Lancio completo: `python tests/run_tests.py`; una sola: `python tests/<file> [banco]`.
 
 ## Wi-Fi, rete e telefono (34)
 
@@ -216,7 +216,7 @@ Suite: 664. Lancio completo: `python tests/run_tests.py`; una sola: `python test
 - `test_v240_foto_insieme.py` (Banco): 0.25.0: foto con le righe in comune, interfaccia Banco
 - `test_v240_svg_foto_girata.py`: 0.25.0 (Evoluzione2): una foto girata, specchiata o inclinata si salva in SVG e si riapre com'è, anche da file di altri programmi; foto dritte scritte come prima; gruppi e ritaglio; guasto voluto
 
-## Lavoro e G-code (115)
+## Lavoro e G-code (116)
 
 - `test_gcode.py`: Generatore G-code (eseguito sul simulatore)
 - `test_controller.py`: Controller: verifica, errori, override, ripresa, fire
@@ -272,6 +272,7 @@ Suite: 664. Lancio completo: `python tests/run_tests.py`; una sola: `python test
 - `test_v229_k40.py` (Banco): K40 collegata: contorno e campi della potenza, nell'interfaccia Banco
 - `test_v230_aria.py`: Macchina, pulsante Aria: con un lavoro in corso o in pausa si spegne e si accende subito (comando immediato di GRBL), il pulsante segue l'aria della scheda (rapporto 8595)
 - `test_v230_aria.py` (Banco): Macchina, pulsante Aria subito anche nel Banco
+- `test_v230_distanze_fisse_ui.py`: Disegno, quote sul piano: per tutti, un passo di Annulla, dal vivo, doppio clic e tasto destro, G-code senza quote
 - `test_v231_punto.py` (Banco): Lavoro e G-code, punto di partenza nell'interfaccia Banco
 - `test_v233_rotativo_inverti.py`: Rotativo, «Inverti il senso di rotazione»: G-code con il solo asse del rotativo specchiato (Y e Z), contorno, frecce, «Continuo», joystick, «Prova: un giro», preferenze e rapporto; spunta spenta = G-code di prima
 - `test_v233_rotativo_inverti.py` (Banco): Rotativo, «Inverti il senso di rotazione» nell'interfaccia Banco
@@ -478,14 +479,14 @@ Suite: 664. Lancio completo: `python tests/run_tests.py`; una sola: `python test
 - `test_v252_partenza_lenta.py`: 0.25.2: passi persi negli spostamenti veloci (Evoluzione2, Alberto): macchine nuove con l'avvicinamento lento, ripresa e «Parti da qui» alla velocità scelta, avviso al primo avvio, Lucio; «Riconosci la macchina» che non cancella zone vietate e scelte della persona; guasti voluti
 - `test_v252_verso_1_0.py`: 1.0: avvertenze da accettare con due caselle, occhiali giusti per ogni laser, Puntino e Lucciola spenti con raggio invisibile, avviso della potenza costante, ritorni lenti, Release solo con le prove verdi, pagine del sito; guasti voluti
 
-## Disegno e modifica (51)
+## Disegno e modifica (52)
 
 - `test_editor_ui.py`: Editor: mouse e tastiera sulla tela
 - `test_v04.py`: Progetti .lbrn2, galleria forme, comandi da Claude (MCP)
 - `test_v173.py` (Banco): Riavvio dalle linee DTR/RTS e strumento Misura nell'interfaccia Banco
 - `test_v1713.py`: Raccordo su un angolo solo (rettangolo e strumento Nodi)
-- `test_v1716.py`: Rilievo 3D su tavola (in prova), distanza esatta e forbici
-- `test_v1716.py` (Banco): Rilievo 3D, distanza esatta e forbici nell'interfaccia Banco
+- `test_v1716.py`: Rilievo 3D su tavola (in prova) e forbici
+- `test_v1716.py` (Banco): Rilievo 3D e forbici nell'interfaccia Banco
 - `test_v1717.py`: Forbici: pezzi agganciati in una forma sola; Unisci estremi corretto
 - `test_v182_raggio.py`: Raggio degli angoli nella barra in alto; raggio anche per poligoni e stelle
 - `test_v182_raggio.py` (Banco): Raggio degli angoli nella barra del Banco
@@ -508,9 +509,8 @@ Suite: 664. Lancio completo: `python tests/run_tests.py`; una sola: `python test
 - `test_v211_grigio.py` (Banco): Grigio delle forme nell'interfaccia Banco
 - `test_v202_linee_piatte.py`: Linee orizzontali, verticali e punti dentro la selezione col rettangolo e negli ingombri
 - `test_v202_linee_piatte.py` (Banco): Linee piatte nella selezione nell'interfaccia Banco
-- `test_v230_distanze_fisse.py`: Disegno, distanze fisse (in prova): chi segue tiene la distanza dal riferimento spostato, ridimensionato, ruotato o cambiato nei nodi; catene; giri e due legami sullo stesso asse rifiutati; un passo di Annulla; copie senza legami; file, piano ruotato e gruppi
-- `test_v230_distanze_fisse_ui.py`: Disegno, distanze fisse nell'interfaccia: Distanza esatta con «Mantieni», Misura → «Fissa questa distanza», quote sul piano, doppio clic e tasto destro, comandi solo con il codice
-- `test_v230_distanze_fisse_ui.py` (Banco): Disegno, distanze fisse nell'interfaccia Banco
+- `test_v230_distanze_fisse.py`: Disegno, quote che tengono la distanza: chi segue tiene la distanza dal riferimento spostato, ridimensionato, ruotato o cambiato nei nodi; catene; giri e due legami sullo stesso asse rifiutati; un passo di Annulla; copie senza legami; file, piano ruotato e gruppi
+- `test_v230_distanze_fisse_ui.py` (Banco): Disegno, quote sul piano nell'interfaccia Banco
 - `test_v233_appunti.py`: Copia e Incolla: dopo «Copia» il processo finisce senza errore (le forme copiate escono dagli appunti a fine processo)
 - `test_v233_scala_percento.py`: Barra delle misure, casella della scala in percentuale: scala uniforme attorno al punto di riferimento, un passo di Annulla, di nuovo 100 % (anche con il cursore dentro), limiti, «150%» in L e A ma non negli altri campi, posto nella barra
 - `test_v235_salva_dxf.py`: Salvare il disegno in DXF (Modesto): forme in polilinee e spline esatte, un layer per livello con il suo colore, millimetri e coordinate del piano; andata e ritorno, menu File, nomi dei layer, guasti messi apposta
@@ -529,6 +529,8 @@ Suite: 664. Lancio completo: `python tests/run_tests.py`; una sola: `python test
 - `test_mappa.py`: 0.25.0 mappa del codice (ARCHITETTURA.md) completa e strumento d'impatto (tools/impatto.py): ogni modulo citato, niente file inventati; guasti messi apposta
 - `test_v252_nodi_annulla.py`: 0.25.2: Annulla e Ripeti con lo strumento Nodi (rapporto 804A): i nodi disegnati sono quelli del documento, la scelta resta e le frecce funzionano subito; guasti voluti
 - `test_v252_nodi_annulla.py` (Banco): 0.25.2: Annulla con i nodi, interfaccia Banco
+- `test_v252_quota.py`: Disegno, 1.0: strumento Quota (righello con il lucchetto): due clic o trascinamento, da che bordi si misura, oggetto bloccato, rifiuti con il motivo, pulsante dei due righelli; guasti voluti
+- `test_v252_quota.py` (Banco): Disegno, 1.0: strumento Quota, interfaccia Banco
 - `test_v240_nodi_posizione.py`: 0.25.0 (Evoluzione2): nodi con le frecce e con X e Y; linea con Maiusc ferma sul nodo; guasto voluto
 - `test_v240_nodi_posizione.py` (Banco): 0.25.0: nodi con le frecce e con X e Y, interfaccia Banco
 

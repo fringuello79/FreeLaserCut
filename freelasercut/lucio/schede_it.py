@@ -276,11 +276,11 @@ SCHEDE = [{'id': 'livello_spento',
               'nulla da separare sugli incastri']},
  {'id': 'distanza',
   'titolo': 'Tenere due oggetti alla stessa distanza',
-  'risposta': 'Seleziona i due oggetti e usa Disponi → «Distanza esatta…»: scrivi i mm e quello da spostare si mette '
-              "a quella distanza dall'altro, in orizzontale o in verticale; la distanza resta fissa anche spostando "
-              'il riferimento (le quote si vedono con «Distanze fisse», doppio clic per cambiarle). Per spazi uguali '
-              'fra tanti oggetti: «Distribuisci».',
-  'refs': ['H:distance', 'H:ties_show', 'H:ties_clear', 'H:dist_h'],
+  'risposta': "Usa lo strumento Quota (D), il righello con il lucchetto: clicca l'oggetto che resta fermo, poi quello "
+              'che si sposta, e scrivi i mm. La distanza resta anche quando sposti il primo. Doppio clic sulla quota '
+              'per cambiarla, tasto destro per aprire il lucchetto o toglierla. Per spazi uguali fra tanti oggetti: '
+              '«Distribuisci».',
+  'refs': ['H:tool:quota', 'H:ties_show', 'H:ties_clear', 'H:dist_h'],
   'domande': ['come mantengo due oggetti alla stessa distanza',
               'distanza fissa tra due forme',
               'mettere due pezzi a 5 mm',
@@ -1373,7 +1373,7 @@ DOMANDE_COMANDI = {'new': ['come inizio un progetto nuovo',
  'dist_v': ['stessa distanza in verticale', 'righe ugualmente distanziate'],
  'same_w': ['stessa larghezza', 'rendere uguali due forme'],
  'same_h': ['stessa altezza'],
- 'distance': ['mettere due oggetti a 5 mm', 'distanza precisa tra due forme', 'tenere la distanza fissa'],
+ 'tool:quota': ['mettere due oggetti a 5 mm', 'distanza precisa tra due forme', 'tenere la distanza fissa'],
  'ties_show': ['vedere le distanze fisse', 'quote tra gli oggetti'],
  'ties_clear': ['togliere le distanze fisse', 'liberare gli oggetti legati'],
  'grid_array': ['tante copie in righe e colonne', 'griglia di portachiavi', 'ripetere 20 volte', 'array'],
@@ -2156,8 +2156,8 @@ SCHEDE += [{'id': 'misura_strumento',
   'risposta': 'Strumento Misura (M): passa sopra una forma per leggerne larghezza e altezza, sopra un lato per la '
               'sua lunghezza; trascina da un punto a un altro per misurare una distanza (i capi si attaccano a nodi, '
               'angoli e centri). Le misure si leggono sullo schermo e non restano scritte sul disegno. Per tenere '
-              "due oggetti a una distanza precisa c'è Disponi → «Distanza esatta…».",
-  'refs': ['H:tool:measure', 'H:distance'],
+              "due oggetti a una distanza precisa c'è lo strumento Quota (D), il righello con il lucchetto.",
+  'refs': ['H:tool:measure', 'H:tool:quota'],
   'domande': ["quotare l'oggetto è possibile",
               'quotare un oggetto',
               'come metto le quote',

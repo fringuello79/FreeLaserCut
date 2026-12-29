@@ -1877,52 +1877,12 @@ class MeasureTool(Tool):
         self.a = None
         self.b = None
         self.info = None
-        self.prop = None  # 0.23.0: (riferimento, chi segue, legame | motivo) per «Fissa questa distanza»
-        self.btn = None  # rettangolo del pulsante sulla vista
         self.hover = None  # 0.23.10: il lato sotto il mouse (core.lati.Lato), con la sua lunghezza
 
     def press(self, e, p):
-        if self.btn is not None and self.prop is not None and self.btn.contains(e.position()):
-            self.fix()
-            return
-        self.prop = self.btn = None
         self.hover = None
         self.a = self.aggancia(p)  # 0.23.11: anche sul bordo (prima solo self.cv.snap)
         self.b = self.a
-
-    # ---------------------------------------------------------------- 0.23.0: dalla misura alla distanza fissa
-    def _tol(self):
-        sc = abs(self.cv.bed_to_view_tf().m11()) or 1.0
-        return max(0.02, 3.0 / sc)  # 3 pixel sullo schermo, almeno 2 centesimi di mm
-
-    def propose(self):
-        """Dopo la misura: se le due estremità sono su un angolo, un centro o un bordo di due oggetti diversi,
-        prepara la distanza fissa (dal primo punto = riferimento al secondo = chi segue)."""
-        from . import ties_ui
-
-        self.prop = None
-        if not getattr(self.cv, "ties_create", False) or self.a is None or self.b is None:
-            return None
-        ref, fol, t = ties_ui.tie_from_measure(self.cv.editor.doc, self.a, self.b, self._tol())
-        self.prop = (ref, fol, t) if ref is not None else None
-        return self.prop
-
-    def fix(self):
-        """«Fissa questa distanza». -> "" se fatta, altrimenti il motivo (detto anche nella barra di stato)."""
-        from . import ties_ui
-
-        if self.prop is None:
-            return "ends"
-        ref, fol, t = self.prop
-        why = self.cv.editor.add_tie(fol, ref, t)
-        if why:
-            self.cv.editor.message.emit(ties_ui.reason_text(why, fol, ref, t["axis"]))
-            return why
-        self.cv.editor.message.emit(tr("Distanza fissa: «{0}» segue «{1}». Doppio clic sulla quota per cambiarla.",
-                                       fol.describe(), ref.describe()))
-        self.a = self.b = self.prop = self.btn = None
-        self.cv.viewport().update()
-        return ""
 
     def move(self, e, p):
         shift, _, alt = _mods(e)
@@ -1979,12 +1939,9 @@ class MeasureTool(Tool):
             return tr("circonferenza {0:.2f} mm", lt.lunghezza())
         return tr("lato {0:.2f} mm", lt.lunghezza()) if lt.dritto else tr("curva {0:.2f} mm", lt.lunghezza())
 
-    def release(self, e, p):
-        self.propose()
-
     def key(self, e):
         if e.key() == Qt.Key_Escape:
-            self.a = self.b = self.prop = self.btn = self.hover = None
+            self.a = self.b = self.hover = None
             self.cv.set_tool("select")
             return True
         return False
@@ -2078,16 +2035,138 @@ class MeasureTool(Tool):
         p.setPen(QColor("#D6DEEC"))
         p.setFont(f2)
         p.drawText(QRectF(box.left() + 7, box.top() + 3 + m1.height(), w, m2.height()), Qt.AlignLeft | Qt.AlignVCenter, sub)
-        self.btn = None
-        if self.prop is not None:  # 0.23.0: pulsante sotto l'etichetta
-            bt = tr("Fissa questa distanza")
-            bw, bh = m2.horizontalAdvance(bt) + 16, m2.height() + 8
-            self.btn = QRectF(box.left(), box.bottom() + 4, bw, bh)
-            p.setPen(_pen("#0CA678", 1.2))
-            p.setBrush(QColor("#0CA678"))
-            p.drawRoundedRect(self.btn, 5, 5)
-            p.setPen(QColor("#FFFFFF"))
-            p.drawText(self.btn, Qt.AlignCenter, bt)
+        p.restore()
+
+
+class QuotaTool(Tool):
+    """1.0 (Ale, 29/12/2026): il righello con il lucchetto. Due clic (o un trascinamento): il primo oggetto resta
+    fermo, il secondo si sposta alla distanza scritta e da lì segue il primo. Prende il posto di «Distanza esatta».
+    Da che bordi si misura lo decide ties_ui.quota_fra; il legame e i conti sono in core/ties.py."""
+
+    name = "quota"
+    label = tr("Quota (tiene la distanza)")
+
+    def __init__(self, cv):
+        super().__init__(cv)
+        self.primo = None  # (id dell'oggetto fermo, punto del clic)
+        self.b = None  # il mouse
+        self.sotto = None  # id dell'oggetto sotto il mouse
+        self.giu = None  # dove è sceso il pulsante, per distinguere il trascinamento dal clic
+
+    def azzera(self):
+        self.primo = self.sotto = self.giu = None
+
+    def activate(self):
+        super().activate()
+        self.azzera()
+        self.cv.status.emit(tr("Clicca l'oggetto che resta fermo"))
+
+    def deactivate(self):
+        self.azzera()
+        super().deactivate()
+
+    def _tol(self):
+        return max(0.02, self.cv.px(6))
+
+    def _oggetto(self, p, escluso=None):
+        from . import ties_ui
+
+        return ties_ui.oggetto_a(self.cv, p, self._tol(), escluso)
+
+    def press(self, e, p):
+        if e.button() != Qt.LeftButton:
+            return
+        q = self.aggancia(p)
+        self.b = q
+        if self.primo is None:
+            s = self._oggetto(q)
+            if s is None:
+                self.cv.editor.message.emit(tr("Clicca l'oggetto che resta fermo"))
+                return
+            self.primo, self.giu = (s.id, q), QPointF(e.position())
+            self.cv.status.emit(tr("Ora clicca l'oggetto che si sposta"))
+            return
+        self.giu = None  # secondo clic: la finestra del valore si apre quando il pulsante si alza
+
+    def move(self, e, p):
+        self.b = self.aggancia(p)
+        s = self._oggetto(self.b, self.primo[0] if self.primo else None)
+        self.sotto = s.id if s is not None else None
+        self.cv.viewport().update()
+
+    def release(self, e, p):
+        giu, self.giu = self.giu, None
+        if e.button() != Qt.LeftButton or self.primo is None:
+            return
+        if giu is not None and (e.position() - giu).manhattanLength() < 6:
+            return  # era il primo clic: si aspetta il secondo
+        self.secondo(self.aggancia(p))
+
+    def secondo(self, q):
+        """Il secondo punto. -> "" se la quota è fatta, altrimenti il motivo (detto anche nella barra di stato)."""
+        from . import ties_ui
+
+        ed = self.cv.editor
+        ref = ed.doc.find(self.primo[0])
+        a = self.primo[1]
+        if ref is None or ref not in ed.doc.shapes:  # eliminato o raggruppato nel frattempo
+            self.azzera()
+            return "ends"
+        fol = self._oggetto(q, ref.id)
+        if fol is None:
+            ed.message.emit(tr("Ora clicca l'oggetto che si sposta"))
+            return "ends"
+        if fol.locked and not ref.locked:  # quello bloccato resta fermo, in qualunque ordine si clicchi
+            ref, fol, a, q = fol, ref, q, a
+        self.azzera()
+        t = ties_ui.quota_fra(ref, fol, a, q, self._tol())
+        why = ties_ui.ties.check_new(ed.doc.shapes, fol, ref, t["axis"]) if t else "same"
+        if why:
+            ed.message.emit(ties_ui.reason_text(why, fol, ref, t["axis"] if t else ""))
+            return why
+        d = self.chiedi(t["d"])
+        if d is None:
+            return "no"
+        nomi = fol.describe(), ref.describe()
+        why = ed.add_tie(fol, ref, dict(t, d=d))
+        ed.message.emit(ties_ui.reason_text(why, fol, ref, t["axis"]) if why else
+                        tr("Quota messa: «{0}» segue «{1}». Doppio clic sulla quota per cambiarla.", *nomi))
+        self.cv.viewport().update()
+        return why
+
+    def chiedi(self, d):
+        """La distanza in mm, con quella di adesso già scritta. None = Annulla."""
+        from . import ties_ui
+
+        return ties_ui.chiedi_valore(self.cv, d)
+
+    def key(self, e):
+        if e.key() == Qt.Key_Escape and self.primo is not None:
+            self.azzera()  # il primo Esc lascia il primo oggetto, il secondo torna a Selezione
+            self.cv.status.emit(tr("Clicca l'oggetto che resta fermo"))
+            self.cv.viewport().update()
+            return True
+        return super().key(e)
+
+    def draw(self, p, tf):
+        from . import ties_ui
+
+        find = self.cv.editor.doc.find
+        p.save()
+        p.setRenderHint(p.RenderHint.Antialiasing, True)
+        p.setBrush(Qt.NoBrush)
+        for sid, w in ((self.primo[0] if self.primo else None, 2.4), (self.sotto, 1.6)):
+            s = find(sid) if sid else None
+            if s is not None:
+                p.setPen(_pen(ties_ui.TIE_LINE, w))
+                p.drawRect(tf.mapRect(s.bounds()).adjusted(-3, -3, 3, 3))
+        if self.b is not None:
+            v = tf.map(self.b)
+            if self.primo is not None:
+                p.setPen(_pen(ties_ui.TIE_LINE, 1.6, Qt.DashLine))
+                p.drawLine(tf.map(self.primo[1]), v)
+            ties_ui.scritta(p, v, tr("Ora clicca l'oggetto che si sposta") if self.primo
+                            else tr("Clicca l'oggetto che resta fermo"))
         p.restore()
 
 
@@ -2496,5 +2575,5 @@ class DeformTool(Tool):
 
 def make_tools(cv):
     return {t.name: t(cv) for t in (SelectTool, NodeTool, TrimTool, PenTool, FreehandTool, RectTool, EllipseTool, PolygonTool, StarTool,
-                                     SpecialTool, TextTool, MeasureTool, PositionTool, DeformTool,
+                                     SpecialTool, TextTool, MeasureTool, QuotaTool, PositionTool, DeformTool,
                                      ZoneTool)}

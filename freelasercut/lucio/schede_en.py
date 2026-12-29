@@ -150,10 +150,9 @@ SCHEDE = [
         "the tabs don't fit", "widen the slots", "fit the box to the thickness", "nothing to separate on the joints",
         "finger joints too tight"]),
     _s("distanza", "Keeping two objects at the same distance",
-       "Select the two objects and use Arrange → «Exact distance…»: type the mm and the one to move goes to that "
-       "distance from the other, horizontally or vertically; the distance stays fixed even when you move the reference "
-       "(the dimensions show with «Fixed distances», double-click to change them). For equal gaps between several "
-       "objects: «Distribute».",
+       "Use the Dimension tool (D), the ruler with the padlock: click the object that stays still, then the one that "
+       "moves, and type the mm. The distance stays even when you move the first one. Double-click the dimension to "
+       "change it, right-click to open the padlock or remove it. For equal gaps between several objects: «Distribute».",
        ["how do I keep two objects the same distance apart", "fixed distance between two shapes",
         "put two pieces 5 mm apart", "space objects by an exact amount", "equal gaps between objects",
         "dimension between two objects", "keep the distance when I move", "align at an exact distance",
@@ -710,7 +709,7 @@ DOMANDE_COMANDI = {
     "dist_v": ["same distance vertically", "evenly spaced rows"],
     "same_w": ["same width", "make two shapes the same"],
     "same_h": ["same height"],
-    "distance": ["put two objects 5 mm apart", "exact distance between two shapes", "keep the distance fixed"],
+    "tool:quota": ["put two objects 5 mm apart", "exact distance between two shapes", "keep the distance fixed"],
     "ties_show": ["see the fixed distances", "dimensions between objects"],
     "ties_clear": ["remove the fixed distances", "free the linked objects"],
     "grid_array": ["lots of copies in rows and columns", "grid of key rings", "repeat 20 times", "array"],
@@ -1531,8 +1530,8 @@ SCHEDE += [{'id': 'misura_strumento',
   'risposta': '«Measure» tool (M): move over a shape to read its width and height, over a side to read its length; '
               'drag from one point to another to measure a distance (the ends snap to nodes, corners and centres). '
               'The measurements are shown on screen and are not left written on the design. To keep two objects at a '
-              'precise distance use Arrange → «Exact distance…».',
-  'refs': ['H:tool:measure', 'H:distance'],
+              'precise distance use the Dimension tool (D), the ruler with the padlock.',
+  'refs': ['H:tool:measure', 'H:tool:quota'],
   'domande': ['can i dimension an object',
               'add dimensions to the drawing',
               'how do i measure an object',

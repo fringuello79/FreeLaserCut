@@ -158,10 +158,10 @@ SCHEDE = [
         "verzahnung fuer dickeres sperrholz", "die zinken passen nicht", "schlitze breiter machen",
         "box an die materialstaerke anpassen", "fingerzinken zu eng"]),
     _s("distanza", "Zwei Objekte im gleichen Abstand halten",
-       "Wähle die beiden Objekte und nimm Anordnen → «Genauer Abstand»: Gib die mm ein, und das zu verschiebende "
-       "Objekt geht waagerecht oder senkrecht auf diesen Abstand zum anderen; der Abstand bleibt fest, auch wenn du "
-       "das Bezugsobjekt verschiebst (die Maße siehst du mit «Feste Abstände», Doppelklick zum Ändern). Für "
-       "gleiche Lücken zwischen mehreren Objekten: «Verteilen».",
+       "Nimm das Werkzeug «Bemaßung» (D), das Lineal mit dem Schloss: Klicke auf das Objekt, das stehen bleibt, dann auf "
+       "das, das sich bewegt, und gib die mm ein. Der Abstand bleibt, auch wenn du das erste verschiebst. "
+       "Doppelklick auf die Bemaßung ändert sie, Rechtsklick öffnet das Schloss oder entfernt sie. Für gleiche Lücken "
+       "zwischen mehreren Objekten: «Verteilen».",
        ["wie halte ich zwei objekte im gleichen abstand", "fester abstand zwischen zwei formen",
         "zwei teile 5 mm auseinander", "objekte mit genauem abstand", "gleiche abstaende zwischen objekten",
         "mass zwischen zwei objekten", "abstand beim verschieben behalten", "objekte verteilen",
@@ -749,7 +749,7 @@ DOMANDE_COMANDI = {
     "dist_v": ["gleicher abstand senkrecht", "gleichmaessige reihen"],
     "same_w": ["gleiche breite", "zwei formen gleich machen"],
     "same_h": ["gleiche hoehe"],
-    "distance": ["zwei objekte 5 mm auseinander", "genauer abstand zwischen zwei formen", "abstand fest halten"],
+    "tool:quota": ["zwei objekte 5 mm auseinander", "genauer abstand zwischen zwei formen", "abstand fest halten"],
     "ties_show": ["die festen abstaende sehen", "masse zwischen objekten"],
     "ties_clear": ["die festen abstaende entfernen", "verknuepfte objekte freigeben"],
     "grid_array": ["viele kopien in zeilen und spalten", "raster aus schluesselanhaengern", "20 mal wiederholen"],
@@ -1593,8 +1593,8 @@ SCHEDE += [{'id': 'misura_strumento',
   'risposta': 'Werkzeug «Messen» (M): Fahre über eine Form, um Breite und Höhe abzulesen, über eine Seite für ihre '
               'Länge; ziehe von einem Punkt zum anderen, um einen Abstand zu messen (die Enden rasten an Knoten, '
               'Ecken und Mittelpunkten ein). Die Maße stehen auf dem Bildschirm und bleiben nicht in der Zeichnung. '
-              'Um zwei Objekte auf genauem Abstand zu halten: Anordnen → «Genauer Abstand…».',
-  'refs': ['H:tool:measure', 'H:distance'],
+              'Um zwei Objekte auf genauem Abstand zu halten: Werkzeug «Bemaßung» (D), das Lineal mit dem Schloss.',
+  'refs': ['H:tool:measure', 'H:tool:quota'],
   'domande': ['kann ich ein objekt bemaßen',
               'maße in die zeichnung setzen',
               'wie messe ich ein objekt',

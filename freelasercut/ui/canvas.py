@@ -559,7 +559,6 @@ class Canvas(QGraphicsView):
         self.show_guides = True
         self.snap_guides = True
         self.show_ties = True  # 0.23.0: quote delle distanze fisse (solo a schermo)
-        self.ties_create = False  # 0.23.0: Misura propone «Fissa questa distanza» (funzioni in prova sbloccate)
         self._tie_hits = []
         self._guide_drag = None  # {"kind": "h"|"v", "index": int|None, "pos": mm, "out": bool}
         self.dither_preview = False
@@ -1321,10 +1320,11 @@ class Canvas(QGraphicsView):
             self._zone_drag = True
             self.viewport().update()
             return
-        if e.button() == Qt.RightButton and self.tool in (self.tools.get("select"), self.tools.get("nodes")):
+        if e.button() == Qt.RightButton and self.tool in (self.tools.get("select"), self.tools.get("nodes"),
+                                                           self.tools.get("quota")):
             from . import ties_ui
 
-            h = ties_ui.hit(self, e.position())  # 0.23.0: tasto destro sulla quota di una distanza fissa
+            h = ties_ui.hit(self, e.position())  # 0.23.0: tasto destro sulla quota
             if h is not None:
                 self._rpress = None
                 ties_ui.menu(self, h[0], h[1], e.globalPosition().toPoint())
@@ -1438,6 +1438,7 @@ class Canvas(QGraphicsView):
 
             h = ties_ui.hit(self, e.position())  # 0.23.0: doppio clic sulla quota = nuovo valore
             if h is not None:
+                self.tools["quota"].azzera()  # il primo dei due clic non deve lasciare una quota a metà
                 ties_ui.edit_value(self, h[0], h[1])
                 self.viewport().update()
                 return

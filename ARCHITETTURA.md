@@ -26,7 +26,8 @@ Dove sta ogni cosa, per aprire solo i file che servono. Chi usa un file e quali 
 | Nodi e tracciati, operazioni sulle forme | `core/nodes.py`, `core/ops.py`, `core/simplify.py`, `core/trim.py` (Forbici) |
 | Testo, testo su tracciato, testo variabile | `core/text.py`, `ui/dialogs_textpath.py`, `core/variables.py`, `ui/dialogs_vars.py` |
 | Galleria di forme, ingranaggi, puzzle, QR e codici a barre | `core/shapes_lib.py`, `core/gears.py`, `core/puzzle.py`, `core/codes.py` |
-| Aggancio, guide, distanze fisse, misura dei lati | `core/snapping.py`, `core/guides.py`, `core/ties.py` + `ui/ties_ui.py`, `core/lati.py` |
+| Aggancio, guide, misura dei lati | `core/snapping.py`, `core/guides.py`, `core/lati.py` |
+| Quote che tengono la distanza (strumento Quota), pulsante con i due righelli | `core/ties.py` + `ui/ties_ui.py`, `ui/tools.py` (`QuotaTool`), `ui/righello_barra.py` |
 | Coppie di riquadri che si toccano (velocità delle Forbici) | `core/pairs.py` |
 | Incastri, deformazione, nesting | `core/slots.py`, `core/warp.py`, `core/nesting.py` + `ui/dialogs_nest.py`, `ui/nest_manual.py` |
 | Annulla/ripeti, selezione, appunti | `ui/editor.py` (la tela e i pannelli non toccano il documento direttamente) |
