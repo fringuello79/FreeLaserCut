@@ -1145,9 +1145,9 @@ SCHEDE += [
   'risposta': "Prüf es zuerst am Bildschirm mit dem Werkzeug «Messen». Ist es schon dort falsch, kommt es aus der Datei "
               "(SVGs können in einem anderen Maßstab ankommen): korrigier es mit Breite und Höhe und geschlossenem "
               "Schloss. Stimmt es am Bildschirm, aber nicht auf dem Holz, hat die Steuerung falsche Schritte pro mm "
-              "($100 für X, $101 für Y): schick uns einen Bericht. Beim Schneiden nimmt der Strahl ein paar Zehntel "
+              "($100 für X, $101 für Y): Das korrigierst du mit Laser → Maschinenkonfiguration → «Achsen kalibrieren…». Beim Schneiden nimmt der Strahl ein paar Zehntel "
               "Millimeter weg: für genaue Steckverbindungen hilft «Formen versetzen…».",
-  'refs': ['H:tool:measure', 'H:num:lock', 'H:send_report', 'A:offset'],
+  'refs': ['H:tool:measure', 'H:num:lock', 'A:axis_calib', 'A:offset'],
   'domande': ['die masse stimmen nicht', 'die zeichnung wird kleiner als erwartet',
               'der gravierte kreis hat 48 statt 50', 'das geschnittene teil ist kleiner', 'die masse auf dem holz sind falsch',
               'die zeichnung wird groesser', 'schritte pro mm', 'importiertes svg ist winzig',
@@ -1532,9 +1532,9 @@ SCHEDE += [
   'domande': ['der kopf stößt bei der kalibrierung an', 'alarm 1 bei der kamerakalibrierung', 'die kalibrierung fährt gegen den endschalter', 'falscher arbeitsbereich', 'falcon stößt an die seiten', 'meinen bereich behalten']},
  {'id': 'calibra_piano_puntino',
   'titolo': 'Die Kamera der Arbeitsfläche mit dem Punkt kalibrieren (und die Maße der Maschine)',
-  'risposta': 'Der Befehl ist Laser → Kameras → «Kamerakalibrierung…»: Drücke in Teil 2 (Kamera von oben) auf «Kalibrieren». Der Kopf fährt mehrere Punkte an und schaltet einen schwachen Punkt ein, den die Kamera selbst sucht: Du brauchst einen hellen, flachen Karton und etwas Licht. Diese Kalibrierung richtet das Foto an der Arbeitsfläche aus, sie ändert nicht die Maße der Maschine. Hat dagegen das gravierte Teil die falschen Maße, liegt es an den Schritten pro mm der Steuerung ($100 für X, $101 für Y): Einen geführten Befehl dafür gibt es noch nicht, schick uns einen Bericht und wir helfen dir.',
-  'refs': ['A:camera_calib', 'H:send_report'],
-  'domande': ['befehl zum kalibrieren der maße der arbeitsfläche mit dem punkt', 'arbeitsfläche mit dem punkt kalibrieren', 'wie kalibriere ich die achsen', 'achsen kalibrieren', 'maße der arbeitsfläche kalibrieren', 'wo ist die kalibrierung mit dem punkt', 'maße der maschine kalibrieren']},
+  'risposta': 'Der Befehl ist Laser → Kameras → «Kamerakalibrierung…»: Drücke in Teil 2 (Kamera von oben) auf «Kalibrieren». Der Kopf fährt mehrere Punkte an und schaltet einen schwachen Punkt ein, den die Kamera selbst sucht: Du brauchst einen hellen, flachen Karton und etwas Licht. Diese Kalibrierung richtet das Foto an der Arbeitsfläche aus, sie ändert nicht die Maße der Maschine. Hat dagegen das gravierte Teil die falschen Maße, liegt es an den Schritten pro mm der Steuerung ($100 für X, $101 für Y): Das korrigierst du mit Laser → Maschinenkonfiguration → «Achsen kalibrieren…».',
+  'refs': ['A:camera_calib', 'A:axis_calib'],
+  'domande': ['befehl zum kalibrieren der maße der arbeitsfläche mit dem punkt', 'arbeitsfläche mit dem punkt kalibrieren', 'maße der arbeitsfläche kalibrieren', 'wo ist die kalibrierung mit dem punkt']},
  {'id': 'materiali_esporta',
   'titolo': 'Die Materialbibliothek exportieren oder importieren',
   'risposta': "Laser → Materialien → «Materialbibliothek exportieren…» speichert die Einträge, die du hinzugefügt hast (die Tabellen der Hersteller sind schon im Programm), und auf Wunsch die aus Fotos erlernten Materialien in einer .flcmateriali-Datei. Auf dem anderen Computer, oder für einen Freund, «Materialbibliothek importieren…»: Wähle, ob die Einträge zu deinen hinzukommen oder die ganze Bibliothek ersetzen, und bei doppelten, ob deine oder die der Datei bleiben. Fehlerhafte Einträge werden verworfen, und das Programm sagt, welche; vor dem Schreiben legt es selbst eine Kopie der aktuellen Bibliothek an. Dieselben zwei Befehle gibt es auch im Fenster «Materialbibliothek».",
@@ -1888,6 +1888,34 @@ SCHEDE += [{'id': 'kerf_segno',
               'der kopf startet mit höchstgeschwindigkeit und verliert schritte',
               'er verliert schritte wenn er von der referenzfahrt startet',
               'der laser verliert schritte bei leerfahrten']}]
+SCHEDE += [{'id': 'calibra_assi',  # 1.0
+  'titolo': 'Die Achsen kalibrieren: Die Maschine hält die Maße nicht ein',
+  'risposta': 'Nötig, wenn ein Motiv von 100 mm mit 99 oder 101 herauskommt. Es geht mit GRBL-Maschinen, verbunden '
+              'und referenziert. 1) Lege Karton oder zwei 5 cm breite Streifen entlang der beiden Seiten, die an '
+              'der Referenzecke beginnen, befestige sie und stelle den Fokus ein. 2) Öffne Laser → '
+              'Maschinenkonfiguration → «Achsen kalibrieren…». 3) Wähle bei «Womit misst du?» Messschieber oder '
+              'Lineal: Je länger der Abstand, desto genauer die Messung. 4) Drücke «Rahmen», um zu prüfen, dass die'
+              ' Linien auf den Karton fallen, setze die Schutzbrille auf und drücke «Starten»: Es graviert zwei '
+              'Linien je Achse. 5) Miss von Mitte zu Mitte oder von der linken Kante der einen Linie zur linken '
+              'Kante der anderen und trage die zwei Zahlen ein. 6) Meldet das Fenster, dass es stimmt, bist du '
+              'fertig. Schlägt es eine Korrektur vor, drücke «Anwenden und neu referenzieren»: Es sichert die '
+              'Einstellungen, schreibt die neuen Werte in die Steuerung und liest sie zurück. 7) Wiederhole den '
+              'Test zur Bestätigung. Bei mehr als 2 % Unterschied verlangt es eine zweite Messung, bevor sich etwas'
+              ' ändert. «Vorherige Werte zurücksetzen» macht es rückgängig. Es hilft nicht bei Kreisen, die sich '
+              'nicht schließen, oder Zickzacklinien (das sind Riemen und Schrauben), und nicht bei den Zehnteln, '
+              'die der Strahl beim Schneiden wegnimmt: Dafür gibt es den «Schnittspalt-Test…».',
+  'refs': ['A:axis_calib', "T:Applica e rifai l'homing", 'T:Rimetti i valori di prima', 'A:kerf_test'],
+  'domande': ['wie kalibriere ich die achsen',
+              'ein quadrat von 100 mm misst 99',
+              'achsen kalibrieren',
+              'achskalibrierung',
+              'ein teil von 100 mm kommt mit 99 heraus',
+              'die maschine macht falsche maße',
+              'schritte pro millimeter korrigieren',
+              '$100 und $101 ändern',
+              'maße der maschine kalibrieren',
+              'achskalibrierung rückgängig machen',
+              'das gravierte quadrat ist auf einer seite länger']}]
 SCHEDE += [{'id': 'affina_testa',  # 1.0
   'titolo': 'Das Motiv passt in der Kopfansicht nicht zur Gravur',
   'risposta': 'Benutze «Mit dem letzten Auftrag verfeinern…» in der Kopfansicht, im Feld «Kalibrierung». Graviere '

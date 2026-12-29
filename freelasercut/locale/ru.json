@@ -6236,7 +6236,6 @@
  "Correzione della scansione avanti e indietro: rifai la prova": "Коррекция двунаправленного сканирования: повторите пробу",
  "Un motore muove il ponte, l'altro la testa": "Один мотор двигает портал, другой — головку",
  "Due motori fermi negli angoli, cinghie incrociate": "Два неподвижных мотора в углах, перекрещенные ремни",
- "Calibra gli assi (in prova)": "Калибровка осей (тестируется)",
  "Per quando un pezzo da 100 mm esce da 99 o da 101. Incidi quattro righe su un cartoncino, misura la distanza fra le righe di ogni asse e FreeLaserCut corregge i passi per millimetro della scheda ($100 e $101): prima fa una copia delle impostazioni, poi scrive, rilegge e rifà l'homing. Se la correzione è più piccola di quanto puoi misurare non cambia niente; «Rimetti i valori di prima» torna indietro.": "На случай, когда деталь в 100 мм получается 99 или 101. Выгравируйте четыре линии на картоне, измерьте расстояние между линиями каждой оси, и FreeLaserCut исправит шаги на миллиметр платы ($100 и $101): сначала сделает копию настроек, затем запишет, прочитает снова и выполнит возврат в исходное положение. Если поправка меньше точности измерения, ничего не меняется; «Вернуть прежние значения» отменяет изменение.",
  "foto insufficienti": "недостаточно снимков",
  "i punti in cui si vede la testa non tornano fra loro": "точки, где видна голова, не согласуются между собой",

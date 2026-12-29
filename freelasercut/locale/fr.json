@@ -6236,7 +6236,6 @@
  "Correzione della scansione avanti e indietro: rifai la prova": "Correction du balayage aller-retour : refais l'essai",
  "Un motore muove il ponte, l'altro la testa": "Un moteur déplace le portique, l'autre la tête",
  "Due motori fermi negli angoli, cinghie incrociate": "Deux moteurs fixes dans les coins, courroies croisées",
- "Calibra gli assi (in prova)": "Calibrer les axes (en test)",
  "Per quando un pezzo da 100 mm esce da 99 o da 101. Incidi quattro righe su un cartoncino, misura la distanza fra le righe di ogni asse e FreeLaserCut corregge i passi per millimetro della scheda ($100 e $101): prima fa una copia delle impostazioni, poi scrive, rilegge e rifà l'homing. Se la correzione è più piccola di quanto puoi misurare non cambia niente; «Rimetti i valori di prima» torna indietro.": "Pour quand une pièce de 100 mm sort à 99 ou à 101. Grave quatre lignes sur un carton, mesure la distance entre les lignes de chaque axe et FreeLaserCut corrige les pas par millimètre de la carte ($100 et $101) : il fait d'abord une copie des réglages, puis il écrit, relit et refait le homing. Si la correction est plus petite que ce que tu peux mesurer, rien ne change ; « Remettre les valeurs d'avant » revient en arrière.",
  "foto insufficienti": "photos insuffisantes",
  "i punti in cui si vede la testa non tornano fra loro": "les points où l'on voit la tête ne concordent pas entre eux",

@@ -1102,9 +1102,10 @@ SCHEDE += [
   'titolo': "The engraved piece isn't the right size",
   'risposta': "First check on screen with the «Measure» tool. If it is already wrong there, it comes from the file (SVGs "
               "can arrive at another scale): fix it with width and height and the lock closed. If it is right on screen "
-              "but wrong on the wood, the board has the wrong steps per mm ($100 for X, $101 for Y): send us a report. "
+              "but wrong on the wood, the board has the wrong steps per mm ($100 for X, $101 for Y): "
+              "correct them with Laser → Machine setup → «Calibrate the axes…». "
               "In cuts the beam takes away a few tenths of a millimetre: for precise joints «Offset shapes…» helps.",
-  'refs': ['H:tool:measure', 'H:num:lock', 'H:send_report', 'A:offset'],
+  'refs': ['H:tool:measure', 'H:num:lock', 'A:axis_calib', 'A:offset'],
   'domande': ["the sizes don't match", 'the design comes out smaller than expected',
               'the engraved circle is 48 instead of 50', 'the cut piece is smaller', 'the sizes on the wood are wrong',
               'the design comes out bigger', 'steps per mm', 'imported svg is tiny',
@@ -1470,9 +1471,9 @@ SCHEDE += [
   'domande': ['the head hits during calibration', 'alarm 1 during camera calibration', 'the calibration hits the limit switch', 'wrong work area', 'falcon hits the sides', 'keep my area']},
  {'id': 'calibra_piano_puntino',
   'titolo': "Calibrating the bed camera with the dot (and the machine's measurements)",
-  'risposta': "The command is Laser → Cameras → «Camera calibration…»: in part 2 (the overhead camera) press «Calibrate». The head moves to several points and switches on a weak dot, which the camera finds by itself: you need a flat, light-coloured cardboard and some light. This calibration aligns the photo with the bed; it does not change the machine's measurements. If it is the engraved piece that has the wrong size, it depends on the board's steps per mm ($100 for X, $101 for Y): there is no guided command to tune them yet, so send us a report and we'll help.",
-  'refs': ['A:camera_calib', 'H:send_report'],
-  'domande': ['command to calibrate the bed measurements with the dot', 'calibrate the bed with the dot', 'how do I calibrate the axes', 'axis calibration', 'calibrate the bed measurements', 'where is the dot calibration', 'calibrate the machine measurements']},
+  'risposta': "The command is Laser → Cameras → «Camera calibration…»: in part 2 (the overhead camera) press «Calibrate». The head moves to several points and switches on a weak dot, which the camera finds by itself: you need a flat, light-coloured cardboard and some light. This calibration aligns the photo with the bed; it does not change the machine's measurements. If it is the engraved piece that has the wrong size, it depends on the board's steps per mm ($100 for X, $101 for Y): you correct them with Laser → Machine setup → «Calibrate the axes…».",
+  'refs': ['A:camera_calib', 'A:axis_calib'],
+  'domande': ['command to calibrate the bed measurements with the dot', 'calibrate the bed with the dot', 'calibrate the bed measurements', 'where is the dot calibration']},
  {'id': 'materiali_esporta',
   'titolo': 'Exporting or importing the material library',
   'risposta': "Laser → Materials → «Export the material library…» saves to a .flcmateriali file the entries you added (the manufacturers' tables are already in the program) and, if you want, the materials learned from photos. On the other computer, or for a friend, «Import a material library…»: choose whether to add the entries to yours or replace the whole library, and for duplicates whether to keep yours or the file's. Wrong entries are discarded and the program says which; before writing it makes a copy of your current library by itself. The same two commands are also in the «Material library» window.",
@@ -1816,6 +1817,35 @@ SCHEDE += [{'id': 'kerf_segno',
               'the head starts at full speed and loses steps',
               'it loses steps when it starts from homing',
               'the laser loses steps during travel moves']}]
+SCHEDE += [{'id': 'calibra_assi',  # 1.0
+  'titolo': "Calibrating the axes: the machine doesn't make the right sizes",
+  'risposta': 'Use it when a 100 mm design comes out at 99 or 101. It works with GRBL machines, connected and '
+              'homed. 1) Place and secure a piece of card, or two strips 5 cm wide, along the two sides that start '
+              'from the homing corner, and set the focus. 2) Open Laser → Machine setup → «Calibrate the axes…». 3)'
+              ' Under «What do you measure with?» choose calliper or ruler: the longer the distance, the more '
+              'precise the measurement. 4) Press «Frame» to check that the lines fall on the card, put your goggles'
+              ' on and press «Start»: it engraves two lines for each axis. 5) Measure from centre to centre, or '
+              'from the left edge of one line to the left edge of the other, and type the two numbers. 6) If it '
+              'says it is right, you are done. If it suggests a correction, press «Apply and home again»: it copies'
+              ' the settings, writes the new values to the board and reads them back. 7) Repeat the test to '
+              'confirm. If the difference is over 2 % it asks for a second measurement before changing anything. '
+              "«Put the previous values back» undoes it. It does not help with circles that don't close or zigzag "
+              'lines (that is belts and screws), nor with the few tenths the beam removes when cutting: for those '
+              'use the «Kerf test…».',
+  'refs': ['A:axis_calib', "T:Applica e rifai l'homing", 'T:Rimetti i valori di prima', 'A:kerf_test'],
+  'domande': ['how do I calibrate the axes',
+              'calibrate the x and y axes',
+              'a 100 mm square measures 99',
+              'fix the steps per mm of the axes',
+              'axis calibration',
+              'how to calibrate the axes',
+              'a 100 mm piece comes out 99',
+              'the machine makes the wrong sizes',
+              'correct the steps per millimetre',
+              'change $100 and $101',
+              'calibrate the machine measurements',
+              'undo the axis calibration',
+              'the engraved square is longer on one side']}]
 SCHEDE += [{'id': 'affina_testa',  # 1.0
   'titolo': 'The design does not match the engraving in the head view',
   'risposta': 'Use «Refine with the last job…» in the head view, in the «Calibration» box. Engrave a design a few '

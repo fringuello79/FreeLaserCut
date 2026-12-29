@@ -6236,7 +6236,6 @@
  "Correzione della scansione avanti e indietro: rifai la prova": "Correção do varrimento de ida e volta: repete a prova",
  "Un motore muove il ponte, l'altro la testa": "Um motor move a ponte, o outro a cabeça",
  "Due motori fermi negli angoli, cinghie incrociate": "Dois motores fixos nos cantos, correias cruzadas",
- "Calibra gli assi (in prova)": "Calibrar os eixos (em teste)",
  "Per quando un pezzo da 100 mm esce da 99 o da 101. Incidi quattro righe su un cartoncino, misura la distanza fra le righe di ogni asse e FreeLaserCut corregge i passi per millimetro della scheda ($100 e $101): prima fa una copia delle impostazioni, poi scrive, rilegge e rifà l'homing. Se la correzione è più piccola di quanto puoi misurare non cambia niente; «Rimetti i valori di prima» torna indietro.": "Para quando uma peça de 100 mm sai com 99 ou 101. Grava quatro linhas numa cartolina, mede a distância entre as linhas de cada eixo e o FreeLaserCut corrige os passos por milímetro da placa ($100 e $101): primeiro faz uma cópia das definições, depois escreve, volta a ler e refaz o homing. Se a correção for menor do que consegues medir não muda nada; «Repor os valores de antes» volta atrás.",
  "foto insufficienti": "fotos insuficientes",
  "i punti in cui si vede la testa non tornano fra loro": "os pontos onde se vê a cabeça não batem entre si",

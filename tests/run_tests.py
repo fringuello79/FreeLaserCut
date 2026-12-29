@@ -998,7 +998,7 @@ if __name__ == "__main__":
     run_suite("test_v2319_rapporti.py", "0.23.19: rapporti 17-18/12 nell'interfaccia Banco", "banco")
     run_suite("test_v2319_catalogo_swift_mini.py", "0.23.19: Atomstack Swift Mini nel catalogo e riconosciuta dalla scheda vera (734A)")
     run_suite("test_v2319_mcp_spento.py", "0.23.19: avvio senza il collegamento con Claude (MCP), spento di serie: si accende da «Collega a Claude», chi l'usava già lo trova acceso e gli si chiede una volta, il server MCP non riapre FreeLaserCut se è spento")
-    run_suite("test_v2319_calibra_assi.py", "0.23.19: Calibra gli assi (in prova): lavoro dei segni, misura sul simulatore con la meccanica vera, scrittura di $100/$101 con rilettura e homing, ritorno ai valori di prima, struttura CoreXY, guasti")
+    run_suite("test_v2319_calibra_assi.py", "0.23.19: Calibra gli assi: lavoro dei segni, misura sul simulatore con la meccanica vera, scrittura di $100/$101 con rilettura e homing, ritorno ai valori di prima, struttura CoreXY, guasti")
     run_suite("test_v2319_calibra_assi.py", "0.23.19: Calibra gli assi nell'interfaccia Banco", "banco")
     run_suite("test_v2319_lotto_1912.py", "0.23.19: lotto 19/12: anteprima dei toni di grigio veloce con cento nomi in tracciato (3C75), iKier K1 Pro 24W e Acmer P1 S Pro 6W nel catalogo")
     run_suite("test_v2318_nodi_barra.py", "0.23.18 (Ale, 16/12): barretta dei comandi dei nodi sul pulsante Nodi (compare al passaggio, puntina, comandi grigi con il perché, blocco durante l'incisione nel Banco); comandi nuovi «Togli le maniglie», «Maniglie simmetriche», «Rendi curvo il tratto»; comandi dei tratti fra i nodi selezionati; «Nodo ad angolo» su un nodo morbido ora resta; un Annulla per comando, forme invariate al micron; guasti messi apposta")

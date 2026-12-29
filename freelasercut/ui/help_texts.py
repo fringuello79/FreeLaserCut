@@ -470,7 +470,7 @@ HELP = {
     "cross_here": (tr("Porta la croce rossa qui"), tr(
         "Tasto destro sul piano, con la macchina connessa e il puntatore rosso misurato: la croce rossa va nel punto dove "
         "hai fatto clic, per controllare con gli occhi se il pezzo è al posto giusto."), None),
-    "axis_calib": (tr("Calibra gli assi (in prova)"), tr(
+    "axis_calib": (tr("Calibra gli assi"), tr(
         "Per quando un pezzo da 100 mm esce da 99 o da 101. Incidi quattro righe su un cartoncino, misura la distanza "
         "fra le righe di ogni asse e FreeLaserCut corregge i passi per millimetro della scheda ($100 e $101): prima fa "
         "una copia delle impostazioni, poi scrive, rilegge e rifà l'homing. Se la correzione è più piccola di quanto "

@@ -94,7 +94,8 @@ DOMANDE = {"it": ("come attivo l'autocalibrazione", "la camera si calibra da sol
            "en": ("auto calibration", "how do I turn on auto-calibration"),
            "de": ("autokalibrierung", "wie schalte ich die autokalibrierung ein")}
 VICINE = {"it": (("la camera non vede il puntino", "calibra_camera"), ("non riesco a calibrare la camera", "calibra_camera"),
-                 ("come calibro gli assi", "calibra_piano_puntino")),
+                 ("come calibro gli assi", "calibra_assi"),
+                 ("calibrare il piano con il puntino", "calibra_piano_puntino")),
           "en": (("the camera doesn't match the engraved spot", "calibra_camera"),),
           "de": (("der kopf stößt bei der kalibrierung an", "calibrazione_finecorsa"),)}
 

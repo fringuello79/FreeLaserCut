@@ -53,7 +53,7 @@ OLD = ["connect", "home", "unlock_m", "frame", "verify", "preview", "start", "pa
        "board_backup", "profile_export", "profile_import",
        "materials_export", "materials_import",  # 0.23.18: esporta e importa la libreria dei materiali
        "autocal", "calibra_piano",  # 0.23.19: Autocalibrazione, Calibra la telecamera del piano
-       "axis_calib",  # 0.23.19: Calibra gli assi (in prova)
+       "axis_calib",  # 0.23.19: Calibra gli assi
        "kerf_test",  # 0.25.0: Test del kerf
        "pointer", "laser_on_cross"]  # 0.25.1: puntatore rosso (in prova)
 GROUPS = {"Materiali": ["materials", "taratura", "material_test", "kerf_test", "learned", "materials_export",

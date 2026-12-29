@@ -1,5 +1,5 @@
 # FreeLaserCut — © 2026 fringuello79 — GPL-3.0-or-later
-"""0.23.19 — Laser → Configurazione della macchina → Calibra gli assi (funzione in prova, sotto la password).
+"""0.23.19 — Laser → Configurazione della macchina → Calibra gli assi (per tutti dalla 1.0).
 
 Tre passi: 1 Incidi (quattro righe), 2 Misura (due numeri), 3 Applica (scrive $100/$101 con lo Scrittore e rifà
 l'homing). I conti stanno in core/calibra_assi.py, il
@@ -22,6 +22,8 @@ from . import style
 from .widgets import section
 
 STRUMENTI = (("righello", "Righello o metro (± 0,5 mm)"), ("calibro", "Calibro (± 0,1 mm)"))
+
+PER_TUTTI = True  # 1.0: provata su un Longer B1 il 29/12/2026. False = solo con le funzioni in prova sbloccate
 
 
 def numero(testo):

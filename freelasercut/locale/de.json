@@ -6236,7 +6236,6 @@
  "Correzione della scansione avanti e indietro: rifai la prova": "Korrektur des Hin-und-her-Scannens: Test wiederholen",
  "Un motore muove il ponte, l'altro la testa": "Ein Motor bewegt das Portal, der andere den Kopf",
  "Due motori fermi negli angoli, cinghie incrociate": "Zwei feste Motoren in den Ecken, gekreuzte Riemen",
- "Calibra gli assi (in prova)": "Achsen kalibrieren (im Test)",
  "Per quando un pezzo da 100 mm esce da 99 o da 101. Incidi quattro righe su un cartoncino, misura la distanza fra le righe di ogni asse e FreeLaserCut corregge i passi per millimetro della scheda ($100 e $101): prima fa una copia delle impostazioni, poi scrive, rilegge e rifà l'homing. Se la correzione è più piccola di quanto puoi misurare non cambia niente; «Rimetti i valori di prima» torna indietro.": "Für den Fall, dass ein 100-mm-Teil mit 99 oder 101 herauskommt. Graviere vier Linien auf Karton, miss den Abstand zwischen den Linien jeder Achse, und FreeLaserCut korrigiert die Schritte pro Millimeter der Platine ($100 und $101): zuerst eine Kopie der Einstellungen, dann schreiben, zurücklesen und neu referenzieren. Ist die Korrektur kleiner als das, was du messen kannst, ändert sich nichts; «Vorherige Werte zurücksetzen» macht es rückgängig.",
  "foto insufficienti": "zu wenige Fotos",
  "i punti in cui si vede la testa non tornano fra loro": "die Punkte, an denen der Kopf zu sehen ist, passen nicht zusammen",

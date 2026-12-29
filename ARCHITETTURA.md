@@ -73,7 +73,7 @@ Dove sta ogni cosa, per aprire solo i file che servono. Chi usa un file e quali 
 | Taratura da foto, materiali imparati | `core/test_photo.py`, `core/burn_curve.py`, `ui/dialogs_testphoto.py`, `ui/dialogs_curves.py` |
 | Taratura in un colpo (camera), limiti di sicurezza | `core/taratura.py`, `core/taratura_limiti.py`, `ui/dialogs_taratura.py` |
 | Correzione della scansione | `core/scan_test.py` + `ui/dialogs_scan.py` |
-| Calibrazione degli assi (in prova): conti, segni da incidere, scrittura sulla scheda | `core/calibra_assi.py`, `core/calibra_assi_lavoro.py`, `calibra_assi_scrivi.py` |
+| Calibrazione degli assi: conti, segni da incidere, scrittura sulla scheda | `core/calibra_assi.py`, `core/calibra_assi_lavoro.py`, `calibra_assi_scrivi.py` |
 
 ### Macchina
 | Che cosa | Dove |

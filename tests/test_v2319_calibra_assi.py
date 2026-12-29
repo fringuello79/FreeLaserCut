@@ -1,5 +1,5 @@
 # FreeLaserCut — © 2026 fringuello79 — GPL-3.0-or-later
-"""Versione 0.23.19 — «Calibra gli assi» (funzione in prova): finestra, lavoro dei segni e scrittura di $100/$101.
+"""Versione 0.23.19 — «Calibra gli assi» (per tutti dalla 1.0): finestra, lavoro dei segni e scrittura di $100/$101.
 
 Sul simulatore con la meccanica vera
 (`sim.mech`): la scheda crede di avere 80 passi/mm, la macchina ne vuole altri. Controlli numerici sui segni incisi.
@@ -79,6 +79,8 @@ def until(fn, t=30.0):
     return fn()
 
 
+from freelasercut.ui import dialogs_calibra_assi as DCA  # noqa: E402
+
 w = main_window.MainWindow()
 w.resize(1400, 900)
 w.show()
@@ -88,7 +90,10 @@ ctl = w.ctl
 # ------------------------------------------------------------------ A condizioni e password
 admin.set_unlocked(w.qs, False)
 w._apply_admin()
-check("A1 senza password la voce non si vede e la finestra non si apre",
+check("A1 1.0, per tutti: senza password la voce si vede", w.acts["axis_calib"].isVisible())
+DCA.PER_TUTTI = False
+w._apply_admin()
+check("A1b rimessa in prova: senza password la voce non si vede e la finestra non si apre",
       not w.acts["axis_calib"].isVisible() and w.calibra_assi_dialog() is None)
 menu = w.m_laser_groups.get("Configurazione della macchina")
 voci = [a for a in (menu.actions() if menu else [])]
@@ -96,8 +101,12 @@ check("A2 la voce sta in «Configurazione della macchina», dopo la correzione d
       w.acts["axis_calib"] in voci and voci.index(w.acts["axis_calib"]) == voci.index(w.acts["scan_offset"]) + 1)
 admin.set_unlocked(w.qs, True)
 w._apply_admin()
-check("A3 con la password la voce si vede", w.acts["axis_calib"].isVisible())
+check("A3 …con la password sì", w.acts["axis_calib"].isVisible())
+DCA.PER_TUTTI = True
+admin.set_unlocked(w.qs, False)
+w._apply_admin()
 dlg = w.calibra_assi_dialog()
+check("A3b per tutti: la finestra si apre senza password", dlg is not None)
 check("A4 macchina non collegata: Avvia spento e la condizione segnata", dlg is not None and not dlg.b_avvia.isEnabled()
       and "✘ Macchina collegata" in dlg.cond.text(), dlg.cond.text() if dlg else None)
 p = MachineProfile()
@@ -529,12 +538,14 @@ check("X7 guasto: decisione che salta la conferma — il pulsante si accenderebb
       acceso and not dlg.b_applica.isEnabled())
 dlg.campi["X"].clear()
 dlg.campi["Y"].clear()
-# X8 voce visibile senza password
+# X8 voce visibile senza password, con la funzione rimessa in prova
+DCA.PER_TUTTI = False
 admin.set_unlocked(w.qs, False)
 w._apply_admin()
 w.acts["axis_calib"].setVisible(True)
 check("X8 guasto: voce visibile senza password — A1 se ne accorge (e la finestra comunque non si apre)",
       w.acts["axis_calib"].isVisible() and w.calibra_assi_dialog() is None)
+DCA.PER_TUTTI = True
 admin.set_unlocked(w.qs, True)
 w._apply_admin()
 # X9 scrittura con il rotativo acceso / in allarme (lo Scrittore ricontrolla da solo)
@@ -575,6 +586,29 @@ SCR.Scrittore._leggi = vera
 check("X12 guasto: lettura fresca saltata — D10 resta valida perché si confronta con l'ultima lettura (la prova lo mostra)",
       cod == "cambiate")
 sim.settings[100] = sim.settings[101] = "80.000"
+
+# ------------------------------------------------------------------ L Lucio la sa spiegare (domande scritte per la prova)
+from freelasercut.lucio.motore import Lucio  # noqa: E402
+
+DOMANDE = {"it": ("come si tarano gli assi", "come tarare gli assi del laser", "calibrare assi x e y", "devo correggere i passi per mm",
+                  "ho fatto un quadrato da 100 e misura 99", "come rimetto i passi di prima dopo la calibrazione degli assi"),
+           "en": ("how do I calibrate the axes", "my 100 mm square measures 99", "fix the steps per mm of the axes"),
+           "de": ("wie kalibriere ich die achsen", "achsen x und y kalibrieren", "mein quadrat von 100 mm misst 99")}
+
+
+def prima_scheda(lg, d):
+    e, s_ = Lucio(lingua=lg).rispondi(d)
+    return e, [x["id"] for x in s_][:2]
+
+
+male = [(lg, d, prima_scheda(lg, d)) for lg, dd in DOMANDE.items() for d in dd
+        if prima_scheda(lg, d)[0] not in ("risposta", "chiedi") or prima_scheda(lg, d)[1][:1] != ["calibra_assi"]]
+check("L1 Lucio: le domande sugli assi, in tre lingue, trovano per prima la scheda con i passi (o la propongono)", not male, male)
+passi = {lg: next(s_ for s_ in __import__(f"freelasercut.lucio.schede_{lg}", fromlist=["SCHEDE"]).SCHEDE
+                  if s_["id"] == "calibra_assi")["risposta"] for lg in DOMANDE}
+check("L2 …i sette passi ci sono tutti, con gli occhiali e il modo di tornare indietro",
+      all(all(f"{n}) " in t for n in range(1, 8)) for t in passi.values()) and "occhiali" in passi["it"]
+      and "goggles" in passi["en"] and "Schutzbrille" in passi["de"] and "Rimetti i valori di prima" in passi["it"])
 
 dlg.close()
 ctl.disconnect_port()

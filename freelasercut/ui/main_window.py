@@ -4277,7 +4277,9 @@ class MainWindow(QMainWindow):
         from . import dialogs_kerf
 
         self.acts["kerf_test"].setVisible(dialogs_kerf.PER_TUTTI or admin.unlocked(self.qs))  # 0.25.0, in prova
-        self.acts["axis_calib"].setVisible(admin.unlocked(self.qs))  # 0.23.19: Calibra gli assi, in prova
+        from . import dialogs_calibra_assi
+
+        self.acts["axis_calib"].setVisible(dialogs_calibra_assi.PER_TUTTI or admin.unlocked(self.qs))
         self.pointer_visible()
         from . import autocal_ui
 
@@ -7348,13 +7350,14 @@ class MainWindow(QMainWindow):
         dlg.show()
         return dlg
 
-    # ================================================================ 0.23.19: Calibra gli assi (in prova)
+    # ================================================================ 0.23.19: Calibra gli assi (per tutti dalla 1.0)
     def calibra_assi_dialog(self):
-        """Laser → Configurazione della macchina → Calibra gli assi. Solo con le funzioni in prova sbloccate: la
-        finestra scrive $100/$101 nella scheda. -> la finestra, oppure None."""
+        """Laser → Configurazione della macchina → Calibra gli assi: la finestra scrive $100/$101
+        nella scheda. -> la finestra, oppure None."""
         from .. import admin
+        from . import dialogs_calibra_assi
 
-        if not admin.unlocked(self.qs):
+        if not (dialogs_calibra_assi.PER_TUTTI or admin.unlocked(self.qs)):
             return None
         if getattr(self, "_ca_dlg", None) is not None:
             self._ca_dlg.raise_()

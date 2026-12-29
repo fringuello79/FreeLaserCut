@@ -1719,9 +1719,9 @@ SCHEDE += [
   'risposta': "Prima guarda sullo schermo con lo strumento «Misura». Se è già sbagliato lì, viene dal file (gli SVG "
               "possono arrivare in un'altra scala): sistemalo con larghezza e altezza e il lucchetto chiuso. Se sullo "
               "schermo è giusto ma sul legno no, la scheda ha i passi per mm sbagliati ($100 per X, $101 per Y): "
-              "mandaci un rapporto. Nei tagli, il raggio porta via qualche decimo di millimetro: per gli incastri "
+              "si correggono con Laser → Configurazione della macchina → «Calibra gli assi…». Nei tagli, il raggio porta via qualche decimo di millimetro: per gli incastri "
               "precisi aiuta «Offset forme…».",
-  'refs': ['H:tool:measure', 'H:num:lock', 'H:send_report', 'A:offset'],
+  'refs': ['H:tool:measure', 'H:num:lock', 'A:axis_calib', 'A:offset'],
   'domande': ['le misure non corrispondono', 'il disegno viene più piccolo del previsto',
               'il cerchio inciso misura 48 invece di 50', 'il pezzo tagliato è più piccolo',
               'le misure sul legno sono sbagliate', 'il disegno esce più grande', 'non rispetta le misure',
@@ -2094,9 +2094,9 @@ SCHEDE += [
   'domande': ['la testa sbatte durante la calibrazione', 'allarme 1 durante la calibrazione della camera', 'la calibrazione va contro il finecorsa', 'area di lavoro sbagliata', 'falcon sbatte ai lati', 'tengo la mia area']},
  {'id': 'calibra_piano_puntino',
   'titolo': 'Calibrare la camera del piano con il puntino (e le misure della macchina)',
-  'risposta': "Il comando è Laser → Telecamere → «Calibrazione delle telecamere…»: nella parte 2 (telecamera dall'alto) premi «Calibra». La testa si sposta in più punti e accende un puntino debole, che la camera cerca da sola: serve un cartone chiaro e piatto e un po' di luce. Questa calibrazione allinea la foto al piano, non cambia le misure della macchina. Se invece è il pezzo inciso a non avere le misure giuste, dipende dai passi per mm della scheda ($100 per X, $101 per Y): un comando guidato per tararli non c'è ancora, mandaci un rapporto e ti aiutiamo.",
-  'refs': ['A:camera_calib', 'H:send_report'],
-  'domande': ['comando per calibratura misure piano con puntino', 'calibrare il piano con il puntino', 'come calibro gli assi', 'calibrazione degli assi', 'calibrare le misure del piano', 'dove trovo la calibrazione con il puntino', 'taratura del piano con il puntino laser', 'calibrare le misure della macchina']},
+  'risposta': "Il comando è Laser → Telecamere → «Calibrazione delle telecamere…»: nella parte 2 (telecamera dall'alto) premi «Calibra». La testa si sposta in più punti e accende un puntino debole, che la camera cerca da sola: serve un cartone chiaro e piatto e un po' di luce. Questa calibrazione allinea la foto al piano, non cambia le misure della macchina. Se invece è il pezzo inciso a non avere le misure giuste, dipende dai passi per mm della scheda ($100 per X, $101 per Y): si correggono con Laser → Configurazione della macchina → «Calibra gli assi…».",
+  'refs': ['A:camera_calib', 'A:axis_calib'],
+  'domande': ['comando per calibratura misure piano con puntino', 'calibrare il piano con il puntino', 'calibrare le misure del piano', 'dove trovo la calibrazione con il puntino', 'taratura del piano con il puntino laser']},
  {'id': 'materiali_esporta',
   'titolo': 'Esportare o importare la libreria dei materiali',
   'risposta': "Laser → Materiali → «Esporta la libreria dei materiali…» salva in un file .flcmateriali le voci che hai messo tu (le tabelle dei produttori sono già nel programma) e, se vuoi, i materiali imparati dalle foto. Sull'altro computer, o per un amico, «Importa una libreria di materiali…»: scegli se aggiungere le voci alle tue o sostituire tutta la libreria, e per i doppioni se tenere le tue o quelle del file. Le voci sbagliate si scartano e il programma dice quali; prima di scrivere fa da solo una copia della libreria di adesso. Gli stessi due comandi sono anche nella finestra «Libreria materiali».",
@@ -2465,6 +2465,36 @@ SCHEDE += [{'id': 'kerf_segno',
               'la testa parte a velocità massima e perde i passi',
               "perde i passi quando parte dall'homing",
               'il laser perde passi negli spostamenti a vuoto']}]
+SCHEDE += [{'id': 'calibra_assi',  # 1.0
+  'titolo': 'Calibrare gli assi: la macchina non fa le misure giuste',
+  'risposta': 'Serve quando un disegno da 100 mm esce da 99 o da 101. Si fa con le macchine GRBL, collegate e con '
+              "l'homing fatto. 1) Metti e ferma un cartoncino, anche due strisce larghe 5 cm, lungo i due lati che "
+              "partono dall'angolo dell'homing, e metti a fuoco. 2) Apri Laser → Configurazione della macchina → "
+              '«Calibra gli assi…». 3) In «Con che cosa misuri?» scegli il calibro o il righello: più lunga è la '
+              'distanza, più precisa è la misura. 4) Premi «Contorno» per controllare che le righe cadano sul '
+              'cartoncino, metti gli occhiali e premi «Avvia»: incide due righe per ogni asse. 5) Misura da centro '
+              "a centro, oppure dal bordo sinistro di una riga al bordo sinistro dell'altra, e scrivi i due numeri."
+              " 6) Se dice «Giusto», hai finito. Se propone una correzione, premi «Applica e rifai l'homing»: fa "
+              'una copia delle impostazioni, scrive i valori nuovi nella scheda e li rilegge. 7) Rifai la prova per'
+              ' conferma. Con una differenza oltre il 2 % chiede una seconda misura prima di cambiare. «Rimetti i '
+              'valori di prima» torna indietro. Non serve per i cerchi che non si chiudono o le linee a zig-zag (lì'
+              " sono cinghie e viti) né per i pochi decimi che il raggio toglie nel taglio: per quelli c'è il «Test"
+              ' del kerf…».',
+  'refs': ['A:axis_calib', "T:Applica e rifai l'homing", 'T:Rimetti i valori di prima', 'A:kerf_test'],
+  'domande': ['come si calibrano gli assi',
+              'calibrare gli assi x e y',
+              'un quadrato da 100 mm misura 99',
+              'come tarare gli assi',
+              'come calibro gli assi',
+              'calibrazione degli assi',
+              'taratura degli assi del laser',
+              'un pezzo da 100 mm esce da 99',
+              'la macchina fa le misure sbagliate',
+              'correggere i passi per millimetro',
+              'cambiare $100 e $101',
+              'calibrare le misure della macchina',
+              'ho calibrato gli assi e voglio tornare indietro',
+              'il quadrato inciso è più lungo su un lato']}]
 SCHEDE += [{'id': 'affina_testa',  # 1.0
   'titolo': "Il disegno non cade sull'incisione nella vista della testa",
   'risposta': "Usa «Affina con l'ultimo lavoro…» nella vista della testa, nel riquadro «Calibrazione». Incidi un "
