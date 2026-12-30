@@ -2394,6 +2394,9 @@ class Cockpit:
             # 0.23.16: con le pause di raffreddamento l'ora della fine le conta, e si dice quante ne restano
             self.eta.setText(tr("finisce verso le {0} (+ {1} pause)", fine, n) if n
                              else tr("finisce verso le {0}", fine))
+        else:  # 1.0 (Schivo): non si sa ancora: mai il numero rimasto dal lavoro di prima
+            self.left.setText("—")
+            self.eta.setText("")
         self.lines.setText(tr("trascorso {0}", _hms(time.time() - self._t0)))
 
     def _place_top(self, cv):

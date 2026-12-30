@@ -283,10 +283,18 @@ durante2 = [c[2] for c in sp2 if 101.0 <= c[0] < 159.0]
 check("F la pausa contata come lavoro: la prova vede il numero che si muove", max(durante2) - min(durante2) >= 2.0,
       (round(min(durante2), 1), round(max(durante2), 1)))
 
-vero_buf = job_clock.RIGHE_NEL_BUFFER
-job_clock.RIGHE_NEL_BUFFER = 0  # le righe confermate contate come già fatte (sono ancora nel buffer della scheda)
+vero_punto = job_clock.JobClock._punto
+
+
+def _tutte_fatte(self, n):  # le righe confermate contate come già fatte (sono ancora nel buffer della scheda)
+    w = min(job_clock.PRIOR_S, 0.2 * self._est(self.total))
+    self._rapporto = (self.active + w) / (self._est(n) + w)
+    return self._est(n)
+
+
+job_clock.JobClock._punto = _tutte_fatte
 s6 = simula([0.8] * 200 + [0.02] * 6000)
-job_clock.RIGHE_NEL_BUFFER = vero_buf
+job_clock.JobClock._punto = vero_punto
 check("F righe nel buffer contate come fatte: la prova vede l'errore grande (oltre il 30 % a metà)",
       errore_a(s6, 2, 0.5) > 0.3, round(errore_a(s6, 2, 0.5), 3))
 

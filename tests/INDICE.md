@@ -1,7 +1,7 @@
 # Prove automatiche di FreeLaserCut, per area
 
 Generato da `tests/run_tests.py` (non modificare a mano): ogni suite sta nell'area della sua descrizione.
-Suite: 668. Lancio completo: `python tests/run_tests.py`; una sola: `python tests/<file> [banco]`.
+Suite: 670. Lancio completo: `python tests/run_tests.py`; una sola: `python tests/<file> [banco]`.
 
 ## Wi-Fi, rete e telefono (34)
 
@@ -150,7 +150,7 @@ Suite: 668. Lancio completo: `python tests/run_tests.py`; una sola: `python test
 - `test_v2319_test_passate.py`: 0.23.19 test materiale con le passate che cambiano a ogni riga: numeri delle righe, ripetizioni e ordine nel G-code, finestra, lingue; guasti
 - `test_v2319_test_passate.py` (Banco): 0.23.19 test materiale con le passate che cambiano a ogni riga: numeri delle righe, ripetizioni e ordine nel G-code, finestra, lingue; guasti, nell'interfaccia Banco
 
-## Foto e immagini (65)
+## Foto e immagini (66)
 
 - `test_v10.py`: Foto veloci, Prepara foto, foto in linee e riempimento, prova foto
 - `test_v102.py`: Anteprima che non copre la foto, zoom a punti veri in Prepara foto
@@ -214,6 +214,7 @@ Suite: 668. Lancio completo: `python tests/run_tests.py`; una sola: `python test
 - `test_v2318_riesame_f.py`: 0.23.18 (riesame della F, punti 5–9 e 11): foto a mosaico, partenza della calibrazione completa e parcheggio salvato restano nella zona sicura delle calibrazioni (numeri del riesame: A1 Pro a 300 × 300, Ray5 Mini con 4 mm in più), con un profilo giusto niente cambia; allarme 1 mentre si incide un disco o seguito dal riavvio della scheda: esce la spiegazione dell'area; messaggio senza «dischi» nelle procedure che non incidono; guasti messi apposta
 - `test_v2317_lucio_schede.py`: 0.23.17: sei schede nuove di Lucio (doppio clic sulla foto, centine della Scultura 3D, K40 con le linee veloci, macro su un altro computer, costi dal disegno e monetina, calibrazione contro il finecorsa) nelle tre lingue; guasto messo apposta
 - `test_v2319_autocal_figure.py`: 0.23.19 Autocalibrazione, il disegno ritrovato dalle righe che si vedono: foto di prima buia e di dopo bianca, calibrazione di partenza sbagliata del 20 %, ruotata o spostata, figure mancanti, righe deboli su bianco pieno; errore in mm con la verità nota, sul lavoro e sul resto del piano; disegni che non c'entrano, specchiati o niente inciso rifiutati; lavori piccolissimi che non peggiorano il resto; guasto messo apposta
+- `test_v252_tempo_in_coda.py`: 1.0 (Schivo): tempo che manca dopo una ripresa: le righe ancora nella coda della scheda non sono fatte; code da 15 a 127 posti, tagli lunghi, foto, macchine più lente o più veloci della stima; guasto voluto
 - `test_v240_foto_insieme.py`: 0.25.0 (Evoluzione2): foto dello stesso livello con le righe in comune: stessi punti e stessa potenza, di serie niente cambia; guasti voluti
 - `test_v240_foto_insieme.py` (Banco): 0.25.0: foto con le righe in comune, interfaccia Banco
 - `test_v240_svg_foto_girata.py`: 0.25.0 (Evoluzione2): una foto girata, specchiata o inclinata si salva in SVG e si riapre com'è, anche da file di altri programmi; foto dritte scritte come prima; gruppi e ritaglio; guasto voluto
@@ -536,7 +537,7 @@ Suite: 668. Lancio completo: `python tests/run_tests.py`; una sola: `python test
 - `test_v240_nodi_posizione.py`: 0.25.0 (Evoluzione2): nodi con le frecce e con X e Y; linea con Maiusc ferma sul nodo; guasto voluto
 - `test_v240_nodi_posizione.py` (Banco): 0.25.0: nodi con le frecce e con X e Y, interfaccia Banco
 
-## Interfaccia (134)
+## Interfaccia (135)
 
 - `test_v06.py`: Lingue: inglese, italiano, spagnolo, francese, portoghese, tedesco
 - `test_v07.py`: Interfaccia Banco: ricerca comandi, strati, percorso, menu radiale, cabina, Officina
@@ -669,6 +670,7 @@ Suite: 668. Lancio completo: `python tests/run_tests.py`; una sola: `python test
 - `test_v251_rapporti.py` (Banco): 0.25.1: rapporti di fine dicembre, interfaccia Banco
 - `test_v252_partenza_lenta.py` (Banco): 0.25.2: avvicinamento lento, interfaccia Banco
 - `test_v252_verso_1_0.py` (Banco): 1.0: sicurezza e responsabilità, interfaccia Banco
+- `test_v252_tempo_in_coda.py` (Banco): 1.0: tempo che manca dopo una ripresa, interfaccia Banco
 - `test_v240_kerf.py` (Banco): 0.25.0: Test del kerf, interfaccia Banco
 - `test_v240_piccole_cose.py` (Banco): 0.25.0: piccole cose, interfaccia Banco
 - `test_v250_galleria_anteprime.py` (Banco): 0.25.0: anteprime della Galleria tenute, interfaccia Banco

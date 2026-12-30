@@ -1276,7 +1276,7 @@ class GrblController(QObject):
         self._job_total = len(clean)
         self._job_done = 0
         self._job_idle = 0
-        self.job_clock = JobClock(len(clean))
+        self.job_clock = JobClock(len(clean), coda=self.planner_blocks)
         self._job_raw_index = raw_index
         self._job_active = True
         self._job_t0 = time.time()  # 0.23.19: un allarme arrivato da qui in poi è quello che ha fermato il lavoro
