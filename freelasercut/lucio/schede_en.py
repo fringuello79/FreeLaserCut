@@ -330,8 +330,13 @@ SCHEDE = [
        ["qr code", "make a qr code", "barcode", "bar code"]),
     _s("nesting", "Arranging parts on the material (nesting)",
        "Arrange → «Optimize space (nesting)…»: it arranges the parts with the least waste on the bed, on a rectangle "
-       "or on an offcut. «Merge common cut lines» cuts shared sides only once.",
-       ["nesting", "save material", "arrange the parts on the sheet", "use offcuts", "fit the parts on the panel",
+       "or on an offcut. «Merge common cut lines» cuts shared sides only once."
+       " With «Custom rectangle» the window remembers the size and can draw the sheet border (on layer T1, "
+       "never engraved). It stays open: change a value and press «Arrange again».",
+       ["draw the nesting rectangle border",
+        "nesting without typing the size again every time",
+        "try nesting again with a different size",
+        "nesting", "save material", "arrange the parts on the sheet", "use offcuts", "fit the parts on the panel",
         "waste less space", "arrange objects automatically", "make everything fit on a piece of wood",
         "I have a piece of wood left over", "organise the parts so they fit", "lay out the objects by itself"]),
     _s("linee_comuni", "A shared side cut only once",

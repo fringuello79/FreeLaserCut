@@ -644,9 +644,14 @@ SCHEDE = [{'id': 'livello_spento',
  {'id': 'nesting',
   'titolo': 'Sistemare i pezzi sul materiale (nesting)',
   'risposta': 'Disponi → «Ottimizza lo spazio (nesting)…»: sistema i pezzi con il minimo spreco sul piano, su un '
-              'rettangolo o su un avanzo. «Unisci le linee di taglio comuni» taglia una volta sola i lati in comune.',
+              'rettangolo o su un avanzo. «Unisci le linee di taglio comuni» taglia una volta sola i lati in comune.'
+              ' Se usi «Rettangolo su misura», la finestra ricorda le misure e può disegnare il bordo del foglio '
+              '(sul livello T1, mai inciso). Resta aperta: cambi un valore e premi «Disponi di nuovo».',
   'refs': ['H:nest', 'H:common_lines'],
-  'domande': ['nesting',
+  'domande': ['disegnare il bordo del rettangolo del nesting',
+              'nesting senza reimpostare le misure ogni volta',
+              'riprovare il nesting con misure diverse',
+              'nesting',
               'risparmiare materiale',
               'sistemare i pezzi sul foglio',
               'usare gli avanzi',

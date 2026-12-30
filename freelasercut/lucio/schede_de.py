@@ -351,8 +351,13 @@ SCHEDE = [
     _s("nesting", "Teile auf dem Material anordnen (Nesting)",
        "Anordnen → «Platz optimieren (Nesting)»: Es ordnet die Teile mit möglichst wenig Abfall im Arbeitsbereich, "
        "auf einem Rechteck oder einem Reststück an. «Gemeinsame Schnittlinien verbinden» schneidet gemeinsame Seiten "
-       "nur einmal.",
-       ["nesting", "material sparen", "teile auf der platte anordnen", "reststuecke nutzen",
+       "nur einmal."
+       " Mit «Benutzerdefiniertes Rechteck» merkt sich das Fenster die Maße und kann den Rand der Platte "
+       "zeichnen (auf Ebene T1, wird nie graviert). Es bleibt offen: Wert ändern und «Neu anordnen» drücken.",
+       ["den rand des nesting-rechtecks zeichnen",
+        "nesting ohne die maße jedes mal neu einzugeben",
+        "nesting mit anderen maßen erneut versuchen",
+        "nesting", "material sparen", "teile auf der platte anordnen", "reststuecke nutzen",
         "teile auf die platte bringen", "weniger platz verschwenden", "objekte automatisch anordnen",
         "alles auf ein stueck holz bringen", "ich habe ein reststueck holz", "teile so ordnen dass sie passen"]),
     _s("linee_comuni", "Eine gemeinsame Seite nur einmal schneiden",

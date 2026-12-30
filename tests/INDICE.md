@@ -1,7 +1,7 @@
 # Prove automatiche di FreeLaserCut, per area
 
 Generato da `tests/run_tests.py` (non modificare a mano): ogni suite sta nell'area della sua descrizione.
-Suite: 670. Lancio completo: `python tests/run_tests.py`; una sola: `python tests/<file> [banco]`.
+Suite: 672. Lancio completo: `python tests/run_tests.py`; una sola: `python tests/<file> [banco]`.
 
 ## Wi-Fi, rete e telefono (34)
 
@@ -98,7 +98,7 @@ Suite: 670. Lancio completo: `python tests/run_tests.py`; una sola: `python test
 - `test_v252_risoluzione.py`: 1.0: risoluzione delle telecamere (Falcon A1 2CDA, UCB EA2A): la ricerca non passa a un'immagine che taglia il piano, finestra con le foto a confronto, scelta ricordata, camera della testa, calibrazione di un'altra misura non usata; allarme del sensore di fiamma (Longer 5570); guasti voluti
 - `test_v252_risoluzione.py` (Banco): 1.0: risoluzione delle telecamere, interfaccia Banco
 
-## Nesting e piani di lavoro (19)
+## Nesting e piani di lavoro (21)
 
 - `test_v08.py`: Ottimizza lo spazio (nesting) e modelli di laser pronti
 - `test_v09.py`: QR e codici a barre, testo su tracciato, rotativo, più pannelli e linee comuni
@@ -119,6 +119,8 @@ Suite: 670. Lancio completo: `python tests/run_tests.py`; una sola: `python test
 - `test_v2315_mcp_piani.py`: 0.23.15, collegamento con Claude (MCP): piani di lavoro e note del progetto. flc_plate (elenco, nuovo, scegli, rinomina, duplica, elimina solo con conferma se ha forme, mai l'ultimo né quello in incisione, sposta le forme su un altro piano); «plate» negli strumenti che lavorano sulle forme (chi scrive rende attivo il piano, chi legge no; la persona che cambia piano fra un comando e l'altro; il G-code del piano giusto riga per riga); flc_notes (leggi, aggiungi, sostituisci solo con replace); stato, risposte di prima invariate con un piano solo, schemi MCP allineati al programma, trascinamento in corso; guasti voluti
 - `test_v240_piani_ordine.py`: 0.25.0 (Ale): i piani di lavoro si spostano trascinando la linguetta o il piano nella vista d'insieme: ordine, nomi, piano aperto e in incisione, Annulla, file, G-code identico, mouse vero; guasti voluti
 - `test_v240_piani_ordine.py` (Banco): 0.25.0 (Ale): i piani di lavoro si spostano trascinando la linguetta o il piano nella vista d'insieme: ordine, nomi, piano aperto e in incisione, Annulla, file, G-code identico, mouse vero; guasti voluti (Banco)
+- `test_v252_nesting_bordo.py`: Disegno, 1.0 (Michele): nesting automatico per tentativi: rettangolo su misura ricordato, bordo del foglio su T1, «Disponi di nuovo» che riparte dai pezzi originali; guasto voluto
+- `test_v252_nesting_bordo.py` (Banco): Disegno, 1.0: nesting automatico per tentativi, interfaccia Banco
 
 ## Materiali (27)
 

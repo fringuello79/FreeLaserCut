@@ -1064,6 +1064,8 @@ if __name__ == "__main__":
     run_suite("test_v252_risoluzione.py", "1.0: risoluzione delle telecamere, interfaccia Banco", "banco")
     run_suite("test_v252_tempo_in_coda.py", "1.0 (Schivo): tempo che manca dopo una ripresa: le righe ancora nella coda della scheda non sono fatte; code da 15 a 127 posti, tagli lunghi, foto, macchine più lente o più veloci della stima; guasto voluto")
     run_suite("test_v252_tempo_in_coda.py", "1.0: tempo che manca dopo una ripresa, interfaccia Banco", "banco")
+    run_suite("test_v252_nesting_bordo.py", "Disegno, 1.0 (Michele): nesting automatico per tentativi: rettangolo su misura ricordato, bordo del foglio su T1, «Disponi di nuovo» che riparte dai pezzi originali; guasto voluto")
+    run_suite("test_v252_nesting_bordo.py", "Disegno, 1.0: nesting automatico per tentativi, interfaccia Banco", "banco")
     run_suite("test_v240_kerf.py", "0.25.0: Test del kerf (in prova): conti, lavoro uguale a un quadrato disegnato a mano, taglio simulato e pezzo che esce a misura; guasti voluti")
     run_suite("test_v240_kerf.py", "0.25.0: Test del kerf, interfaccia Banco", "banco")
     run_suite("test_v240_foto_insieme.py", "0.25.0 (Evoluzione2): foto dello stesso livello con le righe in comune: stessi punti e stessa potenza, di serie niente cambia; guasti voluti")

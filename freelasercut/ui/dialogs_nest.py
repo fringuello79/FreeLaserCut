@@ -1,5 +1,7 @@
 # FreeLaserCut — © 2026 fringuello79 — GPL-3.0-or-later
 """Disponi → Ottimizza lo spazio: i pezzi si sistemano sul materiale sprecandone il meno possibile."""
+import math
+
 from PySide6.QtCore import Qt, Signal
 from PySide6.QtGui import QGuiApplication, QTransform
 from PySide6.QtWidgets import (
@@ -21,6 +23,15 @@ def _spin(lo, hi, val, suffix=" mm", dec=1):
     s.setValue(val)
     s.setSuffix(suffix)
     return s
+
+
+def _ricordato(qs, chiave, vale):
+    """Un numero salvato nelle impostazioni, o `vale` se manca o è rovinato."""
+    try:
+        v = float(qs.value(chiave, vale))
+    except (TypeError, ValueError):
+        return vale
+    return v if math.isfinite(v) else vale
 
 
 class _ClickLabel(QLabel):
@@ -86,6 +97,7 @@ class NestDialog(QDialog):
         self.placed = False  # nesting manuale: i pezzi sono stati sistemati almeno una volta
         self.no_fit = None  # nesting manuale: (pezzi rimasti fuori, pezzi in tutto) dell'ultimo tentativo andato male
         self.last, self.results = None, []
+        self._fatto = None  # 1.0, nesting automatico: il passo di cronologia dell'ultimo «Disponi» di questa finestra
         self._ended = False
         # il passo «area aggiunta» nella cronologia: alla fine tutto il comando diventa un solo Ctrl+Z
         stack = main.editor.undo_stack
@@ -136,12 +148,19 @@ class NestDialog(QDialog):
         cl = QHBoxLayout(self.custom)
         cl.setContentsMargins(0, 0, 0, 0)
         p = main.profile
-        self.cx, self.cy = _spin(-5000, 5000, 0.0), _spin(-5000, 5000, 0.0)
-        self.cw, self.ch = _spin(1, 5000, min(300.0, p.bed_x)), _spin(1, 5000, min(200.0, p.bed_y))
+        # 1.0 (Michele): il rettangolo resta quello dell'ultima volta
+        self.cx, self.cy = (_spin(-5000, 5000, _ricordato(qs, k, 0.0)) for k in ("nest_cx", "nest_cy"))
+        self.cw = _spin(1, 5000, _ricordato(qs, "nest_cw", min(300.0, p.bed_x)))
+        self.ch = _spin(1, 5000, _ricordato(qs, "nest_ch", min(200.0, p.bed_y)))
         for lab, w in (("X", self.cx), ("Y", self.cy), (tr("L"), self.cw), (tr("A"), self.ch)):
             cl.addWidget(QLabel(lab))
             cl.addWidget(w)
         f_area.addRow("", self.custom)
+        self.border = QCheckBox(tr("Disegna il bordo del rettangolo sul piano"))
+        self.border.setChecked(not man and qs.value("nest_border", "false") in (True, "true"))
+        self.border.setToolTip(tr("Un rettangolo con le misure del foglio sul livello T1, che non viene mai inciso: serve "
+                                  "da riferimento. Se lo vuoi incidere o tagliare, selezionalo e cambiagli livello."))
+        f_area.addRow("", self.border)
         self.gap = _spin(0, 50, float(qs.value("nest_gap", 2.0)))
         self.gap.setToolTip(tr("Spazio libero tra un pezzo e l'altro: almeno lo spessore del taglio più un po' di sicurezza"))
         f.addRow(tr("Distanza tra i pezzi"), self.gap)
@@ -231,6 +250,8 @@ class NestDialog(QDialog):
         self.area.currentIndexChanged.connect(self._area_changed)
         if self.sheet is not None:
             self.area.setCurrentIndex(self.area.findData("sheet"))
+        elif not man and qs.value("nest_area", "bed") == "custom":
+            self.area.setCurrentIndex(self.area.findData("custom"))
         if self.manual is not None:  # l'area è quella disegnata: non si cambia e non si continua su altri pannelli
             self.setWindowTitle(tr("Ottimizza lo spazio: nesting manuale"))
             self.area.setItemText(self.area.findData("sheet"), tr("L'area che hai disegnato"))
@@ -254,7 +275,36 @@ class NestDialog(QDialog):
                                  "e vengono evitate.", n))
 
     def _area_changed(self, *_):
-        self.custom.setVisible(self.area.currentData() == "custom")
+        su_misura = self.area.currentData() == "custom"
+        self.custom.setVisible(su_misura)
+        self.border.setVisible(su_misura)
+
+    def _ricorda_area(self):
+        """1.0 (Michele): riaprendo la finestra si ritrovano il materiale scelto e le misure del rettangolo. La forma
+        disegnata su T1 non si ricorda: vale solo se è selezionata."""
+        if self.manual is not None:
+            return
+        qs = self.main.qs
+        if self.area.currentData() in ("bed", "custom"):
+            qs.setValue("nest_area", self.area.currentData())
+        for k, w in (("nest_cx", self.cx), ("nest_cy", self.cy), ("nest_cw", self.cw), ("nest_ch", self.ch)):
+            qs.setValue(k, w.value())
+        qs.setValue("nest_border", self.border.isChecked())
+
+    def _da_capo(self):
+        """1.0 (Michele), nesting automatico: un altro «Disponi» riparte dai pezzi com'erano all'apertura, non dal
+        risultato di prima. Così si provano misure diverse senza chiudere, e non restano doppi i contorni e i numeri dei
+        pannelli né le linee già unite. Un solo Ctrl+Z torna sempre all'inizio."""
+        stack = self.ed.undo_stack
+        if self.manual is not None or self._fatto is None or not stack or stack[-1] is not self._fatto:
+            return
+        self._fatto = None
+        ids = [s.id for s in self.parts]
+        sheet = self.sheet.id if self.sheet is not None else None
+        self.ed.undo()
+        per_id = {s.id: s for s in self.ed.doc.shapes}
+        self.parts = [per_id[i] for i in ids if i in per_id]
+        self.sheet = per_id.get(sheet, self.sheet)
 
     # ------------------------------------------------------------------ nesting manuale: la finestra stretta (0.19.0)
     def toggle_more(self, on=None):
@@ -298,6 +348,8 @@ class NestDialog(QDialog):
         qs.setValue("nest_keep", self.keep.isChecked())
         qs.setValue("nest_multi", self.multi.isChecked())
         qs.remove("nest_common")  # preferenza delle versioni fino alla 0.18.2
+        self._ricorda_area()
+        self._da_capo()
         moving = set(self.parts)
         obstacles = [s for s in self.ed.doc.shapes if s not in moving and s is not self.sheet and not s.hidden
                      and s.layer != TOOL_LAYER]
@@ -338,7 +390,12 @@ class NestDialog(QDialog):
         self.nofit.hide()
         info = {"saved": 0.0}
         if placed_groups:
+            prima = self.ed.undo_stack[-1] if self.ed.undo_stack else None
             self.ed.run(tr("Ottimizza lo spazio"), self._apply, results, shifts, area, obstacles, common, info)
+            if self.manual is None:
+                ora = self.ed.undo_stack[-1] if self.ed.undo_stack else None
+                self._fatto = ora if ora is not prima else None  # niente di spostato: nessun passo nostro
+                self.b_run.setText(tr("Disponi di nuovo"))
         for s in self.ed.doc.shapes:
             if hasattr(s, "_nest_new"):
                 del s._nest_new
@@ -405,8 +462,29 @@ class NestDialog(QDialog):
             nest_manual.collapse_history(self.ed, self._hist0, tr("Nesting manuale"), [s.id for s in self.parts])
 
     def done(self, r):
+        self._ricorda_area()
         self.end_manual()
         super().done(r)
+
+    def _bordo(self, x0, y0, x1, y1):
+        """1.0 (Michele): il contorno del rettangolo su misura, sul livello T1 (mai inciso). Se c'è già uguale non se ne
+        fa un altro; quello disegnato prima da questo comando con lo stesso angolo prende le misure nuove."""
+        from ..core.document import RectShape
+
+        doc = self.ed.doc
+        for s in list(doc.shapes):
+            if s.layer != TOOL_LAYER or not isinstance(s, RectShape):
+                continue
+            r = s.path().boundingRect()
+            angolo = max(abs(r.left() - x0), abs(r.top() - y0)) < 0.01
+            if angolo and max(abs(r.right() - x1), abs(r.bottom() - y1)) < 0.01:
+                return
+            if angolo and s.id == getattr(self.main, "_nest_border", None) and not s.locked:
+                doc.remove([s])
+        out = RectShape(x1 - x0, y1 - y0, layer=TOOL_LAYER)
+        out.apply(QTransform.fromTranslate(x0, y0))
+        doc.add(out)
+        self.main._nest_border = out.id
 
     def _apply(self, results, shifts, area, obstacles, common, info):
         from ..core.document import PathShape, RectShape, TextShape
@@ -415,6 +493,8 @@ class NestDialog(QDialog):
         for res in results:
             nesting.apply(res)
         x0, y0, x1, y1 = nesting._bounds(area)
+        if self.manual is None and self.area.currentData() == "custom" and self.border.isChecked():
+            self._bordo(x0, y0, x1, y1)
         if len(results) > 1:  # contorni e numeri dei pannelli sul livello strumenti (mai incisi)
             for k, dx in enumerate(shifts):
                 if k:
