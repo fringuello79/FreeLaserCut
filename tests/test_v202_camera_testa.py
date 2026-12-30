@@ -203,6 +203,8 @@ if not BANCO and "A" in PARTI:
     s_vals = [float(tok[1:]) for ln in lines for tok in ln.split() if tok.startswith("S")]
     check("G-code della griglia: mai oltre la potenza scelta, laser spento all'inizio e alla fine",
           max(s_vals) == 250.0 and lines[1] == "M4 S0" and lines[-1] == "M5 S0")
+    # 1.0: gli spostamenti a laser spento sono G1 … S0 con la velocità scritta; qui contano come G0
+    lines = [f"G0 {' '.join(ln.split()[1:3])}" if ln.startswith("G1 X") and " S0 F" in ln else ln for ln in lines]
     starts = [i for i, ln in enumerate(lines) if ln.startswith("G0") and i + 1 < len(lines)
               and lines[i + 1].startswith("G0")]
     approach_ok = True

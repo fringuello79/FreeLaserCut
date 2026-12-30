@@ -3570,7 +3570,7 @@ class MainWindow(QMainWindow):
             self.on_profile(p)
             self.machine.profile = p
             self._tell_profile_fallback()
-        if not ok and self.ctl.job_active is False and self.ctl.job_lines and 0 < self.ctl.job_acked < len(self.ctl.job_lines):
+        if not ok and self.ctl.job_active is False and not self.ctl.job_di_servizio and self.ctl.job_lines and 0 < self.ctl.job_acked < len(self.ctl.job_lines):
             self._interrupted = (list(self.ctl.job_lines), self.ctl.job_acked)
             self._interrupted_base = self.ctl.progress_base
             self._interrupted_raw = self._run_raw
@@ -4906,6 +4906,8 @@ class MainWindow(QMainWindow):
 
         camera_calib.PLANE_ROT = now[0]
         cam = getattr(self, "camera", None)
+        if cam is not None and hasattr(cam, "_target_load"):
+            cam._target_load()  # 1.0: potenza dei dischi, velocità e margini sono di ogni macchina
         if cam is not None and before is not None and before[0] != now[0]:
             # la calibrazione della telecamera e la foto dal telefono valgono per il piano com'era
             had = cam.model is not None or getattr(cam, "phone_top", None) is not None
@@ -5221,7 +5223,8 @@ class MainWindow(QMainWindow):
         x = min(max(x, 0.0), self.profile.bed_x)
         y = min(max(y, 0.0), self.profile.bed_y)
         mx, my = self.profile.to_machine(x, y)
-        self.ctl.goto_machine(mx, my, max(self.move.feed.value(), 3000))
+        v, lento = max(self.move.feed.value(), 3000), self.profile.approach_speed()
+        self.ctl.goto_machine(mx, my, min(v, lento) if lento else v)  # 1.0: anche qui vale la velocità scelta
         return True
 
     def head_to_selection(self, anchor):
@@ -6340,6 +6343,10 @@ class MainWindow(QMainWindow):
         self.plate_bar.refresh()
         self._update_job_overlay()  # 0.20.7: lavoro finito, anteprima e scia di nuovo come prima
         da = None if ok else self.ctl.job_stop_line()  # 0.25.0: dove si è fermata davvero la testa
+        if self.ctl.job_di_servizio:
+            # 1.0: un disco di una calibrazione non è un lavoro: fermato a metà si ricomincia la calibrazione (prima si
+            # proponeva «Riprendi»), e il lavoro della persona rimasto da riprendere resta dov'è
+            return
         self._job_save_end(ok, da)  # 0.21.0
         from . import autocal_ui  # 0.23.19: Autocalibrazione, a lavoro finito bene foto «dopo» e misura in sottofondo
 

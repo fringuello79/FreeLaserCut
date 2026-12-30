@@ -407,8 +407,13 @@ def match_grid(blobs, expected_img, grid_bed, spacing_px):
 
 def calibration_grid(bed_x, bed_y, n=5, margin=15.0):
     """Griglia n×n in coordinate macchina, ordinata a serpentina (meno strada)."""
-    xs = np.linspace(margin, bed_x - margin, n)
-    ys = np.linspace(margin, bed_y - margin, n)
+    return calibration_grid_in((margin, margin, bed_x - margin, bed_y - margin), n)
+
+
+def calibration_grid_in(box, n=5):
+    """Come calibration_grid, con i punti esterni sul riquadro (x0, y0, x1, y1)."""
+    xs = np.linspace(box[0], box[2], n)
+    ys = np.linspace(box[1], box[3], n)
     pts = []
     for j, y in enumerate(ys):
         row = xs if j % 2 == 0 else xs[::-1]
@@ -424,8 +429,13 @@ SEQ_MARGIN = 14.0  # mm dal bordo del piano
 def seq_grid(bed_x, bed_y, n=SEQ_N, margin=SEQ_MARGIN):
     """Dischi del bersaglio inciso nell'ordine in cui vengono incisi (a serpentina, dal primo vicino allo zero):
     [(x, y, riga, colonna)], riga 1 = la più vicina allo zero (davanti), colonna 1 = la più a sinistra."""
-    xs = np.linspace(margin, bed_x - margin, n)
-    ys = np.linspace(margin, bed_y - margin, n)
+    return seq_grid_in((margin, margin, bed_x - margin, bed_y - margin), n)
+
+
+def seq_grid_in(box, n=SEQ_N):
+    """Come seq_grid, con i centri dei dischi esterni sul riquadro (x0, y0, x1, y1)."""
+    xs = np.linspace(box[0], box[2], n)
+    ys = np.linspace(box[1], box[3], n)
     out = []
     for j, y in enumerate(ys):
         cols = range(n) if j % 2 == 0 else range(n - 1, -1, -1)

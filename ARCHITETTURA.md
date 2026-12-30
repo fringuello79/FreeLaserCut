@@ -85,6 +85,7 @@ Dove sta ogni cosa, per aprire solo i file che servono. Chi usa un file e quali 
 | Wi-Fi e rete | `wifi_setup.py` + `ui/dialogs_wifi.py`, `netport.py` + `ui/dialogs_net.py` |
 | K40 (M2 Nano), studio di schede K40 e Ruida | `k40/ponte.py`, `k40/scrittore.py`, `k40/da_gcode.py`, `k40/codici.py`, `studio/` |
 | Movimento della testa, frenata delle frecce, joystick, macro | `ui/jogpad.py`, `frenata.py`, `gamepad.py` + `ui/joystick_fisico.py`, `macros.py` + `ui/macro_ui.py` |
+| Movimenti automatici della testa (velocità, margini, posizione persa) | `giri.py`: la regola unica per tutte le procedure con le telecamere |
 | Asse Z e autofocus, rotativo, motori fermi | `autofocus.py` + `ui/dialogs_autofocus.py`, `ui/dialogs_rotary.py`, `motori_fermi.py` + `ui/motori_ui.py` |
 | Pannelli Laser e Movimento | `ui/panels_machine.py`, `app.py` (pannelli Macchina e Console, chiusura) |
 | Piano di lavoro sullo schermo (griglia, testa in tempo reale) | `workspace.py` |

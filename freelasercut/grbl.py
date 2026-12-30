@@ -1236,7 +1236,11 @@ class GrblController(QObject):
         if self.connected:
             self.send_line("M5", tag="spegni")
 
+    prossimo_di_servizio = False  # 1.0: il programma che sta per partire è di una calibrazione (camera.AutoCam._manda)
+    job_di_servizio = False  # …e quello in corso, o l'ultimo finito, lo è
+
     def stream_job(self, lines):
+        self.job_di_servizio, self.prossimo_di_servizio = bool(self.prossimo_di_servizio), False
         self.job_clock = None  # 0.23.5: il tempo che manca è del lavoro che parte adesso
         self._attendi_reset()
         if self.check_settling():

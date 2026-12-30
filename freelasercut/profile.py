@@ -152,6 +152,13 @@ class MachineProfile:
     # 0.23.19: bordi del piano (come si vede) dove la testa ha toccato un finecorsa in un giro automatico:
     # {"x0": mm, "y0": mm, "x1": mm, "y1": mm}, solo i lati toccati. I movimenti automatici restano più in qua
     bordi_toccati: dict = field(default_factory=dict)
+    # 1.0: distanza dai bordi (mm) dei movimenti automatici, scelta dalla persona; 0 = decide il programma
+    margine_giri: float = 0.0
+    # 1.0: velocità (mm/min) dei movimenti automatici, scelta dalla persona; 0 = quella degli spostamenti a vuoto, al
+    # massimo giri.VEL_MAX
+    vel_giri: float = 0.0
+    # 1.0: riquadro [x0, y0, x1, y1] dei dischi dell'ultima calibrazione incisa, per ritrovarli sul cartone
+    dischi_incisi: list = field(default_factory=list)
     # scansione avanti e indietro: [[velocità mm/min, sfasamento mm fra righe di andata e ritorno], ...]
     scan_offsets: list = field(default_factory=list)
     # la scheda non conosce G55 (es. firmware Acmer): il sistema «assoluto» si fa in G54 togliendo il suo offset
@@ -610,7 +617,7 @@ class MachineProfile:
               "zone_lift_tested", "zone_lift_sign", "zone_zero_noask", "z_motor", "af_probe", "af_distance", "af_travel",
               "af_feed", "af_slow", "af_toward_minus", "park_after_home", "cool_on", "cool_every_min", "cool_for_min",
               "cool_auto", "cool_air_off", "cool_park", "target_pct", "target_feed", "pointer", "kinematics", "axis_cal",
-              "axis_redo")
+              "axis_redo", "margine_giri", "vel_giri")
 
     def _stessa_z(self, old):
         """Stessa scheda, con la Z impostata allo stesso modo? False anche quando non si sa."""
@@ -647,7 +654,8 @@ class MachineProfile:
         if old.scan_offsets:  # misurata su questa macchina: vale più di quella del catalogo
             self.scan_offsets = copy.deepcopy(old.scan_offsets)
         if all(abs(a - b) < 0.01 for a, b in zip(self.travel(), old.travel())):  # stessa area: anche le risposte date
-            for k in ("area_kept", "area_kept_board", "area_board_ignored", "bordi_toccati"):
+            for k in ("area_kept", "area_kept_board", "area_board_ignored", "bordi_toccati",
+                      "dischi_incisi"):
                 setattr(self, k, copy.deepcopy(getattr(old, k)))
         # la «prova dell'alzata» dice che con quel verso della Z la testa SALE: resta valida solo se la scheda è la stessa
         # e la Z è impostata come allora ($3 verso, $102 passi). Con qualunque dubbio si rifà

@@ -14,6 +14,7 @@ from PySide6.QtWidgets import (
 )
 
 from . import camera as camera_mod
+from . import giri
 from . import occhiali, plate_photo
 from .camera import (
     PHONE_CAMERA, SIM_CAMERA, AutoCam, CameraSource, NetCamera, PhonePhoto, SimCamera, camera_file, is_net, list_cameras,
@@ -243,7 +244,36 @@ class CameraPanel(QWidget):
 
         self.motori = CasellaMotori(self.win)
         kl.addWidget(self.motori)
+        # 1.0 (evoluzione2, E18 PRO): i movimenti automatici della testa si possono rallentare e tenere più lontani dai
+        # bordi (finecorsa a ridosso dell'area). Vale per tutte le procedure con le telecamere
+        grow = QHBoxLayout()
+        grow.addWidget(QLabel(tr("Movimenti:")))
+        self.vel_giri = QSpinBox()
+        self.vel_giri.setRange(0, int(giri.VEL_MAX))
+        self.vel_giri.setSingleStep(500)
+        self.vel_giri.setSuffix(" mm/min")
+        self.vel_giri.setSpecialValueText(tr("Velocità automatica"))
+        self.vel_giri.setToolTip(tr("Velocità della testa a laser spento durante le calibrazioni e le foto. Automatica: "
+                                    "quella degli spostamenti a vuoto della scheda Laser, mai oltre {0:g} mm/min. Se "
+                                    "la macchina perde la posizione, abbassala.", giri.VEL_MAX))
+        self.margine_giri = QSpinBox()
+        self.margine_giri.setRange(0, 80)
+        self.margine_giri.setSuffix(" mm")
+        self.margine_giri.setSpecialValueText(tr("Bordi: automatico"))
+        self.margine_giri.setToolTip(tr("Quanto restare lontani dai bordi del piano durante le calibrazioni e le foto. "
+                                        "Aumentala se i finecorsa sono vicini all'area di incisione e la testa li "
+                                        "tocca."))
+        grow.addWidget(self.vel_giri)
+        grow.addWidget(self.margine_giri)
+        grow.addStretch(1)
+        kl.addLayout(grow)
+        self.bordi = muted("")
+        self.bordi.setTextFormat(Qt.RichText)
+        self.bordi.linkActivated.connect(lambda *_: self.dimentica_bordi())
+        kl.addWidget(self.bordi)
         self._target_load()
+        self.vel_giri.valueChanged.connect(lambda *_: self._target_save())
+        self.margine_giri.valueChanged.connect(lambda *_: self._target_save())
         self.target_pct.valueChanged.connect(lambda *_: self._target_save())
         self.target_feed.valueChanged.connect(lambda *_: self._target_save())
         self.cal_bar = QProgressBar()
@@ -832,16 +862,39 @@ class CameraPanel(QWidget):
 
     def _target_load(self):
         p = self.win.profile
-        for w in (self.target_pct, self.target_feed):
+        for w in (self.target_pct, self.target_feed, self.vel_giri, self.margine_giri):
             w.blockSignals(True)
+        self.vel_giri.setValue(int(round(float(getattr(p, "vel_giri", 0.0) or 0.0))))
+        self.margine_giri.setValue(int(round(float(getattr(p, "margine_giri", 0.0) or 0.0))))
         self.target_pct.setValue(int(round(p.target_power())) if hasattr(p, "target_power") else 40)
         self.target_feed.setValue(int(round(p.target_speed())) if hasattr(p, "target_speed") else 1000)
-        for w in (self.target_pct, self.target_feed):
+        for w in (self.target_pct, self.target_feed, self.vel_giri, self.margine_giri):
             w.blockSignals(False)
+        self._mostra_bordi()
+
+    def _mostra_bordi(self):
+        """1.0: i bordi annotati dopo un finecorsa toccato, e come cancellarli."""
+        from .head_camera import bordi_validi
+
+        nomi = {"x0": tr("sinistro"), "x1": tr("destro"), "y0": tr("davanti"), "y1": tr("dietro")}
+        b = bordi_validi(self.win.profile)
+        voci = ", ".join(f"{nomi[k]} ({float(b[k]):.0f} mm)" for k in ("x0", "x1", "y0", "y1") if k in b)
+        self.bordi.setVisible(bool(voci))
+        self.bordi.setText(tr("Bordi dove la testa ha toccato un finecorsa: {0}. I movimenti automatici ne stanno "
+                              "lontani.", voci) + f" <a href='#via'>{tr('Dimenticali')}</a>" if voci else "")
+
+    def dimentica_bordi(self):
+        self.win.profile.bordi_toccati = {}
+        try:
+            self.win.profile.save()
+        except OSError:
+            pass
+        self._mostra_bordi()
 
     def _target_save(self):
         p = self.win.profile
         p.target_pct, p.target_feed = float(self.target_pct.value()), float(self.target_feed.value())
+        p.vel_giri, p.margine_giri = float(self.vel_giri.value()), float(self.margine_giri.value())
         try:
             p.save()
         except OSError:
@@ -868,7 +921,8 @@ class CameraPanel(QWidget):
                "aspirazione accesa?", pct, feed))
         if ans != QMessageBox.Yes:
             return
-        self.ctl.stream_job(camera_mod.test_disc_lines(pct / 100.0 * float(p.s_max), feed))
+        self.ctl.prossimo_di_servizio = True
+        self.ctl.stream_job(camera_mod.test_disc_lines(pct / 100.0 * float(p.s_max), feed, giri.velocita(p)))
         self.cal_text.setText(tr("Disco di prova al {0:g}% e {1:g} mm/min: guarda il segno. Se il cartone è bucato "
                                  "abbassa la potenza, se il disco non si vede alzala.", pct, feed))
 
@@ -1313,13 +1367,12 @@ class CameraPanel(QWidget):
 
     def open_points(self, ac):
         """Finestra dei punti a mano sulla foto dei dischi (dopo la calibrazione o dalla foto nuova)."""
-        from .camera_calib import seq_grid
         from .ui.dialogs_campoints import CameraPointsDialog
 
         if ac is None or ac.last_photo is None:
             return None
         p = self.win.profile
-        dlg = CameraPointsDialog(ac.last_photo, seq_grid(p.bed_x, p.bed_y), (p.bed_x, p.bed_y), ac.guess, self)
+        dlg = CameraPointsDialog(ac.last_photo, camera_mod.griglia_incisa(p), (p.bed_x, p.bed_y), ac.guess, self)
         self._points_dlg = dlg
         ok = dlg.exec() == QDialog.Accepted and dlg.model is not None
         self._points_dlg = None
@@ -1488,6 +1541,7 @@ class CameraPanel(QWidget):
     def on_finished(self, model, msg):
         ac = self.autocam
         self.autocam = None
+        self._mostra_bordi()  # 1.0: può averne imparato uno
         self.win.bed.clear_trail()  # via i segnini dei puntini di calibrazione
         self.btn_cancel.hide()
         self.method.setEnabled(True)

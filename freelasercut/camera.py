@@ -55,6 +55,7 @@ from PySide6.QtCore import QObject, Signal
 
 from . import camera_calib as cc
 from . import camera_misure
+from . import giri
 from .profile import config_dir
 
 SIM_CAMERA = -1
@@ -1604,6 +1605,11 @@ class SimCamera(_FrameSource):
 # ======================================================================= AutoCam
 PERSO_STOP = 1.0  # mm: oltre, la macchina ha perso passi e la calibrazione non vale (0.23.11)
 PERSO_AVVISO = 0.5
+# 1.0: lo stesso controllo già dopo 2, 6 e 18 dischi, quando la camera non è ancora calibrata e la misura è più
+# grossolana. Serve a fermarsi prima che la testa arrivi a un finecorsa, non a dare un voto. I dischi stanno a 12 mm dal
+# bordo: chi perde più di 1,2 mm a disco si ferma al primo, più di 0,4 al secondo, più di 0,1 al terzo, e fra un
+# controllo e l'altro nessuno di questi arriva a 12 mm
+PERSO_PRESTO = {2: 2.5, 6: 2.5, 18: 2.0}  # {dischi incisi: mm oltre cui ci si ferma}
 
 
 def causa_motori(ctl):
@@ -1647,6 +1653,34 @@ class CalibrationCancelled(Exception):
     pass
 
 
+class PosizionePersa(RuntimeError):
+    """1.0: un disco di controllo inciso a metà dice che la testa non è più dove la scheda crede."""
+
+    def __init__(self, mm):
+        super().__init__(f"{mm:.1f} mm")
+        self.mm = float(mm)
+
+
+def perso_in_riga(p0, i0, p1, i1, pc, ic):
+    """Come posizione_persa quando c'è solo la prima fila: due dischi della fila (p0 → p1, stessa Y) e un disco di
+    controllo sulla stessa fila. La scala è quella fra i due dischi, uguale nei due versi. -> mm o None."""
+    a = (np.array(i1, float) - np.array(i0, float)) / (p1[0] - p0[0]) if p1[0] != p0[0] else np.zeros(2)
+    scala = float(np.hypot(*a))
+    if scala < 1e-6:
+        return None
+    return float(np.hypot(*(np.array(ic, float) - np.array(i0, float) - a * (pc[0] - p0[0])))) / scala
+
+
+class _Prospettiva:
+    """La sola prospettiva dei dischi visti finora, al posto della calibrazione che ancora non c'è."""
+
+    def __init__(self, pairs):
+        self.H, _ = cv2.findHomography(np.float32([p[0] for p in pairs]), np.float32([p[1] for p in pairs]), cv2.LMEDS)
+
+    def bed_to_img(self, pts):
+        return cv2.perspectiveTransform(np.float64(pts).reshape(-1, 1, 2), self.H).reshape(-1, 2)
+
+
 class BoardRebooted(RuntimeError):
     """0.21.2: la scheda si è riavviata da sola mentre la calibrazione muoveva la testa (rapporti E933 e 44A1)."""
 
@@ -1663,21 +1697,30 @@ class BoardRebooted(RuntimeError):
                             "l'alimentazione del laser, poi rifai l'homing e riprova"))
 
 
-def disc_lines(ux, uy, s, feed):
-    """Un disco pieno Ø 4 mm (quattro cerchi) centrato in (ux, uy), in coordinate di lavoro assolute."""
+def disc_lines(ux, uy, s, feed, vel=giri.VEL_MAX):
+    """Un disco pieno Ø 4 mm (quattro cerchi) centrato in (ux, uy), in coordinate di lavoro assolute. 1.0: ci si va a
+    laser spento con la velocità `vel` scritta, non più in G0 (che va alla velocità massima della scheda)."""
     out = []
     for r in (2.0, 1.5, 1.0, 0.5):
-        out += [f"G0 X{ux + r:.3f} Y{uy:.3f}", f"G1 F{feed:.0f} S{s:.0f}", f"G2 X{ux + r:.3f} Y{uy:.3f} I{-r:.3f} J0",
+        out += [giri.vai(ux + r, uy, vel), f"G1 F{feed:.0f} S{s:.0f}", f"G2 X{ux + r:.3f} Y{uy:.3f} I{-r:.3f} J0",
                 "S0"]
     return out
 
 
-def test_disc_lines(s, feed):
+def test_disc_lines(s, feed, vel=giri.VEL_MAX):
     """0.23.10: un disco di prova dove sta la testa adesso (in relativo, la testa torna al punto di partenza)."""
     out = ["G91 G21", "M4 S0"]
     for r in (2.0, 1.5, 1.0, 0.5):
-        out += [f"G0 X{r:.3f}", f"G1 F{feed:.0f} S{s:.0f}", f"G2 X0 Y0 I{-r:.3f} J0", "S0", f"G0 X{-r:.3f}"]
+        out += [f"G1 X{r:.3f} S0 F{vel:.0f}", f"G1 F{feed:.0f} S{s:.0f}", f"G2 X0 Y0 I{-r:.3f} J0", "S0",
+                f"G1 X{-r:.3f} S0 F{vel:.0f}"]
     return out + ["M5 S0", "G90"]
+
+
+def griglia_incisa(profile):
+    """I dischi dell'ultimo bersaglio inciso con questa macchina, [(x, y, riga, colonna)]: quelli segnati nel profilo, o
+    (cartoni incisi fino alla 0.25.1) la griglia di sempre a 14 mm dai bordi."""
+    q = giri.riquadro_valido(getattr(profile, "dischi_incisi", None), profile.bed_x, profile.bed_y)
+    return cc.seq_grid(profile.bed_x, profile.bed_y) if q is None else cc.seq_grid_in(q)
 
 
 SPOT_MAX_MM = 5.0  # 0.23.13: oltre, una calibrazione del piano non si tiene (e una già salvata si segnala)
@@ -1754,6 +1797,7 @@ class AutoCam(QObject):
         self._reboots0 = getattr(self.ctl, "reboots", 0)
         self._t_start = time.time()  # 0.23.17: un allarme 1 di prima della calibrazione non è colpa sua
         self._homed0 = bool(getattr(self.ctl, "homed", False))  # 0.23.19: bordi imparati solo con lo zero vero
+        self._passata = giri.Passata()  # 1.0: dove la testa è già stata senza toccare niente
         from . import motori_fermi
 
         # 0.23.12 (Jens, Ortur R2): un solo meccanismo per tutte le procedure che parcheggiano e fotografano.
@@ -1861,10 +1905,20 @@ class AutoCam(QObject):
             raise BoardRebooted(self.profile, get() if callable(get) else None)
         if not self.ctl.connected:
             raise RuntimeError(tr("macchina disconnessa"))
-        if finecorsa and (riavviata or self.ctl.last_status.get("state") == "Alarm"):
+        if finecorsa:  # 1.0: anche se lo stato «Alarm» non è ancora arrivato (il messaggio usciva generico)
             # 0.23.17 (Stefano Modena, Falcon A1 Pro, rapporto 9317): finecorsa toccato durante la calibrazione
             tx, ty = self.profile.travel()
-            lato = self._impara_bordo()
+            tocco, lato_vero = self._spiega_tocco()
+            if tocco == "persa":  # 1.0 (evoluzione2, E18 PRO, 30/12): l'area non c'entra, e non c'è nessun bordo nuovo
+                self._note("finecorsa toccato dove la testa era già passata, o dal lato dell'homing: posizione persa")
+                raise RuntimeError(tr(
+                    "la testa ha toccato un finecorsa (allarme 1) in un punto dove non dovrebbe essercene uno: la "
+                    "macchina ha perso la posizione, cioè la testa non era più dove la scheda credeva (oppure il "
+                    "finecorsa è scattato per un disturbo). L'area di lavoro del profilo non c'entra. Controlla che "
+                    "cinghie e pulegge siano ben strette e che cavi e tubo dell'aria non tirino la testa; se succede "
+                    "ancora, abbassa la velocità dei movimenti nella scheda Camera. Poi sblocca, fai "
+                    "l'homing e ricomincia da capo.") + causa_motori(self.ctl))
+            lato = self._impara_bordo(lato_vero)
             # 0.23.19 (prova sul B1): il bordo toccato resta annotato nel profilo e i giri automatici successivi ne
             # stanno lontani; lo si dice in coda alla spiegazione di sempre
             nota = (" " + tr("Ho preso nota del bordo toccato ({0}): da ora i movimenti automatici ne restano più "
@@ -1884,7 +1938,27 @@ class AutoCam(QObject):
         if self.ctl.last_status.get("state") == "Alarm":
             raise RuntimeError(tr("la macchina è in allarme: sblocca o fai l'homing e riprova"))
 
-    def _wait_idle(self, timeout=60):
+    def _vel(self):
+        """1.0: la velocità di ogni spostamento di questa procedura (vedi giri.py)."""
+        return giri.velocita(self.profile, getattr(self, "feed", None))
+
+    def _manda(self, righe):
+        """1.0: un programma di servizio (dischi, puntino, griglia): fermato a metà non si riprende e non conta come
+        lavoro della persona."""
+        self.ctl.prossimo_di_servizio = True
+        self.ctl.stream_job(righe)
+
+    def _segna_passata(self, r=0.0):
+        mp = (getattr(self.ctl, "last_status", None) or {}).get("MPos")
+        if mp and getattr(self, "_passata", None) is not None:
+            try:
+                self._passata.segna(*self.profile.to_bed(float(mp[0]), float(mp[1])), r)
+            except (TypeError, ValueError, IndexError):
+                pass
+
+    def _wait_idle(self, timeout=None):
+        if timeout is None:
+            timeout = giri.attesa(self.profile, self._vel())
         time.sleep(0.3)
         end = time.time() + timeout
         seen, stable = 0.0, 0
@@ -1895,6 +1969,7 @@ class AutoCam(QObject):
                 seen = self.ctl.status_time
                 stable += 1
                 if stable >= 2:
+                    self._segna_passata()
                     return
             elif st != "Idle":
                 stable = 0
@@ -1955,7 +2030,7 @@ class AutoCam(QObject):
                 self._wait_idle()
                 self.park = park
                 self.last_photo = cc._avg(self.cam.frames(3, after=time.time() + 0.3))
-                self.target_grid = [g[:2] for g in cc.seq_grid(self.profile.bed_x, self.profile.bed_y)]
+                self.target_grid = [g[:2] for g in griglia_incisa(self.profile)]
                 self.photo_ready.emit(self)
                 self._fine(None, "")
             except CalibrationCancelled:
@@ -1993,7 +2068,7 @@ class AutoCam(QObject):
         from . import head_camera as hc
 
         self._safe_off()
-        self.feed = self.FEED_PROVA
+        self.feed = min(self.FEED_PROVA, self._vel())
         x0, y0, x1, y1 = hc.safe_box(self.profile, self.ctl)
         cu, cv = self.profile.home_corner()
         a = (x0 if cu <= 0.0 else x1, y0 if cv <= 0.0 else y1)
@@ -2004,9 +2079,9 @@ class AutoCam(QObject):
             self.progress.emit(i, n, tr("Giro di prova a laser spento, passo {0} di {1}: se la testa va verso un bordo, "
                                         "ferma subito.", i + 1, n))
             self._goto_bed(a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f)
-            self._wait_idle(180)
+            self._wait_idle()
         self._check()
-        self.feed = self.FEED_A_MANO
+        self.feed = giri.velocita(self.profile, self.FEED_A_MANO)
 
     def _safe_off(self):
         try:
@@ -2023,7 +2098,9 @@ class AutoCam(QObject):
             return self._testa_method()
         if self.method == "clic":
             return self._clic_method()
-        grid = cc.calibration_grid(bx, by, self.grid_n)
+        # 1.0: anche i punti del puntino stanno nella zona sicura (margine scelto, bordi toccati)
+        q = giri.riquadro_dischi(self.profile, self.ctl, 15.0)
+        grid = cc.calibration_grid_in(q, self.grid_n)
         size = self.cam.size
         if self.method in ("auto", "spot"):
             pairs = self._spot_method(grid)
@@ -2041,7 +2118,10 @@ class AutoCam(QObject):
             if self.method == "spot":
                 return None, tr("Il puntino laser non è stato visto abbastanza: prova il metodo con bersaglio inciso")
             self._spot_failed = True  # 0.21.2: nel messaggio del cartone si spiega che i lampi erano il primo metodo
-        pairs = self._sequential_method()
+        try:
+            pairs = self._sequential_method()
+        except PosizionePersa as exc:
+            return None, self._perso(exc.mm, a_meta=True)
         tot = len(self.target_grid or grid)
         if len(pairs) < 9:
             return None, (tr("Trovati solo {0} cerchi su {1}: controlla che il cartone sia nella zona inquadrata e ben illuminato", len(pairs), tot))
@@ -2049,12 +2129,7 @@ class AutoCam(QObject):
         perso = posizione_persa(model, getattr(self, "controllo", None))
         self.perso_mm = perso
         if perso is not None and perso > PERSO_STOP:
-            self._note(f"calibrazione della camera: disco di controllo spostato di {perso:.2f} mm")
-            return None, tr("Durante l'incisione la macchina ha perso la posizione di circa {0:.1f} mm: il disco di "
-                            "controllo, inciso vicino al primo, non è dove dovrebbe. La camera non c'entra: controlla "
-                            "le cinghie (soprattutto quella dell'asse avanti-indietro), che le pulegge non slittino e "
-                            "la corrente dei motori, poi rifai la calibrazione. Prova semplice: incidi un rettangolo "
-                            "grande e guarda se l'ultimo lato si chiude sul primo punto.", perso) + causa_motori(self.ctl)
+            return None, self._perso(perso)
         if self.visible is not None:
             # oltre l'ultimo cerchio la correzione vale ancora per poco
             vis = cc.limit_to_points(model, [p[0] for p in pairs], bx, by)
@@ -2066,6 +2141,27 @@ class AutoCam(QObject):
             txt += tr("\nAttenzione: durante l'incisione la macchina si è spostata di {0:.1f} mm da sola (disco di "
                       "controllo). Se la precisione non basta, controlla le cinghie.", perso) + causa_motori(self.ctl)
         return model, txt
+
+    def _perso(self, mm, a_meta=False):
+        """La macchina ha perso la posizione di mm: si annota, si toglie la fiducia nello zero (la prossima volta si
+        rifà l'homing) e si spiega. -> testo."""
+        self._note(f"calibrazione della camera: disco di controllo spostato di {mm:.2f} mm"
+                   + (", mi fermo qui" if a_meta else ""))
+        self.perso_mm = mm
+        self.last_photo = None  # i dischi sono fuori posto: metterli a mano darebbe una calibrazione sbagliata
+        if getattr(self.ctl, "homed", False) and getattr(self.profile, "homing", False):
+            self.ctl.homed = False
+            try:
+                self.ctl.homed_changed.emit(False, getattr(self.ctl, "negative_space", False))
+            except (AttributeError, RuntimeError):
+                pass
+        return (tr("Durante l'incisione la macchina ha perso la posizione di circa {0:.1f} mm: il disco di "
+                   "controllo, inciso vicino al primo, non è dove dovrebbe. La camera non c'entra: controlla "
+                   "le cinghie (soprattutto quella dell'asse avanti-indietro), che le pulegge non slittino e "
+                   "la corrente dei motori, poi rifai la calibrazione. Prova semplice: incidi un rettangolo "
+                   "grande e guarda se l'ultimo lato si chiude sul primo punto.", mm)
+                + (" " + tr("Mi sono fermato prima della fine perché la testa, continuando, sarebbe potuta arrivare "
+                            "contro un finecorsa.") if a_meta else "") + causa_motori(self.ctl))
 
     def _result_text(self, model, found, total):
         txt = (f"Calibrazione riuscita ({self.used_method}): {found}/{total} punti, "
@@ -2086,7 +2182,29 @@ class AutoCam(QObject):
         for line in (f"M3 S{s:.0f}", "G91 G1 X0.3 F30", "G1 Y0.3", "G1 X-0.3", "G1 Y-0.3", "G90 M5 S0"):
             self.ctl.send_line(line)
 
-    def _impara_bordo(self):
+    def _dove_tocco(self):
+        """Il punto del piano dove la scheda credeva di essere all'allarme, o None."""
+        mp = (self.ctl.last_status or {}).get("MPos")
+        try:
+            return self.profile.to_bed(float(mp[0]), float(mp[1])) if mp else None
+        except (TypeError, ValueError, IndexError):
+            return None
+
+    def _spiega_tocco(self):
+        """1.0: un finecorsa toccato adesso è un bordo vero o una posizione persa? -> vedi giri.spiega_tocco."""
+        if getattr(self, "_meta", None) is None:
+            return "", ""
+        # la posizione vale solo se la scheda l'ha detta dopo l'allarme: quella di prima può essere indietro di molti mm
+        quando = (getattr(self.ctl, "_last_alarm", (0, 0.0)) or (0, 0.0))[1]
+        fine = time.time() + 0.5
+        while getattr(self.ctl, "status_time", 0.0) <= quando and time.time() < fine:
+            time.sleep(0.05)
+        dove = self._dove_tocco() if getattr(self.ctl, "status_time", 0.0) > quando else None
+        meta, verso = self._meta
+        return giri.spiega_tocco(self.profile, getattr(self, "_passata", None) or giri.Passata(), meta, verso, dove,
+                                 bool(getattr(self, "_homed0", False)))
+
+    def _impara_bordo(self, lato_vero=""):
         """0.23.19: dopo un finecorsa in un movimento automatico annota nel profilo il bordo toccato (una volta sola
         per procedura). Ritorna il lato o ""."""
         if getattr(self, "_bordo_fatto", False):
@@ -2096,14 +2214,12 @@ class AutoCam(QObject):
             return ""
         from . import head_camera as hc
 
-        da, verso = self._meta
-        mp = self.ctl.last_status.get("MPos")
-        try:
-            dove = self.profile.to_bed(float(mp[0]), float(mp[1])) if mp else None
-        except (TypeError, ValueError, IndexError):
-            dove = None
+        _da, verso = self._meta
+        dove = self._dove_tocco()
         if dove is None:
             return ""
+        if lato_vero:  # 1.0: in diagonale, il lato che spiega il tocco (non quello verso cui ci si muoveva di più)
+            verso = (verso[0], 0.0) if lato_vero[0] == "x" else (0.0, verso[1])
         lato = hc.impara_bordo(self.profile, dove, verso)
         if lato:
             try:
@@ -2117,7 +2233,7 @@ class AutoCam(QObject):
         prima = da[0] if da else None
         self._meta = ((x, y), (x - prima[0], y - prima[1]) if prima else (0.0, 0.0))  # 0.23.19: dove e in che verso
         mx, my = self.profile.to_machine(x, y)
-        self.ctl.goto_machine(mx, my, getattr(self, "feed", 6000))
+        self.ctl.goto_machine(mx, my, self._vel())
 
     # ---- 0.23.19: Autocalibrazione, prima fase — la camera guarda la testa che si muove, a laser spento
     esito_testa = None  # core.autocal_testa.Esito dell'ultimo giro
@@ -2443,7 +2559,10 @@ class AutoCam(QObject):
         wx, wy = self.ctl.wco
         mx, my = self.profile.to_machine(x, y)
         ux, uy = mx - wx, my - wy
-        job = ["G90 G21", "M4 S0"] + disc_lines(ux, uy, self._s(self.target_pct), self.target_feed)
+        da = getattr(self, "_meta", None)
+        prima = da[0] if da else None
+        self._meta = ((x, y), (x - prima[0], y - prima[1]) if prima else (0.0, 0.0))
+        job = ["G90 G21", "M4 S0"] + disc_lines(ux, uy, self._s(self.target_pct), self.target_feed, self._vel())
         job += ["M5 S0"]
         done = threading.Event()
         result = {}
@@ -2454,7 +2573,7 @@ class AutoCam(QObject):
 
         self.ctl.job_finished.connect(on_done)
         try:
-            self.ctl.stream_job(job)
+            self._manda(job)
             while not done.wait(0.1):
                 self._check()
         finally:
@@ -2468,6 +2587,51 @@ class AutoCam(QObject):
             self._check()
             raise RuntimeError(result.get("msg", "incisione interrotta"))
         self._wait_idle()
+        self._segna_passata(giri.RAGGIO_DISCO)
+
+    def _disco_di_controllo(self, x, y, prev, park, testo):
+        """Incide un disco in più vicino al primo e lo cerca nella foto. -> ((u, v) o None, foto nuova)."""
+        self._check()
+        self.progress.emit(len(self.target_grid), len(self.target_grid), testo)
+        self._burn_disc(x, y)
+        self._goto_bed(*park)
+        self._wait_idle()
+        cur = cc._avg(self.cam.frames(3, after=time.time() + 0.25))
+        blobs = cc.find_dark_blobs([prev], [cur], min_area=6)
+        if blobs:
+            blobs.sort(key=lambda b: -b[2])
+            if len(blobs) == 1 or blobs[1][2] <= 0.5 * blobs[0][2]:
+                return (blobs[0][0], blobs[0][1]), cur
+        return None, cur
+
+    def _controllo_presto(self, fatti, grid, n, pairs, prev, park):
+        """1.0 (evoluzione2, E18 PRO, 30/12: 36 dischi incisi, poi contro il finecorsa): lo stesso controllo della fine
+        già dopo 2, 6 e 18 dischi. I dischi in più stanno fra il primo e i suoi vicini, lontani da tutti almeno 8 mm;
+        se il piano è così piccolo che non ci stanno, si salta. Ferma con PosizionePersa. -> foto nuova."""
+        limite = PERSO_PRESTO.get(fatti)
+        if limite is None or 0 not in self.guess:
+            return prev
+        (x0, y0), visti = grid[0], dict(pairs)
+        testo = tr("Controllo che la testa sia ancora al suo posto…")
+        if fatti <= n:
+            dx = 16.0 if fatti < n else 24.0
+            if 1 not in self.guess or abs(grid[1][0] - x0) < dx + 8.0:
+                return prev
+            c = (x0 + math.copysign(dx, grid[1][0] - x0), y0)
+            uv, prev = self._disco_di_controllo(*c, prev, park, testo)
+            mm = None if uv is None else perso_in_riga(grid[0], self.guess[0], grid[1], self.guess[1], c, uv)
+        else:
+            if len(visti) < 9 or abs(grid[n][1] - y0) < 18.0:
+                return prev
+            c = (x0, y0 + math.copysign(8.0, grid[n][1] - y0))
+            uv, prev = self._disco_di_controllo(*c, prev, park, testo)
+            m = _Prospettiva(pairs) if uv is not None else None
+            mm = None if m is None or m.H is None else posizione_persa(m, (grid[0], self.guess[0], c, uv))
+        if mm is not None:
+            self._note(f"calibrazione della camera: controllo dopo {fatti} dischi, scarto {mm:.1f} mm")
+            if mm > limite:
+                raise PosizionePersa(mm)
+        return prev
 
     def _sequential_method(self, n=6):
         """Incide un disco alla volta su una griglia n×n di tutto il piano e dopo ognuno fotografa con la testa
@@ -2482,7 +2646,18 @@ class AutoCam(QObject):
         self._ask(ask)
         park, cover = self._park()
         self.park = park
-        grid = [g[:2] for g in cc.seq_grid(bx, by, n)]  # stesso ordine di prima (serpentina dallo zero)
+        # 1.0: tutti i dischi nella zona sicura; dove sono stati incisi si ricorda, per metterli a mano anche dopo
+        q = giri.riquadro_dischi(self.profile, self.ctl, cc.SEQ_MARGIN)
+        grid = [g[:2] for g in cc.seq_grid_in(q, n)]  # stesso ordine di prima (serpentina dallo zero)
+        self.profile.dischi_incisi = [round(float(v), 3) for v in q]
+        try:
+            self.profile.save()
+        except (OSError, AttributeError):
+            pass
+        v = self._vel()
+        self._note(f"calibrazione della camera: spostamenti a {v:.0f} mm/min, dischi da X{q[0]:.0f} Y{q[1]:.0f} a "
+                   f"X{q[2]:.0f} Y{q[3]:.0f}, $1={(getattr(self.ctl, 'board_settings', None) or {}).get(1, '?')}, "
+                   f"motori tenuti alimentati: {'sì' if self.keep_motors else 'no'}")
         self.target_grid = grid
         self.guess = {}
         self._goto_bed(*park)
@@ -2492,6 +2667,8 @@ class AutoCam(QObject):
         pairs = []
         for i, (x, y) in enumerate(grid):
             self._check()
+            if i:
+                prev = self._controllo_presto(i, grid, n, pairs, prev, park)
             self.progress.emit(i, len(grid), tr("Disco {0} di {1}  ·  X{2:.0f} Y{3:.0f}  ·  visti finora {4}", i + 1, len(grid), x, y, len(pairs)))
             self._burn_disc(x, y)
             self._goto_bed(*park)
@@ -2519,18 +2696,9 @@ class AutoCam(QObject):
         if grid and 0 in self.guess:
             x0, y0 = grid[0]
             dx = 8.0 if x0 + 8.0 < bx - 5 else -8.0
-            self._check()
-            self.progress.emit(len(grid), len(grid), tr("Disco di controllo vicino al primo…"))
-            self._burn_disc(x0 + dx, y0)
-            self._goto_bed(*park)
-            self._wait_idle()
-            cur = cc._avg(self.cam.frames(3, after=time.time() + 0.25))
-            blobs = cc.find_dark_blobs([prev], [cur], min_area=6)
-            prev = cur
-            if blobs:
-                blobs.sort(key=lambda b: -b[2])
-                if len(blobs) == 1 or blobs[1][2] <= 0.5 * blobs[0][2]:
-                    self.controllo = ((x0, y0), self.guess[0], (x0 + dx, y0), (blobs[0][0], blobs[0][1]))
+            uv, prev = self._disco_di_controllo(x0 + dx, y0, prev, park, tr("Disco di controllo vicino al primo…"))
+            if uv is not None:
+                self.controllo = ((x0, y0), self.guess[0], (x0 + dx, y0), uv)
         if len(pairs) >= 6:  # scarto le associazioni sbagliate (riflessi, polvere): devono stare su una prospettiva
             bp = np.float32([p[0] for p in pairs])
             ip = np.float32([p[1] for p in pairs])
@@ -2643,7 +2811,7 @@ class AutoCam(QObject):
             mx, my = self.profile.to_machine(x, y)
             ux, uy = mx - wx, my - wy  # coordinate di lavoro del G-code
             # disco pieno Ø 4 mm: ben visibile anche su cartone scuro o con la camera lontana
-            job += disc_lines(ux, uy, s, self.target_feed)
+            job += disc_lines(ux, uy, s, self.target_feed, self._vel())
         job += ["M5 S0"]
         done = threading.Event()
         result = {}
@@ -2655,7 +2823,7 @@ class AutoCam(QObject):
 
         self.ctl.job_finished.connect(on_done)
         try:
-            self.ctl.stream_job(job)
+            self._manda(job)
             while not done.wait(0.2):
                 self._check()
         finally:

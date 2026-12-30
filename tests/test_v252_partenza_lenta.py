@@ -103,7 +103,8 @@ IMPOSTATI = dict(zones=[{"forma": "rett", "x": 50.0, "y": 60.0, "w": 30.0, "h": 
                  af_slow=33.0, af_toward_minus=False, park_after_home="br", cool_on=True, cool_every_min=12.0,
                  cool_for_min=4.0, cool_auto=False, cool_air_off=False, cool_park=True, target_pct=22.0, target_feed=1800.0,
                  pointer=[12.0, 5.0], kinematics="corexy", axis_cal={"quando": "x"}, axis_redo=["zone"], slow_travel=True,
-                 travel_feed=2200.0, slow_approach=True, approach_note=True)
+                 travel_feed=2200.0, slow_approach=True, approach_note=True, margine_giri=20.0,
+                 vel_giri=1500.0)
 check("A9a la prova guarda tutte le scelte tenute", set(IMPOSTATI) == set(MachineProfile.SCELTE),
       set(IMPOSTATI) ^ set(MachineProfile.SCELTE))
 DATI = {3: "1", 30: "1000", 32: "1", 102: "400", 110: "9000", 111: "9000", 130: "420", 131: "400"}

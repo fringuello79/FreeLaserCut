@@ -1,7 +1,7 @@
 # Prove automatiche di FreeLaserCut, per area
 
 Generato da `tests/run_tests.py` (non modificare a mano): ogni suite sta nell'area della sua descrizione.
-Suite: 672. Lancio completo: `python tests/run_tests.py`; una sola: `python tests/<file> [banco]`.
+Suite: 674. Lancio completo: `python tests/run_tests.py`; una sola: `python tests/<file> [banco]`.
 
 ## Wi-Fi, rete e telefono (34)
 
@@ -40,7 +40,7 @@ Suite: 672. Lancio completo: `python tests/run_tests.py`; una sola: `python test
 - `test_v2318_frecce_bordi.py` (Banco): 0.23.18 (Falcon A1 di Roberto C., freccia oltre lo 0 e riavvio): dopo l'homing i passi delle frecce restano dentro il piano, un aiuto unico per croce, tastiera, Stampa e taglia e telefono; matrice di 5120 casi con la riga $J= vera (angoli, coordinate negative, rotazioni), clic veloci con la posizione in ritardo, senza homing, K40, galvo e rotativo identici; guasti voluti (Banco)
 - `test_v240_telefono_rifiuti.py`: 0.25.0: una richiesta del telefono rifiutata riceve sempre il motivo, anche con una foto grande, e la connessione non cade; tetto a ciò che si legge; guasto voluto
 
-## Telecamera e guardia fiamme (55)
+## Telecamera e guardia fiamme (57)
 
 - `test_v107.py`: Telecamera: la scelta si ricorda, «Nessuna» non accende la webcam
 - `test_v111.py`: Fiamma con il cuore bianco, nomi sotto i comandi
@@ -97,6 +97,8 @@ Suite: 672. Lancio completo: `python tests/run_tests.py`; una sola: `python test
 - `test_v252_camere_testa.py`: 1.0: camera della testa, «Affina con l'ultimo lavoro» con 16 telecamere molto diverse (risoluzione, campo, verso, lente), foto simulate; guasto voluto
 - `test_v252_risoluzione.py`: 1.0: risoluzione delle telecamere (Falcon A1 2CDA, UCB EA2A): la ricerca non passa a un'immagine che taglia il piano, finestra con le foto a confronto, scelta ricordata, camera della testa, calibrazione di un'altra misura non usata; allarme del sensore di fiamma (Longer 5570); guasti voluti
 - `test_v252_risoluzione.py` (Banco): 1.0: risoluzione delle telecamere, interfaccia Banco
+- `test_v252_giri_prudenti.py`: Telecamera, 1.0 (evoluzione2): calibrazioni con movimenti prudenti: velocità sotto controllo e mai G0, margine dai bordi scelto, posizione persa riconosciuta presto e distinta da un bordo vero, niente «Riprendi» per un disco; guasti voluti
+- `test_v252_giri_prudenti.py` (Banco): Telecamera, 1.0: movimenti prudenti, interfaccia Banco
 
 ## Nesting e piani di lavoro (21)
 

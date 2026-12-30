@@ -459,7 +459,9 @@ class HeadCameraCard(QWidget):
         p = self.win.profile
         tx, ty = hc.clamp_safe(p, *target, self.ctl) if safe else hc.clamp_to_bed(p, *target)
         mx, my = p.to_machine(tx, ty)
-        self.ctl.goto_machine(mx, my, 3000)
+        from . import giri
+
+        self.ctl.goto_machine(mx, my, giri.velocita(p))
         miss = math.hypot(tx - target[0], ty - target[1])
         if miss > 0.05:
             self._say(tr("{0}: fin lì la testa non arriva, si ferma al bordo (mancano {1:.1f} mm)", what, miss), 9000)

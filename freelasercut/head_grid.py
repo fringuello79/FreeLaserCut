@@ -33,6 +33,7 @@ import numpy as np
 from PySide6.QtCore import Signal
 
 from . import camera_calib as cc
+from . import giri
 from . import head_camera as hc
 from .camera import CalibrationCancelled
 from .i18n import tr
@@ -95,7 +96,7 @@ class GridPlan:
             r -= 0.2
         return out or [0.1]
 
-    def gcode(self, origin_work, s_value, feed=hc.MARK_FEED):
+    def gcode(self, origin_work, s_value, feed=hc.MARK_FEED, vel=giri.VEL_MAX):
         """Righe per incidere la griglia con il centro in origin_work (coordinate di lavoro, mm, già nel verso della
         macchina: to_work trasforma (dx, dy) del piano in spostamenti di lavoro). Ogni puntino si raggiunge sempre
         dalla stessa parte; laser spento fra un puntino e l'altro."""
@@ -109,11 +110,11 @@ class GridPlan:
             ux, uy = ux0 + dx, uy0 + dy
             rings = self.rings(self.is_big[k])
             r0 = rings[0]
-            lines.append(f"G0 X{ux + r0 - 0.8:.3f} Y{uy - 0.8:.3f}")
+            lines.append(giri.vai(ux + r0 - 0.8, uy - 0.8, vel))  # 1.0: mai G0 (vedi giri.py)
             for r in rings:
-                lines += [f"G0 X{ux + r:.3f} Y{uy:.3f}", f"G1 F{feed:.0f} S{s_value:.0f}",
+                lines += [giri.vai(ux + r, uy, vel), f"G1 F{feed:.0f} S{s_value:.0f}",
                           f"G2 X{ux + r:.3f} Y{uy:.3f} I{-r:.3f} J0", "S0"]
-            lines += [f"G0 X{ux:.3f} Y{uy:.3f}", f"G1 X{ux + 0.05:.3f} S{s_value:.0f}", "S0"]
+            lines += [giri.vai(ux, uy, vel), f"G1 X{ux + 0.05:.3f} S{s_value:.0f} F{feed:.0f}", "S0"]
         lines.append("M5 S0")
         return lines
 
@@ -764,7 +765,7 @@ class HeadGridCalibration(hc.HeadCalibration):
         self.ctl.job_finished.connect(on_done)
         t0 = time.time()
         try:
-            self.ctl.stream_job(lines)
+            self._manda(lines)
             last = 0.0
             while not done.wait(0.1):
                 self._check()
@@ -939,7 +940,7 @@ class HeadGridCalibration(hc.HeadCalibration):
         rep.update(grid_dots=len(plan), pitch=plan.pitch, dot=plan.dot, grid_seconds=secs, phase="griglia")
         self.progress.emit(4, 9, tr("Incido la griglia: {0} puntini al {1:.0f}%…", len(plan), grid_power))
         self._go_to(*G)
-        lines = plan.gcode(self._work_origin(G), self._s(grid_power))
+        lines = plan.gcode(self._work_origin(G), self._s(grid_power), vel=self._vel())
         self._bed_job(lines, secs, tr("Incido la griglia…"))
         self.ctl.send_line("M5 S0")
         # 7. foto: centro (due volte, a 10 s), dalla parte opposta (gioco), le altre zone, di nuovo il centro
@@ -1858,7 +1859,7 @@ class BedAlignJob(hc.AutoCam):
         ax, ay = hc.clamp_safe(self.profile, x - APPROACH, y - APPROACH, self.ctl)
         for tx, ty in ((ax, ay), (x, y)):
             mx, my = self.profile.to_machine(tx, ty)
-            self.ctl.goto_machine(mx, my, 6000)
+            self.ctl.goto_machine(mx, my, self._vel())
         self._wait_idle()
         return hc.head_on_bed(self.ctl, self.profile)
 

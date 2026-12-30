@@ -114,6 +114,12 @@ class SimSerial:
         self.idle_slip_zone = None
         self.slip_xy = [0.0, 0.0]
         self.slips = 0
+        # 1.0 (E18 PRO, prove): passi persi negli spostamenti veloci. passi_persi = (mm/min oltre cui succede, mm persi in
+        # X e in Y ogni 100 mm verso il positivo, idem verso il negativo). finecorsa_veri = (x0, y0, x1, y1) in
+        # coordinate della scheda: se la testa VERA ci arriva, allarme 1. Di serie spenti
+        self.passi_persi = None
+        self.finecorsa_veri = None
+        self.velocita_viste = []  # mm/min di ogni spostamento, se passi_persi o finecorsa_veri sono accesi
         self._idle_since = None
         self.motion = 0
         # 0.17.12, autofocus: superficie del materiale (Z macchina) e dove è collegata la sonda.
@@ -573,6 +579,9 @@ class SimSerial:
         start = list(self.pos)
         dist = math.dist(start[:2], target[:2])
         rate = max(feed, 1.0) / 60.0 * self.speedup  # mm/s
+        if (self.passi_persi is not None or self.finecorsa_veri is not None) and self.state != "Home":
+            target = self._meccanica(start, target, feed)
+            dist = math.dist(start[:2], target[:2])
         duration = min(dist / rate, 6.0) if dist > 0 else 0
         steps = max(int(duration / 0.01), 1)
         self.feed = feed
@@ -601,8 +610,47 @@ class SimSerial:
             self.pos = [start[k] + (target[k] - start[k]) * t for k in range(3)]
             if duration:
                 time.sleep(duration / steps)
+        if self._tocca:
+            self._finecorsa_toccato()
+            return
         if not self._planner:  # 0.23.12: movimento diretto (jog) finito: da qui la testa è ferma (vedi idle_slip)
             self._idle_since = time.monotonic()
+
+    def _meccanica(self, da, a, feed):
+        """1.0: passi persi e finecorsa veri (vedi __init__). -> dove arriva il conto della scheda."""
+        self.velocita_viste.append((float(feed), math.dist(da[:2], a[:2])))
+        a = list(a)
+        for k in (0, 1):
+            d = a[k] - da[k]
+            if self.passi_persi is not None and feed > self.passi_persi[0]:
+                piu, meno = self.passi_persi[1][k], self.passi_persi[2][k]
+                self.slip_xy[k] -= d / 100.0 * (piu if d > 0 else meno)
+        if self.finecorsa_veri is not None:
+            f = self.finecorsa_veri
+            t = 1.0
+            for k in (0, 1):
+                v0, v1 = da[k] + self.slip_xy[k], a[k] + self.slip_xy[k]
+                if v1 < f[k] - 1e-6:
+                    t = min(t, 0.0 if v0 <= f[k] else (v0 - f[k]) / (v0 - v1))
+                elif v1 > f[k + 2] + 1e-6:
+                    t = min(t, 0.0 if v0 >= f[k + 2] else (f[k + 2] - v0) / (v1 - v0))
+            if t < 1.0:
+                a = [da[k] + (a[k] - da[k]) * t for k in range(3)]
+                self._tocca = True
+        return a
+
+    def _finecorsa_toccato(self):
+        """Allarme 1 come GRBL: tutto fermo, coda buttata, posizione della scheda dov'era arrivata."""
+        self._tocca = False
+        self.state, self.power, self.feed = "Alarm", 0, 0
+        self._critical = True
+        with self._pl_cv:
+            self._planner.clear()
+            self._pl_cv.notify_all()
+        self._emit("ALARM:1\r\n")
+        self._emit("[MSG:Reset to continue]\r\n")
+
+    _tocca = False
 
     def fisica(self, x, y):
         """0.23.19: posizione vera della testa (mm veri) per una posizione della scheda, con la meccanica `mech`."""

@@ -228,10 +228,9 @@ class CalibraPianoDialog(QDialog):
         if prof.homing:
             # la velocità dei movimenti a vuoto del profilo, mai di più: è quella con cui la macchina lavora sempre
             # (B1 del 20/12: a 6000 mm/min, il doppio della sua, perdeva 15 mm in X a ogni giro)
-            try:
-                feed = int(min(6000.0, max(1500.0, float(getattr(prof, "travel_feed", 0) or 6000.0))))
-            except (TypeError, ValueError):
-                feed = 3000
+            from .. import giri
+
+            feed = giri.velocita(prof)
         if prof.homing:
             va_bene = QMessageBox.question(self, tr("Autocalibrazione"), testo) == QMessageBox.Yes
         else:  # senza finecorsa lo 0 lo garantisce la persona: di partenza è scelto «No»
