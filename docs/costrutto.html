@@ -463,6 +463,7 @@ img.blogo{width:28px;height:28px;border-radius:7px;display:block}
       <button class="tb dis" title="Forme (F)"><svg viewBox="0 0 24 24"><path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z"/></svg></button>
       <button class="tb" data-tool="text" title="Testo (T)"><svg viewBox="0 0 24 24"><path d="M5 5h14M12 5v15"/></svg></button>
       <button class="tb dis" title="Misura (M)"><svg viewBox="0 0 24 24"><path d="M3 17 17 3l4 4L7 21z"/></svg></button>
+      <button class="tb" data-tool="quota" title="Quota: il righello con il lucchetto (D)"><svg viewBox="0 0 24 24"><path d="M2 14 12 4l3 3L5 17z"/><rect x="13" y="15" width="8" height="6" rx="1"/><path d="M15 15v-1.5a2 2 0 0 1 4 0V15"/></svg></button>
       <button class="tb" data-tool="position" title="Posiziona laser (clic = la testa va lì) (Q)"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="7"/><circle cx="12" cy="12" r="1.5"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/></svg></button>
     </div>
 
@@ -807,6 +808,7 @@ function draw() {
   for (const p of S.pieces || []) drawPiece(g, p);
 
   for (const s of S.doc.shapes) drawShape(g, s);
+  drawTies(g);
   if (S.job) drawBurn(g);
   drawStartMark(g);
   // selezione
@@ -922,6 +924,7 @@ function onDown(e) {
   cv().setPointerCapture(e.pointerId);
   if (S.tool === "position") { headTo(p[0], p[1], "place"); return; }
   if (S.tool === "text") { openTextDialog(p); return; }
+  if (S.tool === "quota") { quotaClick(px, py, p); return; }
   if (S.tool === "rect" || S.tool === "ellipse") { S.drag = {kind: S.tool, p0: p, cur: null}; return; }
   const hit = hitTest(px, py);
   if (hit) {
@@ -942,7 +945,7 @@ function onMove(e) {
   if (!d) { draw(); return; }
   if (d.kind === "rect" || d.kind === "ellipse") { let c = S.snap || [wx, wy]; if (e.shiftKey) { const k = Math.max(Math.abs(c[0] - d.p0[0]), Math.abs(c[1] - d.p0[1])); c = [d.p0[0] + Math.sign(c[0] - d.p0[0] || 1) * k, d.p0[1] + Math.sign(c[1] - d.p0[1] || 1) * k]; } d.cur = c; }
   if (d.kind === "band") d.cur = [wx, wy];
-  if (d.kind === "move") { if (!d.moved) { commit(); d.moved = true; } const dx = wx - d.last[0], dy = wy - d.last[1]; selShapes().forEach(s => moveShape(s, dx, dy)); d.last = [wx, wy]; refreshNum(); }
+  if (d.kind === "move") { if (!d.moved) { commit(); d.moved = true; } const dx = wx - d.last[0], dy = wy - d.last[1]; selShapes().forEach(s => moveShape(s, dx, dy)); applyTies(); d.last = [wx, wy]; refreshNum(); }
   draw();
 }
 function onUp() {
@@ -977,9 +980,10 @@ function onWheel(e) {
 
 /* ---------------------------------------------------------------- interfaccia */
 function msg(t, cls = "") { const m = $("msg"); m.textContent = t; m.className = cls; }
-function changed(text) { if (text) msg(text); if (S.job && !S.job.running) S.job = null; refreshUI(); missionCheck(); }
+function changed(text) { if (text) msg(text); if (S.job && !S.job.running) S.job = null; applyTies(); refreshUI(); missionCheck(); }
 function setTool(t) {
-  S.tool = t;
+  S.tool = t; S.quota = null;
+  if (t === "quota") msg("Quota: clicca l'oggetto che resta fermo");
   document.querySelectorAll("#tools [data-tool]").forEach(b => b.classList.toggle("on", b.dataset.tool === t));
   cv().style.cursor = t === "select" ? "default" : t === "text" ? "text" : "crosshair";
   if (t === "position" && !S.m.connected) msg(UIX("Posiziona laser: prima collega il laser nel pannello Laser", "Posiziona laser: prima collega il laser («Collega il laser», a destra)"), "warn");
@@ -1180,7 +1184,7 @@ const MENUS = {
   modifica: [["Annulla", "Ctrl+Z", undo], ["Ripeti", "Ctrl+Y", redo], "-", ["Elimina", "Canc", deleteSel], ["Seleziona tutto", "Ctrl+A", selectAll], "-", ["Offset forme…", "Alt+O", null], ["Semplifica tracciati…", "Ctrl+Alt+S", null], ["Vettorizza immagine…", "Alt+T", () => openTrace()]],
   disponi: [["Raggruppa", "Ctrl+G", () => groupSel()], ["Separa", "Ctrl+U", () => ungroupSel()], "-", ["Salda", "Ctrl+W", null], ["Operazioni booleane", "▸", SUB_BOOL], "-",
     ["Allinea", "▸", SUB_ALIGN], ["Distribuisci", "▸", [["Distribuisci in orizzontale", "", null], ["Distribuisci in verticale", "", null]]], ["Stessa misura", "▸", [["Stessa larghezza", "", null], ["Stessa altezza", "", null]]],
-    ["Distanza esatta…", "", () => openDistance()], ["Porta la testa sulla selezione", "▸", [["Al centro", "", () => headToSel(4)]]], "-", ["Serie a griglia…", "Alt+A", () => openGrid()], ["Ottimizza lo spazio…", "Alt+N", null]],
+    ["Porta la testa sulla selezione", "▸", [["Al centro", "", () => headToSel(4)]]], "-", ["Serie a griglia…", "Alt+A", () => openGrid()], ["Ottimizza lo spazio…", "Alt+N", null]],
   strumenti: [["Selezione", "V", () => setTool("select")], ["Modifica nodi", "N", null], ["Forbici: togli il tratto fra due incroci", "X", null], ["Mano libera", "H", null], ["Rettangolo", "R", () => setTool("rect")], ["Ellisse e cerchio", "E", () => setTool("ellipse")], ["Testo", "T", () => setTool("text")], ["Posiziona laser", "Q", () => setTool("position")], "-",
     ["Crea forma con misure esatte…", "Ctrl+Alt+N", null], ["Codice QR o a barre…", "Ctrl+Alt+Q", () => openCode()], ["Testo variabile…", "", null]],
   laser: [["Connetti / disconnetti la macchina", "Ctrl+K", connectToggle], ["Homing", "Ctrl+H", homing], ["Sblocca macchina ($X)", "", unlock], ["Contorno", "Ctrl+Shift+F", contour], ["Verifica il lavoro", "Ctrl+Shift+K", null], ["Vista della testa…", "", null],
@@ -1251,7 +1255,7 @@ function onKey(e) {
     if (S.m.connected) return run(() => jog(d[0], d[1]));
     return;
   }
-  const tools = {v: "select", r: "rect", e: "ellipse", q: "position", t: "text"};
+  const tools = {v: "select", r: "rect", e: "ellipse", q: "position", t: "text", d: "quota"};
   if (tools[k]) return run(() => setTool(tools[k]));
   if (k === "n" || k === "l" || k === "p" || k === "s" || k === "f" || k === "m") msg("Questo strumento nel Costrutto non serve ancora");
 }
@@ -1308,7 +1312,7 @@ const TARGETS = {
   "port": {sel: "#port", btab: "laser"}, "connect": {sel: "#bConn", btab: "laser"}, "contour": {sel: "#bFrame", btab: "laser"},
   "homing": {sel: "#bHome", btab: "movimento"}, "jog": {sel: ".jog", btab: "movimento"}, "step": {sel: ".steps", btab: "movimento"},
   "tool-position": {sel: "#tools [data-tool=position]"}, "tool-select": {sel: "#tools [data-tool=select]"},
-  "tool-rect": {sel: "#tools [data-tool=rect]"}, "tool-ellipse": {sel: "#tools [data-tool=ellipse]"},
+  "tool-rect": {sel: "#tools [data-tool=rect]"}, "tool-ellipse": {sel: "#tools [data-tool=ellipse]"}, "tool-quota": {sel: "#tools [data-tool=quota]"},
   "numLA": {sel: ["#nL", "#nA"], union: true}, "numXY": {sel: ["#nX", "#nY"], union: true},
   "tab-prop": {sel: "[data-ptab=proprieta]"}, "radius": {sel: ["#pRad", "[data-ptab=proprieta]"], ptab: "proprieta"},
   "menu-disponi": {sel: "[data-menu=disponi] > button"}, "menu-laser": {sel: "[data-menu=laser] > button"},
@@ -1796,71 +1800,128 @@ function openPreview() {
   missionCheck();
 }
 
-/* ---------------------------------------------------------------- Distanza esatta (FreeLaserCut 0.17.16)
-   Stessa definizione del programma: ingombri come in Allinea; si sposta solo l'oggetto non fermo e solo lungo
-   l'asse scelto; il lato si decide dalle posizioni all'apertura; anteprima dal vivo, un solo passo di Annulla. */
-const EDGES = {x: [["min", "Bordo sinistro"], ["center", "Centro"], ["max", "Bordo destro"]], y: [["min", "Bordo in basso"], ["center", "Centro"], ["max", "Bordo in alto"]]};
+/* ---------------------------------------------------------------- Quota, il righello con il lucchetto (FreeLaserCut 1.0)
+   Come nel programma: due clic, il primo oggetto resta fermo e il secondo va alla distanza scritta; da lì la tiene.
+   Conta dove si clicca: un lato, un angolo o il centro; se non si tocca un bordo si misura lo spazio vuoto fra i due.
+   Il legame vive nell'oggetto che segue (s.ties), così Annulla lo tratta come il resto della forma. Un legame il cui
+   riferimento è stato raggruppato o eliminato dorme: non guida e non si disegna. */
+const QEDGES = ["min", "center", "max"], QNAMES = {x: {min: "bordo sinistro", center: "centro", max: "bordo destro"}, y: {min: "bordo in basso", center: "centro", max: "bordo in alto"}};
 const spanOf = (b, ax) => ax === "x" ? [b.x0, b.x1] : [b.y0, b.y1];
 const edgeOf = (b, ax, e) => { const [lo, hi] = spanOf(b, ax); return e === "min" ? lo : e === "max" ? hi : (lo + hi) / 2; };
-const gapSide = (f, m, ax) => edgeOf(m, ax, "center") >= edgeOf(f, ax, "center") - 1e-9 ? 1 : -1;
-const distEdges = (mode, side, ef, em) => mode === "gap" ? (side > 0 ? ["max", "min"] : ["min", "max"]) : mode === "center" ? ["center", "center"] : [ef, em];
-function measureDist(f, m, ax, mode, side, ef, em) { const [a, b] = distEdges(mode, side, ef, em); return (edgeOf(m, ax, b) - edgeOf(f, ax, a)) * side; }
-function distShift(f, m, ax, mode, side, d, ef, em) { const [a, b] = distEdges(mode, side, ef, em); const delta = edgeOf(f, ax, a) + side * d - edgeOf(m, ax, b); return ax === "x" ? [delta, 0] : [0, delta]; }
-function openDistance() {
-  const sel = selShapes();
-  if (sel.length !== 2) return msg("Seleziona due oggetti: quello che resta fermo e quello da spostare (un gruppo conta come uno)", "warn");
-  const snap = snapshot(), ids = sel.map(s => s.id), orig = sel.map(s => JSON.parse(JSON.stringify(s))), ob = orig.map(s => bbox([s]));
-  const name = (i) => `${i + 1}° selezionato: ${shapeName(orig[i])} ${fmt(ob[i].w, 1)} × ${fmt(ob[i].h, 1)} mm`;
-  const st = {fixed: 0, ax: "x", mode: "gap", ef: "max", em: "min", flip: false, d: null};
-  const D = $("dlg");
-  D.innerHTML = `<div class="dlg" role="dialog" aria-label="Distanza esatta" style="width:500px"><h3>Distanza esatta</h3><div class="dbody">
-    <div class="field"><span>Resta fermo</span><select id="dfix"><option value="0">${esc(name(0))}</option><option value="1">${esc(name(1))}</option></select></div>
-    <div class="field"><span>Si sposta</span><span id="dmov"></span></div>
-    <div class="field"><span>Direzione</span><select id="dax"><option value="x">Orizzontale (lungo X)</option><option value="y">Verticale (lungo Y)</option></select></div>
-    <div class="field"><span>Misura</span><select id="dmode"><option value="gap">Spazio vuoto fra i due</option><option value="center">Fra i centri</option><option value="edges">Fra i bordi scelti</option></select></div>
-    <div class="field dedge"><span>Dell'oggetto fermo</span><select id="def"></select></div>
-    <div class="field dedge"><span>Dell'oggetto che si sposta</span><select id="dem"></select></div>
-    <div class="field"><span>Distanza</span><span class="row"><input id="ddist" style="width:110px"><span class="muted">mm</span></span></div>
-    <div class="field"><span></span><label title="Porta l'oggetto dall'altro lato di quello fermo" style="display:flex;align-items:center;gap:7px;cursor:pointer"><input type="checkbox" id="dflip" style="margin:0"> Dall'altra parte</label></div>
-    <div class="muted" id="dnow" style="margin-top:6px"></div><div id="dwarn" style="color:#d9822b;margin-top:4px" class="hidden">Attenzione: l'oggetto che si sposta esce dall'area di lavoro.</div></div>
-    <div class="dfoot"><button class="btn" id="dno">Annulla</button><button class="btn pri" id="dok">OK</button></div></div>`;
+const qTol = () => 7 / S.view.s;
+function qAnchor(b, p, tol) { // uno dei 9 punti dell'ingombro vicino al clic
+  let best = null, bd = tol;
+  for (const ex of QEDGES) for (const ey of QEDGES) { const d = Math.hypot(edgeOf(b, "x", ex) - p[0], edgeOf(b, "y", ey) - p[1]); if (d <= bd) { bd = d; best = [ex, ey]; } }
+  return best;
+}
+function qSides(b, p, tol) { // che bordi ha toccato il clic: [x, y, è un punto]
+  const pt = qAnchor(b, p, tol);
+  if (pt) return [pt[0], pt[1], true];
+  return [Math.abs(p[0] - b.x0) <= tol ? "min" : Math.abs(p[0] - b.x1) <= tol ? "max" : null, Math.abs(p[1] - b.y0) <= tol ? "min" : Math.abs(p[1] - b.y1) <= tol ? "max" : null, false];
+}
+function qObject(px, py, p, skip) { // la forma sotto il clic: quella toccata, poi un punto del suo ingombro, poi la più piccola che lo contiene
+  const top = S.doc.shapes.filter(s => s.id !== skip && leaves(s).some(f => L(f.layer).show)), g = cv().getContext("2d"), tol = qTol();
+  for (let i = top.length - 1; i >= 0; i--) if (hitOne(top[i], px, py, g)) return top[i];
+  for (let i = top.length - 1; i >= 0; i--) if (qAnchor(bbox([top[i]]), p, tol)) return top[i];
+  const inside = top.filter(s => { const b = bbox([s]); return p[0] >= b.x0 - tol && p[0] <= b.x1 + tol && p[1] >= b.y0 - tol && p[1] <= b.y1 + tol; });
+  return inside.sort((a, b) => a.w * a.h - b.w * b.h)[0] || null;
+}
+function qTie(ref, fol, a, b) { // il legame per i due clic, con la distanza di adesso; null se i due punti coincidono
+  const tol = qTol(), rr = bbox([ref]), rs = bbox([fol]), la = qSides(rr, a, tol), lb = qSides(rs, b, tol);
+  const dx = Math.abs(b[0] - a[0]), dy = Math.abs(b[1] - a[1]);
+  const verso = (l) => { const x = l[0] === "min" || l[0] === "max", y = l[1] === "min" || l[1] === "max"; return x && !y ? "x" : y && !x ? "y" : ""; };
+  const va = verso(la), vb = verso(lb);
+  let axis;
+  if (la[2] && lb[2] && Math.min(dx, dy) <= tol && tol < Math.max(dx, dy)) axis = dx > dy ? "x" : "y"; // due punti sulla stessa riga
+  else if ((va || vb) && (va === vb || !va || !vb)) axis = va || vb; // almeno un lato toccato
+  else if (la[2] && lb[2] && !va && !vb) { // angolo o centro con angolo o centro: da punto a punto
+    const pa = [edgeOf(rr, "x", la[0]), edgeOf(rr, "y", la[1])], pb = [edgeOf(rs, "x", lb[0]), edgeOf(rs, "y", lb[1])], d = Math.hypot(pb[0] - pa[0], pb[1] - pa[1]);
+    return d < 1e-6 ? null : {ref: ref.id, axis: "p", er: [la[0], la[1]], es: [lb[0], lb[1]], d, u: [(pb[0] - pa[0]) / d, (pb[1] - pa[1]) / d], on: true};
+  } else {
+    const vuoto = (ax) => { const [a0, a1] = spanOf(rr, ax), [b0, b1] = spanOf(rs, ax); return Math.max(b0 - a1, a0 - b1); }, vx = vuoto("x"), vy = vuoto("y");
+    axis = vx > vy || (vx === vy && dx >= dy) ? "x" : "y";
+  }
+  const k = axis === "x" ? 0 : 1, centro = (l) => l[0] === "center" && l[1] === "center";
+  const scelte = (l) => l[k] === "min" || l[k] === "max" || (l[k] === "center" && centro(l)) ? [l[k]] : ["min", "max"];
+  let best = null, bd = Infinity;
+  for (const er of scelte(la)) for (const es of scelte(lb)) { const d = Math.abs(edgeOf(rs, axis, es) - edgeOf(rr, axis, er)); if (d < bd) { bd = d; best = [er, es]; } }
+  const diff = edgeOf(rs, axis, best[1]) - edgeOf(rr, axis, best[0]);
+  return {ref: ref.id, axis, er: best[0], es: best[1], side: diff >= 0 ? 1 : -1, d: Math.abs(diff), on: true};
+}
+function qEnds(t, r, s) { // i due capi della quota sul piano
+  const rr = bbox([r]), rs = bbox([s]);
+  if (t.axis === "p") return [[edgeOf(rr, "x", t.er[0]), edgeOf(rr, "y", t.er[1])], [edgeOf(rs, "x", t.es[0]), edgeOf(rs, "y", t.es[1])]];
+  const o = t.axis === "x" ? "y" : "x", [a0, a1] = spanOf(rr, o), [b0, b1] = spanOf(rs, o), lo = Math.max(a0, b0), hi = Math.min(a1, b1), m = lo <= hi ? (lo + hi) / 2 : (b0 + b1) / 2;
+  const ea = edgeOf(rr, t.axis, t.er), eb = edgeOf(rs, t.axis, t.es);
+  return t.axis === "x" ? [[ea, m], [eb, m]] : [[m, ea], [m, eb]];
+}
+function applyTies() { // chi segue torna alla sua distanza dal riferimento (anche in catena)
+  for (let pass = 0; pass < 4; pass++) {
+    let moved = false;
+    for (const s of S.doc.shapes) for (const t of s.ties || []) {
+      const r = t.on === false ? null : S.doc.shapes.find(x => x.id === t.ref);
+      if (!r) continue;
+      const rr = bbox([r]), rs = bbox([s]);
+      let dx = 0, dy = 0;
+      if (t.axis === "p") { dx = edgeOf(rr, "x", t.er[0]) + t.d * t.u[0] - edgeOf(rs, "x", t.es[0]); dy = edgeOf(rr, "y", t.er[1]) + t.d * t.u[1] - edgeOf(rs, "y", t.es[1]); }
+      else { const dl = edgeOf(rr, t.axis, t.er) + t.side * t.d - edgeOf(rs, t.axis, t.es); if (t.axis === "x") dx = dl; else dy = dl; }
+      if (Math.abs(dx) > 1e-6 || Math.abs(dy) > 1e-6) { moveShape(s, dx, dy); moved = true; }
+    }
+    if (!moved) break;
+  }
+}
+function drawTies(g) {
+  if (S.quota) { const [qx, qy] = W2S(S.quota.a[0], S.quota.a[1]); g.fillStyle = "#2F7DD1"; g.beginPath(); g.arc(qx, qy, 4, 0, 7); g.fill(); }
+  for (const s of S.doc.shapes) for (const t of s.ties || []) {
+    const r = t.on === false ? null : S.doc.shapes.find(x => x.id === t.ref);
+    if (!r) continue;
+    const [a, b] = qEnds(t, r, s), [ax, ay] = W2S(a[0], a[1]), [bx, by] = W2S(b[0], b[1]), txt = fmt(t.d, 2) + " mm";
+    g.strokeStyle = "#2F7DD1"; g.lineWidth = 1.3; g.setLineDash([]); g.beginPath(); g.moveTo(ax, ay); g.lineTo(bx, by); g.stroke();
+    g.fillStyle = "#2F7DD1"; for (const [x, y] of [[ax, ay], [bx, by]]) { g.beginPath(); g.arc(x, y, 2.6, 0, 7); g.fill(); }
+    g.font = "600 11px Inter, sans-serif"; const w = g.measureText(txt).width + 26, x0 = (ax + bx) / 2 - w / 2, y0 = (ay + by) / 2 - 22;
+    g.fillStyle = "rgba(12,19,34,.88)"; g.fillRect(x0, y0, w, 18);
+    g.fillStyle = "#fff"; g.fillRect(x0 + 6, y0 + 8, 8, 6); g.strokeStyle = "#fff"; g.lineWidth = 1.4; g.beginPath(); g.arc(x0 + 10, y0 + 8, 2.6, Math.PI, 0); g.stroke(); // il lucchetto
+    g.textAlign = "left"; g.textBaseline = "middle"; g.fillText(txt, x0 + 19, y0 + 9.5);
+  }
+}
+function quotaClick(px, py, p) {
+  const q = S.quota;
+  if (!q) {
+    const s = qObject(px, py, p, null);
+    if (!s) return msg("Quota: clicca l'oggetto che resta fermo", "warn");
+    S.quota = {ref: s.id, a: p}; S.sel = [s.id]; refreshUI();
+    return msg(`Quota: resta fermo ${shapeName(s)}. Ora clicca l'oggetto che si sposta`);
+  }
+  const ref = S.doc.shapes.find(s => s.id === q.ref), fol = ref && qObject(px, py, p, q.ref);
+  if (!ref) { S.quota = null; return msg("Quota: clicca l'oggetto che resta fermo", "warn"); }
+  if (!fol) return msg("Quota: ora clicca l'oggetto che si sposta", "warn");
+  if ((ref.ties || []).some(t => t.ref === fol.id && t.on !== false)) { S.quota = null; draw(); return msg("Quota: questi due oggetti sono già legati nell'altro verso", "warn"); }
+  const t = qTie(ref, fol, q.a, p); S.quota = null;
+  if (!t) { draw(); return msg("Quota: i due punti sono nello stesso posto", "warn"); }
+  openQuota(ref, fol, t);
+}
+function openQuota(ref, fol, t) {
+  const D = $("dlg"), come = t.axis === "p" ? "da punto a punto" : `${t.axis === "x" ? "in orizzontale" : "in verticale"}: ${QNAMES[t.axis][t.er]} di chi resta fermo, ${QNAMES[t.axis][t.es]} di chi si sposta`;
+  D.innerHTML = `<div class="dlg" role="dialog" aria-label="Quota" style="width:460px"><h3>Quota</h3><div class="dbody">
+    <div class="field"><span>Resta fermo</span><span>${esc(shapeName(ref))}</span></div>
+    <div class="field"><span>Si sposta</span><span>${esc(shapeName(fol))}</span></div>
+    <div class="field"><span>Misura</span><span>${esc(come)}</span></div>
+    <div class="field"><span>Distanza</span><span class="row"><input id="qdist" style="width:110px" value="${fmt(t.d, 2)}"><span class="muted">mm</span></span></div>
+    <div class="muted" style="margin-top:6px">Il secondo oggetto va a questa distanza e da lì segue il primo quando lo sposti: è il lucchetto. Con Annulla (Ctrl+Z) la quota si toglie.</div></div>
+    <div class="dfoot"><button class="btn" id="qno">Annulla</button><button class="btn pri" id="qok">OK</button></div></div>`;
   D.classList.remove("hidden");
-  const roles = () => [st.fixed, 1 - st.fixed];
-  const side = () => { const [f, m] = roles(), s0 = gapSide(ob[f], ob[m], st.ax); return st.flip ? -s0 : s0; };
-  const now = () => { const [f, m] = roles(); return measureDist(ob[f], ob[m], st.ax, st.mode, side(), st.ef, st.em); };
-  const fillEdges = () => { for (const [id, k] of [["def", "ef"], ["dem", "em"]]) $(id).innerHTML = EDGES[st.ax].map(([v, l]) => `<option value="${v}" ${st[k] === v ? "selected" : ""}>${l}</option>`).join(""); };
-  const live = () => { // rimette gli originali e sposta solo quello che si muove
-    const [f, m] = roles(), d = st.d === null ? Math.max(0, Math.round(now() * 100) / 100) : st.d;
-    const [dx, dy] = distShift(ob[f], ob[m], st.ax, st.mode, side(), d, st.ef, st.em);
-    ids.forEach((id, i) => { const k = S.doc.shapes.findIndex(s => s.id === id); S.doc.shapes[k] = JSON.parse(JSON.stringify(orig[i])); });
-    const mv = S.doc.shapes.find(s => s.id === ids[m]); moveShape(mv, dx, dy);
-    const b = bbox([mv]); $("dwarn").classList.toggle("hidden", b.x0 >= -1e-6 && b.y0 >= -1e-6 && b.x1 <= BED.w + 1e-6 && b.y1 <= BED.h + 1e-6);
-    draw(); return {dx, dy, d};
+  const inp = $("qdist"), no = () => { closeDlg(); draw(); msg("Quota annullata"); };
+  const ok = () => {
+    const v = parseNum(inp.value);
+    if (v === null || v < 0 || v > 5000) return msg("Quota: scrivi la distanza in mm", "warn");
+    commit(); t.d = v;
+    fol.ties = (fol.ties || []).filter(o => t.axis !== "p" && o.axis !== "p" && o.axis !== t.axis); fol.ties.push(t);
+    closeDlg(); S.sel = [fol.id]; setTool("select"); S.ev.quota = true;
+    changed(`Quota: ${fmt(v, 2)} mm ${t.axis === "p" ? "da punto a punto" : t.axis === "x" ? "in orizzontale" : "in verticale"}. Il lucchetto tiene la distanza`);
   };
-  const changedUI = () => {
-    document.querySelectorAll(".dedge").forEach(e => e.classList.toggle("hidden", st.mode !== "edges"));
-    const [, m] = roles(); $("dmov").textContent = name(m);
-    const n = now(); $("dnow").textContent = n >= 0 ? `Prima della modifica: ${fmt(n, 2)} mm` : `Prima della modifica gli oggetti si sovrappongono (${fmt(n, 2)} mm).`;
-    if (st.d === null) $("ddist").value = fmt(Math.max(0, Math.round(n * 100) / 100), 2); // finché non si scrive, parte da quella attuale
-    live();
-  };
-  fillEdges();
-  $("dfix").onchange = (e) => { st.fixed = +e.target.value; changedUI(); };
-  $("dax").onchange = (e) => { st.ax = e.target.value; fillEdges(); changedUI(); };
-  $("dmode").onchange = (e) => { st.mode = e.target.value; changedUI(); };
-  $("def").onchange = (e) => { st.ef = e.target.value; changedUI(); };
-  $("dem").onchange = (e) => { st.em = e.target.value; changedUI(); };
-  $("dflip").onchange = (e) => { st.flip = e.target.checked; changedUI(); };
-  $("ddist").oninput = () => { const v = parseNum($("ddist").value); if (v !== null && v >= 0) { st.d = Math.min(5000, v); live(); } };
-  $("ddist").onkeydown = (e) => { if (e.key === "Enter") $("dok").click(); };
-  $("dno").onclick = () => { ids.forEach((id, i) => { const k = S.doc.shapes.findIndex(s => s.id === id); S.doc.shapes[k] = orig[i]; }); closeDlg(); draw(); msg("Distanza esatta annullata"); };
-  $("dok").onclick = () => {
-    const r = live(), [f, m] = roles(); closeDlg();
-    S.undo.push(snap); if (S.undo.length > 200) S.undo.shift(); S.redo = [];
-    S.ev.distance = {ax: st.ax, mode: st.mode, d: r.d, flip: st.flip, fixed: ids[f], moved: ids[m]};
-    changed(`Distanza esatta: ${fmt(r.d, 2)} mm ${st.mode === "center" ? "fra i centri" : st.mode === "gap" ? "di spazio vuoto" : "fra i bordi scelti"}, ${st.ax === "x" ? "in orizzontale" : "in verticale"}`);
-  };
-  changedUI(); setTimeout(() => $("ddist").select(), 0);
+  $("qok").onclick = ok; $("qno").onclick = no;
+  inp.onkeydown = (e) => { if (e.key === "Enter") { e.preventDefault(); ok(); } };
+  setTimeout(() => { inp.focus(); inp.select(); }, 0);
 }
 
 'use strict';
@@ -1891,6 +1952,7 @@ const ICONS = {
   trim: '<circle cx="6" cy="6" r="3"/><circle cx="6" cy="18" r="3"/><path d="M8.6 7.5 20 18M8.6 16.5 20 6"/>',
   sculpt: '<path d="M12 3 3 8l9 5 9-5z"/><path d="M3 12l9 5 9-5M3 16l9 5 9-5"/>', variable: '<path d="M9 4 7 20M17 4l-2 16M4 9h16M3 15h16"/>',
   measure: '<path d="M3 17 17 3l4 4L7 21z"/><path d="M7 13l2 2M10 10l2 2M13 7l2 2"/>',
+  quota: '<path d="M2 14 12 4l3 3L5 17z"/><rect x="13" y="15" width="8" height="6" rx="1"/><path d="M15 15v-1.5a2 2 0 0 1 4 0V15"/>',
   position: '<circle cx="12" cy="12" r="7"/><circle cx="12" cy="12" r="1.5"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/>',
   zoomout: '<circle cx="11" cy="11" r="7"/><path d="M8 11h6M20 20l-4-4"/>', zoomin: '<circle cx="11" cy="11" r="7"/><path d="M8 11h6M11 8v6M20 20l-4-4"/>',
   fit: '<path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/>',
@@ -1940,10 +2002,10 @@ const ISLAND = [["c", "undo", "Annulla (Ctrl+Z)"], ["c", "redo", "Ripeti (Ctrl+Y
   ["d", "polygon", "Poligono (P)"], ["d", "star", "Stella (S)"], ["d", "shapes", "Forme: frecce, cuore, scudo, medaglia, ingranaggio… (F)"], ["t", "text", "Testo (T)"], "|",
   ["c", "import", "Importa… (Ctrl+I)"], ["d", "photo", "Prepara foto… (Ctrl+Alt+F)"], ["c", "trace", "Vettorizza immagine… (Alt+T)"], ["d", "exact", "Crea forma con misure esatte… (Ctrl+Alt+N)"],
   ["c", "qr", "Codice QR o a barre… (Ctrl+Alt+Q)"], ["d", "textpath", "Testo su tracciato… (Ctrl+Alt+T)"], ["d", "puzzle", "Puzzle da foto…"], ["d", "sculpt", "Scultura 3D da modello…"], ["d", "variable", "Testo variabile…"], "|",
-  ["d", "measure", "Misura (M)"], ["t", "position", "Posiziona laser (clic = la testa va lì) (Q)"]];
-const TOOL_NAMES = {select: "Selezione", rect: "Rettangolo", ellipse: "Ellisse e cerchio", text: "Testo", position: "Posiziona laser"};
+  ["d", "measure", "Misura (M)"], ["t", "quota", "Quota: il righello con il lucchetto (D)"], ["t", "position", "Posiziona laser (clic = la testa va lì) (Q)"]];
+const TOOL_NAMES = {select: "Selezione", rect: "Rettangolo", ellipse: "Ellisse e cerchio", text: "Testo", quota: "Quota", position: "Posiziona laser"};
 const ISL_CMD = {undo: () => undo(), redo: () => redo(), import: () => openImport(), trace: () => openTrace(), qr: () => openCode()};
-const SUB_ALIGN_B = [...SUB_ALIGN, "-", ["Distribuisci in orizzontale", "", null], ["Distribuisci in verticale", "", null], "-", ["Stessa larghezza", "", null], ["Stessa altezza", "", null], "-", ["Distanza esatta…", "", () => openDistance()]];
+const SUB_ALIGN_B = [...SUB_ALIGN, "-", ["Distribuisci in orizzontale", "", null], ["Distribuisci in verticale", "", null], "-", ["Stessa larghezza", "", null], ["Stessa altezza", "", null]];
 const POPS = {
   allinea: SUB_ALIGN_B, combina: SUB_BOOL,
   serie: [["Serie a griglia…", "Alt+A", () => openGrid()], ["Serie circolare…", "", null], ["Copia lungo un tracciato…", "", null]],
@@ -2086,7 +2148,8 @@ function bancoTool() {
 function toolHint() {
   return {rect: "Rettangolo: trascina sul piano. Poi, con la forma selezionata, scrivi le misure esatte nella barra che compare sotto la forma.",
     ellipse: "Ellisse e cerchio: trascina sul piano (con Maiusc viene un cerchio). Le misure esatte nella barra sotto la forma.",
-    text: "Testo: fai clic sul piano nel punto in cui deve stare il testo."}[S.tool] || "Nessuna selezione.";
+    text: "Testo: fai clic sul piano nel punto in cui deve stare il testo.",
+    quota: "Quota: clicca l'oggetto che resta fermo, poi quello che si sposta, e scrivi i millimetri. Conta dove clicchi: un lato, un angolo o il centro."}[S.tool] || "Nessuna selezione.";
 }
 function bancoProject() {
   $("bProj").textContent = typeof CUR !== "undefined" && CUR ? `Missione ${CUR.def.id} — ${CUR.def.title}` : "Senza titolo";
@@ -2284,7 +2347,7 @@ const TARGETS_B = {
   "port": {sel: "#port", off: "laser"}, "connect": {sel: ["#bfStart", "#bPill"], right: 1}, "pill": {sel: "#bPill"}, "officina": {sel: "#bOff"}, "search": {sel: "#bSearch"},
   "contour": {sel: "#bfFrame", right: 1}, "homing": {sel: "#bHome", off: "move"}, "jog": {sel: "#offBody .jog", off: "move"}, "step": {sel: "#offBody .steps", off: "move"},
   "tool-position": {sel: "#bIsland [data-tool=position]"}, "tool-select": {sel: "#bIsland [data-tool=select]"}, "tool-rect": {sel: "#bIsland [data-tool=rect]"},
-  "tool-ellipse": {sel: "#bIsland [data-tool=ellipse]"}, "tool-text": {sel: "#bIsland [data-tool=text]"},
+  "tool-ellipse": {sel: "#bIsland [data-tool=ellipse]"}, "tool-text": {sel: "#bIsland [data-tool=text]"}, "tool-quota": {sel: "#bIsland [data-tool=quota]"},
   "tab-prop": {sel: "#bProps", right: 1}, "radius": {sel: ["#pRad", "#bProps"], right: 1},
   "ctx-combina": {sel: "#bCtx [data-pop=combina]"}, "ctx-allinea": {sel: "#bCtx [data-pop=allinea]"},
   "start-from": {sel: "#startFrom", off: "laser"}, "anchor": {sel: "#anchorPick", off: "laser"}, "goto-anchor": {sel: "#bGotoAnc", off: "laser"}, "origine": {sel: "#bfOrig", right: 1}, "ctx-serie": {sel: "#bCtx [data-pop=serie]"}, "ctx": {sel: "#bCtx"},
@@ -2552,7 +2615,7 @@ const MISSIONS = [
   },
   /* ---------------------------------------------------------------- Livello 2: lavori veri */
   {
-    id: 8, level: 2, title: "Distanza esatta", desc: "Due fori a 100 mm esatti fra i centri, alla giusta distanza dal bordo: misure scritte, non a occhio.",
+    id: 8, level: 2, title: "Quota, il righello con il lucchetto", desc: "Due fori a 100 mm esatti fra i centri, alla giusta distanza dal bordo: misure scritte, non a occhio.",
     pre: "Una targa da appendere con due chiodi già piantati nel muro, a 100 mm l'uno dall'altro. Come metti i fori esattamente a 100 mm?",
     setup() {
       stdLayers(1, 2);
@@ -2564,23 +2627,20 @@ const MISSIONS = [
        tb: "I due fori alla stessa altezza: [[Allinea ▾|ctx-allinea]] → Centra in verticale",
        h: ["Due fori storti si vedono subito. Quale comando mette due forme alla stessa altezza?", "Seleziona i due fori (clic e Maiusc+clic), poi Disponi → [[Allinea|menu-disponi]] → Centra in verticale.", "Clic sul foro sinistro, Maiusc+clic sul destro, Disponi → Allinea → Centra in verticale."],
        hb: ["Due fori storti si vedono subito. Quale comando mette due forme alla stessa altezza?", "Seleziona i due fori: nella barra sotto la selezione [[Allinea ▾|ctx-allinea]] → Centra in verticale.", "Clic sul foro sinistro, Maiusc+clic sul destro, Allinea ▾ → Centra in verticale."]},
-      {t: "[[Distanza esatta|menu-disponi]]: 100 mm fra i centri dei due fori", ok: () => { const g = signAndHoles(); return g && near(g.holes[0].y, g.holes[1].y, .01) && near(Math.abs(g.holes[1].x - g.holes[0].x), 100, .01); },
-       tb: "[[Distanza esatta|ctx-allinea]]: 100 mm fra i centri dei due fori",
-       h: ["La misura si insegue col mouse o si scrive?", "Seleziona i due fori: il primo che clicchi resta fermo. Disponi → [[Distanza esatta…|menu-disponi]]: Direzione Orizzontale, Misura «Fra i centri».", "Clic sul foro sinistro, Maiusc+clic sul destro, Disponi → Distanza esatta…: Orizzontale, Fra i centri, 100, OK."],
-       hb: ["La misura si insegue col mouse o si scrive?", "Seleziona i due fori: il primo che clicchi resta fermo. [[Allinea ▾|ctx-allinea]] → Distanza esatta…: Direzione Orizzontale, Misura «Fra i centri».", "Clic sul foro sinistro, Maiusc+clic sul destro, Allinea ▾ → Distanza esatta…: Orizzontale, Fra i centri, 100, OK."]},
+      {t: "Strumento [[Quota|tool-quota]] (D): 100 mm fra i centri dei due fori", ok: () => { const g = signAndHoles(); return g && near(g.holes[0].y, g.holes[1].y, .01) && near(Math.abs(g.holes[1].x - g.holes[0].x), 100, .01); },
+       h: ["La misura si insegue col mouse o si scrive?", "Prendi lo strumento [[Quota|tool-quota]] (tasto D): il primo oggetto che clicchi resta fermo, il secondo si sposta. Clicca i due fori al centro, dove compare il quadratino arancione.", "Tasto D, clic al centro del foro sinistro, clic al centro del foro destro, scrivi 100, OK."]},
       {t: "Centri dei fori 8 mm sotto il bordo in alto della targa", ok: () => { const g = signAndHoles(); return g && g.holes.every(h => near(h.y, g.sign.y + g.sign.h / 2 - 8, .02)); },
-       h: ["Per spostarli insieme devono diventare una cosa sola. E da quale bordo si misura?", "[[Raggruppa|menu-disponi]] i due fori (Ctrl+G). Poi seleziona prima la targa e poi il gruppo: Distanza esatta…, Verticale, «Fra i bordi scelti».", "Ctrl+G sui fori; clic sul bordo della targa, Maiusc+clic su un foro; Distanza esatta…: Verticale, Fra i bordi scelti, fermo «Bordo in alto», che si sposta «Centro», 8 mm. Se finiscono sopra la targa, spunta «Dall'altra parte»."],
-       hb: ["Per spostarli insieme devono diventare una cosa sola. E da quale bordo si misura?", "Raggruppa i due fori (Ctrl+G, o il pulsante nella barra sotto la selezione). Poi seleziona prima la targa e poi il gruppo: [[Allinea ▾|ctx-allinea]] → Distanza esatta…, Verticale, «Fra i bordi scelti».", "Ctrl+G sui fori; clic sul bordo della targa, Maiusc+clic su un foro; Distanza esatta…: Verticale, Fra i bordi scelti, fermo «Bordo in alto», che si sposta «Centro», 8 mm. Se finiscono sopra la targa, spunta «Dall'altra parte»."]},
+       h: ["Per spostarli insieme devono diventare una cosa sola. E da quale bordo si misura?", "[[Raggruppa|menu-disponi]] i due fori (Ctrl+G). Poi con la [[Quota|tool-quota]] clicca prima il bordo in alto della targa e poi il centro del gruppo dei fori, a metà fra i due.", "Ctrl+G sui fori; tasto D, clic sul bordo in alto della targa, clic sul quadratino arancione a metà fra i due fori, scrivi 8, OK. La quota resta dalla parte in cui i fori si trovano già: se sono sopra la targa, prima trascinali sotto il bordo."],
+       hb: ["Per spostarli insieme devono diventare una cosa sola. E da quale bordo si misura?", "Raggruppa i due fori (Ctrl+G, o il pulsante nella barra sotto la selezione). Poi con la [[Quota|tool-quota]] clicca prima il bordo in alto della targa e poi il centro del gruppo dei fori, a metà fra i due.", "Ctrl+G sui fori; tasto D, clic sul bordo in alto della targa, clic sul quadratino arancione a metà fra i due fori, scrivi 8, OK. La quota resta dalla parte in cui i fori si trovano già: se sono sopra la targa, prima trascinali sotto il bordo."]},
       {t: "I fori centrati sulla targa in orizzontale, senza perdere i 100 mm", ok: () => { const g = signAndHoles(); return g && near((g.holes[0].x + g.holes[1].x) / 2, g.sign.x, .02) && near(Math.abs(g.holes[1].x - g.holes[0].x), 100, .01); },
        h: ["Il centro dei due fori deve cadere sul centro della targa. Che cosa allinei, e con che cosa?", "Seleziona la targa e il gruppo dei fori, poi [[Allinea|menu-disponi]] → Centra in orizzontale: il gruppo si muove tutto insieme.", "Clic sulla targa, Maiusc+clic sul gruppo, Disponi → Allinea → Centra in orizzontale."],
        hb: ["Il centro dei due fori deve cadere sul centro della targa. Che cosa allinei, e con che cosa?", "Seleziona la targa e il gruppo dei fori, poi [[Allinea ▾|ctx-allinea]] → Centra in orizzontale: il gruppo si muove tutto insieme.", "Clic sulla targa, Maiusc+clic sul gruppo, Allinea ▾ → Centra in orizzontale."]},
       {t: "Controlla tutto con l'[[Anteprima|preview]]", ok: () => S.ev.preview && S.ev.previewSig === docSig(),
        h: ["L'ultimo sguardo prima del laser?", "L'[[Anteprima|preview]] (Alt+P).", "Premi Alt+P."], hb: ["L'ultimo sguardo prima del laser?", "L'[[Anteprima|preview]] nel percorso a destra (Alt+P).", "Premi Alt+P."]},
     ],
-    errore: () => (S.ev.holesOut ? "Ti è successo: a un certo punto i fori sono finiti fuori dalla targa. Distanza esatta sceglie il lato dalle posizioni all'apertura: «Dall'altra parte» lo cambia. " : "")
+    errore: () => (S.ev.holesOut ? "Ti è successo: a un certo punto i fori sono finiti fuori dalla targa. La Quota tiene il lato in cui l'oggetto si trova quando la crei: per averli sotto il bordo devono già essere sotto. " : "")
       + "L'errore tipico è allineare la targa con due fori sciolti: «Centra in orizzontale» li mette tutti e due al centro, uno sopra l'altro. Prima si raggruppano, poi si allinea.",
-    recall: ["Due oggetti a una distanza precisa in mm: quale comando, e chi resta fermo?", "Distanza esatta…: resta fermo il primo selezionato; «Fra i centri», «Spazio vuoto» o «Fra i bordi scelti»; «Dall'altra parte» cambia lato."],
-    recallB: ["Due oggetti a una distanza precisa in mm: quale comando, e chi resta fermo?", "Allinea ▾ → Distanza esatta…: resta fermo il primo selezionato; «Fra i centri», «Spazio vuoto» o «Fra i bordi scelti»; «Dall'altra parte» cambia lato."],
+    recall: ["Due oggetti a una distanza precisa in mm: quale strumento, e chi resta fermo?", "La Quota (D), il righello con il lucchetto: resta fermo il primo che clicchi, il secondo va alla distanza scritta e poi la tiene. Conta dove clicchi: un lato, un angolo o il centro."],
   },
   {
     id: 9, level: 2, title: "Incidere su un pezzo già pronto", desc: "Un sottobicchiere già tagliato, appoggiato dove capita: il disegno va al suo centro, non dove sta sul piano.",
@@ -2624,7 +2684,7 @@ const MISSIONS = [
       {t: "Partenza dalla testa, pallino centrale, testa al centro della tavoletta", ok: () => S.start.mode === "current" && S.start.anchor === 4 && S.m.homed && !S.m.busy && Math.hypot(S.m.x - BOARD.x, S.m.y - BOARD.y) <= 2.5},
       {t: "Contorno, Anteprima e lavoro completo, tutto sulla tavoletta", ok: () => { const j = S.ev.job, c = S.ev.contour; return c && c.start === "current" && c.sig === docSig() && designOnPiece(c.off, BOARD) && S.ev.preview && S.ev.previewSig === docSig() && j && j.completed && j.startMode === "current" && j.sig === docSig() && designOnPiece(j.offset, BOARD); }},
     ],
-    errore: () => "Hai messo insieme le misure scritte (Distanza esatta, Allinea) e il lavoro su un pezzo già pronto (Partenza dalla testa, Contorno). Se qualcosa non tornava, rifai domani la missione 8 o la 9.",
+    errore: () => "Hai messo insieme le misure scritte (Quota, Allinea) e il lavoro su un pezzo già pronto (Partenza dalla testa, Contorno). Se qualcosa non tornava, rifai domani la missione 8 o la 9.",
     recall: ["Quali sono i tre controlli prima di incidere su un pezzo già pronto?", "Partenza dalla testa con il pallino giusto; Contorno dentro il pezzo; Anteprima con l'ordine giusto."],
   },
 ];
