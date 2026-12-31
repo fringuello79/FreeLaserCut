@@ -7,9 +7,12 @@ Si misura fra i centri delle due righe dello stesso asse.
 Il dato. Tutto si decide nelle coordinate della MACCHINA (mm della scheda): $100 è dell'asse X della scheda, non del
 lato orizzontale del piano come lo si vede (con il piano ruotato sono diversi). Le righe partono dal punto vicino
 all'angolo dell'homing (`profile.home_point`, 10 mm dai bordi) e vanno verso il centro del piano.
-Ogni riga si raggiunge dalla stessa parte: G0 a 5 mm prima lungo l'asse misurato, poi G1 a laser spento e lento
+Ogni riga si raggiunge dalla stessa parte: a 5 mm prima lungo l'asse misurato, poi G1 a laser spento e lento
 (300 mm/min) fino al punto, poi si incide muovendo SOLO l'altro asse. Così il gioco delle cinghie è uguale per le due
 righe e non entra nella misura.
+1.0: gli spostamenti a vuoto (andata a ogni riga, ritorno al riposo) non sono più G0, che va alla velocità massima
+della scheda: G1 a laser spento alla velocità dei movimenti automatici (`giri.velocita`, 3000 mm/min al massimo e mai
+oltre la scheda). Un passo perso fra una riga e l'altra falserebbe proprio la misura che si sta facendo.
 Inizio e fine come la prova della scansione (core/scan_test.py): G90 G21, M5 S0, G55 (o G54 con `no_g55`), aria del
 profilo, M4 S0; alla fine M5, aria spenta, testa al punto di riposo, G54. Niente G91 e niente righe «$».
 """
@@ -19,6 +22,7 @@ from dataclasses import dataclass
 from PySide6.QtCore import QRectF
 
 from . import calibra_assi as CA
+from .. import giri
 from .gcode import GcodeJob, LayerStats
 from freelasercut.i18n import tr  # noqa: E402
 
@@ -105,9 +109,10 @@ def build(spec, profile):
     def xy(p):
         return f"X{p[0] - off[0]:.3f} Y{p[1] - off[1]:.3f}"
 
+    vuoto = giri.velocita(profile)
     for asse, a, b in rr:
         prima = (a[0] - sx * AVVICINAMENTO, a[1]) if asse == "X" else (a[0], a[1] - sy * AVVICINAMENTO)
-        L.append("G0 " + xy(prima))
+        L.append(f"G1 {xy(prima)} F{vuoto:.0f} S0")
         L.append(f"G1 {xy(a)} F{LENTO:.0f} S0")
         altro = f"Y{b[1] - off[1]:.3f}" if asse == "X" else f"X{b[0] - off[0]:.3f}"
         L.append(f"G1 {altro} F{f:.0f} S{s_val:g}")
@@ -116,7 +121,7 @@ def build(spec, profile):
     if off_air:
         L.append(off_air)
     rx, ry = profile.to_machine(*(profile.rest_point() if hasattr(profile, "rest_point") else (0.0, 0.0)))
-    L.append(f"G0 X{rx - off[0]:.3f} Y{ry - off[1]:.3f}")
+    L.append(f"G1 X{rx - off[0]:.3f} Y{ry - off[1]:.3f} F{vuoto:.0f} S0")
     L.append("G54")
     job = GcodeJob()
     job.lines = L

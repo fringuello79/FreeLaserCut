@@ -21,6 +21,7 @@ from datetime import datetime
 
 from PySide6.QtCore import QObject, QTimer, Signal
 
+from . import giri
 from .core import calibra_assi as CA
 from .i18n import tr
 
@@ -146,9 +147,12 @@ class Scrittore(QObject):
         if not getattr(self.profile, "homing", True):
             self.progresso.emit(tr("Riporto la testa al punto di partenza…"))
             self._idle_ok = 0
-            self._aspetta("zero", T_MOTO)
+            # 1.0: non G0 (velocità massima della scheda) ma la velocità dei movimenti automatici, a laser spento;
+            # l'attesa segue la velocità scelta (a 100 mm/min un piano grande non si attraversa in un minuto)
+            v = giri.velocita(self.profile)
+            self._aspetta("zero", max(T_MOTO, giri.attesa(self.profile, v)))
             self.storia.append("zero")
-            self.ctl.send_line("G53 G0 X0 Y0")
+            self.ctl.send_line(f"G53 G1 X0 Y0 S0 F{v:.0f}")
             return
         self._copia()
 

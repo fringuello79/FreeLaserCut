@@ -146,10 +146,31 @@ for (bx, by) in ((400, 400), (381, 305), (135, 145)):
           and job.motion_bounds.right() <= bx + 1e-6 and job.motion_bounds.bottom() <= by + 1e-6, (dx, dy, xs, ys))
 pr = MachineProfile(bed_x=400, bed_y=400)
 job = LAV.build(LAV.Spec(dist_x=300, dist_y=300), pr)
-g0 = [l for l in job.lines if l.startswith("G0 ")][:4]
+g0 = [l for l in job.lines if " F3000 S0" in l][:4]
 check("B2 ogni riga si raggiunge dalla stessa parte: 5 mm prima, poi lento a laser spento",
-      g0 == ["G0 X5.000 Y10.000", "G0 X305.000 Y10.000", "G0 X10.000 Y35.000", "G0 X10.000 Y335.000"]
-      and job.lines.count("G1 X10.000 Y10.000 F300 S0") == 1, g0)
+      g0 == ["G1 X5.000 Y10.000 F3000 S0", "G1 X305.000 Y10.000 F3000 S0", "G1 X10.000 Y35.000 F3000 S0",
+             "G1 X10.000 Y335.000 F3000 S0"] and job.lines.count("G1 X10.000 Y10.000 F300 S0") == 1, g0)
+# 1.0: gli spostamenti a vuoto non vanno più alla velocità massima della scheda
+import re as _re  # noqa: E402
+
+
+def _vuoti(j):
+    """Le velocità (F) di tutte le righe di movimento a laser spento, e quante righe G0 ci sono."""
+    return ([float(_re.search(r"F([\d.]+)", l).group(1)) for l in j.lines if l.startswith("G1 ") and l.endswith(" S0")],
+            sum(1 for l in j.lines if _re.match(r"G0\b|G53 G0\b", l)))
+
+
+ff, n0 = _vuoti(job)
+check("B2b nessuna riga G0 in tutto il lavoro: cinque spostamenti a 3000 mm/min (quattro andate e il ritorno) e "
+      "quattro avvicinamenti a 300", n0 == 0 and sorted(ff) == [300.0] * 4 + [3000.0] * 5
+      and job.lines[-2].startswith("G1 X") and job.lines[-2].endswith(" F3000 S0") and job.lines[-1] == "G54", (ff, n0))
+ff, n0 = _vuoti(LAV.build(LAV.Spec(dist_x=300, dist_y=300), MachineProfile(bed_x=400, bed_y=400, vel_giri=1200.0)))
+check("B2c con «Movimenti» scelti a 1200 gli spostamenti vanno a 1200", n0 == 0 and max(ff) == 1200.0, ff)
+ff, n0 = _vuoti(LAV.build(LAV.Spec(dist_x=300, dist_y=300),
+                          MachineProfile(bed_x=400, bed_y=400, travel_feed=9000.0, max_rate_x=2000.0)))
+check("B2d mai oltre 3000 né oltre la velocità massima della scheda (qui 2000)", n0 == 0 and max(ff) == 2000.0, ff)
+ff, n0 = _vuoti(LAV.build(LAV.Spec(dist_x=300, dist_y=300), MachineProfile(bed_x=400, bed_y=400, travel_feed=9000.0)))
+check("B2e spostamenti a vuoto del profilo a 9000: qui restano a 3000", n0 == 0 and max(ff) == 3000.0, ff)
 burn = [l for l in job.lines if l.startswith("G1 ") and " S0" not in l]
 check("B3 si incide muovendo SOLO l'altro asse", burn == ["G1 Y30.000 F1000 S300", "G1 Y30.000 F1000 S300",
                                                           "G1 X30.000 F1000 S300", "G1 X30.000 F1000 S300"], burn)
@@ -323,9 +344,15 @@ ctl.send_line("G0 X40 Y30")
 until(lambda: (ctl.head_mpos() or (0, 0))[0] > 39, 20)
 spin(0.3)
 sim.steps_mode = "classico"
+_mandate = []
+_send = ctl.send_line
+ctl.send_line = lambda riga, *a, **k: (_mandate.append(riga), _send(riga, *a, **k))[1]
 ok, cod, msg, stx = scrivi((80.2, 80.2))
+ctl.send_line = _send
 check("E1 senza finecorsa: prima la testa a MPos 0,0, poi la scrittura", cod == "ok" and stx.index("zero") < stx.index("$100=80.200")
       and abs(ctl.head_mpos()[0]) < 0.02 and abs(ctl.head_mpos()[1]) < 0.02, (cod, stx, ctl.head_mpos()))
+check("E1b 1.0: il ritorno allo zero non è un G0 (velocità massima della scheda): G1 a laser spento a 3000 mm/min",
+      "G53 G1 X0 Y0 S0 F3000" in _mandate and not any(r.startswith(("G0", "G53 G0")) for r in _mandate), _mandate)
 check("E2 a zero passi la posizione resta 0 anche con la scala nuova (modo classico)", abs(sim.pos[0]) < 1e-9 and abs(sim.pos[1]) < 1e-9)
 sim.pos = [40.0, 30.0, 0.0]
 sim._scrivi_passi(100, "80.4")
