@@ -4,6 +4,7 @@
 Il profilo "Longer B1 40W" nasce con i valori di targa e viene poi
 riscritto con i valori reali letti dalla macchina ($I e $$).
 """
+import copy
 import json
 import os
 import re
@@ -151,6 +152,13 @@ class MachineProfile:
     # 0.23.19: bordi del piano (come si vede) dove la testa ha toccato un finecorsa in un giro automatico:
     # {"x0": mm, "y0": mm, "x1": mm, "y1": mm}, solo i lati toccati. I movimenti automatici restano più in qua
     bordi_toccati: dict = field(default_factory=dict)
+    # 1.0: distanza dai bordi (mm) dei movimenti automatici, scelta dalla persona; 0 = decide il programma
+    margine_giri: float = 0.0
+    # 1.0: velocità (mm/min) dei movimenti automatici, scelta dalla persona; 0 = quella degli spostamenti a vuoto, al
+    # massimo giri.VEL_MAX
+    vel_giri: float = 0.0
+    # 1.0: riquadro [x0, y0, x1, y1] dei dischi dell'ultima calibrazione incisa, per ritrovarli sul cartone
+    dischi_incisi: list = field(default_factory=list)
     # scansione avanti e indietro: [[velocità mm/min, sfasamento mm fra righe di andata e ritorno], ...]
     scan_offsets: list = field(default_factory=list)
     # la scheda non conosce G55 (es. firmware Acmer): il sistema «assoluto» si fa in G54 togliendo il suo offset
@@ -194,6 +202,9 @@ class MachineProfile:
     # 0.23.9 (Evoluzione2): solo la strada fino al disegno a quella velocità (dalla posizione della testa al primo
     # tratto acceso, e l'andata al primo punto del Contorno); dentro il lavoro gli spostamenti restano veloci
     slow_approach: bool = False
+    # 0.25.2: l'avvicinamento lento si è acceso da solo (macchina nuova) e la persona non l'ha ancora saputo: lo dice la
+    # finestra «Avvio del lavoro», la prima volta. False = già detto, o scelto da lei
+    approach_note: bool = False
     # 0.23.9 (Ale): zone vietate alla testa che valgono per questa macchina (un perno fisso, un morsetto): nel TELAIO
     # della macchina (core/zona.py), così restano dove sono anche con il piano ruotato. E l'ingombro della testa:
     # quanto sporge dal punto del laser a sinistra, a destra, davanti e dietro (mm)
@@ -302,6 +313,14 @@ class MachineProfile:
         except (TypeError, ValueError):
             v = 1000.0
         return min(max(v, 100.0), 20000.0)
+
+    def nuova_macchina(self):
+        """0.25.2 (Evoluzione2, Alberto: passi persi negli spostamenti veloci): una macchina aggiunta adesso parte con
+        l'«Avvicinamento lento» acceso. Non si chiama mai su un profilo che c'è già. Fuori la K40 (gli spostamenti veloci
+        li fa la scheda, alla velocità sua) e i galvo (specchi, nessuna testa da spostare). -> self"""
+        if not self.k40_board and not self.galvo and self.slow_travel is not True:
+            self.slow_approach = self.approach_note = True
+        return self
 
     def approach_speed(self):
         """0.23.9: velocità dell'avvicinamento al disegno (prima del primo tratto acceso), None = veloce.
@@ -593,6 +612,26 @@ class MachineProfile:
         self.origin_corner = corner
         return (self.invert_x, self.invert_y, self.tested_x, self.tested_y, self.origin_corner) != old
 
+    # 0.25.2: quello che nel profilo ha deciso o misurato la persona, e che la scheda non può dire
+    SCELTE = ("slow_travel", "travel_feed", "slow_approach", "approach_note", "zones", "head_box", "zone_lift",
+              "zone_lift_tested", "zone_lift_sign", "zone_zero_noask", "z_motor", "af_probe", "af_distance", "af_travel",
+              "af_feed", "af_slow", "af_toward_minus", "park_after_home", "cool_on", "cool_every_min", "cool_for_min",
+              "cool_auto", "cool_air_off", "cool_park", "target_pct", "target_feed", "pointer", "kinematics", "axis_cal",
+              "axis_redo", "margine_giri", "vel_giri")
+
+    def _stessa_z(self, old):
+        """Stessa scheda, con la Z impostata allo stesso modo? False anche quando non si sa."""
+        if not (self.vendor_fw or self.board or self.firmware) or \
+                (self.vendor_fw, self.board, self.firmware) != (old.vendor_fw, old.board, old.firmware):
+            return False
+        for n in ("3", "102"):
+            try:
+                if abs(float(self.raw_settings[n]) - float(old.raw_settings[n])) > 1e-3:
+                    return False
+            except (KeyError, TypeError, ValueError):
+                return False
+        return True
+
     def keep_user_orientation(self, old):
         """0.19.5: «Riconosci la macchina → Applica» rifà il profilo dalla scheda; quello che l'utente ha deciso per la
         stessa macchina non va perso: piano ruotato, angolo dello 0, assi provati con le frecce (o decisi a mano) e
@@ -608,6 +647,20 @@ class MachineProfile:
             self.invert_y, self.tested_y = old.invert_y, True
         self.axes_tested = bool(self.tested_x and self.tested_y)
         self.recompute_untested_axes()
+        # 0.25.2: anche tutto il resto che ha messo la persona: prima rifare il profilo cancellava senza dirlo le zone
+        # vietate, il parcheggio, le pause di raffreddamento, gli spostamenti lenti…
+        for k in self.SCELTE:
+            setattr(self, k, copy.deepcopy(getattr(old, k)))
+        if old.scan_offsets:  # misurata su questa macchina: vale più di quella del catalogo
+            self.scan_offsets = copy.deepcopy(old.scan_offsets)
+        if all(abs(a - b) < 0.01 for a, b in zip(self.travel(), old.travel())):  # stessa area: anche le risposte date
+            for k in ("area_kept", "area_kept_board", "area_board_ignored", "bordi_toccati",
+                      "dischi_incisi"):
+                setattr(self, k, copy.deepcopy(getattr(old, k)))
+        # la «prova dell'alzata» dice che con quel verso della Z la testa SALE: resta valida solo se la scheda è la stessa
+        # e la Z è impostata come allora ($3 verso, $102 passi). Con qualunque dubbio si rifà
+        if not self._stessa_z(old):
+            self.zone_lift_tested, self.zone_lift_sign = 0.0, 0
         # 0.20.1: anche il comando dell'aria, se l'ha scelto la persona o se non è quello di partenza di prima (M8):
         # prima della 0.20.1 rifare il profilo lo riportava sempre a M8 (rapporti del 15/11, MKS DLC32 che vuole M7)
         if old.air_chosen or str(old.air_on or "").strip().upper() != "M8":

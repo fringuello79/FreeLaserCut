@@ -18,7 +18,7 @@ from . import style
 from .widgets import AnchorPicker, NumField, row, section
 from freelasercut.i18n import tr  # noqa: E402
 from freelasercut import fontscale  # noqa: E402
-from .. import impostazioni, units
+from .. import impostazioni, occhiali, units
 
 START_MODES = [("absolute", tr("Coordinate assolute")), ("current", tr("Posizione attuale della testa")),
                ("origin", tr("Origine utente"))]
@@ -280,7 +280,8 @@ class LaserPanel(QWidget):
         self.b_glow.clicked.connect(self._glow_clicked)
         v.addWidget(row(self.b_glow, self.glow_pct))
         v.addWidget(self.glow_note)
-        warn = QLabel(tr("Laser di classe 4: occhiali protettivi per 450 nm anche per il puntatore."))
+        warn = self.eyes_note = QLabel()  # 1.0: il testo segue il tipo di laser (set_beam)
+        self._eyes_text()
         warn.setWordWrap(True)
         warn.setObjectName("muted")
         v.addWidget(warn)
@@ -310,7 +311,9 @@ class LaserPanel(QWidget):
         self.slow_approach = QCheckBox(tr("Avvicinamento lento al disegno"))
         self.slow_approach.setToolTip(tr(
             "All'avvio del lavoro e del Contorno la testa va fino all'inizio del disegno alla velocità scelta, invece "
-            "che alla velocità massima. Dentro il lavoro gli spostamenti restano veloci. Jog e homing non cambiano."))
+            "che alla velocità massima: è più difficile che perda passi. Vale anche quando riprendi un lavoro e per i "
+            "ritorni della testa nelle pause e a fine lavoro. Dentro il lavoro gli spostamenti restano veloci. Jog e homing non cambiano. Sulle macchine nuove è già acceso: per "
+            "andare alla velocità massima togli la spunta."))
 
         def _feed_on(*_):
             self.travel_feed.setEnabled(self.slow_travel.isChecked() or self.slow_approach.isChecked())
@@ -423,6 +426,27 @@ class LaserPanel(QWidget):
         dlg = PointerDialog(self.ctl, self.fire_pct.value(), self.s_max, self)
         if dlg.exec() == QDialog.Accepted:
             self.fire_pct.setValue(dlg.pct)
+
+    def set_beam(self):
+        """1.0: con un raggio invisibile (infrarosso, CO2) Puntino e Lucciola restano spenti e dicono perché; la nota
+        sugli occhiali segue la macchina attiva. Sulla K40 il motivo resta quello della manopola."""
+        self._eyes_text()
+        why = occhiali.perche_spento()
+        self._beam_off = bool(getattr(self.ctl, "beam_invisible", False)) and not getattr(self, "_power_knob", False)
+        if self._beam_off and self._glow_on:
+            self.glow_stop()
+        for w, tip in ((self.b_fire, "_tip_beam_fire"), (self.b_glow, "_tip_beam_glow")):
+            if self._beam_off:
+                if w.toolTip() != why:
+                    setattr(self, tip, w.toolTip())
+                w.setToolTip(why)
+            elif w.toolTip() == why:
+                w.setToolTip(getattr(self, tip, ""))
+        self.update_running()
+
+    def _eyes_text(self):
+        self.eyes_note.setText(tr("Laser di classe 4: occhiali protettivi per {0} anche per il puntatore.",
+                                  occhiali.per()))
 
     def set_power_knob(self, on):
         """0.22.6 (K40): potenza dalla manopola della macchina. Puntino e Lucciola spenti, e lo dicono."""
@@ -631,6 +655,9 @@ class LaserPanel(QWidget):
         for b in (self.b_fire, self.b_glow):
             b.setEnabled(ok and not busy)
         if getattr(self, "_power_knob", False):  # 0.22.6 (K40): puntino e Lucciola restano spenti
+            self.b_fire.setEnabled(False)
+            self.b_glow.setEnabled(False)
+        if getattr(self, "_beam_off", False):  # 1.0: raggio invisibile
             self.b_fire.setEnabled(False)
             self.b_glow.setEnabled(False)
         for w in (self.ov_speed, self.ov_power):
@@ -1048,11 +1075,11 @@ def confirm_glow(parent, pct):
         "<b>Stai per lasciare il laser acceso al {0:g}% della potenza.</b><br><br>"
         "È poco, ma è sempre un laser: il raggio e i suoi riflessi sono pericolosi per gli occhi e, fermo a lungo "
         "nello stesso punto, può segnare o scaldare carta e materiali scuri.<br><br>"
-        "• <b>Occhiali protettivi</b> per 450 nm, per tutti i presenti.<br>"
+        "• <b>Occhiali protettivi</b> per {2}, per tutti i presenti.<br>"
         "• <b>Resta vicino alla macchina e tienila d'occhio</b> per tutto il tempo: non allontanarti.<br>"
         "• Niente di infiammabile sotto il raggio; non puntarlo su superfici lucide.<br>"
         "• Si spegne da solo dopo {1:g} minuti se la testa resta ferma, e quando parte un lavoro. Per spegnerlo "
-        "prima premi di nuovo il pulsante.", pct, GLOW_S / 60.0))
+        "prima premi di nuovo il pulsante.", pct, GLOW_S / 60.0, occhiali.per()))
     yes = box.addButton(tr("Accendi"), QMessageBox.AcceptRole)
     box.addButton(tr("Annulla"), QMessageBox.RejectRole)
     box.setDefaultButton(box.buttons()[-1])
@@ -1073,12 +1100,12 @@ def confirm_high_pointer(parent, pct):
         "Fino al 5% il puntino serve solo a vedere dove si trova la testa. Più in alto il raggio <b>segna, brucia e "
         "può incendiare</b> legno, carta, cartone e tessuti anche in pochi secondi, e la luce riflessa è più "
         "pericolosa per gli occhi.<br><br>"
-        "• Occhiali protettivi per 450 nm per tutti i presenti.<br>"
+        "• Occhiali protettivi per {1} per tutti i presenti.<br>"
         "• Tieni premuto solo il tempo che serve: si spegne comunque da solo dopo 20 secondi.<br>"
         "• Punta su uno scarto o su una zona che verrà incisa, mai sul pezzo finito.<br>"
         "• Anche il <i>Contorno con il puntino</i> userà questa potenza e potrebbe lasciare il segno del "
         "rettangolo.<br><br>"
-        "Vuoi davvero usare il {0:g}%?", pct))
+        "Vuoi davvero usare il {0:g}%?", pct, occhiali.per()))
     yes = box.addButton(tr("Sì, uso il {0:g}%", pct), QMessageBox.AcceptRole)
     box.addButton(tr("No, resto al 5%"), QMessageBox.RejectRole)
     box.setDefaultButton(box.buttons()[-1])
@@ -1105,9 +1132,9 @@ class PointerDialog(QDialog):
             tr("Molti laser a diodo non hanno un puntatore rosso: il puntino è il laser blu a potenza minima. Sotto "
             "una certa potenza il diodo resta spento, sopra comincia a segnare il materiale (oltre il 5% FreeLaserCut "
             "chiede conferma).<br><br>"
-            "1. Indossa gli <b>occhiali per 450 nm</b>.<br>"
+            "1. Indossa gli <b>occhiali per {0}</b>.<br>"
             "2. Metti sotto la testa uno scarto di legno o di cartone.<br>"
-            "3. Premi <b>Accendi</b> e alza con <b>+</b> finché vedi bene il puntino. Se lascia un segno, abbassa."))
+            "3. Premi <b>Accendi</b> e alza con <b>+</b> finché vedi bene il puntino. Se lascia un segno, abbassa.", occhiali.per()))
         txt.setWordWrap(True)
         txt.setTextFormat(Qt.RichText)
         v.addWidget(txt)

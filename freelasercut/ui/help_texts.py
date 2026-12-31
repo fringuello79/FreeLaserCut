@@ -240,17 +240,11 @@ HELP = {
         "Impostazioni → Assistente Lucio. Per ora c'è in italiano, in inglese e in tedesco."), None),
     "same_w": (tr("Stessa larghezza"), tr("Dà a tutte la larghezza della prima forma selezionata (clic sulla prima, Maiusc+clic sulle altre)."), None),
     "same_h": (tr("Stessa altezza"), tr("Dà a tutte l'altezza della prima forma selezionata (clic sulla prima, Maiusc+clic sulle altre)."), None),
-    "distance": (tr("Distanza esatta"), tr(
-        "Con due oggetti selezionati, mette quello da spostare a una distanza scritta in mm da quello che resta fermo, "
-        "in orizzontale o in verticale: spazio vuoto fra i due, distanza fra i centri o fra due bordi scelti. Si vede "
-        "subito sul piano; Annulla lascia tutto com'era. Di solito resta fermo il primo selezionato (o quello bloccato)."),
-                 [(tr("Distanza"), tr("da 0 mm, al centesimo")), (tr("Dall'altra parte"), tr("l'oggetto passa dall'altro lato"))]),
-    "ties_clear": (tr("Togli le distanze fisse"), tr(
-        "Gli oggetti selezionati smettono di seguire il loro riferimento e restano dove sono. Una sola distanza si "
-        "toglie anche con il tasto destro sulla sua quota."), []),
-    "ties_show": (tr("Distanze fisse"), tr(
-        "Mostra o nasconde le quote delle distanze fisse sul piano. Le quote non si incidono; doppio clic su una quota "
-        "per cambiarne il valore, tasto destro per spegnerla o toglierla."), []),
+    "ties_clear": (tr("Togli le quote"), tr(
+        "Gli oggetti selezionati smettono di seguire il loro riferimento e restano dove sono. Una sola quota si "
+        "toglie anche con il tasto destro sulla quota."), []),
+    "ties_show": (tr("Quote"), tr(
+        "Mostra o nasconde le quote sul piano. Le quote non si incidono e tengono la distanza anche se sono nascoste."), []),
     "nest": (tr("Ottimizza lo spazio (nesting)"), tr("Sistema i pezzi sul materiale con il minimo spreco, usando la loro sagoma "
              "vera. Materiale: piano intero, rettangolo su misura o un contorno disegnato sul livello T1 (anche un avanzo "
              "irregolare). Si scelgono distanza tra i pezzi, margine e rotazioni; le forme che si toccano restano unite."),
@@ -329,6 +323,8 @@ HELP = {
                  "ingrandisce con la rotella."),
                  [(tr("Calibrazione"), tr("vale finché non sposti la camera o il supporto; «Controlla» la verifica in "
                                           "10 secondi")),
+                  (tr("Affina con l'ultimo lavoro"), tr("a fine lavoro, senza spostare il pezzo: la camera lo fotografa "
+                                                        "a laser spento e propone la correzione se non combacia")),
                   (tr("Spessore"), tr("conta solo se la camera non sale e scende con il laser")),
                   (tr("Tavola"), tr("angoli A e B sullo stesso lato"))]),
     "clear_mosaic": (tr("Togli la foto a mosaico dal piano"), tr("Toglie da sotto il piano la foto fatta con la camera "
@@ -461,7 +457,7 @@ HELP = {
         "indichi tu la testa nella foto. A mano: trascini quattro punti finché la foto combacia con il piano, anche a "
         "macchina spenta. Questi tre sono approssimati e li perfeziona l'Autocalibrazione dal primo lavoro. Di precisione: "
         "puntino laser, dischi incisi o punti messi a mano."), None),
-    "kerf_test": (tr("Test del kerf (in prova)"), tr(
+    "kerf_test": (tr("Test del kerf"), tr(
         "Misura quanto è larga la striscia tolta dal taglio: un quadrato, quattro misure con il calibro, e il valore va "
         "nella «Compensazione kerf» del livello. Così i pezzi escono a misura e gli incastri entrano."), None),
     "pointer": (tr("Puntatore rosso (in prova)"), tr(
@@ -474,7 +470,7 @@ HELP = {
     "cross_here": (tr("Porta la croce rossa qui"), tr(
         "Tasto destro sul piano, con la macchina connessa e il puntatore rosso misurato: la croce rossa va nel punto dove "
         "hai fatto clic, per controllare con gli occhi se il pezzo è al posto giusto."), None),
-    "axis_calib": (tr("Calibra gli assi (in prova)"), tr(
+    "axis_calib": (tr("Calibra gli assi"), tr(
         "Per quando un pezzo da 100 mm esce da 99 o da 101. Incidi quattro righe su un cartoncino, misura la distanza "
         "fra le righe di ogni asse e FreeLaserCut corregge i passi per millimetro della scheda ($100 e $101): prima fa "
         "una copia delle impostazioni, poi scrive, rilegge e rifà l'homing. Se la correzione è più piccola di quanto "
@@ -678,6 +674,9 @@ HELP = {
                "consigli: gli stessi che compaiono sulla schermata di avvio. Ci entra chi aiuta in modo attivo e con "
                "regolarità, o con una donazione: quando mandi un rapporto all'assistenza puoi scrivere il nome da "
                "usare per un eventuale ringraziamento."), None),
+    "avvertenze": (tr("Avvertenze e responsabilità"), tr("Le avvertenze di sicurezza e la limitazione di "
+                   "responsabilità accettate al primo avvio, da rileggere quando vuoi. Tornano da accettare solo se il "
+                   "testo cambia."), None),
     "updates": (tr("Cerca aggiornamenti…"), tr("Controlla su GitHub se c'è una versione più nuova di FreeLaserCut e, se vuoi, la scarica "
                 "e la installa: FreeLaserCut si chiude e si riapre da solo."), None),
     "update_auto": (tr("Controlla gli aggiornamenti ogni giorno"), tr("All'avvio, al massimo una volta al giorno, FreeLaserCut chiede "
@@ -804,6 +803,13 @@ HELP = {
                                                 "ne sono vicini, a un punto del bordo. Arrivando su un lato, la misura si attacca "
                                                 "anche dove lo incontra ad angolo retto («a squadra»): è la distanza più corta. "
                                                 "Con Alt premuto non si attacca."), None),
+    "tool:quota": (tr("Quota (D)"), tr(
+        "Il righello con il lucchetto. Clicca l'oggetto che resta fermo, poi quello che si sposta, e scrivi i millimetri: "
+        "il secondo va a quella distanza e da lì segue il primo quando lo sposti o lo ingrandisci. Conta dove clicchi: "
+        "un lato, un angolo o il centro; se clicchi in mezzo si misura lo spazio vuoto fra i due."),
+                   [(tr("Doppio clic sulla quota"), tr("cambia la distanza")),
+                    (tr("Tasto destro sulla quota"), tr("apri il lucchetto o togli la quota")),
+                    (tr("Oggetto bloccato"), tr("resta fermo lui, in qualunque ordine clicchi"))]),
     "tool:position": (tr("Posiziona laser (Q)"), tr("Clic sulla tela: la testa va in quel punto. Serve l'homing."), None),
     "tools_menu": (tr("Strumenti"), tr("Raccoglie gli strumenti del menu Strumenti che non servono a disegnare a mano: "
                    "forma con misure esatte, codice QR o a barre, testo su tracciato, puzzle, scultura a strati, testo "

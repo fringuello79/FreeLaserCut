@@ -262,7 +262,7 @@ link = R.Rete("127.0.0.1", porta=muta.porta, ascolto=0, attesa=0.1)
 check("E scheda che non risponde: R1 «nessuna conferma»", R.prova_r1(dr, link) is None
       and last(dr, "R1")["esito"] == "nessuna conferma")
 R.prova_r3(dr, link, 0x88)
-check("E R3 senza posizione letta: non si muove", "non mi muovo" in last(dr, "R3")["esito"]
+check("E R3 senza risposta alla prima lettura: non si muove", last(dr, "R3")["esito"] == "nessuna risposta"
       and not [c for c in muta.ricevuti if c[:2] == b"\xD9\x10"])
 muta.chiudi()
 import socket  # noqa: E402
@@ -283,6 +283,41 @@ usb2 = RuidaFinta(0x38, rete=False)
 R.prova_r2(dr, R.Usb(apri_seriale=lambda: SerialeFinta(usb2), attesa=0.05))
 check("E USB con un'altra chiave: nessuna risposta, e la scheda non ha visto niente di pericoloso",
       last(dr, "R2")["esito"] == "nessuna risposta" and not usb2.pericoli, [c.hex() for c in usb2.pericoli])
+
+# 1.0: prima di leggere tutto, una lettura innocua con qualsiasi chiave; senza risposta giusta ci si ferma
+
+
+def tagli(nome):  # con quali schede (chiave diversa da 88) la lettura mandata con 88 conterrebbe un byte di taglio
+    filo = R.rimescola_tutto(R.cmd_leggi(R.MEMORIA[nome]), 0x88)
+    return [k for k in (0x11, 0x38) if any(0xA8 <= b <= 0xAB for b in R.districa_tutto(filo, k))]
+
+
+check("E le prime letture, sull'USB (chiave 88) e con ogni scheda, non diventano mai un taglio; altre sì",
+      not any(tagli(n) for n in R.SONDE) and tagli("y") == [0x11], {n: tagli(n) for n in R.MEMORIA})
+
+
+def usb_chiave_11(prova):
+    f_ = RuidaFinta(0x11, rete=False)
+    prova(dr, R.Usb(apri_seriale=lambda: SerialeFinta(f_), attesa=0.01))
+    return f_
+
+
+u11 = [usb_chiave_11(x) for x in (R.prova_r2, R.prova_r3, R.prova_r4)]
+check("E USB, scheda con la chiave 11: due sole letture innocue e poi ci si ferma, in tutte le prove",
+      all(len(x.ricevuti) <= 2 and not any(0xA8 <= b <= 0xAB for c in x.ricevuti for b in c) for x in u11)
+      and all(last(dr, c)["esito"] == "nessuna risposta" for c in ("R2", "R3", "R4")), [len(x.ricevuti) for x in u11])
+muta2 = RuidaFinta(0x11, muta=True)
+R.prova_r4(dr, R.Rete("127.0.0.1", porta=muta2.porta, ascolto=0, attesa=0.05))
+check("E in rete, nessuna chiave risponde al saluto: R4 non legge alla cieca con 88",
+      last(dr, "R4")["esito"] == "nessuna risposta" and not any(len(c) > 1 for c in muta2.ricevuti),
+      [c.hex() for c in muta2.ricevuti][:4])
+muta2.chiudi()
+vera_ = R.chiave_vera
+R.chiave_vera = lambda sch: True
+guasto_ = usb_chiave_11(R.prova_r4)
+R.chiave_vera = vera_
+check("E guasto apposta: senza la prima lettura di controllo alla scheda arrivano byte di taglio",
+      any(0xA8 <= b <= 0xAB for c in guasto_.ricevuti for b in c), len(guasto_.ricevuti))
 
 # ====================================================================== F. diario e rapporto
 txt = open(dr.path, encoding="utf-8").read()

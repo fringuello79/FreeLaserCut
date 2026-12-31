@@ -10,7 +10,7 @@ import time
 from PySide6.QtCore import QPointF, QRectF, QSettings, QSize, Qt, QTimer
 from PySide6.QtGui import QAction, QActionGroup, QColor, QGuiApplication, QIcon, QKeySequence, QTransform
 from PySide6.QtWidgets import (
-    QApplication, QComboBox, QDialog, QDockWidget, QFileDialog, QFrame, QHBoxLayout, QInputDialog, QLabel,
+    QApplication, QCheckBox, QComboBox, QDialog, QDockWidget, QFileDialog, QFrame, QHBoxLayout, QInputDialog, QLabel,
     QMainWindow, QMenu, QMessageBox, QPushButton, QScrollArea, QSizePolicy, QToolBar, QToolButton, QVBoxLayout, QWidget,
     QWidgetAction,
 )
@@ -609,14 +609,10 @@ class MainWindow(QMainWindow):
             "dist_vc": A(tr("Distribuisci centri verticali"), lambda: self._arrange("distribute", "v", "center")),
             "same_w": A(tr("Stessa larghezza della prima selezionata"), lambda: e.same_size("w")),
             "same_h": A(tr("Stessa altezza della prima selezionata"), lambda: e.same_size("h")),
-            "distance": A(tr("Distanza esatta…"), self.distance_dialog, None, None,
-                          tr("Mette un oggetto a una distanza precisa da un altro: spazio fra i bordi, fra i centri o fra "
-                             "i bordi scelti")),
-            # 0.23.0 (in prova): distanze fisse
-            "ties_clear": A(tr("Togli le distanze fisse"), self.clear_ties, None, None,
+            "ties_clear": A(tr("Togli le quote"), self.clear_ties, None, None,
                             tr("Gli oggetti selezionati smettono di seguire il loro riferimento")),
-            "ties_show": A(tr("Distanze fisse"), self._toggle_ties, None, None,
-                           tr("Mostra le quote delle distanze fisse sul piano (non si incidono)"), checkable=True),
+            "ties_show": A(tr("Quote"), self._toggle_ties, None, None,
+                           tr("Mostra le quote sul piano (non si incidono)"), checkable=True),
             "grid_array": A(tr("Serie a griglia…"), self.grid_array_dialog, "Alt+A", "grid_array"),
             "circ_array": A(tr("Serie circolare…"), self.circ_array_dialog, None, "circ_array"),
             "along_path": A(tr("Copia lungo un tracciato…"), self.along_path_dialog),
@@ -839,6 +835,9 @@ class MainWindow(QMainWindow):
             # 0.20.5: la targa con i nomi di chi ha aiutato (gli stessi della schermata di avvio), solo da leggere
             "thanks": A(tr("Ringraziamenti"), self.show_thanks, None, None,
                         tr("I nomi di chi ha aiutato FreeLaserCut a migliorare con prove, segnalazioni e consigli")),
+            "avvertenze": A(tr("Avvertenze e responsabilità"), self.show_avvertenze, None, None,
+                            tr("Le avvertenze di sicurezza e la limitazione di responsabilità accettate al primo "
+                               "avvio, da rileggere")),
             "send_report": A(tr("Invia un rapporto all'assistenza…"), self.send_report_dialog, None, None,
                              tr("Racconti cosa è successo e FreeLaserCut manda al progetto il rapporto con le "
                                 "informazioni tecniche (o apre la mail già scritta). Prima puoi vedere cosa contiene.")),
@@ -917,6 +916,7 @@ class MainWindow(QMainWindow):
                                        ("polygon", tr("Poligono"), "polygon", "P"), ("star", tr("Stella"), "star", "S"),
                                        ("special", tr("Forme: frecce, cuore, scudo, medaglia, ingranaggio…"), "shapes", "F"),
                                        ("text", tr("Testo"), "text", "T"), ("measure", tr("Misura"), "measure", "M"),
+                                       ("quota", tr("Quota (tiene la distanza)"), "quota", "D"),
                                        ("position", tr("Posiziona laser (clic = la testa va lì)"), "position", "Q")):
             a = QAction(style.icon(icon), label, self)
             a.setShortcut(QKeySequence(key))
@@ -997,6 +997,8 @@ class MainWindow(QMainWindow):
                             kk(sub)
                         else:
                             sub.addAction(a[kk])
+                elif k.startswith("tool:"):
+                    m.addAction(self.tool_actions[k[5:]])
                 else:
                     m.addAction(a[k])
             return m
@@ -1043,12 +1045,12 @@ class MainWindow(QMainWindow):
                           (tr("Allinea"), ["align_left", "align_hcenter", "align_right", "-", "align_top", "align_vcenter",
                                        "align_bottom", "-", "align_center"]),
                           (tr("Distribuisci"), ["dist_h", "dist_v", "dist_hc", "dist_vc"]),
-                          (tr("Stessa misura"), ["same_w", "same_h"]), "distance", "ties_clear",
+                          (tr("Stessa misura"), ["same_w", "same_h"]), "tool:quota", "ties_clear",
                           (tr("Sposta sul piano"), [anchors_move]), (tr("Porta la testa sulla selezione"), [anchors_head]), "-",
                           "grid_array", "circ_array", "along_path", "-", "nest", "common_lines", "-", "front", "back"])
         m = mb.addMenu(tr("&Strumenti"))
         for name in ("select", "nodes", "trim", "line", "freehand", "rect", "ellipse", "polygon", "star", "special", "text",
-                     "measure", "position"):
+                     "measure", "quota", "position"):
             m.addAction(self.tool_actions[name])
         m.addSeparator()
         for k in self.TOOLS_MENU[:self.TOOLS_MENU.index("-")]:
@@ -1108,7 +1110,7 @@ class MainWindow(QMainWindow):
             self.m_kb.addAction(a[k])
         self.m_laser.insertMenu(a["frame"], self.m_kb)
         self._apply_admin()  # 0.17.16: funzioni in prova nascoste finché non si sbloccano
-        hm = menu(tr("&Aiuto"), ["help_mode", "-", "youtube", "claude", "-", "shortcuts", "about", "whats_new", "thanks", "send_report", "report",
+        hm = menu(tr("&Aiuto"), ["help_mode", "-", "youtube", "claude", "-", "shortcuts", "about", "whats_new", "thanks", "avvertenze", "send_report", "report",
                                  "request_laser",
                                  "linux_info", "linux_desktop", "-", "updates", "update_auto", "update_preview", "-", "support"])
         self.m_help = hm
@@ -1462,6 +1464,13 @@ class MainWindow(QMainWindow):
                      "measure", "position"):
             if name == "-":
                 tools.addSeparator()
+            elif name == "measure":  # 1.0: un pulsante per i due righelli, Misura e Quota
+                from .righello_barra import RulerButton
+                self.ruler = RulerButton(self, "right")
+                self.ruler.setIconSize(tools.iconSize())
+                self.ruler.setToolButtonStyle(tools.toolButtonStyle())
+                tools.toolButtonStyleChanged.connect(self.ruler.setToolButtonStyle)
+                tools.addWidget(self.ruler)
             else:
                 tools.addAction(self.tool_actions[name])
         # 0.23.18 (Ale, 16/12): passando sul pulsante Nodi, la barretta con tutti i comandi dei nodi
@@ -1562,6 +1571,7 @@ class MainWindow(QMainWindow):
         self.layers = LayersPanel(self.editor, lambda: self.profile)
         self.props = PropertiesPanel(self.editor, self.canvas)
         self.laser = LaserPanel(self.ctl, self.qs)
+        self._laser_profile(self.profile)
         # punto di riferimento (9 pallini) e tipo di partenza: l'anteprima sul piano si sposta subito
         self._place_timer = QTimer(self)
         self._place_timer.setSingleShot(True)
@@ -1575,6 +1585,7 @@ class MainWindow(QMainWindow):
         self.laser.inv_x.toggled.connect(lambda on: self.set_axis_inverted("x", on))
         self.laser.inv_y.toggled.connect(lambda on: self.set_axis_inverted("y", on))
         self.laser.slow_travel.toggled.connect(lambda *_: self.set_slow_travel())  # 0.21.2
+        self.ctl.slow_return = lambda: self.profile.approach_speed()  # 1.0: ritorni nelle pause alla velocità scelta
         self.laser.slow_approach.toggled.connect(lambda *_: self.set_slow_travel())  # 0.23.9
         # 0.23.9: verifica completa (tutte le righe) invece di quella rapida
         self.ctl.check_full = self.laser.verify_full.isChecked()
@@ -1982,7 +1993,7 @@ class MainWindow(QMainWindow):
         for k in ("align_left", "align_right", "align_top", "align_bottom", "align_hcenter", "align_vcenter",
                   "align_center"):
             self.acts[k].setEnabled(n >= (1 if nodes_tool else 2))
-        for k in ("union", "difference", "intersection", "xor", "distance"):
+        for k in ("union", "difference", "intersection", "xor"):
             self.acts[k].setEnabled(n == 2)
         self.acts["crop_shape"].setEnabled(n >= 2)
         for k in ("dist_h", "dist_v", "dist_hc", "dist_vc"):
@@ -3270,26 +3281,17 @@ class MainWindow(QMainWindow):
             self.ctl._air_sync = False
 
     def clear_ties(self, *_):
-        """0.23.0: Disponi → Togli le distanze fisse (della selezione). -> quante tolte."""
+        """0.23.0: Disponi → Togli le quote (della selezione). -> quante tolte."""
         n = self.editor.remove_ties()
-        self.editor.message.emit(tr("Tolte {0} distanze fisse", n) if n else
-                                 tr("Gli oggetti selezionati non hanno distanze fisse"))
+        self.editor.message.emit(tr("Tolte {0} quote", n) if n else
+                                 tr("Gli oggetti selezionati non hanno quote"))
         return n
 
     def _toggle_ties(self, on):
-        """0.23.0: quote delle distanze fisse visibili o no (resta nelle preferenze)."""
+        """0.23.0: quote visibili o no (resta nelle preferenze)."""
         self.canvas.show_ties = bool(on)
         self.qs.setValue("show_ties", bool(on))
         self.canvas.viewport().update()
-
-    def distance_dialog(self, *_):
-        """Disponi → Distanza esatta (0.17.16). Ritorna la finestra (già chiusa) o None se la selezione non va bene."""
-        from .dialogs_distance import make_distance_dialog
-
-        dlg = make_distance_dialog(self)
-        if dlg is not None:
-            dlg.exec()
-        return dlg
 
     def text_path_dialog(self, *_):
         from .dialogs_textpath import run_text_path
@@ -3568,7 +3570,7 @@ class MainWindow(QMainWindow):
             self.on_profile(p)
             self.machine.profile = p
             self._tell_profile_fallback()
-        if not ok and self.ctl.job_active is False and self.ctl.job_lines and 0 < self.ctl.job_acked < len(self.ctl.job_lines):
+        if not ok and self.ctl.job_active is False and not self.ctl.job_di_servizio and self.ctl.job_lines and 0 < self.ctl.job_acked < len(self.ctl.job_lines):
             self._interrupted = (list(self.ctl.job_lines), self.ctl.job_acked)
             self._interrupted_base = self.ctl.progress_base
             self._interrupted_raw = self._run_raw
@@ -4275,7 +4277,9 @@ class MainWindow(QMainWindow):
         from . import dialogs_kerf
 
         self.acts["kerf_test"].setVisible(dialogs_kerf.PER_TUTTI or admin.unlocked(self.qs))  # 0.25.0, in prova
-        self.acts["axis_calib"].setVisible(admin.unlocked(self.qs))  # 0.23.19: Calibra gli assi, in prova
+        from . import dialogs_calibra_assi
+
+        self.acts["axis_calib"].setVisible(dialogs_calibra_assi.PER_TUTTI or admin.unlocked(self.qs))
         self.pointer_visible()
         from . import autocal_ui
 
@@ -4287,11 +4291,6 @@ class MainWindow(QMainWindow):
 
         for k in ("drive_open", "drive_save"):  # 0.23.8: Google Drive, in prova; 0.23.11: per tutti con l'app verificata
             self.acts[k].setVisible(admin.unlocked(self.qs) or gdrive.per_tutti())
-        # 0.23.0: distanze fisse, in prova. Senza codice non si creano, ma quelle di un progetto aperto guidano e si
-        # vedono lo stesso (si possono anche cambiare o togliere dal tasto destro sulla quota)
-        for k in ("ties_clear", "ties_show"):
-            self.acts[k].setVisible(admin.unlocked(self.qs))
-        self.canvas.ties_create = admin.unlocked(self.qs)
         # 0.19.2: MakerHub non è più fra le funzioni in prova: le sue voci si vedono sempre
         # 0.19.5: nemmeno Stampa e taglia (resta in prova solo il Rilievo 3D)
 
@@ -4835,14 +4834,24 @@ class MainWindow(QMainWindow):
                          "info", [(tr("Riconosci e adatta"), self.identify_machine),
                                   (tr("Ignora"), lambda: (self.qs.setValue("ident_dismissed", tag), self.banner.hide()))])
 
-    def on_profile(self, p):
-        self.profile = p
+    def _laser_profile(self, p):
+        """Il pannello Laser e il collegamento seguono il profilo: potenza massima, tetto della Lucciola, manopola,
+        raggio invisibile, occhiali. 1.0: anche appena aperto il programma; prima solo dal primo cambio di profilo."""
         self.laser.s_max = p.s_max
         from ..grbl import glow_limits
 
+        from .. import occhiali
+
+        occhiali.usa(p)  # 1.0: gli avvisi sugli occhiali seguono il tipo di laser
+        self.ctl.beam_invisible = occhiali.invisibile(p)
         self.laser.set_glow_limits(*glow_limits(p.optical_power))  # 0.18.7: tetto della Lucciola per questo laser
         if hasattr(self.laser, "set_power_knob"):
             self.laser.set_power_knob(bool(getattr(p, "power_knob", False)))  # 0.22.6: K40
+        self.laser.set_beam()  # 1.0: dopo il tetto e la manopola, che riscrivono i suggerimenti
+
+    def on_profile(self, p):
+        self.profile = p
+        self._laser_profile(p)
         # 0.22.9: i campi della potenza (impostazioni rapide, strati del Banco) seguono la manopola del profilo
         if getattr(self, "layers", None) is not None and hasattr(self.layers, "_load_quick"):
             self.layers._load_quick()
@@ -4897,6 +4906,8 @@ class MainWindow(QMainWindow):
 
         camera_calib.PLANE_ROT = now[0]
         cam = getattr(self, "camera", None)
+        if cam is not None and hasattr(cam, "_target_load"):
+            cam._target_load()  # 1.0: potenza dei dischi, velocità e margini sono di ogni macchina
         if cam is not None and before is not None and before[0] != now[0]:
             # la calibrazione della telecamera e la foto dal telefono valgono per il piano com'era
             had = cam.model is not None or getattr(cam, "phone_top", None) is not None
@@ -5007,6 +5018,7 @@ class MainWindow(QMainWindow):
         if p.slow_travel is on and p.slow_approach is near and abs(float(p.travel_feed) - feed) < 0.5:
             return
         p.slow_travel, p.slow_approach, p.travel_feed = on, near, feed
+        p.approach_note = False  # 0.25.2: ci ha messo mano la persona: non serve più dirglielo
         try:
             p.save()
         except OSError:
@@ -5021,6 +5033,22 @@ class MainWindow(QMainWindow):
         self.statusBar().showMessage(msg, 6000)
         if self.job is not None and not getattr(self, "_job_is_external", False):
             self.build_job()
+
+    def _approach_da_dire(self):
+        """0.25.2: l'«Avvicinamento lento» si è acceso da solo su questa macchina e la persona non lo sa ancora?"""
+        p = self.profile
+        return p.approach_note is True and p.slow_approach is True and p.slow_travel is not True
+
+    def _approach_detto(self, tieni):
+        """La persona l'ha letto e ha avviato: non si ripete più. tieni=False: l'ha tolto. -> resta acceso?"""
+        p = self.profile
+        p.approach_note, p.slow_approach = False, bool(tieni)
+        try:
+            p.save()
+        except OSError:
+            pass
+        self._sync_axes()
+        return bool(tieni)
 
     def set_axis_inverted(self, axis, on):
         """Spunta «Inverti l'asse»: si salva nel profilo della macchina e rifà l'anteprima del lavoro."""
@@ -5195,7 +5223,8 @@ class MainWindow(QMainWindow):
         x = min(max(x, 0.0), self.profile.bed_x)
         y = min(max(y, 0.0), self.profile.bed_y)
         mx, my = self.profile.to_machine(x, y)
-        self.ctl.goto_machine(mx, my, max(self.move.feed.value(), 3000))
+        v, lento = max(self.move.feed.value(), 3000), self.profile.approach_speed()
+        self.ctl.goto_machine(mx, my, min(v, lento) if lento else v)  # 1.0: anche qui vale la velocità scelta
         return True
 
     def head_to_selection(self, anchor):
@@ -5742,6 +5771,14 @@ class MainWindow(QMainWindow):
         zw = zone_ui.avviso_partenza(self, self.laser.start_from.currentData()) if plate is not None else ""
         if zw:  # 0.23.10: zone del progetto ferme sul piano, disegno che parte dalla testa
             warn = list(warn) + [zw]
+        dillo = plate is not None and self._approach_da_dire()  # 0.25.2
+        from .. import occhiali
+
+        if self.ctl.port != K40_PORT and any(x.startswith("M3") for x in job.lines):
+            # 1.0: con M3 la scheda tiene la potenza anche a testa ferma (documentazione di Grbl 1.1, «Laser Mode»)
+            warn = list(warn) + [tr("Potenza costante (M3): se il cavo o il Wi-Fi si staccano a metà lavoro, il laser "
+                                    "può restare acceso fermo in un punto. Resta vicino alla macchina, pronto a "
+                                    "spegnerla.")]
         # 0.23.13 (Tutorial 8): la prima riga era fuori da tr(): restava in italiano in tutte le lingue
         txt = (tr("<b>Tempo stimato {0}</b> · {1:.1f} × {2:.1f} mm · {3} righe", _hms(job.seconds), b.width(),
                   b.height(), len(job.lines)) + "<br><br>"
@@ -5749,9 +5786,13 @@ class MainWindow(QMainWindow):
                + stream
                + (tr("<b>⟳ Rotativo sulla Z: l'interruttore della macchina è su «Rotary»? Il piano non deve "
                      "muoversi.</b><br><br>") if getattr(job, "rotary_axis", "") == "Z" else "")
-               + tr("Prima di partire:<br>• occhiali protettivi per 450 nm indossati da chi è vicino<br>"
-                 "• materiale fissato e a fuoco (lente 50 mm)<br>• air assist e aspirazione fumi attivi<br>"
-                 "• non lasciare la macchina incustodita"))
+               + (tr("<b>Avvicinamento lento:</b> su questa macchina la testa va piano fino all'inizio del disegno "
+                     "({0:g} mm/min), così è più difficile che perda passi. Se non lo vuoi togli la spunta qui sotto; "
+                     "lo ritrovi quando vuoi nella scheda Laser, in «Spostamenti a vuoto».",
+                     self.profile.approach_speed()) + "<br><br>" if dillo else "")
+               + tr("Prima di partire:<br>• occhiali protettivi per {0} indossati da chi è vicino<br>"
+                 "• materiale fissato e a fuoco<br>• air assist e aspirazione fumi attivi<br>"
+                 "• non lasciare la macchina incustodita", occhiali.per()))
         box = QMessageBox(self)
         box.setWindowTitle(tr("Avvio del lavoro"))
         box.setTextFormat(Qt.RichText)
@@ -5766,10 +5807,20 @@ class MainWindow(QMainWindow):
         box.addButton(tr("Annulla"), QMessageBox.RejectRole)
         if squeeze is not None:
             box.setDefaultButton(squeeze)
+        lento = None
+        if dillo:
+            lento = QCheckBox(tr("Avvicinamento lento al disegno"))
+            lento.setChecked(True)
+            box.setCheckBox(lento)
         box.exec()
         clicked = box.clickedButton()
         if clicked is not go and (squeeze is None or clicked is not squeeze):
             return
+        if lento is not None and not self._approach_detto(lento.isChecked()):
+            job = self.build_job()  # tolto adesso: il lavoro si rifà senza
+            if job is None or not job.lines:
+                return
+            verify = self.laser.verify_first.isChecked() and self._check_fits(job.lines)
         if squeeze is not None and clicked is squeeze:
             job = self.build_job(compact=True)
             if job is None or not job.lines:
@@ -6292,6 +6343,10 @@ class MainWindow(QMainWindow):
         self.plate_bar.refresh()
         self._update_job_overlay()  # 0.20.7: lavoro finito, anteprima e scia di nuovo come prima
         da = None if ok else self.ctl.job_stop_line()  # 0.25.0: dove si è fermata davvero la testa
+        if self.ctl.job_di_servizio:
+            # 1.0: un disco di una calibrazione non è un lavoro: fermato a metà si ricomincia la calibrazione (prima si
+            # proponeva «Riprendi»), e il lavoro della persona rimasto da riprendere resta dov'è
+            return
         self._job_save_end(ok, da)  # 0.21.0
         from . import autocal_ui  # 0.23.19: Autocalibrazione, a lavoro finito bene foto «dopo» e misura in sottofondo
 
@@ -6438,7 +6493,7 @@ class MainWindow(QMainWindow):
             return None
         if self._ferma_per_calibrazione():  # partita mentre la domanda era aperta: il lavoro interrotto non si perde
             return None
-        prog = resume.resume_program(lines, line, 0)
+        prog = resume.resume_program(lines, line, 0, feed=self.profile.approach_speed())
         self.banner.hide()
         self._interrupted = None
         self._ripresa_prossima = self._base_interrotto(lines) + len(lines) - len(prog)
@@ -6564,7 +6619,7 @@ class MainWindow(QMainWindow):
             return
         if self._ferma_per_calibrazione():  # partita mentre la domanda era aperta: resta da riprendere
             return
-        prog = resume.resume_program(lines, at, back)
+        prog = resume.resume_program(lines, at, back, feed=self.profile.approach_speed())
         raw = self._interrupted_raw if self._interrupted_raw is not None else lines
         self.banner.hide()
         self._interrupted = None
@@ -7302,13 +7357,14 @@ class MainWindow(QMainWindow):
         dlg.show()
         return dlg
 
-    # ================================================================ 0.23.19: Calibra gli assi (in prova)
+    # ================================================================ 0.23.19: Calibra gli assi (per tutti dalla 1.0)
     def calibra_assi_dialog(self):
-        """Laser → Configurazione della macchina → Calibra gli assi. Solo con le funzioni in prova sbloccate: la
-        finestra scrive $100/$101 nella scheda. -> la finestra, oppure None."""
+        """Laser → Configurazione della macchina → Calibra gli assi: la finestra scrive $100/$101
+        nella scheda. -> la finestra, oppure None."""
         from .. import admin
+        from . import dialogs_calibra_assi
 
-        if not admin.unlocked(self.qs):
+        if not (dialogs_calibra_assi.PER_TUTTI or admin.unlocked(self.qs)):
             return None
         if getattr(self, "_ca_dlg", None) is not None:
             self._ca_dlg.raise_()
@@ -7363,7 +7419,8 @@ class MainWindow(QMainWindow):
         if all(abs(a - b) <= toll for a, b in zip(ora, cal["dopo"])):
             return "tenuta"
         if all(abs(a - b) <= toll for a, b in zip(ora, cal["prima"])):
-            if not self.banner.isVisible():
+            # 1.0: «Fai l'homing» è solo un suggerimento e dopo un'accensione c'è sempre: non deve coprire questo avviso
+            if not self.banner.isVisible() or getattr(self, "_banner_hint", False):
                 self.show_banner(tr("La scheda non ha conservato la calibrazione degli assi (X è tornato a {0:.3f}).",
                                     ora[0]), "info", [(tr("Apri Calibra gli assi"), lambda: (self.banner.hide(),
                                                                                             self.calibra_assi_dialog()))])
@@ -7675,24 +7732,14 @@ class MainWindow(QMainWindow):
         qs.setValue("camera_none_default", True)  # per la scritta nel pannello: non è una scelta della persona
 
     def _first_run_notice(self):
-        """Una volta sola, su un PC nuovo: le regole di base per usare un laser in sicurezza."""
+        """Una volta sola, su un PC nuovo: la configurazione guidata. 1.0: le regole di sicurezza sono nelle
+        avvertenze, accettate prima che si apra questa finestra (ui/dialogs_avvertenze.py)."""
         from ..profile import FIRST_RUN_FLAG
 
         flag = os.path.join(config_dir(), FIRST_RUN_FLAG)
         if os.path.exists(flag) or os.environ.get("FLC_NO_FIRST_RUN") \
                 or QGuiApplication.platformName() in ("offscreen", "minimal"):
             return
-        QMessageBox.warning(
-            self, tr("Sicurezza laser"),
-            tr("<b>FreeLaserCut comanda un laser: usalo in sicurezza.</b><ul>"
-            "<li>Indossa sempre gli occhiali di protezione adatti alla lunghezza d'onda del tuo laser "
-            "(per i diodi blu 445–455 nm), anche chi ti sta vicino.</li>"
-            "<li>Non lasciare mai la macchina accesa senza sorveglianza: il materiale può prendere fuoco. "
-            "Tieni a portata di mano un estintore adatto.</li>"
-            "<li>Lavora in un ambiente aerato o con aspirazione: i fumi di legno, cartone e plastiche sono nocivi. "
-            "Non incidere PVC, vinile o materiali che contengono cloro.</li>"
-            "<li>Prima di ogni lavoro controlla il contorno, la messa a fuoco e che il piano sia sgombro.</li></ul>"
-            "Il programma è fornito così com'è, senza garanzie: la responsabilità dell'uso della macchina è tua."))
         try:
             with open(flag, "w", encoding="utf-8") as fh:
                 fh.write("avviso letto\n")
@@ -7904,6 +7951,8 @@ class MainWindow(QMainWindow):
         while os.path.exists(p.path()):  # non sovrascrivo un profilo che c'è già
             p.name = f"{base} ({n})"
             n += 1
+        if p.source == profile_share.MAKER:  # 0.25.2: quello di un altro utente resta come l'ha provato lui
+            p.nuova_macchina()
         try:
             os.makedirs(os.path.dirname(p.path()), exist_ok=True)
             p.save()
@@ -8086,6 +8135,15 @@ class MainWindow(QMainWindow):
 
         dlg = ThanksDialog(self)
         self._thanks_dlg = dlg  # per le prove
+        if os.environ.get("FLC_NO_DIALOGS") != "1":
+            dlg.exec()
+        return dlg
+
+    def show_avvertenze(self, *_):
+        """Aiuto → Avvertenze e responsabilità (1.0), solo da leggere. -> la finestra (già chiusa)."""
+        from .dialogs_avvertenze import AvvertenzeDialog
+
+        dlg = AvvertenzeDialog(self, chiedi=False)
         if os.environ.get("FLC_NO_DIALOGS") != "1":
             dlg.exec()
         return dlg
@@ -8344,6 +8402,20 @@ def main(app=None, splash=None):
         imaging.warmup()
     except Exception:  # noqa: BLE001
         _diag.ignored("motore delle immagini")
+    from . import dialogs_avvertenze
+
+    if dialogs_avvertenze.serve():  # 1.0: prima di tutto il resto; senza le due conferme il programma non si apre
+        if splash is not None:
+            splash.hide()
+        if not dialogs_avvertenze.chiedi(run_startup_dialog):
+            from .. import startup_guard as _sg
+
+            _sg.done()  # una scelta della persona, non un avvio andato male
+            if splash is not None:
+                splash.close()
+            return
+        if splash is not None:
+            splash.show()
     from .banco import ChoiceDialog, needs_choice
 
     if needs_choice(migrate_qsettings()) and QGuiApplication.platformName() not in ("offscreen", "minimal"):

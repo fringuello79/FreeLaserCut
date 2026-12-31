@@ -23,7 +23,7 @@ except ImportError:  # pragma: no cover
     serial = None
     list_ports = None
 
-from .grbl_codes import alarm_text, bad_travel, error_text, firmware_di, posizione_persa
+from .grbl_codes import alarm_text, bad_travel, error_text, fiamma_nel_testo, firmware_di, posizione_persa
 from .blackbox import BlackBox
 from .job_clock import RIGHE_NEL_BUFFER, JobClock, cumulative_from_preview
 from .sim import SimSerial
@@ -315,6 +315,8 @@ class GrblController(QObject):
         self.user_paused = False  # 0.20.2: lavoro fermo a una pausa M0, in attesa di Riprendi
         self._frame_kind = None  # 0.23.16: contorno in corso: "jog", "g1" o None
         self.cool = None  # 0.23.16: regolazioni delle pause di raffreddamento per il prossimo lavoro (raffreddamento.py)
+        self.beam_invisible = False  # 1.0: raggio che non si vede (infrarosso, CO2): niente Puntino, Lucciola, filo
+        self.slow_return = None  # 1.0: funzione -> mm/min dei ritorni a laser spento nelle pause, None = veloci (G0)
         self.cool_park = None  # 0.23.16: (x, y) macchina dove portare la testa in pausa, o None
         self._cool = None  # 0.23.16: stato delle pause del lavoro in corso
         self._pause_pos = None  # 0.23.16: dov'era la testa (x, y macchina) quando è cominciata la pausa
@@ -1234,7 +1236,11 @@ class GrblController(QObject):
         if self.connected:
             self.send_line("M5", tag="spegni")
 
+    prossimo_di_servizio = False  # 1.0: il programma che sta per partire è di una calibrazione (camera.AutoCam._manda)
+    job_di_servizio = False  # …e quello in corso, o l'ultimo finito, lo è
+
     def stream_job(self, lines):
+        self.job_di_servizio, self.prossimo_di_servizio = bool(self.prossimo_di_servizio), False
         self.job_clock = None  # 0.23.5: il tempo che manca è del lavoro che parte adesso
         self._attendi_reset()
         if self.check_settling():
@@ -1274,7 +1280,7 @@ class GrblController(QObject):
         self._job_total = len(clean)
         self._job_done = 0
         self._job_idle = 0
-        self.job_clock = JobClock(len(clean))
+        self.job_clock = JobClock(len(clean), coda=self.planner_blocks)
         self._job_raw_index = raw_index
         self._job_active = True
         self._job_t0 = time.time()  # 0.23.19: un allarme arrivato da qui in poi è quello che ha fermato il lavoro
@@ -1863,7 +1869,7 @@ class GrblController(QObject):
             lines.append("M9")
         park = self.cool_park if cfg["park"] and self.homed and not (self.rotary_y or self.rotary_z) else None
         if park is not None:
-            lines += self._zone_line(f"G53 G0 X{park[0]:.3f} Y{park[1]:.3f}")
+            lines += self._zone_line(self._ritorno(*park))
         now = time.monotonic()
         with self._lock:
             self.user_paused = True
@@ -1881,6 +1887,13 @@ class GrblController(QObject):
         return True
 
     PAUSE_MOVED_MM = 0.02  # 0.23.16: oltre questo la testa è stata spostata durante la pausa
+
+    def _ritorno(self, x, y):
+        """1.0: la riga che sposta la testa a laser spento verso un punto della macchina, durante una pausa. Con
+        «Avvicinamento lento» o «Spostamenti a vuoto più lenti» va alla velocità scelta: un passo perso qui sposta
+        tutto il resto del lavoro. Sempre dopo «M5 S0»; il movimento e la F di prima li rimette restore_lines."""
+        f = self.slow_return() if self.slow_return is not None else None
+        return f"G53 G1 X{x:.3f} Y{y:.3f} S0 F{f:.0f}" if f else f"G53 G0 X{x:.3f} Y{y:.3f}"
 
     def _resume_lines(self):
         """0.23.16 (riesami dell'11/12): le righe da mandare prima delle righe del lavoro quando una pausa finisce
@@ -1903,7 +1916,7 @@ class GrblController(QObject):
             return []
         out = []
         if moved:
-            out += ["M5 S0"] + self._zone_line(f"G53 G0 X{was[0]:.3f} Y{was[1]:.3f}")
+            out += ["M5 S0"] + self._zone_line(self._ritorno(*was[:2]))
         st = self._job_state
         restore = st.restore_lines(self._laser_mode()) if st is not None else None
         if restore is None:
@@ -2083,6 +2096,11 @@ class GrblController(QObject):
                 self.message.emit(tr("Sulla K40 il puntino non c'è: la potenza si regola con la manopola e il laser "
                                      "si accende solo durante il lavoro"))
                 return False
+            if self.beam_invisible:  # 1.0: infrarosso o CO2: il puntatore non si vedrebbe e colpirebbe gli occhi
+                from . import occhiali
+
+                self.message.emit(occhiali.perche_spento())
+                return False
             pct = max(0.1, min(pct, max_pct))
             self.send_line(f"M3 S{pct / 100.0 * s_max:.1f}")
             self.send_line("G1 F1000")
@@ -2121,6 +2139,8 @@ class GrblController(QObject):
         0.23.9: approach_feed = «Avvicinamento lento»: solo l'andata al primo punto a quella velocità."""
         if not points:
             return
+        if laser_pct > 0 and self.beam_invisible:  # 1.0: con un raggio invisibile il Contorno si fa a laser spento
+            laser_pct = 0.0
         approach_feed = travel_feed or approach_feed
         # 0.22.6: axes="XZ" con il rotativo sul motore della Z: il secondo numero di ogni punto va alla Z
         a, b = axes[0], axes[1]
@@ -2659,9 +2679,12 @@ class GrblController(QObject):
                 self._inflight.clear()
             self._af_fail(af.explain_alarm(code))
             self.realtime(0x18)  # reset: la scheda torna in coordinate assolute (G90), resta da sbloccare
+        if fiamma_nel_testo(line):
+            self._fiamma_t = time.time()  # 1.0: la riga arriva subito prima di ALARM:3 e ALARM:12
         if line.startswith("ALARM"):
             code = _code(line)
-            alarm_txt = alarm_text(line, self._door_seen(), self.firmware)
+            alarm_txt = alarm_text(line, self._door_seen(), self.firmware,
+                                   time.time() - getattr(self, "_fiamma_t", 0.0) < 3.0)
             with self._lock:
                 homing = any(c.line.strip().upper().replace(" ", "") == "$H" for c in list(self._inflight) + list(self._pending))
             self._last_alarm = (code, time.time())

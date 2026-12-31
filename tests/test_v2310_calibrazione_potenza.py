@@ -92,7 +92,8 @@ def potenze(lines):
 
 lin = CAM.disc_lines(10.0, 20.0, 120.0, 1500.0)
 check("B1 disco: 4 cerchi, potenza e velocità scelte, mai oltre", lin.count("S0") == 4
-      and max(potenze(lin)) == 120.0 and all("F1500" in l for l in lin if l.startswith("G1")), lin[:3])
+      and max(potenze(lin)) == 120.0 and all("F1500" in l for l in lin if l.startswith("G1") and "S120" in l)
+      and all("S0" in l for l in lin if l.startswith("G1") and "F1500" not in l), lin[:3])
 
 
 class FintaScheda(QObject):
@@ -202,7 +203,7 @@ cam.test_disc()
 smax = float(w.profile.s_max)
 check("D6 alla domanda «Sì»: un disco al 8% di $30 e 2500 mm/min, dove sta la testa",
       len(mandati) == 1 and max(potenze(mandati[0])) == round(0.08 * smax, 6)
-      and all("F2500" in l for l in mandati[0] if l.startswith("G1")) and mandati[0][0].startswith("G91"),
+      and all("F2500" in l or "S0 F" in l for l in mandati[0] if l.startswith("G1")) and mandati[0][0].startswith("G91"),
       mandati[:1])
 check("D7 il pannello spiega come leggere il segno", "abbassa la potenza" in cam.cal_text.text())
 w.ctl._job_active = True

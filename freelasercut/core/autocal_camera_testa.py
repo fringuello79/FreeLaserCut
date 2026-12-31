@@ -1,5 +1,5 @@
 # FreeLaserCut — © 2026 fringuello79 — GPL-3.0-or-later
-"""Autocalibrazione della camera della testa con l'ultimo lavoro inciso (funzione in prova). Solo conti: niente Qt,
+"""Autocalibrazione della camera della testa con l'ultimo lavoro inciso. Solo conti: niente Qt,
 niente movimenti, niente file.
 
 Il dato. La camera viaggia con la testa: un punto dell'immagine sta sempre alla stessa distanza dal laser. Il modello
@@ -46,6 +46,7 @@ GIA_BENE_MM = 0.15
 RESTO_MAX_MM = 0.5  # dopo la correzione i riquadri di controllo devono stare entro questo (95 %)
 MEGLIO = 0.75  # …e lo scarto deve scendere almeno a questa parte di prima
 RUMORE_PX = 0.6  # incertezza di un riquadro buono
+DENSITA_MAX = 20.0  # pixel per mm: oltre, le foto si rimpiccioliscono prima di misurare (vedi _alla_misura)
 LENTE_ZONE = 7  # delle 9 zone dell'immagine (3 × 3), quante devono avere segni per toccare anche la lente
 LENTE_MEGLIO = 0.8  # …e lo scarto sui riquadri di controllo deve scendere almeno a questa parte
 
@@ -425,9 +426,52 @@ def _p95(r):
     return float(np.percentile(np.hypot(r[:, 0], r[:, 1]), 95)) if len(r) else float("nan")
 
 
-# ------------------------------------------------------------------ la misura
+# ------------------------------------------------------------------ telecamere molto diverse fra loro
+def _alla_misura(modello):
+    """(larghezza, altezza) a cui rimpicciolire le foto, o None. I riquadri, il filtro e le ricerche sono in pixel e
+    tarati su 6–20 pixel per mm; una camera vicina o ad alta risoluzione ne ha anche 50–150: ogni riquadro vedrebbe
+    meno di 2 mm, un pezzo di riga senza forma. Rimpicciolite, tutte le camere si misurano nelle stesse condizioni (e
+    una da 8 megapixel ci mette un secondo invece di venti). Il modello è in coordinate normalizzate: non cambia."""
+    w, h = modello.frame_size
+    s = DENSITA_MAX * modello.mm_per_px()
+    if not 0 < s < 1:
+        return None
+    n = max(160, int(w * s))
+    for k in range(n, max(n - 40, 8), -1):  # la prima misura che tiene esatte le proporzioni
+        if h * k % w == 0:
+            return k, h * k // w
+    return n, max(1, int(round(h * n / w)))
+
+
+def _ridotto(modello, size):
+    """Lo stesso modello per la foto rimpicciolita a size."""
+    m = modello.copy()
+    sx, sy = size[0] / modello.frame_size[0], size[1] / modello.frame_size[1]
+    m.thickness = modello.thickness
+    m.frame_size = (int(size[0]), int(size[1]))
+    m.occluded = [[z[0] * sx, z[1] * sy, z[2] * sx, z[3] * sy, *z[4:]] for z in (modello.occluded or [])]
+    if m._M is not None:
+        m._M = m._M / sx
+    m._refresh()
+    return m
+
+
 def misura(foto, tratti, modello):
     """foto: [((x, y) del laser sul piano, immagine BGR)]. tratti: (N, 4) tratti accesi, mm del piano. -> Esito."""
+    size = _alla_misura(modello)
+    if size is None:
+        return _misura(foto, tratti, modello)
+    w, h = modello.frame_size
+    foto = [(L, cv2.resize(f, size, interpolation=cv2.INTER_AREA)) for L, f in foto
+            if f is not None and (f.shape[1], f.shape[0]) == (w, h)]
+    es = _misura(foto, tratti, _ridotto(modello, size))
+    es.dati["misurata_a"] = list(size)
+    if es.modello is not None:  # stessi valori, per la foto intera
+        es.modello = _modello(_v(HG.model_params(es.modello)), modello)
+    return es
+
+
+def _misura(foto, tratti, modello):
     es = Esito()
     size = tuple(modello.frame_size)
     foto = [(np.asarray(L, float), f) for L, f in foto if f is not None and (f.shape[1], f.shape[0]) == size]

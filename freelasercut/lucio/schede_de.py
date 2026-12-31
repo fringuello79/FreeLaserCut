@@ -158,10 +158,10 @@ SCHEDE = [
         "verzahnung fuer dickeres sperrholz", "die zinken passen nicht", "schlitze breiter machen",
         "box an die materialstaerke anpassen", "fingerzinken zu eng"]),
     _s("distanza", "Zwei Objekte im gleichen Abstand halten",
-       "Wähle die beiden Objekte und nimm Anordnen → «Genauer Abstand»: Gib die mm ein, und das zu verschiebende "
-       "Objekt geht waagerecht oder senkrecht auf diesen Abstand zum anderen; der Abstand bleibt fest, auch wenn du "
-       "das Bezugsobjekt verschiebst (die Maße siehst du mit «Feste Abstände», Doppelklick zum Ändern). Für "
-       "gleiche Lücken zwischen mehreren Objekten: «Verteilen».",
+       "Nimm das Werkzeug «Bemaßung» (D), das Lineal mit dem Schloss: Klicke auf das Objekt, das stehen bleibt, dann auf "
+       "das, das sich bewegt, und gib die mm ein. Der Abstand bleibt, auch wenn du das erste verschiebst. "
+       "Doppelklick auf die Bemaßung ändert sie, Rechtsklick öffnet das Schloss oder entfernt sie. Für gleiche Lücken "
+       "zwischen mehreren Objekten: «Verteilen».",
        ["wie halte ich zwei objekte im gleichen abstand", "fester abstand zwischen zwei formen",
         "zwei teile 5 mm auseinander", "objekte mit genauem abstand", "gleiche abstaende zwischen objekten",
         "mass zwischen zwei objekten", "abstand beim verschieben behalten", "objekte verteilen",
@@ -351,8 +351,13 @@ SCHEDE = [
     _s("nesting", "Teile auf dem Material anordnen (Nesting)",
        "Anordnen → «Platz optimieren (Nesting)»: Es ordnet die Teile mit möglichst wenig Abfall im Arbeitsbereich, "
        "auf einem Rechteck oder einem Reststück an. «Gemeinsame Schnittlinien verbinden» schneidet gemeinsame Seiten "
-       "nur einmal.",
-       ["nesting", "material sparen", "teile auf der platte anordnen", "reststuecke nutzen",
+       "nur einmal."
+       " Mit «Benutzerdefiniertes Rechteck» merkt sich das Fenster die Maße und kann den Rand der Platte "
+       "zeichnen (auf Ebene T1, wird nie graviert). Es bleibt offen: Wert ändern und «Neu anordnen» drücken.",
+       ["den rand des nesting-rechtecks zeichnen",
+        "nesting ohne die maße jedes mal neu einzugeben",
+        "nesting mit anderen maßen erneut versuchen",
+        "nesting", "material sparen", "teile auf der platte anordnen", "reststuecke nutzen",
         "teile auf die platte bringen", "weniger platz verschwenden", "objekte automatisch anordnen",
         "alles auf ein stueck holz bringen", "ich habe ein reststueck holz", "teile so ordnen dass sie passen"]),
     _s("linee_comuni", "Eine gemeinsame Seite nur einmal schneiden",
@@ -749,7 +754,7 @@ DOMANDE_COMANDI = {
     "dist_v": ["gleicher abstand senkrecht", "gleichmaessige reihen"],
     "same_w": ["gleiche breite", "zwei formen gleich machen"],
     "same_h": ["gleiche hoehe"],
-    "distance": ["zwei objekte 5 mm auseinander", "genauer abstand zwischen zwei formen", "abstand fest halten"],
+    "tool:quota": ["zwei objekte 5 mm auseinander", "genauer abstand zwischen zwei formen", "abstand fest halten"],
     "ties_show": ["die festen abstaende sehen", "masse zwischen objekten"],
     "ties_clear": ["die festen abstaende entfernen", "verknuepfte objekte freigeben"],
     "grid_array": ["viele kopien in zeilen und spalten", "raster aus schluesselanhaengern", "20 mal wiederholen"],
@@ -831,6 +836,10 @@ DOMANDE_COMANDI = {
     "whats_new": ["was ist neu", "was hat sich in dieser version geaendert", "liste der aktualisierungen",
                   "versionshinweise", "changelog"],
     "thanks": ["danksagungen", "wer hat geholfen"],
+    "kerf_test": ["schnittspalt messen", "wie breit ist der schnitt", "teile werden kleiner als die zeichnung",
+                  "teile massgenau schneiden"],
+    "avvertenze": ["sicherheitshinweise", "haftungsbeschränkung", "wer haftet für schäden",
+                   "die akzeptierten bedingungen nochmals lesen"],
     "send_report": ["ein problem melden", "einen fehler senden", "support kontaktieren"],
     "rilevatore": ["den kopfsensor kalibrieren", "die rote linie des sensors", "kopf zu hoch oder zu tief"],
     "request_laser": ["mein laser ist nicht in der liste", "mein graviergeraet fehlt bei den modellen",
@@ -1141,9 +1150,9 @@ SCHEDE += [
   'risposta': "Prüf es zuerst am Bildschirm mit dem Werkzeug «Messen». Ist es schon dort falsch, kommt es aus der Datei "
               "(SVGs können in einem anderen Maßstab ankommen): korrigier es mit Breite und Höhe und geschlossenem "
               "Schloss. Stimmt es am Bildschirm, aber nicht auf dem Holz, hat die Steuerung falsche Schritte pro mm "
-              "($100 für X, $101 für Y): schick uns einen Bericht. Beim Schneiden nimmt der Strahl ein paar Zehntel "
+              "($100 für X, $101 für Y): Das korrigierst du mit Laser → Maschinenkonfiguration → «Achsen kalibrieren…». Beim Schneiden nimmt der Strahl ein paar Zehntel "
               "Millimeter weg: für genaue Steckverbindungen hilft «Formen versetzen…».",
-  'refs': ['H:tool:measure', 'H:num:lock', 'H:send_report', 'A:offset'],
+  'refs': ['H:tool:measure', 'H:num:lock', 'A:axis_calib', 'A:offset'],
   'domande': ['die masse stimmen nicht', 'die zeichnung wird kleiner als erwartet',
               'der gravierte kreis hat 48 statt 50', 'das geschnittene teil ist kleiner', 'die masse auf dem holz sind falsch',
               'die zeichnung wird groesser', 'schritte pro mm', 'importiertes svg ist winzig',
@@ -1523,14 +1532,14 @@ SCHEDE += [
   'domande': ['das kostenfenster zählt die teile', 'wie viele teile kommen aus einem auftrag', 'münze unten links', 'geschätzte watt an der steckdose', 'die teilezahl stimmt nicht', 'gezählte teile zeigen']},
  {'id': 'calibrazione_finecorsa',
   'titolo': 'Kamerakalibrierung: der Kopf stößt an die Ränder (Alarm 1)',
-  'risposta': 'Das passiert, wenn der Arbeitsbereich des Profils größer ist als der echte Verfahrweg der Maschine. Vor jeder Kalibrierung, die den Kopf bewegt, vergleicht FreeLaserCut den Bereich mit dem des Modells: Ist er mehr als 5 mm größer, fragt es, ob der Bereich des Modells verwendet wird oder «Meinen Bereich behalten» (umgebaute Maschine). Bei Alarm 1 den Bereich im Reiter Maschine prüfen, entsperren, Referenzfahrt, neu kalibrieren.',
+  'risposta': 'Das passiert, wenn der Arbeitsbereich des Profils größer ist als der echte Verfahrweg der Maschine. Vor jeder Kalibrierung, die den Kopf bewegt, vergleicht FreeLaserCut den Bereich mit dem des Modells: Ist er mehr als 5 mm größer, fragt es, ob der Bereich des Modells verwendet wird oder «Meinen Bereich behalten» (umgebaute Maschine). Bei Alarm 1 die Meldung lesen: Geht es um den Bereich, im Reiter Maschine korrigieren; geht es um eine verlorene Position, Riemen und Riemenscheiben prüfen und die Geschwindigkeit neben «Bewegungen:» im Reiter Kamera verringern. Daneben steht auch der Abstand zu den Rändern: erhöhen, wenn die Endschalter direkt am Gravurbereich liegen. Dann entsperren, Referenzfahrt, neu kalibrieren.',
   'refs': ['T:Tengo la mia area'],
-  'domande': ['der kopf stößt bei der kalibrierung an', 'alarm 1 bei der kamerakalibrierung', 'die kalibrierung fährt gegen den endschalter', 'falscher arbeitsbereich', 'falcon stößt an die seiten', 'meinen bereich behalten']},
+  'domande': ['der kopf stößt bei der kalibrierung an', 'alarm 1 bei der kamerakalibrierung', 'die kamerakalibrierung fährt zu schnell', 'kopf beim kalibrieren langsamer fahren', 'beim kalibrieren weg von den rändern bleiben', 'die kalibrierung fährt gegen den endschalter', 'falscher arbeitsbereich', 'falcon stößt an die seiten', 'meinen bereich behalten']},
  {'id': 'calibra_piano_puntino',
   'titolo': 'Die Kamera der Arbeitsfläche mit dem Punkt kalibrieren (und die Maße der Maschine)',
-  'risposta': 'Der Befehl ist Laser → Kameras → «Kamerakalibrierung…»: Drücke in Teil 2 (Kamera von oben) auf «Kalibrieren». Der Kopf fährt mehrere Punkte an und schaltet einen schwachen Punkt ein, den die Kamera selbst sucht: Du brauchst einen hellen, flachen Karton und etwas Licht. Diese Kalibrierung richtet das Foto an der Arbeitsfläche aus, sie ändert nicht die Maße der Maschine. Hat dagegen das gravierte Teil die falschen Maße, liegt es an den Schritten pro mm der Steuerung ($100 für X, $101 für Y): Einen geführten Befehl dafür gibt es noch nicht, schick uns einen Bericht und wir helfen dir.',
-  'refs': ['A:camera_calib', 'H:send_report'],
-  'domande': ['befehl zum kalibrieren der maße der arbeitsfläche mit dem punkt', 'arbeitsfläche mit dem punkt kalibrieren', 'wie kalibriere ich die achsen', 'achsen kalibrieren', 'maße der arbeitsfläche kalibrieren', 'wo ist die kalibrierung mit dem punkt', 'maße der maschine kalibrieren']},
+  'risposta': 'Der Befehl ist Laser → Kameras → «Kamerakalibrierung…»: Drücke in Teil 2 (Kamera von oben) auf «Kalibrieren». Der Kopf fährt mehrere Punkte an und schaltet einen schwachen Punkt ein, den die Kamera selbst sucht: Du brauchst einen hellen, flachen Karton und etwas Licht. Diese Kalibrierung richtet das Foto an der Arbeitsfläche aus, sie ändert nicht die Maße der Maschine. Hat dagegen das gravierte Teil die falschen Maße, liegt es an den Schritten pro mm der Steuerung ($100 für X, $101 für Y): Das korrigierst du mit Laser → Maschinenkonfiguration → «Achsen kalibrieren…».',
+  'refs': ['A:camera_calib', 'A:axis_calib'],
+  'domande': ['befehl zum kalibrieren der maße der arbeitsfläche mit dem punkt', 'arbeitsfläche mit dem punkt kalibrieren', 'maße der arbeitsfläche kalibrieren', 'wo ist die kalibrierung mit dem punkt']},
  {'id': 'materiali_esporta',
   'titolo': 'Die Materialbibliothek exportieren oder importieren',
   'risposta': "Laser → Materialien → «Materialbibliothek exportieren…» speichert die Einträge, die du hinzugefügt hast (die Tabellen der Hersteller sind schon im Programm), und auf Wunsch die aus Fotos erlernten Materialien in einer .flcmateriali-Datei. Auf dem anderen Computer, oder für einen Freund, «Materialbibliothek importieren…»: Wähle, ob die Einträge zu deinen hinzukommen oder die ganze Bibliothek ersetzen, und bei doppelten, ob deine oder die der Datei bleiben. Fehlerhafte Einträge werden verworfen, und das Programm sagt, welche; vor dem Schreiben legt es selbst eine Kopie der aktuellen Bibliothek an. Dieselben zwei Befehle gibt es auch im Fenster «Materialbibliothek».",
@@ -1589,8 +1598,8 @@ SCHEDE += [{'id': 'misura_strumento',
   'risposta': 'Werkzeug «Messen» (M): Fahre über eine Form, um Breite und Höhe abzulesen, über eine Seite für ihre '
               'Länge; ziehe von einem Punkt zum anderen, um einen Abstand zu messen (die Enden rasten an Knoten, '
               'Ecken und Mittelpunkten ein). Die Maße stehen auf dem Bildschirm und bleiben nicht in der Zeichnung. '
-              'Um zwei Objekte auf genauem Abstand zu halten: Anordnen → «Genauer Abstand…».',
-  'refs': ['H:tool:measure', 'H:distance'],
+              'Um zwei Objekte auf genauem Abstand zu halten: Werkzeug «Bemaßung» (D), das Lineal mit dem Schloss.',
+  'refs': ['H:tool:measure', 'H:tool:quota'],
   'domande': ['kann ich ein objekt bemaßen',
               'maße in die zeichnung setzen',
               'wie messe ich ein objekt',
@@ -1619,13 +1628,19 @@ SCHEDE += [{'id': 'misura_strumento',
               'ein freund hat mir ein projekt gegeben']},
  {'id': 'camera_risoluzione',
   'titolo': 'Auflösung der Kamera',
-  'risposta': 'Die Auflösung wird nicht von Hand eingestellt: FreeLaserCut fragt die Kamera selbst nach 1920 × 1080 '
-              'und nimmt, wenn sie das nicht liefert, was sie sendet. Ändert sich die Auflösung nach der '
-              'Kalibrierung, steht im Kamera-Panel «Die Kameraauflösung hat sich geändert: Bitte neu kalibrieren»: '
-              'kalibriere erneut. Bleibt das Bild klein oder körnig, öffne die Kamera und sende uns einen Bericht '
-              '(Hilfe → Supportbericht senden): Darin steht, wie die Kamera geöffnet wurde.',
-  'refs': ['T:La risoluzione della camera è cambiata: ricalibra', 'H:send_report'],
-  'domande': ['ich kann die kameraauflösung nicht einstellen',
+  'risposta': 'Die Auflösung wählt FreeLaserCut, du kannst sie aber ändern: Drücke im Kamera-Panel unter der '
+              'gewählten Kamera «Nur ein Teil der Arbeitsfläche oder unscharf? Auflösung ändern…». Die Auflösungen '
+              'werden nacheinander ausprobiert (etwa eine Minute) und die Fotos nebeneinander gezeigt: Tippe eines '
+              'an, das die ganze Arbeitsfläche zeigt, davon das schärfste, dann «Diese verwenden». Manche Kameras '
+              'schneiden bei 1920 × 1080 oben und unten einen Streifen ab: Das steht neben dem Foto. Für die '
+              'Kopfkamera gibt es denselben Befehl in ihrem Feld, dort zählt die Schärfe. Mit einer anderen '
+              'Auflösung muss neu kalibriert werden; die vorherige Kalibrierung bleibt gespeichert und gilt wieder,'
+              ' sobald du zu ihrer Auflösung zurückkehrst.',
+  'refs': ['T:Vedi solo una parte del piano, o poco nitido? Cambia risoluzione…', 'T:Usa questa'],
+  'domande': ['die kamera sieht nicht die ganze arbeitsfläche',
+              'die kamera schneidet die arbeitsfläche oben und unten ab',
+              'zur vorherigen kameraauflösung zurück',
+              'ich kann die kameraauflösung nicht einstellen',
               'kameraauflösung einstellen',
               'maximale auflösung der kamera',
               'auflösung der webcam ändern',
@@ -1866,10 +1881,78 @@ SCHEDE += [{'id': 'kerf_segno',
   'domande': ['die kopfkamera ist eingefroren',
               'das bild der kopfansicht wird nicht aktualisiert',
               'die kopfkamera bleibt beim ersten bild stehen',
-              'das mosaik ist ganz grau mit streifen']}]
-_RISPOSTE_251 = {'camera_risoluzione': 'Die Auflösung wählt FreeLaserCut: Es probiert die Modi der Kamera und behält den '
-  'größten, meist 1920 × 1080. Ist die Kamera schon mit einer kleineren Größe kalibriert, bleibt es dabei, damit die '
-  'Kalibrierung nicht verloren geht: Beim nächsten Kalibrieren fragt es, ob es eine bessere suchen soll. ⟳ wiederholt die '
-  'Suche. Ändert sich die Auflösung, steht im Kamera-Panel «Die Kameraauflösung hat sich geändert: Bitte neu kalibrieren».'}
-for _sc in SCHEDE:
-    _sc['risposta'] = _RISPOSTE_251.get(_sc['id'], _sc['risposta'])
+              'das mosaik ist ganz grau mit streifen']},
+ {'id': 'partenza_lenta',
+  'titolo': 'Der Kopf fährt langsam zum Anfang des Motivs',
+  'risposta': 'Das ist die «Langsame Anfahrt zum Motiv»: Der Kopf fährt mit der gewählten Geschwindigkeit (anfangs '
+              '3000 mm/min) statt mit Höchstgeschwindigkeit zum Anfang des Motivs und verliert so weniger leicht '
+              'Schritte. Bei Maschinen, die ab 0.25.2 hinzugefügt werden, ist sie schon eingeschaltet, und das '
+              'Startfenster des Auftrags sagt es beim ersten Mal. Ausschalten: Reiter Laser, Abschnitt '
+              '«Leerfahrten», Häkchen entfernen. Verliert der Kopf zwischen zwei Formen Schritte, schalte dort '
+              '«Langsamere Leerfahrten» ein.',
+  'refs': ['T:Avvicinamento lento al disegno', 'T:Spostamenti a vuoto', 'T:Spostamenti a vuoto più lenti'],
+  'domande': ['warum fährt der kopf am anfang des auftrags so langsam',
+              'der kopf braucht lange bis zum motiv',
+              'wie schalte ich die langsame anfahrt aus',
+              'langsamen start des kopfes abschalten',
+              'wozu dient die langsame anfahrt zum motiv',
+              'der kopf startet mit höchstgeschwindigkeit und verliert schritte',
+              'er verliert schritte wenn er von der referenzfahrt startet',
+              'der laser verliert schritte bei leerfahrten']}]
+SCHEDE += [{'id': 'calibra_assi',  # 1.0
+  'titolo': 'Die Achsen kalibrieren: Die Maschine hält die Maße nicht ein',
+  'risposta': 'Nötig, wenn ein Motiv von 100 mm mit 99 oder 101 herauskommt. Es geht mit GRBL-Maschinen, verbunden '
+              'und referenziert. 1) Lege Karton oder zwei 5 cm breite Streifen entlang der beiden Seiten, die an '
+              'der Referenzecke beginnen, befestige sie und stelle den Fokus ein. 2) Öffne Laser → '
+              'Maschinenkonfiguration → «Achsen kalibrieren…». 3) Wähle bei «Womit misst du?» Messschieber oder '
+              'Lineal: Je länger der Abstand, desto genauer die Messung. 4) Drücke «Rahmen», um zu prüfen, dass die'
+              ' Linien auf den Karton fallen, setze die Schutzbrille auf und drücke «Starten»: Es graviert zwei '
+              'Linien je Achse. 5) Miss von Mitte zu Mitte oder von der linken Kante der einen Linie zur linken '
+              'Kante der anderen und trage die zwei Zahlen ein. 6) Meldet das Fenster, dass es stimmt, bist du '
+              'fertig. Schlägt es eine Korrektur vor, drücke «Anwenden und neu referenzieren»: Es sichert die '
+              'Einstellungen, schreibt die neuen Werte in die Steuerung und liest sie zurück. 7) Wiederhole den '
+              'Test zur Bestätigung. Bei mehr als 2 % Unterschied verlangt es eine zweite Messung, bevor sich etwas'
+              ' ändert. «Vorherige Werte zurücksetzen» macht es rückgängig. Es hilft nicht bei Kreisen, die sich '
+              'nicht schließen, oder Zickzacklinien (das sind Riemen und Schrauben), und nicht bei den Zehnteln, '
+              'die der Strahl beim Schneiden wegnimmt: Dafür gibt es den «Schnittspalt-Test…».',
+  'refs': ['A:axis_calib', "T:Applica e rifai l'homing", 'T:Rimetti i valori di prima', 'A:kerf_test'],
+  'domande': ['wie kalibriere ich die achsen',
+              'ein quadrat von 100 mm misst 99',
+              'achsen kalibrieren',
+              'achskalibrierung',
+              'ein teil von 100 mm kommt mit 99 heraus',
+              'die maschine macht falsche maße',
+              'schritte pro millimeter korrigieren',
+              '$100 und $101 ändern',
+              'maße der maschine kalibrieren',
+              'achskalibrierung rückgängig machen',
+              'das gravierte quadrat ist auf einer seite länger']}]
+SCHEDE += [{'id': 'affina_testa',  # 1.0
+  'titolo': 'Das Motiv passt in der Kopfansicht nicht zur Gravur',
+  'risposta': 'Benutze «Mit dem letzten Auftrag verfeinern…» in der Kopfansicht, im Feld «Kalibrierung». Graviere '
+              'ein Motiv von einigen Zentimetern auf hellem Material und bewege das Werkstück nicht: Der Kopf '
+              'fotografiert es bei ausgeschaltetem Laser von mehreren Punkten und schlägt eine Korrektur vor, wenn '
+              'sich die Kamera verschoben hat. «Diese verwenden» behält sie, «Zur vorherigen zurück» macht sie '
+              'rückgängig. Die Kamera muss schon einmal kalibriert sein und mit dem Laser auf und ab fahren. Es '
+              'geht bis eine Stunde nach dem Ende des Auftrags.',
+  'refs': ["T:Affina con l'ultimo lavoro…", 'T:Usa questa', 'T:Torna alla precedente'],
+  'domande': ['das motiv im video passt nicht zur gravur',
+              'die kopfkamera hat sich verschoben',
+              'kopfkamera mit einem auftrag korrigieren',
+              'kalibrierung der kopfkamera verfeinern',
+              'die kamera am kopf ist leicht daneben']}]
+SCHEDE += [{'id': 'sensore_fiamma',  # 1.0
+  'titolo': 'Alarm 12: der Flammensensor der Maschine',
+  'risposta': 'Manche Maschinen, zum Beispiel von Longer, haben einen Flammensensor: Löst er aus, halten sie den '
+              'Auftrag an und senden Alarm 3 und gleich danach Alarm 12. 1) Sieh sofort nach, ob es wirklich '
+              'brennt, und lösche. 2) Wenn nicht, kann starkes Licht (Sonne, Strahler, eine Lampe in der Nähe) oder'
+              ' Schmutz den Sensor getäuscht haben: Entferne das Licht und reinige ihn bei ausgeschalteter '
+              'Maschine. 3) Löst er beim Schneiden aus, ist die kleine Flamme unter dem Strahl zu groß: mehr Luft, '
+              'mehr Geschwindigkeit oder weniger Leistung. 4) Dann die Maschine entsperren ($X) und die '
+              'Referenzfahrt wiederholen, denn die Position ist verloren. Baue ihn nicht aus: Er schützt dich.',
+  'refs': ['A:unlock_m', 'H:home', 'H:fire_guard'],
+  'domande': ['alarm 12',
+              'die maschine stoppt mit flame sensor',
+              'der flammensensor löst von selbst aus',
+              'alarm 3 und dann alarm 12',
+              'der longer hält an und meldet flame sensor']}]

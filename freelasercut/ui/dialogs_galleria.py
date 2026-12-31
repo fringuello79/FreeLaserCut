@@ -390,6 +390,7 @@ class ShareDialog(QDialog):
 
     def mostra_regole(self):
         testo = "\n\n".join(f"{i}. {r}" for i, r in enumerate(galleria.regole(), 1))
+        testo += "\n\n" + tr("Regole, segnalazioni e riesame sul sito: {0}", galleria.REGOLE_URL)
         avviso(self, testo, tr("Regole della Galleria"))
 
     def scheda(self):

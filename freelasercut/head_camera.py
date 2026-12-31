@@ -23,6 +23,7 @@ import numpy as np
 from PySide6.QtCore import Signal
 
 from . import camera_calib as cc
+from . import giri
 from .camera import AutoCam, CalibrationCancelled, _FrameSource
 from .i18n import tr
 from .profile import config_dir
@@ -1358,6 +1359,12 @@ def safe_margin(profile):
     if not math.isfinite(pull) or pull < 0:
         pull = 0.0
     m = min(max(SAFE_MIN, pull + 1.0), SAFE_MAX)
+    try:  # 1.0: più lontano, se lo ha scelto la persona (finecorsa a ridosso dell'area)
+        scelto = float(getattr(profile, "margine_giri", 0.0) or 0.0)
+    except (TypeError, ValueError):
+        scelto = 0.0
+    if math.isfinite(scelto):
+        m = max(m, scelto)
     return float(min(m, float(profile.bed_x) / 4.0, float(profile.bed_y) / 4.0))  # piani minuscoli: mai più di 1/4
 
 
@@ -1378,16 +1385,26 @@ def safe_box(profile, ctl=None):
     ox, oy = getattr(profile, "area_overhang", lambda: (0.0, 0.0))()
     if profile.rot() % 2 if hasattr(profile, "rot") else False:
         ox, oy = oy, ox
-    return (box[0] + m + ox, box[1] + m + oy, box[2] - m - ox, box[3] - m - oy)
+    # 1.0: con bordi annotati e margine grande insieme resta sempre almeno mezza corsa (mai un riquadro rovesciato)
+    mx, my = min(m, max(box[2] - box[0], 0.0) / 4.0), min(m, max(box[3] - box[1], 0.0) / 4.0)
+    return (box[0] + mx + ox, box[1] + my + oy, box[2] - mx - ox, box[3] - my - oy)
 
 
 BORDO_IN_PIU = 3.0  # mm oltre il punto in cui la testa ha toccato il finecorsa
 BORDO_MAX = 0.25  # un bordo imparato non toglie mai più di 1/4 del piano su un asse (posizione persa, non corsa vera)
 
 
+def bordi_validi(profile):
+    """I bordi annotati che valgono. 1.0: non quelli dal lato dell'homing, dove lo zero è il finecorsa stesso: lì un
+    tocco più in dentro era una posizione persa (E18 PRO del 30/12: «davanti a 57 mm»), e i profili li hanno già."""
+    b = getattr(profile, "bordi_toccati", None) or {}
+    casa = giri.lati_di_casa(profile)
+    return {k: v for k, v in b.items() if k not in casa} if isinstance(b, dict) else {}
+
+
 def bordi_imparati(profile, box):
     """0.23.19: restringe box (x0, y0, x1, y1) con i bordi dove la testa ha già toccato un finecorsa."""
-    b = getattr(profile, "bordi_toccati", None) or {}
+    b = bordi_validi(profile)
     x0, y0, x1, y1 = box
     try:
         if "x0" in b:
@@ -1405,20 +1422,19 @@ def bordi_imparati(profile, box):
     return (x0, y0, x1, y1)
 
 
-def impara_bordo(profile, dove, verso):
-    """0.23.19: la testa ha toccato un finecorsa nel punto `dove` (piano, come si vede) andando nel verso `verso`
-    (dx, dy). Annota il lato toccato nel profilo. Ritorna il lato ("x0", "y0", "x1", "y1") o "" se non si capisce
-    o se il punto è così dentro il piano che la posizione era sbagliata, non la corsa."""
+def lato_toccato(profile, dove, verso):
+    """Il lato del piano dove la testa ha toccato un finecorsa, nel punto `dove` andando nel verso `verso` (dx, dy).
+    -> (lato, posizione su quell'asse, quanto piano toglie, lunghezza del piano) oppure None se non si capisce."""
     try:
         x, y = float(dove[0]), float(dove[1])
         dx, dy = float(verso[0]), float(verso[1])
     except (TypeError, ValueError, IndexError):
-        return ""
+        return None
     if not (math.isfinite(x) and math.isfinite(y)):
-        return ""
+        return None
     bx, by = float(profile.bed_x), float(profile.bed_y)
     if bx <= 0 or by <= 0:
-        return ""
+        return None
     # l'asse che si muoveva di più verso il suo bordo; da fermi, quello più vicino al suo bordo
     cand = []
     for lato, pos, d, lung in (("x", x, dx, bx), ("y", y, dy, by)):
@@ -1430,7 +1446,17 @@ def impara_bordo(profile, dove, verso):
             cand.append((1.0 - min(pos, lung - pos) / lung, lato + ("0" if vicino0 else "1"), pos, lung))
     cand.sort(reverse=True)
     _, lato, pos, lung = cand[0]
-    tolto = pos if lato.endswith("0") else lung - pos
+    return lato, pos, pos if lato.endswith("0") else lung - pos, lung
+
+
+def impara_bordo(profile, dove, verso):
+    """0.23.19: la testa ha toccato un finecorsa nel punto `dove` (piano, come si vede) andando nel verso `verso`
+    (dx, dy). Annota il lato toccato nel profilo. Ritorna il lato ("x0", "y0", "x1", "y1") o "" se non si capisce
+    o se il punto è così dentro il piano che la posizione era sbagliata, non la corsa."""
+    t = lato_toccato(profile, dove, verso)
+    if t is None:
+        return ""
+    lato, pos, tolto, lung = t
     if tolto < 0 or tolto > BORDO_MAX * lung:
         return ""
     b = dict(getattr(profile, "bordi_toccati", None) or {})
@@ -1508,7 +1534,7 @@ class HeadCalibration(AutoCam):
     def _go_to(self, x, y):
         x, y = clamp_safe(self.profile, x, y, self.ctl)  # 0.23.15: mai a filo del bordo (prima: fra 0 e il bordo)
         mx, my = self.profile.to_machine(x, y)
-        self.ctl.goto_machine(mx, my, 3000)
+        self.ctl.goto_machine(mx, my, self._vel())
         return self._head()
 
     def _shot(self, n=3, settle=4.0):
@@ -1545,9 +1571,10 @@ class HeadCalibration(AutoCam):
         s = self._s(self.power_pct)
         job = ["G90 G21", "M4 S0"]
         for r in (0.8, 0.55, 0.3):
-            job += [f"G0 X{ux + r:.3f} Y{uy:.3f}", f"G1 F{MARK_FEED:.0f} S{s:.0f}",
+            job += [giri.vai(ux + r, uy, self._vel()), f"G1 F{MARK_FEED:.0f} S{s:.0f}",
                     f"G2 X{ux + r:.3f} Y{uy:.3f} I{-r:.3f} J0", "S0"]
-        job += [f"G0 X{ux:.3f} Y{uy:.3f}", f"G1 X{ux + 0.05:.3f} S{s:.0f}", "S0", f"G0 X{ux:.3f}", "M5 S0"]
+        job += [giri.vai(ux, uy, self._vel()), f"G1 X{ux + 0.05:.3f} S{s:.0f} F{MARK_FEED:.0f}", "S0",
+                giri.vai(ux, uy, self._vel()), "M5 S0"]
         done = threading.Event()
         result = {}
 
@@ -1557,7 +1584,7 @@ class HeadCalibration(AutoCam):
 
         self.ctl.job_finished.connect(on_done)
         try:
-            self.ctl.stream_job(job)
+            self._manda(job)
             while not done.wait(0.1):
                 self._check()
         except BaseException:
@@ -1983,8 +2010,8 @@ class HeadMosaicJob(AutoCam):
                 # 0.20.2: sempre dalla stessa parte (gioco delle cinghie), poi foto a macchina ferma
                 ax, ay = clamp_safe(self.profile, tx - 1.5, ty - 1.5, self.ctl)
                 amx, amy = self.profile.to_machine(ax, ay)
-                self.ctl.goto_machine(amx, amy, 6000)
-                self.ctl.goto_machine(mx, my, 3000)
+                self.ctl.goto_machine(amx, amy, self._vel())
+                self.ctl.goto_machine(mx, my, self._vel())
                 self._wait_idle()
                 L = head_on_bed(self.ctl, self.profile)
                 frames = self.cam.frames(2, after=time.time() + 0.25)

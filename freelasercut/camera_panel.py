@@ -14,7 +14,8 @@ from PySide6.QtWidgets import (
 )
 
 from . import camera as camera_mod
-from . import plate_photo
+from . import giri
+from . import occhiali, plate_photo
 from .camera import (
     PHONE_CAMERA, SIM_CAMERA, AutoCam, CameraSource, NetCamera, PhonePhoto, SimCamera, camera_file, is_net, list_cameras,
 )
@@ -93,6 +94,10 @@ class CameraPanel(QWidget):
         cl.addLayout(row)
         self.state = muted(tr("Cerco le telecamere…"))
         cl.addWidget(self.state)
+        from .ui import risoluzione_ui
+
+        self.res_link = risoluzione_ui.collegamento(self.scegli_risoluzione)  # 1.0
+        cl.addWidget(self.res_link)
         # 0.20.3 (Ale, 15/11): da qui si vede anche quale telecamera è quella della testa, e si va a sceglierla
         self.head_line = QLabel()
         self.head_line.setTextFormat(Qt.RichText)
@@ -239,7 +244,36 @@ class CameraPanel(QWidget):
 
         self.motori = CasellaMotori(self.win)
         kl.addWidget(self.motori)
+        # 1.0 (evoluzione2, E18 PRO): i movimenti automatici della testa si possono rallentare e tenere più lontani dai
+        # bordi (finecorsa a ridosso dell'area). Vale per tutte le procedure con le telecamere
+        grow = QHBoxLayout()
+        grow.addWidget(QLabel(tr("Movimenti:")))
+        self.vel_giri = QSpinBox()
+        self.vel_giri.setRange(0, int(giri.VEL_MAX))
+        self.vel_giri.setSingleStep(500)
+        self.vel_giri.setSuffix(" mm/min")
+        self.vel_giri.setSpecialValueText(tr("Velocità automatica"))
+        self.vel_giri.setToolTip(tr("Velocità della testa a laser spento durante le calibrazioni e le foto. Automatica: "
+                                    "quella degli spostamenti a vuoto della scheda Laser, mai oltre {0:g} mm/min. Se "
+                                    "la macchina perde la posizione, abbassala.", giri.VEL_MAX))
+        self.margine_giri = QSpinBox()
+        self.margine_giri.setRange(0, 80)
+        self.margine_giri.setSuffix(" mm")
+        self.margine_giri.setSpecialValueText(tr("Bordi: automatico"))
+        self.margine_giri.setToolTip(tr("Quanto restare lontani dai bordi del piano durante le calibrazioni e le foto. "
+                                        "Aumentala se i finecorsa sono vicini all'area di incisione e la testa li "
+                                        "tocca."))
+        grow.addWidget(self.vel_giri)
+        grow.addWidget(self.margine_giri)
+        grow.addStretch(1)
+        kl.addLayout(grow)
+        self.bordi = muted("")
+        self.bordi.setTextFormat(Qt.RichText)
+        self.bordi.linkActivated.connect(lambda *_: self.dimentica_bordi())
+        kl.addWidget(self.bordi)
         self._target_load()
+        self.vel_giri.valueChanged.connect(lambda *_: self._target_save())
+        self.margine_giri.valueChanged.connect(lambda *_: self._target_save())
         self.target_pct.valueChanged.connect(lambda *_: self._target_save())
         self.target_feed.valueChanged.connect(lambda *_: self._target_save())
         self.cal_bar = QProgressBar()
@@ -672,7 +706,13 @@ class CameraPanel(QWidget):
             return False
         if self.is_phone():
             return self.phone_top is not None
-        return self.is_raw() or self.model is not None
+        return self.is_raw() or self.model is not None and not self.misura_diversa()
+
+    def misura_diversa(self):
+        """1.0: la telecamera è a una misura diversa da quella della calibrazione: la foto raddrizzata sarebbe falsa."""
+        if self.model is None or not isinstance(self.src, camera_mod.CameraSource) or not self.src.size[0]:
+            return False
+        return tuple(self.model.frame_size) != tuple(self.src.size)
 
     def bed_size(self):
         p = self.win.profile
@@ -753,6 +793,7 @@ class CameraPanel(QWidget):
         cam_ok = self.src is not None
         cal_ok = self.model is not None
         phone, raw = self.is_phone(), self.is_raw()
+        self.res_link.setVisible(isinstance(self.src, camera_mod.CameraSource) and self.autocam is None)
         self.chk_live.setEnabled(self.can_show())
         self.btn_shot.setEnabled(self.can_show() and not phone)
         # 0.20.3: i due pulsanti si possono premere anche senza telecamera o senza laser: dicono che cosa manca
@@ -784,6 +825,10 @@ class CameraPanel(QWidget):
         if not cam_ok:
             self.state.setText(self._closed_note or tr("Nessuna telecamera selezionata"))
             self.state.setStyleSheet(f"color:{C['warn']};" if self._closed_note else "")
+        elif self.misura_diversa():
+            self.state.setText(tr("La calibrazione è fatta a {0} × {1} e ora la telecamera è a {2} × {3}: calibra di "
+                                  "nuovo, oppure torna alla risoluzione di prima.", *self.model.frame_size, *self.src.size))
+            self.state.setStyleSheet(f"color:{C['warn']};")
         elif cal_ok:
             m = self.model
             how = (self.saved or {}).get("method", "")
@@ -817,16 +862,39 @@ class CameraPanel(QWidget):
 
     def _target_load(self):
         p = self.win.profile
-        for w in (self.target_pct, self.target_feed):
+        for w in (self.target_pct, self.target_feed, self.vel_giri, self.margine_giri):
             w.blockSignals(True)
+        self.vel_giri.setValue(int(round(float(getattr(p, "vel_giri", 0.0) or 0.0))))
+        self.margine_giri.setValue(int(round(float(getattr(p, "margine_giri", 0.0) or 0.0))))
         self.target_pct.setValue(int(round(p.target_power())) if hasattr(p, "target_power") else 40)
         self.target_feed.setValue(int(round(p.target_speed())) if hasattr(p, "target_speed") else 1000)
-        for w in (self.target_pct, self.target_feed):
+        for w in (self.target_pct, self.target_feed, self.vel_giri, self.margine_giri):
             w.blockSignals(False)
+        self._mostra_bordi()
+
+    def _mostra_bordi(self):
+        """1.0: i bordi annotati dopo un finecorsa toccato, e come cancellarli."""
+        from .head_camera import bordi_validi
+
+        nomi = {"x0": tr("sinistro"), "x1": tr("destro"), "y0": tr("davanti"), "y1": tr("dietro")}
+        b = bordi_validi(self.win.profile)
+        voci = ", ".join(f"{nomi[k]} ({float(b[k]):.0f} mm)" for k in ("x0", "x1", "y0", "y1") if k in b)
+        self.bordi.setVisible(bool(voci))
+        self.bordi.setText(tr("Bordi dove la testa ha toccato un finecorsa: {0}. I movimenti automatici ne stanno "
+                              "lontani.", voci) + f" <a href='#via'>{tr('Dimenticali')}</a>" if voci else "")
+
+    def dimentica_bordi(self):
+        self.win.profile.bordi_toccati = {}
+        try:
+            self.win.profile.save()
+        except OSError:
+            pass
+        self._mostra_bordi()
 
     def _target_save(self):
         p = self.win.profile
         p.target_pct, p.target_feed = float(self.target_pct.value()), float(self.target_feed.value())
+        p.vel_giri, p.margine_giri = float(self.vel_giri.value()), float(self.margine_giri.value())
         try:
             p.save()
         except OSError:
@@ -853,7 +921,8 @@ class CameraPanel(QWidget):
                "aspirazione accesa?", pct, feed))
         if ans != QMessageBox.Yes:
             return
-        self.ctl.stream_job(camera_mod.test_disc_lines(pct / 100.0 * float(p.s_max), feed))
+        self.ctl.prossimo_di_servizio = True
+        self.ctl.stream_job(camera_mod.test_disc_lines(pct / 100.0 * float(p.s_max), feed, giri.velocita(p)))
         self.cal_text.setText(tr("Disco di prova al {0:g}% e {1:g} mm/min: guarda il segno. Se il cartone è bucato "
                                  "abbassa la potenza, se il disco non si vede alzala.", pct, feed))
 
@@ -945,7 +1014,7 @@ class CameraPanel(QWidget):
             if self.isVisible():
                 self._show_preview(frame)
             return
-        if (self.model is not None and not self.is_raw()
+        if (self.model is not None and not self.is_raw() and not isinstance(self.src, camera_mod.CameraSource)
                 and tuple(self.model.frame_size) != tuple(self.src.size)):
             self.state.setText(tr("La risoluzione della camera è cambiata: ricalibra"))
         if self.isVisible():
@@ -1108,7 +1177,7 @@ class CameraPanel(QWidget):
 
     def can_align(self):
         """Si può allineare la foto del piano con la camera della testa? None oppure il motivo."""
-        if self.src is None or self.is_raw() or self.is_phone() or self.model is None:
+        if self.src is None or self.is_raw() or self.is_phone() or self.model is None or self.misura_diversa():
             return tr("Serve la camera del piano calibrata")
         return None
 
@@ -1298,13 +1367,12 @@ class CameraPanel(QWidget):
 
     def open_points(self, ac):
         """Finestra dei punti a mano sulla foto dei dischi (dopo la calibrazione o dalla foto nuova)."""
-        from .camera_calib import seq_grid
         from .ui.dialogs_campoints import CameraPointsDialog
 
         if ac is None or ac.last_photo is None:
             return None
         p = self.win.profile
-        dlg = CameraPointsDialog(ac.last_photo, seq_grid(p.bed_x, p.bed_y), (p.bed_x, p.bed_y), ac.guess, self)
+        dlg = CameraPointsDialog(ac.last_photo, camera_mod.griglia_incisa(p), (p.bed_x, p.bed_y), ac.guess, self)
         self._points_dlg = dlg
         ok = dlg.exec() == QDialog.Accepted and dlg.model is not None
         self._points_dlg = None
@@ -1325,13 +1393,55 @@ class CameraPanel(QWidget):
         QMessageBox.information(self, tr("AutoCam"), msg + tr("\n\nLa foto del piano ora è raddrizzata e in scala 1:1."))
         return model
 
+    def scegli_risoluzione(self):
+        """1.0: le foto della telecamera a ogni risoluzione, una accanto all'altra: si sceglie quella che vede tutto il
+        piano. La calibrazione resta salvata: tornando alla sua misura vale di nuovo."""
+        from .ui import risoluzione_ui
+
+        src = self.src
+        if not isinstance(src, camera_mod.CameraSource):
+            return
+        if (self.autocam is not None or self._searching or self.win.calibrazione_in_corso()
+                or src.index in camera_mod.OPENING):
+            self.cal_text.setText(tr("La telecamera è occupata: riprova quando ha finito."))
+            return
+        if self.ctl.job_active or self.ctl.checking:
+            QMessageBox.warning(self, tr("Risoluzione della telecamera"), tr("C'è un lavoro in corso."))
+            return
+        idx, prima = src.index, tuple(src.size)
+        self._close_src()
+        self._searching = True  # niente altre aperture della stessa camera nel frattempo
+        self._search_t0 = float("inf")  # finché la finestra è aperta non è una ricerca che non risponde
+        try:
+            scelta = risoluzione_ui.chiedi(self, idx, prima, self.model.frame_size if self.model else None)
+        finally:
+            self._searching = False
+        if scelta is not None:
+            camera_mod.scegli_misura(idx, scelta["modo"], scelta["chiedi"], scelta["misura"])
+            camera_mod.dimentica_prima(idx)  # scelta della persona: al prossimo avvio non si torna indietro
+            camera_mod.LAST_PROBE.pop(idx, None)
+        self.state.setText(tr("Apro la telecamera…"))
+        try:
+            self.src = camera_mod.CameraSource(idx)
+        except Exception as exc:  # noqa: BLE001
+            self.src = None
+            self.state.setText(tr("Non riesco ad aprire la camera: {0}", exc))
+            return
+        self.update_state()
+        if self.can_show():
+            if self.model is not None:
+                self.chk_live.setChecked(True)
+        elif self.chk_live.isChecked():
+            self.chk_live.setChecked(False)
+        self._tell_head()
+
     def _piu_nitida(self):
         """0.25.1: si sta per rifare la calibrazione con una camera letta a bassa risoluzione, tenuta così solo perché
         la calibrazione di adesso è fatta a quella misura. È il momento giusto per cercarne una migliore: si chiede.
         -> False se la camera non si è più riaperta."""
         src = self.src
         if (not isinstance(src, camera_mod.CameraSource) or not camera_mod.poca_risoluzione(src.size)
-                or camera_mod.gia_cercata(src.index)):
+                or camera_mod.gia_cercata(src.index) or camera_mod.misura_scelta(src.index)):
             return True
         w, h = src.size
         if QMessageBox.question(self, tr("Immagine più nitida"), tr(
@@ -1355,7 +1465,7 @@ class CameraPanel(QWidget):
         if nw * nh <= w * h:
             camera_mod.dimentica_prima(idx)
         self.cal_text.setText(tr("Telecamera a {0} × {1}.", nw, nh) if nw * nh > w * h else
-                              tr("Questa telecamera non dà di più: resta a {0} × {1}.", nw, nh))
+                              tr("Non ho trovato di meglio che veda tutto il piano: resta a {0} × {1}.", nw, nh))
         self.update_state()
         return True
 
@@ -1384,15 +1494,20 @@ class CameraPanel(QWidget):
         if not self._piu_nitida():
             return
         method = self.method.currentData()
+        # 1.0: con il raggio invisibile o la potenza dalla manopola (K40) il puntino non parte; «automatico» va ai dischi
+        vietato = method in ("auto", "spot") and camera_mod.puntino_vietato(self.win.profile)
+        if vietato and method == "spot":
+            self.cal_text.setText(camera_mod.perche_niente_puntino())
+            return
         txt = (tr("La testa visiterà 25 punti del piano. In ogni punto il laser si accende "
-               "all'1–3% per circa due secondi.\n") if method != "target" else
-               tr("La testa farà prima un giro del piano a laser spento per capire quale zona vede la camera, "
-               "poi inciderà piccoli cerchi su un cartone solo in quella zona.\n"))
+               "all'1–3% per circa due secondi.\n") if method != "target" and not vietato else
+               tr("La testa inciderà piccoli cerchi su un cartone che copre il piano, uno alla volta; fra uno e "
+                  "l'altro si sposta per lasciare libera la foto.\n"))
         ans = QMessageBox.question(
             self, tr("Calibrazione AutoCam"),
             txt + tr("\nPrima di iniziare:\n•  non spostare la camera durante la calibrazione\n"
                   "•  luce della stanza stabile (niente sole diretto sul piano)\n"
-                  "•  occhiali protettivi per 450 nm indossati\n\nIniziare?"))
+                  "•  occhiali protettivi per {0} indossati\n\nIniziare?", occhiali.per()))
         if ans != QMessageBox.Yes:
             return
         self._start_autocam(method)
@@ -1431,6 +1546,7 @@ class CameraPanel(QWidget):
     def on_finished(self, model, msg):
         ac = self.autocam
         self.autocam = None
+        self._mostra_bordi()  # 1.0: può averne imparato uno
         self.win.bed.clear_trail()  # via i segnini dei puntini di calibrazione
         self.btn_cancel.hide()
         self.method.setEnabled(True)

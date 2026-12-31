@@ -270,7 +270,9 @@ def write_index():
 
 
 # 0.20.0: suite lente (secondi): sui server di GitHub la camera della testa simulata supera i 900 s
-SLOW = {"test_v200_camera_testa.py": 2400, "test_v202_camera_testa.py": 2400}  # 0.20.6: casi «grandangolo» e «lente»
+SLOW = {"test_v200_camera_testa.py": 2400, "test_v202_camera_testa.py": 2400,  # 0.20.6: casi «grandangolo» e «lente»
+        # 1.0: una ventina di calibrazioni simulate dall'inizio alla fine; su Windows, da sola, arriva a 895 s
+        "test_v252_giri_prudenti.py": 2400}
 
 
 def parallel_from(argv, env):
@@ -470,8 +472,8 @@ if __name__ == "__main__":
     run_suite("test_v1713.py", "Raccordo su un angolo solo (rettangolo e strumento Nodi)")
     run_suite("test_v1713.py", "Raccordo su un angolo solo nell'interfaccia Banco", "banco")
     run_suite("test_v1714.py", "Acmer P3 nel catalogo e profili dei produttori (.lbdev)")
-    run_suite("test_v1716.py", "Rilievo 3D su tavola (in prova), distanza esatta e forbici")
-    run_suite("test_v1716.py", "Rilievo 3D, distanza esatta e forbici nell'interfaccia Banco", "banco")
+    run_suite("test_v1716.py", "Rilievo 3D su tavola (in prova) e forbici")
+    run_suite("test_v1716.py", "Rilievo 3D e forbici nell'interfaccia Banco", "banco")
     run_suite("test_v1717.py", "Forbici: pezzi agganciati in una forma sola; Unisci estremi corretto")
     run_suite("test_sculpfun_c1.py", "Sculpfun C1 3W e 6W nel catalogo")
     run_suite("test_v180.py", "Versione per Linux: AppImage, aggiornamento, porta USB, menu, avviso sul collaudo")
@@ -706,9 +708,9 @@ if __name__ == "__main__":
     run_suite("test_v235_falcon.py", "Creality Falcon (rapporti 4A62 e 9917) nell'interfaccia Banco", "banco")
     run_suite("test_v230_aria.py", "Macchina, pulsante Aria: con un lavoro in corso o in pausa si spegne e si accende subito (comando immediato di GRBL), il pulsante segue l'aria della scheda (rapporto 8595)")
     run_suite("test_v230_aria.py", "Macchina, pulsante Aria subito anche nel Banco", "banco")
-    run_suite("test_v230_distanze_fisse.py", "Disegno, distanze fisse (in prova): chi segue tiene la distanza dal riferimento spostato, ridimensionato, ruotato o cambiato nei nodi; catene; giri e due legami sullo stesso asse rifiutati; un passo di Annulla; copie senza legami; file, piano ruotato e gruppi")
-    run_suite("test_v230_distanze_fisse_ui.py", "Disegno, distanze fisse nell'interfaccia: Distanza esatta con «Mantieni», Misura → «Fissa questa distanza», quote sul piano, doppio clic e tasto destro, comandi solo con il codice")
-    run_suite("test_v230_distanze_fisse_ui.py", "Disegno, distanze fisse nell'interfaccia Banco", "banco")
+    run_suite("test_v230_distanze_fisse.py", "Disegno, quote che tengono la distanza: chi segue tiene la distanza dal riferimento spostato, ridimensionato, ruotato o cambiato nei nodi; catene; giri e due legami sullo stesso asse rifiutati; un passo di Annulla; copie senza legami; file, piano ruotato e gruppi")
+    run_suite("test_v230_distanze_fisse_ui.py", "Disegno, quote sul piano: per tutti, un passo di Annulla, dal vivo, doppio clic e tasto destro, G-code senza quote")
+    run_suite("test_v230_distanze_fisse_ui.py", "Disegno, quote sul piano nell'interfaccia Banco", "banco")
     run_suite("test_v231_punto.py", "Lavoro e G-code, punto di partenza (9 pallini): con la partenza dal disegno un clic sposta solo il rombo e non rifà l'anteprima del lavoro (con una foto ci voleva qualche secondo); con la partenza dalla testa o dall'origine, con il rotativo e cambiando partenza si rifà")
     run_suite("test_v231_punto.py", "Lavoro e G-code, punto di partenza nell'interfaccia Banco", "banco")
     run_suite("test_v232_k40_raster.py", "Macchina K40 (scheda M2 Nano): foto e riempimenti nel modo raster della scheda, niente colpi a fine riga; stessi punti bruciati del lavoro normale (foto, riempimenti, casi apposta, 300 G-code a caso), uscita dal modo raster quando serve, ponte con stop, passo fra le righe")
@@ -998,7 +1000,7 @@ if __name__ == "__main__":
     run_suite("test_v2319_rapporti.py", "0.23.19: rapporti 17-18/12 nell'interfaccia Banco", "banco")
     run_suite("test_v2319_catalogo_swift_mini.py", "0.23.19: Atomstack Swift Mini nel catalogo e riconosciuta dalla scheda vera (734A)")
     run_suite("test_v2319_mcp_spento.py", "0.23.19: avvio senza il collegamento con Claude (MCP), spento di serie: si accende da «Collega a Claude», chi l'usava già lo trova acceso e gli si chiede una volta, il server MCP non riapre FreeLaserCut se è spento")
-    run_suite("test_v2319_calibra_assi.py", "0.23.19: Calibra gli assi (in prova): lavoro dei segni, misura sul simulatore con la meccanica vera, scrittura di $100/$101 con rilettura e homing, ritorno ai valori di prima, struttura CoreXY, guasti")
+    run_suite("test_v2319_calibra_assi.py", "0.23.19: Calibra gli assi: lavoro dei segni, misura sul simulatore con la meccanica vera, scrittura di $100/$101 con rilettura e homing, ritorno ai valori di prima, struttura CoreXY, guasti")
     run_suite("test_v2319_calibra_assi.py", "0.23.19: Calibra gli assi nell'interfaccia Banco", "banco")
     run_suite("test_v2319_lotto_1912.py", "0.23.19: lotto 19/12: anteprima dei toni di grigio veloce con cento nomi in tracciato (3C75), iKier K1 Pro 24W e Acmer P1 S Pro 6W nel catalogo")
     run_suite("test_v2318_nodi_barra.py", "0.23.18 (Ale, 16/12): barretta dei comandi dei nodi sul pulsante Nodi (compare al passaggio, puntina, comandi grigi con il perché, blocco durante l'incisione nel Banco); comandi nuovi «Togli le maniglie», «Maniglie simmetriche», «Rendi curvo il tratto»; comandi dei tratti fra i nodi selezionati; «Nodo ad angolo» su un nodo morbido ora resta; un Annulla per comando, forme invariate al micron; guasti messi apposta")
@@ -1051,6 +1053,23 @@ if __name__ == "__main__":
     run_suite("test_v251_barra_banco.py", "Banco (rinosp, 48): barra delle misure spostata e allargata con il mouse, freccetta intera, spazio per la barra di scorrimento")
     run_suite("test_v251_rapporti.py", "0.25.1: telecamera letta alla risoluzione più alta che dà (iCAM, Falcon), senza toccare chi è calibrato; allarmi ed errori di grblHAL e FluidNC; permesso della macchina in memoria e disegno fermo durante la domanda; puntatore rosso; forme doppie prima dell'avvio; Forbici con Ctrl; catalogo; segno del kerf; guasti voluti")
     run_suite("test_v251_rapporti.py", "0.25.1: rapporti di fine dicembre, interfaccia Banco", "banco")
+    run_suite("test_v252_partenza_lenta.py", "0.25.2: passi persi negli spostamenti veloci (Evoluzione2, Alberto): macchine nuove con l'avvicinamento lento, ripresa e «Parti da qui» alla velocità scelta, avviso al primo avvio, Lucio; «Riconosci la macchina» che non cancella zone vietate e scelte della persona; guasti voluti")
+    run_suite("test_v252_partenza_lenta.py", "0.25.2: avvicinamento lento, interfaccia Banco", "banco")
+    run_suite("test_v252_nodi_annulla.py", "0.25.2: Annulla e Ripeti con lo strumento Nodi (rapporto 804A): i nodi disegnati sono quelli del documento, la scelta resta e le frecce funzionano subito; guasti voluti")
+    run_suite("test_v252_nodi_annulla.py", "0.25.2: Annulla con i nodi, interfaccia Banco", "banco")
+    run_suite("test_v252_quota.py", "Disegno, 1.0: strumento Quota (righello con il lucchetto): due clic o trascinamento, da che bordi si misura, oggetto bloccato, rifiuti con il motivo, pulsante dei due righelli; guasti voluti")
+    run_suite("test_v252_quota.py", "Disegno, 1.0: strumento Quota, interfaccia Banco", "banco")
+    run_suite("test_v252_verso_1_0.py", "1.0: avvertenze da accettare con due caselle, occhiali giusti per ogni laser, Puntino e Lucciola spenti con raggio invisibile, avviso della potenza costante, ritorni lenti, Release solo con le prove verdi, pagine del sito; guasti voluti")
+    run_suite("test_v252_verso_1_0.py", "1.0: sicurezza e responsabilità, interfaccia Banco", "banco")
+    run_suite("test_v252_camere_testa.py", "1.0: camera della testa, «Affina con l'ultimo lavoro» con 16 telecamere molto diverse (risoluzione, campo, verso, lente), foto simulate; guasto voluto")
+    run_suite("test_v252_risoluzione.py", "1.0: risoluzione delle telecamere (Falcon A1 2CDA, UCB EA2A): la ricerca non passa a un'immagine che taglia il piano, finestra con le foto a confronto, scelta ricordata, camera della testa, calibrazione di un'altra misura non usata; allarme del sensore di fiamma (Longer 5570); guasti voluti")
+    run_suite("test_v252_risoluzione.py", "1.0: risoluzione delle telecamere, interfaccia Banco", "banco")
+    run_suite("test_v252_tempo_in_coda.py", "1.0 (Schivo): tempo che manca dopo una ripresa: le righe ancora nella coda della scheda non sono fatte; code da 15 a 127 posti, tagli lunghi, foto, macchine più lente o più veloci della stima; guasto voluto")
+    run_suite("test_v252_tempo_in_coda.py", "1.0: tempo che manca dopo una ripresa, interfaccia Banco", "banco")
+    run_suite("test_v252_nesting_bordo.py", "Disegno, 1.0 (Michele): nesting automatico per tentativi: rettangolo su misura ricordato, bordo del foglio su T1, «Disponi di nuovo» che riparte dai pezzi originali; guasto voluto")
+    run_suite("test_v252_nesting_bordo.py", "Disegno, 1.0: nesting automatico per tentativi, interfaccia Banco", "banco")
+    run_suite("test_v252_giri_prudenti.py", "Telecamera, 1.0 (evoluzione2): calibrazioni con movimenti prudenti: velocità sotto controllo e mai G0, margine dai bordi scelto, posizione persa riconosciuta presto e distinta da un bordo vero, niente «Riprendi» per un disco; guasti voluti")
+    run_suite("test_v252_giri_prudenti.py", "Telecamera, 1.0: movimenti prudenti, interfaccia Banco", "banco")
     run_suite("test_v240_kerf.py", "0.25.0: Test del kerf (in prova): conti, lavoro uguale a un quadrato disegnato a mano, taglio simulato e pezzo che esce a misura; guasti voluti")
     run_suite("test_v240_kerf.py", "0.25.0: Test del kerf, interfaccia Banco", "banco")
     run_suite("test_v240_foto_insieme.py", "0.25.0 (Evoluzione2): foto dello stesso livello con le righe in comune: stessi punti e stessa potenza, di serie niente cambia; guasti voluti")

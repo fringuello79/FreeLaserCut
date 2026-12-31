@@ -254,7 +254,8 @@ check("7d allarme di prima della calibrazione (o un altro allarme): messaggio ge
       "sblocca o fai l'homing" in messaggio(seq, allarme=(1, time.time() - 600.0))
       and "sblocca o fai l'homing" in messaggio(seq, allarme=(2, None))
       and messaggio(seq, stato="Idle", allarme=(0, None)) is None
-      and messaggio(seq, stato="Idle", allarme=(1, None)) is None)
+      # 1.0: un allarme 1 di questa procedura la ferma sempre, anche se lo stato non dice (ancora, o più) «Alarm»
+      and "allarme 1" in messaggio(seq, stato="Idle", allarme=(1, None)))
 mos = HC.HeadMosaicJob(Scheda(), Camera(), p300, Modello(), (0, 0, 300, 300))
 foto = CAM.AutoCam(Scheda(), Camera(), p300, grid_n=5, method="photo")
 senza = [messaggio(mos), messaggio(foto)]

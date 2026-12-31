@@ -1,5 +1,5 @@
 # FreeLaserCut — © 2026 fringuello79 — GPL-3.0-or-later
-"""Autocalibrazione della camera della testa con l'ultimo lavoro (in prova): la procedura sulla macchina e i file.
+"""Autocalibrazione della camera della testa con l'ultimo lavoro: la procedura sulla macchina e i file.
 I conti sono in core/autocal_camera_testa.py, la finestra in ui/autocal_testa_ui.py.
 
 La procedura si avvia solo a mano e resta a laser spento: la testa va in al massimo 9 punti attorno al lavoro appena

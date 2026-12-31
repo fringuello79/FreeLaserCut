@@ -83,6 +83,7 @@ SHORT = {
     "special": ("Forme", "Shapes", "Formas", "Formes", "Formas", "Formen", "Kształty", "Формы"),
     "text": ("Testo", "Text", "Texto", "Texte", "Texto", "Text", "Tekst", "Текст"),
     "measure": ("Misura", "Measure", "Medir", "Mesurer", "Medir", "Messen", "Pomiar", "Замер"),
+    "quota": ("Quota", "Dimension", "Cota", "Cote", "Cota", "Bemaßung", "Wymiar", "Размер"),
     "position": ("Vai qui", "Go here", "Ir aquí", "Aller ici", "Ir aqui", "Hierhin", "Jedź tutaj", "Сюда"),
     "frame": ("Contorno", "Frame", "Contorno", "Contour", "Contorno", "Rahmen", "Obrys", "Контур"),
     "verify": ("Verifica", "Check", "Verificar", "Vérifier", "Verificar", "Prüfen", "Sprawdź", "Проверить"),

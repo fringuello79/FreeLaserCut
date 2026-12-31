@@ -64,9 +64,13 @@ cases = [("0.23.11", False, "road"), ("0.23.11", True, "road"), ("0.99.99", Fals
 bad = [(v, p, splash.stage_kind(v, p), k) for v, p, k in cases if splash.stage_kind(v, p) != k]
 check("A1 sotto la 1.0 «Verso la 1.0»; dalla 1.0 «Anteprima» solo nel canale anteprima, niente nella stabile o "
       "con un numero illeggibile (11 casi)", not bad, bad)
-check("A2 la versione di adesso (sotto la 1.0, nessun canale anteprima dichiarato) ha «Verso la 1.0»",
-      freelasercut.__version__.startswith("0.") and not getattr(freelasercut, "__preview__", False)
-      and splash.stage_kind() == "road")
+check("A2 la versione di adesso (dalla 1.0, stabile, nessun canale anteprima dichiarato) non ha nessuna pastiglia",
+      not freelasercut.__version__.startswith("0.") and not getattr(freelasercut, "__preview__", False)
+      and splash.stage_kind() == "" and splash.band_layout()["stage"] is None)
+# 1.0: da qui in poi la prova disegna la schermata come la vede una versione sotto la 1.0, l'unica con la pastiglia
+# arancione: posizioni e colori restano controllati anche se la versione pubblicata non la mostra più
+splash.__version__ = "0.25.1"
+splash.display_version = lambda: "0.25.1"  # anche il numero scritto: la sua larghezza sposta autore e messaggio
 freelasercut.__preview__ = True
 k_pre = splash.stage_kind("1.0.0")
 del freelasercut.__preview__
@@ -185,7 +189,27 @@ s_pre = arr(splash.render(4.0))
 lay_pre = splash.band_layout()
 del freelasercut.__preview__
 splash.__version__ = real_v
-check("D5 1.0 stabile finta: nessuna pastiglia (fascia uguale a quella senza pastiglia)", np.array_equal(s_st, g4))
+check("D5 1.0 stabile finta: nessuna pastiglia (fascia uguale a quella senza pastiglia)",
+      np.array_equal(s_st[band], g4[band]))
+# 1.0: l'edizione in grande accanto al nome
+ed = splash.QRectF(*splash.EDITION_RECT)
+ed_cases = [("0.25.1", False, ""), ("0.99.99", True, ""), ("1.0", False, "1.0"), ("1.0.0", False, "1.0"),
+            ("v1.0.3", False, "1.0"), ("1.0.0", True, ""), ("1.2.3", False, "1.2"), ("2.0.1", False, "2.0"),
+            ("2", False, "2.0"), ("", False, ""), ("senza numero", False, "")]
+ed_bad = [(v, pr, splash.edition_text(v, pr), k) for v, pr, k in ed_cases if splash.edition_text(v, pr) != k]
+check("D7 edizione: «1.0» dalla prima stabile (numero maggiore.minore), niente sotto la 1.0, in anteprima o con un "
+      "numero illeggibile (11 casi)", not ed_bad, ed_bad)
+ed_px = [color_px(a, ed, (255, 150, 50), 110) for a in (s_st, g4, s_pre)]
+check("D8 1.0 stabile: l'edizione è disegnata in arancio pieno nel suo rettangolo; sotto la 1.0 e in anteprima lì "
+      "non c'è niente di arancio", ed_px[0] > 0.5 * ed.width() * ed.height() and ed_px[1] == 0 and ed_px[2] == 0, ed_px)
+ed_diff = np.nonzero((s_st != g4).any(axis=2))
+check("D9 l'edizione cambia solo il suo angolo: resta sopra la scritta del nome con il suo alone, lontana dalla fascia "
+      "e dentro il cartoncino", ed_diff[0].size > 0 and ed_diff[0].min() >= ed.top() - 8 and ed_diff[0].max() <= ed.bottom() + 8
+      and ed_diff[1].min() >= ed.left() - 8 and ed_diff[1].max() <= ed.right() + 8 and ed.right() + 8 < splash.W - 8
+      and ed.bottom() + 8 < BAND_TOP and ed.top() - 8 > 8,
+      (ed_diff[0].min(), ed_diff[0].max(), ed_diff[1].min(), ed_diff[1].max()) if ed_diff[0].size else None)
+dark = int((s_st[int(ed.top()):int(ed.bottom()), int(ed.left()):int(ed.right()), :3].astype(int).sum(axis=2) < 200).sum())
+check("D10 dentro l'edizione il numero è scritto scuro e grande (si legge)", dark > 150, dark)
 check("D6 1.0 anteprima finta: pastiglia «Anteprima» azzurra (#29AAFF), niente arancio del «Verso la 1.0»",
       lay_pre["stage_text"] == "Anteprima" and color_px(s_pre, lay_pre["stage"], (41, 170, 255), 90) > 20
       and color_px(s_pre, lay_pre["stage"], (255, 138, 30), 60) == 0)
@@ -346,6 +370,13 @@ splash.__version__ = "1.0.0"
 bad_img = arr(splash.render(4.0))
 splash.stage_kind, splash.__version__ = real_kind, real_v
 check("F3 guasto: pastiglia anche nella 1.0 stabile: la prova D5 lo vede", not np.array_equal(bad_img, g4))
+real_edition = splash.edition_text
+splash.edition_text = lambda version=None, preview=None: ""  # guasto: l'edizione non si scrive
+splash.__version__ = "1.0.0"
+no_ed = arr(splash.render(4.0))
+splash.edition_text, splash.__version__ = real_edition, real_v
+check("F3b guasto: nella 1.0 stabile l'edizione non viene scritta: la prova D8 lo vede",
+      color_px(no_ed, ed, (255, 150, 50), 110) == 0)
 real_layout = splash.band_layout
 
 

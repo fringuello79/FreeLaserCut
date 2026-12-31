@@ -276,11 +276,11 @@ SCHEDE = [{'id': 'livello_spento',
               'nulla da separare sugli incastri']},
  {'id': 'distanza',
   'titolo': 'Tenere due oggetti alla stessa distanza',
-  'risposta': 'Seleziona i due oggetti e usa Disponi → «Distanza esatta…»: scrivi i mm e quello da spostare si mette '
-              "a quella distanza dall'altro, in orizzontale o in verticale; la distanza resta fissa anche spostando "
-              'il riferimento (le quote si vedono con «Distanze fisse», doppio clic per cambiarle). Per spazi uguali '
-              'fra tanti oggetti: «Distribuisci».',
-  'refs': ['H:distance', 'H:ties_show', 'H:ties_clear', 'H:dist_h'],
+  'risposta': "Usa lo strumento Quota (D), il righello con il lucchetto: clicca l'oggetto che resta fermo, poi quello "
+              'che si sposta, e scrivi i mm. La distanza resta anche quando sposti il primo. Doppio clic sulla quota '
+              'per cambiarla, tasto destro per aprire il lucchetto o toglierla. Per spazi uguali fra tanti oggetti: '
+              '«Distribuisci».',
+  'refs': ['H:tool:quota', 'H:ties_show', 'H:ties_clear', 'H:dist_h'],
   'domande': ['come mantengo due oggetti alla stessa distanza',
               'distanza fissa tra due forme',
               'mettere due pezzi a 5 mm',
@@ -644,9 +644,14 @@ SCHEDE = [{'id': 'livello_spento',
  {'id': 'nesting',
   'titolo': 'Sistemare i pezzi sul materiale (nesting)',
   'risposta': 'Disponi → «Ottimizza lo spazio (nesting)…»: sistema i pezzi con il minimo spreco sul piano, su un '
-              'rettangolo o su un avanzo. «Unisci le linee di taglio comuni» taglia una volta sola i lati in comune.',
+              'rettangolo o su un avanzo. «Unisci le linee di taglio comuni» taglia una volta sola i lati in comune.'
+              ' Se usi «Rettangolo su misura», la finestra ricorda le misure e può disegnare il bordo del foglio '
+              '(sul livello T1, mai inciso). Resta aperta: cambi un valore e premi «Disponi di nuovo».',
   'refs': ['H:nest', 'H:common_lines'],
-  'domande': ['nesting',
+  'domande': ['disegnare il bordo del rettangolo del nesting',
+              'nesting senza reimpostare le misure ogni volta',
+              'riprovare il nesting con misure diverse',
+              'nesting',
               'risparmiare materiale',
               'sistemare i pezzi sul foglio',
               'usare gli avanzi',
@@ -1373,7 +1378,7 @@ DOMANDE_COMANDI = {'new': ['come inizio un progetto nuovo',
  'dist_v': ['stessa distanza in verticale', 'righe ugualmente distanziate'],
  'same_w': ['stessa larghezza', 'rendere uguali due forme'],
  'same_h': ['stessa altezza'],
- 'distance': ['mettere due oggetti a 5 mm', 'distanza precisa tra due forme', 'tenere la distanza fissa'],
+ 'tool:quota': ['mettere due oggetti a 5 mm', 'distanza precisa tra due forme', 'tenere la distanza fissa'],
  'ties_show': ['vedere le distanze fisse', 'quote tra gli oggetti'],
  'ties_clear': ['togliere le distanze fisse', 'liberare gli oggetti legati'],
  'grid_array': ['tante copie in righe e colonne', 'griglia di portachiavi', 'ripetere 20 volte', 'array'],
@@ -1463,6 +1468,10 @@ DOMANDE_COMANDI = {'new': ['come inizio un progetto nuovo',
  'whats_new': ["cosa c'è di nuovo", 'novità delle versioni', 'cosa è cambiato in questa versione',
                'elenco degli aggiornamenti', 'changelog'],
  'thanks': ['ringraziamenti', 'chi ha aiutato'],
+ 'kerf_test': ['misurare il kerf', 'quanto è largo il taglio', 'i pezzi escono più piccoli del disegno',
+               'pezzi tagliati a misura precisa'],
+ 'avvertenze': ['avvertenze di sicurezza', 'limitazione di responsabilità', 'chi risponde dei danni',
+                'rileggere le condizioni accettate'],
  'send_report': ['segnalare un problema', 'mandare un errore', "contattare l'assistenza"],
  'rilevatore': ['tarare il rilevatore in testa', 'linea rossa del rilevatore', 'testa troppo alta o troppo bassa'],
  'request_laser': ["il mio laser non è nell'elenco", 'manca il mio incisore fra i modelli',
@@ -1715,9 +1724,9 @@ SCHEDE += [
   'risposta': "Prima guarda sullo schermo con lo strumento «Misura». Se è già sbagliato lì, viene dal file (gli SVG "
               "possono arrivare in un'altra scala): sistemalo con larghezza e altezza e il lucchetto chiuso. Se sullo "
               "schermo è giusto ma sul legno no, la scheda ha i passi per mm sbagliati ($100 per X, $101 per Y): "
-              "mandaci un rapporto. Nei tagli, il raggio porta via qualche decimo di millimetro: per gli incastri "
+              "si correggono con Laser → Configurazione della macchina → «Calibra gli assi…». Nei tagli, il raggio porta via qualche decimo di millimetro: per gli incastri "
               "precisi aiuta «Offset forme…».",
-  'refs': ['H:tool:measure', 'H:num:lock', 'H:send_report', 'A:offset'],
+  'refs': ['H:tool:measure', 'H:num:lock', 'A:axis_calib', 'A:offset'],
   'domande': ['le misure non corrispondono', 'il disegno viene più piccolo del previsto',
               'il cerchio inciso misura 48 invece di 50', 'il pezzo tagliato è più piccolo',
               'le misure sul legno sono sbagliate', 'il disegno esce più grande', 'non rispetta le misure',
@@ -2085,14 +2094,14 @@ SCHEDE += [
   'domande': ['la finestra dei costi conta i pezzi', 'quanti pezzi escono da un lavoro', 'monetina in basso a sinistra', 'watt alla presa stimati', 'il conto dei pezzi è sbagliato', 'mostra i pezzi contati']},
  {'id': 'calibrazione_finecorsa',
   'titolo': 'Calibrazione della camera: la testa sbatte ai bordi (allarme 1)',
-  'risposta': "Succede quando l'area di lavoro del profilo è più grande della corsa vera della macchina. Prima di ogni calibrazione che muove la testa FreeLaserCut confronta l'area con quella del modello: se è più grande di oltre 5 mm chiede se usare l'area del modello o «Tengo la mia area» (macchina modificata). Se arriva l'allarme 1, controlla l'area nella scheda Macchina, sblocca, fai l'homing e rifai la calibrazione da capo.",
+  'risposta': "Succede quando l'area di lavoro del profilo è più grande della corsa vera della macchina. Prima di ogni calibrazione che muove la testa FreeLaserCut confronta l'area con quella del modello: se è più grande di oltre 5 mm chiede se usare l'area del modello o «Tengo la mia area» (macchina modificata). Se arriva l'allarme 1, leggi che cosa dice il messaggio: se parla dell'area, correggila nella scheda Macchina; se parla di posizione persa, controlla cinghie e pulegge e abbassa la velocità accanto a «Movimenti:» nella scheda Camera. Lì accanto c'è anche la distanza dai bordi: aumentala se i finecorsa sono a ridosso dell'area di incisione. Poi sblocca, fai l'homing e rifai la calibrazione da capo.",
   'refs': ['T:Tengo la mia area'],
-  'domande': ['la testa sbatte durante la calibrazione', 'allarme 1 durante la calibrazione della camera', 'la calibrazione va contro il finecorsa', 'area di lavoro sbagliata', 'falcon sbatte ai lati', 'tengo la mia area']},
+  'domande': ['la testa sbatte durante la calibrazione', 'allarme 1 durante la calibrazione della camera', 'la calibrazione della camera va troppo veloce', 'rallentare la testa durante la calibrazione', 'stare lontano dai bordi nella calibrazione', 'la calibrazione va contro il finecorsa', 'area di lavoro sbagliata', 'falcon sbatte ai lati', 'tengo la mia area']},
  {'id': 'calibra_piano_puntino',
   'titolo': 'Calibrare la camera del piano con il puntino (e le misure della macchina)',
-  'risposta': "Il comando è Laser → Telecamere → «Calibrazione delle telecamere…»: nella parte 2 (telecamera dall'alto) premi «Calibra». La testa si sposta in più punti e accende un puntino debole, che la camera cerca da sola: serve un cartone chiaro e piatto e un po' di luce. Questa calibrazione allinea la foto al piano, non cambia le misure della macchina. Se invece è il pezzo inciso a non avere le misure giuste, dipende dai passi per mm della scheda ($100 per X, $101 per Y): un comando guidato per tararli non c'è ancora, mandaci un rapporto e ti aiutiamo.",
-  'refs': ['A:camera_calib', 'H:send_report'],
-  'domande': ['comando per calibratura misure piano con puntino', 'calibrare il piano con il puntino', 'come calibro gli assi', 'calibrazione degli assi', 'calibrare le misure del piano', 'dove trovo la calibrazione con il puntino', 'taratura del piano con il puntino laser', 'calibrare le misure della macchina']},
+  'risposta': "Il comando è Laser → Telecamere → «Calibrazione delle telecamere…»: nella parte 2 (telecamera dall'alto) premi «Calibra». La testa si sposta in più punti e accende un puntino debole, che la camera cerca da sola: serve un cartone chiaro e piatto e un po' di luce. Questa calibrazione allinea la foto al piano, non cambia le misure della macchina. Se invece è il pezzo inciso a non avere le misure giuste, dipende dai passi per mm della scheda ($100 per X, $101 per Y): si correggono con Laser → Configurazione della macchina → «Calibra gli assi…».",
+  'refs': ['A:camera_calib', 'A:axis_calib'],
+  'domande': ['comando per calibratura misure piano con puntino', 'calibrare il piano con il puntino', 'calibrare le misure del piano', 'dove trovo la calibrazione con il puntino', 'taratura del piano con il puntino laser']},
  {'id': 'materiali_esporta',
   'titolo': 'Esportare o importare la libreria dei materiali',
   'risposta': "Laser → Materiali → «Esporta la libreria dei materiali…» salva in un file .flcmateriali le voci che hai messo tu (le tabelle dei produttori sono già nel programma) e, se vuoi, i materiali imparati dalle foto. Sull'altro computer, o per un amico, «Importa una libreria di materiali…»: scegli se aggiungere le voci alle tue o sostituire tutta la libreria, e per i doppioni se tenere le tue o quelle del file. Le voci sbagliate si scartano e il programma dice quali; prima di scrivere fa da solo una copia della libreria di adesso. Gli stessi due comandi sono anche nella finestra «Libreria materiali».",
@@ -2152,8 +2161,8 @@ SCHEDE += [{'id': 'misura_strumento',
   'risposta': 'Strumento Misura (M): passa sopra una forma per leggerne larghezza e altezza, sopra un lato per la '
               'sua lunghezza; trascina da un punto a un altro per misurare una distanza (i capi si attaccano a nodi, '
               'angoli e centri). Le misure si leggono sullo schermo e non restano scritte sul disegno. Per tenere '
-              "due oggetti a una distanza precisa c'è Disponi → «Distanza esatta…».",
-  'refs': ['H:tool:measure', 'H:distance'],
+              "due oggetti a una distanza precisa c'è lo strumento Quota (D), il righello con il lucchetto.",
+  'refs': ['H:tool:measure', 'H:tool:quota'],
   'domande': ["quotare l'oggetto è possibile",
               'quotare un oggetto',
               'come metto le quote',
@@ -2187,13 +2196,20 @@ SCHEDE += [{'id': 'misura_strumento',
               'un amico mi ha passato un progetto']},
  {'id': 'camera_risoluzione',
   'titolo': 'Risoluzione della telecamera',
-  'risposta': 'La risoluzione non si imposta a mano: FreeLaserCut chiede da solo alla telecamera 1920 × 1080 e, se '
-              'lei non la dà, usa quella che manda. Se la risoluzione cambia dopo la calibrazione, nel pannello '
-              'Camera compare «La risoluzione della camera è cambiata: ricalibra»: rifai la calibrazione. Se '
-              "l'immagine resta piccola o sgranata, apri la camera e mandaci un rapporto (Aiuto → Invia un "
-              "rapporto): dentro c'è come la camera è stata aperta.",
-  'refs': ['T:La risoluzione della camera è cambiata: ricalibra', 'H:send_report'],
-  'domande': ['non riesco a impostare la risoluzione della fotocamera',
+  'risposta': 'La risoluzione la sceglie FreeLaserCut, ma puoi cambiarla tu: nel pannello Camera, sotto la '
+              'telecamera scelta, premi «Vedi solo una parte del piano, o poco nitido? Cambia risoluzione…». Prova '
+              "le risoluzioni una alla volta (circa un minuto) e mostra le foto una accanto all'altra: tocca quella"
+              ' in cui si vede tutto il piano, e fra quelle la più nitida, poi «Usa questa». Alcune telecamere a '
+              "1920 × 1080 tagliano una fascia sopra e una sotto: accanto alla foto c'è scritto. Per la camera "
+              'della testa il comando è lo stesso, nel suo riquadro, e lì conta la nitidezza. Cambiando risoluzione'
+              ' la calibrazione va rifatta; quella di prima resta salvata e vale di nuovo se rimetti la sua '
+              'risoluzione.',
+  'refs': ['T:Vedi solo una parte del piano, o poco nitido? Cambia risoluzione…', 'T:Usa questa'],
+  'domande': ['la telecamera non vede tutto il piano',
+              'la camera taglia il piano sopra e sotto',
+              'la camera non inquadra tutto il piano di lavoro',
+              'tornare alla risoluzione di prima della camera',
+              'non riesco a impostare la risoluzione della fotocamera',
               'impostare la risoluzione della camera',
               'risoluzione massima della telecamera',
               'cambiare la risoluzione della webcam',
@@ -2444,10 +2460,78 @@ SCHEDE += [{'id': 'kerf_segno',
   'domande': ['la camera della testa è bloccata',
               "l'immagine della vista della testa non si aggiorna",
               'la telecamera della testa resta ferma sulla prima immagine',
-              'il mosaico viene tutto grigio a righe']}]
-_RISPOSTE_251 = {'camera_risoluzione': 'La risoluzione la sceglie FreeLaserCut: prova i modi della telecamera e tiene il '
-  'più grande, di solito 1920 × 1080. Se la telecamera è già calibrata a una misura più bassa la lascia com\'è, per non '
-  'perdere la calibrazione: quando la rifai con «Calibra» ti chiede se cercarne una migliore. Con ⟳ la ricerca si '
-  'ripete. Se la risoluzione cambia, nel pannello Camera compare «La risoluzione della camera è cambiata: ricalibra».'}
-for _sc in SCHEDE:
-    _sc['risposta'] = _RISPOSTE_251.get(_sc['id'], _sc['risposta'])
+              'il mosaico viene tutto grigio a righe']},
+ {'id': 'partenza_lenta',
+  'titolo': "La testa va piano fino all'inizio del disegno",
+  'risposta': "È l'«Avvicinamento lento al disegno»: la testa va fino all'inizio del disegno alla velocità scelta "
+              '(3000 mm/min di partenza) invece che alla massima, così è più difficile che perda passi. Sulle '
+              'macchine aggiunte dalla 0.25.2 è già acceso, e la prima volta te lo dice la finestra «Avvio del '
+              'lavoro». Per toglierlo: scheda Laser, sezione «Spostamenti a vuoto», leva la spunta. Se invece la '
+              "testa perde passi fra una forma e l'altra, lì accendi «Spostamenti a vuoto più lenti».",
+  'refs': ['T:Avvicinamento lento al disegno', 'T:Spostamenti a vuoto', 'T:Spostamenti a vuoto più lenti'],
+  'domande': ["perché la testa va piano all'inizio del lavoro",
+              'la testa ci mette tanto ad arrivare al disegno',
+              "come tolgo l'avvicinamento lento",
+              'disattivare la partenza lenta della testa',
+              "a che serve l'avvicinamento lento al disegno",
+              'la testa parte a velocità massima e perde i passi',
+              "perde i passi quando parte dall'homing",
+              'il laser perde passi negli spostamenti a vuoto']}]
+SCHEDE += [{'id': 'calibra_assi',  # 1.0
+  'titolo': 'Calibrare gli assi: la macchina non fa le misure giuste',
+  'risposta': 'Serve quando un disegno da 100 mm esce da 99 o da 101. Si fa con le macchine GRBL, collegate e con '
+              "l'homing fatto. 1) Metti e ferma un cartoncino, anche due strisce larghe 5 cm, lungo i due lati che "
+              "partono dall'angolo dell'homing, e metti a fuoco. 2) Apri Laser → Configurazione della macchina → "
+              '«Calibra gli assi…». 3) In «Con che cosa misuri?» scegli il calibro o il righello: più lunga è la '
+              'distanza, più precisa è la misura. 4) Premi «Contorno» per controllare che le righe cadano sul '
+              'cartoncino, metti gli occhiali e premi «Avvia»: incide due righe per ogni asse. 5) Misura da centro '
+              "a centro, oppure dal bordo sinistro di una riga al bordo sinistro dell'altra, e scrivi i due numeri."
+              " 6) Se dice «Giusto», hai finito. Se propone una correzione, premi «Applica e rifai l'homing»: fa "
+              'una copia delle impostazioni, scrive i valori nuovi nella scheda e li rilegge. 7) Rifai la prova per'
+              ' conferma. Con una differenza oltre il 2 % chiede una seconda misura prima di cambiare. «Rimetti i '
+              'valori di prima» torna indietro. Non serve per i cerchi che non si chiudono o le linee a zig-zag (lì'
+              " sono cinghie e viti) né per i pochi decimi che il raggio toglie nel taglio: per quelli c'è il «Test"
+              ' del kerf…».',
+  'refs': ['A:axis_calib', "T:Applica e rifai l'homing", 'T:Rimetti i valori di prima', 'A:kerf_test'],
+  'domande': ['come si calibrano gli assi',
+              'calibrare gli assi x e y',
+              'un quadrato da 100 mm misura 99',
+              'come tarare gli assi',
+              'come calibro gli assi',
+              'calibrazione degli assi',
+              'taratura degli assi del laser',
+              'un pezzo da 100 mm esce da 99',
+              'la macchina fa le misure sbagliate',
+              'correggere i passi per millimetro',
+              'cambiare $100 e $101',
+              'calibrare le misure della macchina',
+              'ho calibrato gli assi e voglio tornare indietro',
+              'il quadrato inciso è più lungo su un lato']}]
+SCHEDE += [{'id': 'affina_testa',  # 1.0
+  'titolo': "Il disegno non cade sull'incisione nella vista della testa",
+  'risposta': "Usa «Affina con l'ultimo lavoro…» nella vista della testa, nel riquadro «Calibrazione». Incidi un "
+              'disegno di qualche centimetro su un materiale chiaro e non spostare il pezzo: la testa lo fotografa '
+              'da più punti a laser spento e, se la camera si è spostata, propone la correzione. Con «Usa questa» '
+              'la tieni, con «Torna alla precedente» torni indietro. Serve che la camera sia già calibrata una '
+              "volta e che salga e scenda con il laser. Vale entro un'ora dalla fine del lavoro.",
+  'refs': ["T:Affina con l'ultimo lavoro…", 'T:Usa questa', 'T:Torna alla precedente'],
+  'domande': ["il disegno sul video non coincide con l'incisione",
+              'la camera della testa si è spostata',
+              'correggere la camera della testa con un lavoro',
+              'affinare la calibrazione della camera della testa',
+              'la telecamera sulla testa è leggermente fuori']}]
+SCHEDE += [{'id': 'sensore_fiamma',  # 1.0
+  'titolo': 'Allarme 12: il sensore di fiamma della macchina',
+  'risposta': 'Alcune macchine, per esempio i Longer, hanno un sensore di fiamma: quando scatta fermano il lavoro e'
+              " mandano l'allarme 3 e subito dopo il 12. 1) Guarda subito se c'è fuoco vero e spegnilo. 2) Se non "
+              "c'è, il sensore può essere stato ingannato da una luce forte (sole, faretto, lampada vicina) o dallo"
+              ' sporco: togli la luce e puliscilo con la macchina spenta. 3) Se scatta mentre tagli, la fiammella '
+              'sotto il raggio è troppo grande: più aria, più velocità o meno potenza. 4) Poi «Sblocca macchina '
+              "($X)» e rifai l'homing, perché la posizione è persa. Non toglierlo: è una protezione.",
+  'refs': ['A:unlock_m', 'H:home', 'H:fire_guard'],
+  'domande': ['allarme 12',
+              'alarm 12',
+              'la macchina si ferma con flame sensor',
+              'il sensore di fiamma scatta da solo',
+              'allarme 3 e poi allarme 12',
+              'il longer si ferma e dice flame sensor']}]

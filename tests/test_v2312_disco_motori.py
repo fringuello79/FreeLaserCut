@@ -51,7 +51,7 @@ for nome, letti in (("$1=255: i motori restano già alimentati", {1: "255"}), ("
 check("2 controllore assente: nessuna frase, nessun errore", CAM.causa_motori(None) == "")
 src = open(os.path.join(ROOT, "freelasercut", "camera.py"), encoding="utf-8").read()
 check("3 la frase è attaccata ai due messaggi del disco di controllo (fermata e avviso)",
-      src.count("+ causa_motori(self.ctl)") == 2 and src.count("controlla le cinghie") == 1
+      src.count("+ causa_motori(self.ctl)") == 3  # 1.0: anche il finecorsa toccato per posizione persa and src.count("controlla le cinghie") == 1
       and src.count("le cinghie (soprattutto") == 1)
 chiave = next(k for k in (json.load(open(os.path.join(ROOT, "freelasercut", "locale", "en.json"), encoding="utf-8")))
               if k.startswith("Altra causa possibile: da ferma")) if True else None

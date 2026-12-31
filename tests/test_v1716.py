@@ -309,36 +309,9 @@ check("profondità oltre lo spessore − 2 mm: rifiutata, niente avvio", not dlg
 dlg.close()
 
 
-# ================================================================ Disponi → Distanza esatta (stessa versione)
-import itertools
-import random
-
 from PySide6.QtCore import QRectF
 from PySide6.QtGui import QTransform
-from freelasercut.core import ops
 from freelasercut.core.document import GroupShape, RectShape, TextShape
-from freelasercut.ui.dialogs_distance import make_distance_dialog
-
-# funzioni pure: per ogni combinazione, spostare e poi misurare restituisce esattamente d
-random.seed(7)
-worst = 0.0
-for _ in range(40):
-    F = QRectF(random.uniform(-50, 50), random.uniform(-50, 50), random.uniform(1, 40), random.uniform(1, 40))
-    M = QRectF(random.uniform(-50, 50), random.uniform(-50, 50), random.uniform(1, 40), random.uniform(1, 40))
-    for axis, mode, side, ef, em in itertools.product("xy", ("gap", "center", "edges"), (1, -1),
-                                                      ("min", "center", "max"), ("min", "center", "max")):
-        d = random.uniform(0, 30)
-        dx, dy = ops.distance_shift(F, M, axis, mode, side, d, ef, em)
-        M2 = M.translated(dx, dy)
-        worst = max(worst, abs(ops.measure_distance(F, M2, axis, mode, side, ef, em) - d),
-                    abs(dy) if axis == "x" else abs(dx), abs(M2.width() - M.width()) + abs(M2.height() - M.height()))
-check("calcolo: per tutti gli assi, modi, lati e bordi la distanza ottenuta è quella scritta, solo lungo l'asse",
-      worst < 1e-9, worst)
-A0, B0 = QRectF(50, 50, 40, 20), QRectF(120, 80, 30, 10)
-check("lato: a destra +1, a sinistra −1, centri pari +1", ops.gap_side(A0, B0, "x") == 1
-      and ops.gap_side(B0, A0, "x") == -1 and ops.gap_side(A0, QRectF(60, 0, 20, 5), "x") == 1)
-check("spazio vuoto a destra: bordo sinistro dell'altro = bordo destro del fermo + d",
-      ops.distance_shift(A0, B0, "x", "gap", 1, 10) == (-20.0, 0.0))
 
 
 def mk(shape, x, y):
@@ -350,128 +323,6 @@ def mk(shape, x, y):
 ed = w.editor
 msgs = []
 ed.message.connect(lambda t: msgs.append(t))
-A, B = mk(RectShape(40, 20), 50, 50), mk(RectShape(30, 10), 120, 80)
-ed.add([A, B])
-ed.select([A])
-w._update_sel_actions()
-one_ok = not w.acts["distance"].isEnabled()
-ed.select([A, B])
-w._update_sel_actions()
-check("comando attivo solo con due oggetti selezionati", one_ok and w.acts["distance"].isEnabled())
-a0, b0 = A.bounds(), B.bounds()
-before, n_hist = ed.doc.snapshot(), len(ed.undo_stack)
-dlg = make_distance_dialog(w)
-check("resta fermo il primo selezionato, si sposta l'ultimo", dlg.roles() == (0, 1) and dlg.pair == [A, B])
-check("valore iniziale = spazio attuale (30 mm)", abs(dlg.dist.value() - 30) < 1e-9 and "30.00" in dlg.lbl_now.text(),
-      (dlg.dist.value(), dlg.lbl_now.text()))
-dlg.dist.setValue(10)
-check("anteprima: spazio 10 mm a destra, stessa Y e stesse misure, il fermo non si muove",
-      abs(B.bounds().left() - (a0.right() + 10)) < 1e-9 and abs(B.bounds().top() - b0.top()) < 1e-9
-      and abs(B.bounds().width() - b0.width()) < 1e-9 and A.bounds() == a0, B.bounds())
-dlg.flip.setChecked(True)
-check("«Dall'altra parte»: a 10 mm a sinistra del fermo", abs(B.bounds().right() - (a0.left() - 10)) < 1e-9)
-dlg.flip.setChecked(False)
-dlg.axis.setCurrentIndex(dlg.axis.findData("y"))
-check("cambio di direzione: X torna com'era, in verticale 10 mm sopra (resta il valore scritto)",
-      abs(B.bounds().left() - b0.left()) < 1e-9 and abs(B.bounds().top() - (a0.bottom() + 10)) < 1e-9
-      and dlg.dist.value() == 10, B.bounds())
-dlg.mode.setCurrentIndex(dlg.mode.findData("center"))
-check("fra i centri: centro a 10 mm sopra quello del fermo", abs(B.bounds().center().y() - (a0.center().y() + 10)) < 1e-9)
-dlg.mode.setCurrentIndex(dlg.mode.findData("edges"))
-dlg.ef.setCurrentIndex(dlg.ef.findData("min"))
-dlg.em.setCurrentIndex(dlg.em.findData("min"))
-dlg.dist.setValue(0)
-check("bordi scelti in basso-in basso a 0 mm = allineati in basso", abs(B.bounds().top() - a0.top()) < 1e-9
-      and not dlg.ef.isHidden())
-for _i in range(3):  # avanti e indietro: il lato non «salta» con le posizioni dell'anteprima
-    dlg.dist.setValue(4)
-    dlg.dist.setValue(0)
-check("il lato resta quello dell'apertura durante l'anteprima", abs(B.bounds().top() - a0.top()) < 1e-9 and dlg.side() == 1)
-dlg.fixed.setCurrentIndex(1)
-check("scambio: ora si sposta il primo e il secondo torna com'era", B.bounds() == b0 and A.bounds() != a0
-      and abs(A.bounds().top() - b0.top()) < 1e-9, (A.bounds(), B.bounds()))
-dlg.reject()
-check("Annulla: documento identico e nessun passo nella cronologia", ed.doc.snapshot() == before
-      and len(ed.undo_stack) == n_hist and ed.selection[0].bounds() == a0 and ed.selection[1].bounds() == b0)
-A, B = ed.selection[0], ed.selection[1]  # dopo l'annulla le forme sono ricostruite dall'istantanea
-dlg = make_distance_dialog(w)
-dlg.dist.setValue(5)
-dlg.accept()
-gap = B.bounds().left() - A.bounds().right()
-check("OK: spazio esatto 5 mm e un solo passo «Distanza esatta»", abs(gap - 5) < 1e-6 and len(ed.undo_stack) == n_hist + 1
-      and ed.undo_stack[-1][0] == "Distanza esatta", (gap, len(ed.undo_stack) - n_hist))
-ed.undo()
-A, B = ed.doc.shapes[-2], ed.doc.shapes[-1]
-und = abs(B.bounds().left() - b0.left()) < 1e-9
-ed.redo()
-A, B = ed.doc.shapes[-2], ed.doc.shapes[-1]
-check("Annulla e Ripeti dalla cronologia", und and abs(B.bounds().left() - A.bounds().right() - 5) < 1e-6)
-
-# oggetto a sinistra, sovrapposti, fuori dall'area
-C = mk(RectShape(10, 10), 5, 52)
-ed.add([C])
-ed.select([A, C])
-dlg = make_distance_dialog(w)
-dlg.dist.setValue(3)
-check("oggetto a sinistra: resta a sinistra (bordo destro 3 mm prima del fermo)",
-      dlg.side() == -1 and abs(C.bounds().right() - (A.bounds().left() - 3)) < 1e-9)
-dlg.reject()
-C = ed.doc.shapes[-1]
-D = mk(RectShape(10, 10), 80, 55)
-ed.add([D])
-ed.select([A, D])
-dlg = make_distance_dialog(w)
-check("sovrapposti: lo dice e la distanza parte da 0", dlg.dist.value() == 0 and "sovrappongono" in dlg.lbl_now.text(),
-      dlg.lbl_now.text())
-dlg.dist.setValue(4000)
-out_on = not dlg.lbl_warn.isHidden()
-dlg.dist.setValue(2)
-check("avviso fuori dall'area di lavoro: compare e sparisce", out_on and dlg.lbl_warn.isHidden())
-dlg.reject()
-
-# bloccati e selezioni sbagliate
-A, D = ed.doc.shapes[-4], ed.doc.shapes[-1]
-A.locked = True
-ed.select([D, A])
-dlg = make_distance_dialog(w)
-check("uno bloccato: resta fermo lui, anche se selezionato per ultimo", dlg.roles() == (1, 0) and not dlg.fixed.isEnabled())
-dlg.reject()
-A, D = ed.doc.shapes[-4], ed.doc.shapes[-1]
-D.locked = True
-A.locked = True
-ed.select([A, D])
-msgs.clear()
-check("tutti e due bloccati: rifiutato con il motivo", make_distance_dialog(w) is None and msgs and "bloccati" in msgs[-1])
-A.locked = D.locked = False
-ed.select([A])
-msgs.clear()
-r1 = make_distance_dialog(w)
-ed.select(list(ed.doc.shapes[-3:]))
-check("uno o tre oggetti: rifiutato con il motivo", r1 is None and make_distance_dialog(w) is None and len(msgs) == 2)
-
-# forme difficili: ruotata, gruppo, testo (ingombro dritto come in «Allinea»)
-R_ = mk(RectShape(30, 8), 20, 120)
-c_ = R_.bounds().center()
-R_.apply(QTransform().translate(c_.x(), c_.y()).rotate(30).translate(-c_.x(), -c_.y()))
-G_ = GroupShape([mk(RectShape(8, 8), 100, 120), mk(RectShape(5, 12), 112, 125)])
-T_ = mk(TextShape("Ag", size=12), 150, 160)
-ed.add([R_, G_, T_])
-res = []
-for fx, mv, axis in ((R_, G_, "x"), (G_, T_, "y"), (T_, R_, "x")):
-    ed.select([fx, mv])
-    dlg = make_distance_dialog(w)
-    dlg.axis.setCurrentIndex(dlg.axis.findData(axis))
-    dlg.dist.setValue(7.5)
-    sd = dlg.side()
-    dlg.accept()
-    fx, mv = ed.selection[0], ed.selection[1]
-    res.append(ops.measure_distance(fx.bounds(), mv.bounds(), axis, "gap", sd))
-check("ruotata, gruppo e testo: spazio misurato esatto 7,5 mm", all(abs(x - 7.5) < 1e-6 for x in res), res)
-if pal is not None:
-    pal.collect()
-    check("Banco: «Distanza esatta» nella ricerca dei comandi e nel menu Allinea", w.acts["distance"] in
-          [a for a, _p in pal.entries])
-
 
 # ================================================================ Forbici: taglia le eccedenze (stessa versione)
 import time as _time

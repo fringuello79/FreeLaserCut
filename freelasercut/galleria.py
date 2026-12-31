@@ -89,6 +89,9 @@ def nomi_ordini():
     return {"voti": tr("Più votati"), "fatti": tr("Più fatti"), "nuovi": tr("Nuovi")}
 
 
+REGOLE_URL = "https://www.freelasercut.it/galleria-regole.html"  # 1.0: anche per chi non usa il programma
+
+
 def regole():
     """Le regole della Galleria, da accettare a ogni condivisione. Testo breve: da rivedere con l'avvocato prima
     di aprire la Galleria a tutti (cambiando il testo si alza REGOLE_VERSIONE)."""

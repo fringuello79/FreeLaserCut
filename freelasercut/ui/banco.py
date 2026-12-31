@@ -301,6 +301,14 @@ def save_mode(mode, qs=None):
     qs.sync()
 
 
+
+def tasti_mac(testo, piattaforma=None):
+    """1.0 (rinosp): sul Mac la ricerca si apre con ⌘F: Qt sposta da sé «Ctrl» sul tasto Comando, ma i testi
+    dicevano ancora Ctrl+F (in tedesco Strg+F). Sugli altri sistemi il testo resta com'è."""
+    if (piattaforma or sys.platform) != "darwin":
+        return testo
+    return testo.replace("Ctrl+F", "⌘F").replace("Strg+F", "⌘F")
+
 class ChoiceDialog(QDialog):
     """Primo avvio: Banco o Classica (si cambia poi da Impostazioni → Interfaccia)."""
 
@@ -1991,8 +1999,8 @@ class ContextBar(QFrame):
         row.addWidget(_menu_button(tr("Allinea"), [a["align_left"], a["align_hcenter"], a["align_right"], None, a["align_top"],
                                                    a["align_vcenter"], a["align_bottom"], None, a["align_center"], None,
                                                    a["dist_h"], a["dist_v"], a["dist_hc"], a["dist_vc"], None,
-                                                   a["same_w"], a["same_h"], None, a["distance"],
-                                                   a["ties_clear"]]))  # 0.23.0 (in prova)
+                                                   a["same_w"], a["same_h"], None, self.win.tool_actions["quota"],
+                                                   a["ties_clear"]]))
         row.addWidget(_menu_button(tr("Combina"), [a["union"], a["difference"], a["intersection"], a["xor"], None,
                                                    a["crop_shape"], a["crop_bed"], None,  # 0.21.0
                                                    a["photo_clip"], a["photo_unclip"], a["photo_cut_outline"]]))  # 0.20.3
@@ -2394,6 +2402,9 @@ class Cockpit:
             # 0.23.16: con le pause di raffreddamento l'ora della fine le conta, e si dice quante ne restano
             self.eta.setText(tr("finisce verso le {0} (+ {1} pause)", fine, n) if n
                              else tr("finisce verso le {0}", fine))
+        else:  # 1.0 (Schivo): non si sa ancora: mai il numero rimasto dal lavoro di prima
+            self.left.setText("—")
+            self.eta.setText("")
         self.lines.setText(tr("trascorso {0}", _hms(time.time() - self._t0)))
 
     def _place_top(self, cv):
@@ -2675,7 +2686,7 @@ class Banco(QObject):
         left.setMinimumWidth(120)  # 0.23.17: era 220; il nome lungo del progetto si accorcia
         h.addWidget(left)
         h.addStretch(1)
-        self.search = _ElideButton(tr("Cosa vuoi fare? Cerca tra tutti i comandi…") + "      Ctrl+F", min_w=150,
+        self.search = _ElideButton(tr("Cosa vuoi fare? Cerca tra tutti i comandi…") + "      " + tasti_mac("Ctrl+F"), min_w=150,
                                    short=tr("Cosa vuoi fare? Cerca tra tutti i comandi…"))
         self.search.setObjectName("bcSearch")
         self.search.setIcon(style.icon("zoom_in", tc("#94A0B8")))
@@ -2788,8 +2799,12 @@ class Banco(QObject):
         for k in ("import", "photo", "trace", "exact_shape", "code", "text_path", "puzzle", "sculpt", "variables"):
             h.addWidget(_act_button(win.acts[k]))
         h.addWidget(_sep())
-        for name in ("measure", "position"):
-            h.addWidget(_act_button(win.tool_actions[name]))
+        from .righello_barra import RulerButton
+        self.ruler = RulerButton(win, "top")  # 1.0: un pulsante per i due righelli, Misura e Quota
+        self.ruler.setObjectName("bcTool")
+        self.ruler.setIconSize(QSize(20, 20))
+        h.addWidget(self.ruler)
+        h.addWidget(_act_button(win.tool_actions["position"]))
         h.addWidget(_sep())
         self.tool_label = _label("", "bcMuted")
         self.tool_label.setMinimumWidth(150)
@@ -2804,7 +2819,7 @@ class Banco(QObject):
         for k in ("zoom_out", "fit", "zoom_in"):
             gh.addWidget(_act_button(win.acts[k], "bcTool", 18))
         self.view_box = g
-        self.hint = _label(tr("Tasto destro sul piano: menu radiale · Ctrl+F: tutti i comandi"), "bcMuted")
+        self.hint = _label(tasti_mac(tr("Tasto destro sul piano: menu radiale · Ctrl+F: tutti i comandi")), "bcMuted")
         self.hint.setParent(win.canvas)
         self.hint.setAttribute(Qt.WA_TransparentForMouseEvents)
         self.hint.setFont(style.ui_font(7.5))

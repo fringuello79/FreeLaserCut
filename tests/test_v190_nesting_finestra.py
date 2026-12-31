@@ -634,7 +634,7 @@ check("nesting automatico: finestra a sé, con tutte le opzioni a vista e la spi
       and auto.b_close.text() == nest_manual.tr("Chiudi") and auto.holes.text() != ""
       and any("sprecandone" in lab.text() and shown(lab, auto) for lab in auto.findChildren(type(auto.what))))
 check("…e dispone come prima", auto.run() is not None and auto.b_close.text() == nest_manual.tr("Chiudi")
-      and auto.b_run.text() == nest_manual.tr("Disponi"))
+      and auto.b_run.text() == nest_manual.tr("Disponi di nuovo"))  # 1.0: si può riprovare
 auto.accept()
 
 # ================================================================== G. traduzioni

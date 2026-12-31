@@ -23,6 +23,7 @@ from PySide6.QtWidgets import (
 from . import camera as camera_mod
 from . import head_camera as hc
 from . import head_grid as hg
+from . import occhiali
 from .camera import CameraSource
 from .i18n import tr
 from .theme import C, css
@@ -84,6 +85,10 @@ class HeadCameraCard(QWidget):
         bl.addLayout(crow)
         self.state = muted("")
         bl.addWidget(self.state)
+        from .ui import risoluzione_ui
+
+        self.res_link = risoluzione_ui.collegamento(self.scegli_risoluzione, testa=True)  # 1.0
+        bl.addWidget(self.res_link)
         self.note = muted("")  # che cosa manca per fare quello che hai chiesto (prima il pulsante era solo spento)
         self.note.hide()
         bl.addWidget(self.note)
@@ -234,7 +239,9 @@ class HeadCameraCard(QWidget):
             return True
         self.close_src()
         try:
-            self.src = CameraSource(idx, size=hc.HEAD_SIZE, prefer="dshow-mjpg")
+            m = self.model
+            self.src = CameraSource(idx, size=hc.HEAD_SIZE, prefer="dshow-mjpg",
+                                    tieni=(m.camera_mode, m.frame_size) if m is not None else None)
         except Exception as exc:  # noqa: BLE001
             self.src = None
             self.last_msg = tr("Non riesco ad aprire la camera della testa: {0}", exc)
@@ -249,6 +256,31 @@ class HeadCameraCard(QWidget):
         self.src = src
         self._check_model_size()
         self.update_state()
+
+    def scegli_risoluzione(self):
+        """1.0: come per la camera del piano (camera_panel.scegli_risoluzione). La calibrazione resta salvata."""
+        from .ui import risoluzione_ui
+
+        src, chi = self.src, self.window or self
+        if not isinstance(src, camera_mod.CameraSource) or src.index in camera_mod.OPENING:
+            return
+        if self.busy() or self.ctl.job_active or self.ctl.checking or self.panel._searching:
+            QMessageBox.warning(chi, tr("Risoluzione della telecamera"),
+                                tr("La telecamera è occupata: riprova quando ha finito."))
+            return
+        idx, prima = src.index, tuple(src.size)
+        self.close_src()
+        self.panel._searching, self.panel._search_t0 = True, float("inf")
+        try:
+            scelta = risoluzione_ui.chiedi(chi, idx, prima, self.model.frame_size if self.model else None, testa=True)
+        finally:
+            self.panel._searching = False
+        if scelta is not None:
+            camera_mod.scegli_misura(idx, scelta["modo"], scelta["chiedi"], scelta["misura"])
+            camera_mod.LAST_PROBE.pop(idx, None)
+        self._open(idx)
+        self.update_state()
+        self.changed.emit()
 
     def _check_model_size(self):
         size = tuple(getattr(self.src, "size", (0, 0)) or (0, 0))
@@ -340,6 +372,7 @@ class HeadCameraCard(QWidget):
         self.state.setText(txt)
         self.state.setStyleSheet(f"color:{col};" if col else "")
         self.btn_view.setEnabled(self.src is not None)
+        self.res_link.setVisible(isinstance(self.src, camera_mod.CameraSource) and not busy)
         # 0.20.3: «Calibra» si può sempre premere (anche con una calibrazione già fatta): se manca qualcosa lo dice,
         # invece di restare spento senza spiegare perché
         self.btn_cal.setEnabled(not busy)
@@ -426,7 +459,9 @@ class HeadCameraCard(QWidget):
         p = self.win.profile
         tx, ty = hc.clamp_safe(p, *target, self.ctl) if safe else hc.clamp_to_bed(p, *target)
         mx, my = p.to_machine(tx, ty)
-        self.ctl.goto_machine(mx, my, 3000)
+        from . import giri
+
+        self.ctl.goto_machine(mx, my, giri.velocita(p))
         miss = math.hypot(tx - target[0], ty - target[1])
         if miss > 0.05:
             self._say(tr("{0}: fin lì la testa non arriva, si ferma al bordo (mancano {1:.1f} mm)", what, miss), 9000)
@@ -1052,8 +1087,8 @@ class HeadCalDialog(QDialog):
                   "sotto l'ugello e a fuoco. FreeLaserCut incide un puntino di prova, controlla la luce e che il cartone "
                   "copra la zona, poi incide una griglia di puntini (1–2 minuti) e la fotografa in più punti "
                   "dell'immagine. In tutto 3–5 minuti; alla fine dice quanto è precisa.\n•  occhiali protettivi per "
-                  "450 nm indossati, aspirazione accesa\n•  una luce sopra il piano (con il coperchio chiuso la "
-                  "camera vede poco)")
+                  "{0} indossati, aspirazione accesa\n•  una luce sopra il piano (con il coperchio chiuso la "
+                  "camera vede poco)", occhiali.per())
         if getattr(card_.src, "autofocus", "") == "on":
             note += "\n" + tr("•  questa camera ha la messa a fuoco automatica e non si lascia spegnere: la "
                               "calibrazione controlla che l'immagine resti ferma")
@@ -1520,7 +1555,7 @@ class HeadCameraWindow(QDialog):
         row.addWidget(self.b_check_dot, 1)
         row.addWidget(self.b_stop)
         kl.addLayout(row)
-        # 0.25.1: affinata con l'ultimo lavoro inciso (in prova)
+        # 0.25.1: affinata con l'ultimo lavoro inciso
         from .ui import autocal_testa_ui as ATU
 
         rl = QHBoxLayout()

@@ -1,13 +1,10 @@
 # FreeLaserCut — © 2026 fringuello79 — GPL-3.0-or-later
-"""Versione 0.23.0: distanze fisse, parte 2 — l'interfaccia (Classica e Banco con FLC_UI=banco).
+"""Quote che tengono la distanza (0.23.0, per tutti dalla 1.0), parte 2 — sul piano, Classica e Banco (FLC_UI=banco).
 
-Casi: comandi nascosti senza il codice delle funzioni in prova e visibili con il codice; «Distanza esatta» con
-«Mantieni» crea la distanza fissa in un solo passo; avviso e OK spento se l'oggetto che si sposta è già legato su
-quell'asse; «Mantieni» rifiutato se farebbe un giro; Misura da un angolo a un angolo di due oggetti → «Fissa questa
-distanza» (X, Y, punto-punto) e niente pulsante se le estremità non sono su un oggetto o senza il codice; trascinando
-il riferimento chi segue si sposta dal vivo; quota disegnata (verde), arancio se chi segue esce dall'area, nascosta
-con «Distanze fisse» spento; doppio clic sulla quota: nuovo valore; tasto destro: menu con Cambia, Spegni, Togli;
-«Togli le distanze fisse»; senza il codice le distanze di un progetto guidano lo stesso; G-code senza quote.
+Casi: comandi visibili a tutti, senza codice; un solo passo di Annulla; trascinando il riferimento chi segue si sposta
+dal vivo; quota disegnata (verde), arancio se chi segue esce dall'area, nascosta con «Quote» spento; doppio clic sulla
+quota: nuovo valore; tasto destro: Cambia, lucchetto, Togli; «Togli le quote»; G-code senza quote.
+Lo strumento Quota (i due clic) è in test_v252_quota.py.
 """
 import os
 import sys
@@ -32,7 +29,6 @@ from freelasercut import admin  # noqa: E402
 from freelasercut.core import gcode, ties  # noqa: E402
 from freelasercut.core.document import RectShape  # noqa: E402
 from freelasercut.ui import ties_ui  # noqa: E402
-from freelasercut.ui.dialogs_distance import make_distance_dialog  # noqa: E402
 from freelasercut.ui.main_window import MainWindow  # noqa: E402
 
 BANCO = os.environ.get("FLC_UI") == "banco"
@@ -84,34 +80,23 @@ def paint():
     return img
 
 
-# ------------------------------------------------------------------ comandi nascosti senza codice
+# ------------------------------------------------------------------ per tutti, senza codice
 admin.set_unlocked(w.qs, False)
 w._apply_admin()
-check("senza codice: comandi delle distanze fisse nascosti",
-      not w.acts["ties_clear"].isVisible() and not w.acts["ties_show"].isVisible() and not cv.ties_create)
+check("senza codice: i comandi delle quote ci sono", w.acts["ties_clear"].isVisible() and w.acts["ties_show"].isVisible()
+      and w.tool_actions["quota"].isVisible())
+check("«Togli le quote» e «Quota» nel menu Disponi/Allinea",
+      any(w.acts["ties_clear"] in m.actions() and w.tool_actions["quota"] in m.actions()
+          for m in w.findChildren(type(w.m_view))))
+check("«Distanza esatta» non c'è più", "distance" not in w.acts)
+
+# ------------------------------------------------------------------ un passo di Annulla
 R, S = rect(20, 10, 10, 10), rect(10, 10, 50, 10)
 reset(R, S)
-ed.select([R, S])
-dlg = make_distance_dialog(w)
-check("senza codice: niente «Mantieni» in Distanza esatta", dlg is not None and not dlg.keep_allowed)
-dlg.reject()
-admin.set_unlocked(w.qs, True)
-w._apply_admin()
-check("con il codice: comandi visibili, Misura propone la distanza fissa",
-      w.acts["ties_clear"].isVisible() and w.acts["ties_show"].isVisible() and cv.ties_create)
-check("«Togli le distanze fisse» nel menu Disponi/Allinea",
-      any(w.acts["ties_clear"] in m.actions() for m in w.findChildren(type(w.m_view))))
-
-# ------------------------------------------------------------------ Distanza esatta + Mantieni
-reset(R, S)
-ed.select([R, S])
 n0 = len(ed.undo_stack)
-dlg = make_distance_dialog(w)
-dlg.dist.setValue(15)
-dlg.keep.setChecked(True)
-dlg.accept()
-check("Distanza esatta + Mantieni: un passo, 15 mm, S segue R", len(ed.undo_stack) == n0 + 1 and near(gap_x(R, S), 15)
-      and len(S.ties) == 1 and S.ties[0]["ref"] == R.id)
+why = ed.add_tie(S, R, ties.make_xy(R.id, R.bounds(), S.bounds(), "x", "max", "min", d=15))
+check("quota con un valore nuovo: un passo, 15 mm, S segue R", why == "" and len(ed.undo_stack) == n0 + 1
+      and near(gap_x(R, S), 15) and len(S.ties) == 1 and S.ties[0]["ref"] == R.id)
 ed.begin("Sposta")
 R.apply(QTransform.fromTranslate(8, 3))
 ed.commit()
@@ -121,57 +106,12 @@ ed.undo()
 R2, S2 = ed.doc.find(R.id), ed.doc.find(S.id)
 check("Annulla due volte: distanza e posizione di prima", near(S2.bounds().left(), 50) and S2.ties == [])
 ed.redo()
-S2 = ed.doc.find(S.id)
-check("Ripeti: di nuovo la distanza fissa", len(S2.ties) == 1)
+check("Ripeti: di nuovo la quota", len(ed.doc.find(S.id).ties) == 1)
 
-R, S = ed.doc.find(R.id), ed.doc.find(S.id)
-ed.select([R, S])
-dlg = make_distance_dialog(w)
-dlg._changed()
-check("S già legato in X: avviso e OK spento", dlg.lbl_tie.text() != "" and not dlg.ok_btn.isEnabled())
-dlg.axis.setCurrentIndex(1)
-check("…in Y si può", dlg.lbl_tie.text() == "" and dlg.ok_btn.isEnabled())
-dlg.reject()
-ed.select([S, R])  # al contrario: S fermo, R si sposta e lo vorrebbe seguire
-dlg = make_distance_dialog(w)
-dlg.keep.setChecked(True)
-check("Mantieni che farebbe un giro: avviso e OK spento", "inseguirebbero" in dlg.lbl_tie.text() and not dlg.ok_btn.isEnabled())
-dlg.keep.setChecked(False)
-check("…senza Mantieni si può spostare", dlg.ok_btn.isEnabled())
-dlg.reject()
-
-# ------------------------------------------------------------------ Misura → Fissa questa distanza
 A, B, C = rect(20, 20, 20, 20), rect(20, 20, 80, 20), rect(20, 20, 20, 90)
 reset(A, B, C)
-cv.set_tool("measure")
-mt = cv.tools["measure"]
-check("strumento Misura attivo", cv.tool is mt)
-mt.a, mt.b = QPointF(40, 30), QPointF(80, 30)  # bordo destro di A (centro) → bordo sinistro di B (centro)
-pr = mt.propose()
-check("Misura da A a B in orizzontale: distanza fissa in X proposta", pr is not None and pr[2]["axis"] == "x"
-      and pr[0] is A and pr[1] is B and near(pr[2]["d"], 40))
-paint()
-check("…pulsante «Fissa questa distanza» disegnato", mt.btn is not None)
-ev = QMouseEvent(QEvent.MouseButtonPress, mt.btn.center(), mt.btn.center(), Qt.LeftButton, Qt.LeftButton, Qt.NoModifier)
-mt.press(ev, QPointF(0, 0))
-check("clic sul pulsante: B segue A e la misura sparisce", len(B.ties) == 1 and mt.a is None and mt.prop is None)
-mt.a, mt.b = QPointF(30, 40), QPointF(30, 90)  # in basso al centro di A → in alto al centro di C
-pr = mt.propose()
-check("Misura in verticale: distanza fissa in Y", pr is not None and pr[2]["axis"] == "y" and pr[1] is C)
-mt.fix()
-mt.a, mt.b = QPointF(40, 40), QPointF(80, 20)
-pr = mt.propose()
-check("Misura in diagonale fra due angoli: punto-punto", pr is not None and pr[2]["axis"] == "p")
-check("…ma B è già legato in X: rifiutato con il motivo", mt.fix() == "busy" and "già una distanza fissa" in msgs[-1])
-mt.a, mt.b = QPointF(5, 5), QPointF(80, 20)
-check("un'estremità nel vuoto: nessun pulsante", mt.propose() is None)
-paint()
-check("…e niente pulsante disegnato", mt.btn is None)
-cv.ties_create = False
-mt.a, mt.b = QPointF(40, 30), QPointF(80, 30)
-check("senza il codice: Misura non propone niente", mt.propose() is None)
-cv.ties_create = True
-mt.a = mt.b = mt.prop = None
+ed.add_tie(B, A, ties.make_xy(A.id, A.bounds(), B.bounds(), "x", "max", "min"))
+ed.add_tie(C, A, ties.make_xy(A.id, A.bounds(), C.bounds(), "y", "max", "min"))
 cv.set_tool("select")
 
 # ------------------------------------------------------------------ trascinamento dal vivo
@@ -190,13 +130,14 @@ check("…e tornano se il trascinamento torna indietro", near(B.bounds().left(),
 cv.fit_rect(ed.doc.bounds().adjusted(-20, -20, 20, 20), 10)
 paint()
 check("quote disegnate: due etichette", len(cv._tie_hits) == 2)
-img = paint()
+ed.select([])
+img = paint()  # niente selezionato: le maniglie coprirebbero l'etichetta
 box = cv._tie_hits[0][0]
 col = img.pixelColor(int(box.left()) + 1, int(box.center().y()))
 check("quota verde (bordo dell'etichetta)", col.green() > col.red(), col.name())
 w.acts["ties_show"].trigger()
 paint()
-check("Distanze fisse spento: niente quote", not cv.show_ties and cv._tie_hits == [])
+check("Quote spento: niente quote", not cv.show_ties and cv._tie_hits == [])
 w.acts["ties_show"].trigger()
 paint()
 check("riacceso: quote di nuovo", cv.show_ties and len(cv._tie_hits) == 2)
@@ -207,14 +148,14 @@ ties_ui.edit_value(cv, B, 0, 25)
 check("nuovo valore dalla quota: B si sposta a 25 mm", near(gap_x(A, B), 25))
 m = ties_ui.menu(cv, B, 0, None, run=False)
 names = [a.text() for a in m.actions()]
-check("tasto destro: Cambia, Spegni, Togli", len(names) == 3 and "Togli" in names[2])
+check("tasto destro: Cambia, lucchetto, Togli", len(names) == 3 and "Togli" in names[2])
 m.actions()[1].trigger()
 paint()
-check("Spegni dal menu: quota grigia, B non segue", B.ties[0].get("on") is False and
+check("lucchetto aperto dal menu: quota grigia, B non segue", B.ties[0].get("on") is False and
       ed.ties_of(B) == [] and len(cv._tie_hits) == 2)
 m = ties_ui.menu(cv, B, 0, None, run=False)
 m.actions()[1].trigger()
-check("Riaccendi dal menu", ed.ties_of(B) != [])
+check("lucchetto chiuso dal menu", ed.ties_of(B) != [])
 ed.begin("Sposta")
 B.apply(QTransform.fromTranslate(0, 0))
 ed.commit()
@@ -227,9 +168,9 @@ check("chi segue fuori dall'area: la quota c'è (arancio)", hb != [])
 ed.undo()
 A, B = ed.doc.find(A.id), ed.doc.find(B.id)
 
-# ------------------------------------------------------------------ Togli le distanze fisse
+# ------------------------------------------------------------------ Togli le quote
 ed.select([B, ed.doc.find(C.id)])
-check("Togli le distanze fisse: due tolte", w.clear_ties() == 2 and not ed.doc.find(B.id).ties)
+check("Togli le quote: due tolte", w.clear_ties() == 2 and not ed.doc.find(B.id).ties)
 ed.select([A])
 check("…su oggetti senza: lo dice", w.clear_ties() == 0 and "non hanno" in msgs[-1])
 
@@ -243,7 +184,7 @@ ed.begin("Sposta")
 R.apply(QTransform.fromTranslate(5, 0))
 ed.commit()
 paint()
-check("senza codice: la distanza di un progetto guida e si vede", near(gap_x(R, S), 20) and len(cv._tie_hits) == 1)
+check("una quota letta dal progetto guida e si vede", near(gap_x(R, S), 20) and len(cv._tie_hits) == 1)
 g1 = "\n".join(map(str, gcode.generate(ed.doc, w.profile).lines))
 S.ties = []
 g2 = "\n".join(map(str, gcode.generate(ed.doc, w.profile).lines))
@@ -252,7 +193,7 @@ admin.set_unlocked(w.qs, True)
 w._apply_admin()
 
 if BANCO:
-    check("Banco: «Togli le distanze fisse» nel menu Allinea",
+    check("Banco: «Togli le quote» nel menu Allinea",
           any(w.acts["ties_clear"] in mm.actions() for mm in w.findChildren(type(w.m_view))))
 
 print(f"\n{sum(results)}/{len(results)} superati")

@@ -240,7 +240,8 @@ check("E da 0 a 200 righe: nessun errore, mai negativo, mai in salita, a fine la
 c = JobClock(1000, now=0.0)
 c.tick(1.0)
 c.progress(1000)
-check("E lavoro confermato tutto in un secondo: zero, senza errori", c.left(1.0) == 0.0, c.left(1.0))
+check("E lavoro confermato tutto in un secondo: non si sa ancora (1.0: è in coda, non fatto), senza errori", c.left(1.0) is None,
+      c.left(1.0))
 c = JobClock(1000, now=0.0)
 c.progress(500)
 check("E righe fatte ma tempo di lavoro zero: nessun numero, nessuna divisione per zero", c.left(0.0) is None)

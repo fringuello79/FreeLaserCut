@@ -42,7 +42,7 @@ check("versione 0.17.11 o successiva", updater.parse_version(freelasercut.__vers
       freelasercut.__version__)
 
 PAYLOAD = os.urandom(700_000)
-NAME = "FreeLaserCut-0.99.0-Setup.exe"
+NAME = "FreeLaserCut-9.99.0-Setup.exe"
 SUMS = f"{hashlib.sha256(PAYLOAD).hexdigest()}  {NAME}\n".encode()
 plan = {}   # percorso → elenco di risposte da dare in ordine: codice HTTP, "cut" (si interrompe a metà) o "ok"
 hits = {}
@@ -78,7 +78,7 @@ base = f"http://127.0.0.1:{srv.server_port}"
 
 
 def rel(tag):
-    return updater.Release("0.99.0", "v0.99.0", "x", "", "", f"{base}/{tag}/{NAME}", NAME, len(PAYLOAD),
+    return updater.Release("9.99.0", "v9.99.0", "x", "", "", f"{base}/{tag}/{NAME}", NAME, len(PAYLOAD),
                            f"{base}/{tag}/SHA256SUMS.txt")
 
 

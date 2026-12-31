@@ -1,6 +1,6 @@
 # FreeLaserCut — © 2026 fringuello79 — GPL-3.0-or-later
 """0.25.0: Laser → Materiali → Test del kerf. Tre passi in una finestra: taglia un quadrato, misura pezzo e foro con il
-calibro, usa il valore nel livello. Conti e lavoro in core/kerf_test.py. Funzione in prova finché PER_TUTTI è False."""
+calibro, usa il valore nel livello. Conti e lavoro in core/kerf_test.py. Per tutti dalla 1.0 (PER_TUTTI)."""
 from PySide6.QtCore import QRectF, Qt, QTimer, Signal
 from PySide6.QtGui import QColor, QPainter, QPen
 from PySide6.QtWidgets import (
@@ -13,7 +13,7 @@ from . import style
 from .style import C
 from .widgets import section
 
-PER_TUTTI = False  # finché è False il comando si vede solo con le funzioni in prova sbloccate
+PER_TUTTI = True  # 1.0: provato su un Longer B1 il 29/12/2026. False = solo con le funzioni in prova sbloccate
 
 
 class _Disegno(QWidget):
@@ -251,7 +251,9 @@ class KerfDialog(QDialog):
             cs.clean()
 
         self.win.editor.run(tr("Kerf dal test"), fai)
-        self.esito.setText("<b>" + tr("Fatto: compensazione kerf {0:g} mm nel livello {1}.", k, cs.label()) + "</b>")
+        self.esito.setText("<b>" + tr("Fatto: compensazione kerf {0:g} mm nel livello {1}.", k, cs.label()) + "</b><br>"
+                           + tr("Vale solo in questo progetto: salvalo, perché un progetto nuovo riparte senza. Per averla "
+                                "sempre: Laser → Livelli → «Usa questi livelli per i progetti nuovi»."))  # 1.0
         return True
 
     def showEvent(self, ev):

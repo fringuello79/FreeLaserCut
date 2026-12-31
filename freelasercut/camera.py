@@ -54,6 +54,8 @@ import numpy as np
 from PySide6.QtCore import QObject, Signal
 
 from . import camera_calib as cc
+from . import camera_misure
+from . import giri
 from .profile import config_dir
 
 SIM_CAMERA = -1
@@ -219,7 +221,7 @@ def ricorda_prima(index, size):
     Si tengono le voci così come sono scritte: all'avvio i nomi delle telecamere non si conoscono ancora."""
     with _modes_lock:
         data = _read_modes()
-        chiavi = {f"#{index}", _mode_key(index), _chiave_cercata(index)}
+        chiavi = {f"#{index}", _mode_key(index), _chiave_cercata(index), _chiave_scelta(index)}
         data[f"prima:#{index}"] = {"misura": [int(size[0]), int(size[1])], "voci": {k: data.get(k) for k in chiavi}}
         _write_modes(data)
 
@@ -283,6 +285,93 @@ def segna_cercata(index, misura):
         _write_modes(data)
 
 
+# ---- 1.0: la misura scelta guardando le foto (ui/risoluzione_ui.py) o trovata dalla ricerca
+def _chiave_scelta(index):
+    return f"scelta:{_mode_key(index)}"
+
+
+def misura_scelta(index):
+    """{"modo", "chiedi", "misura"} della risoluzione da usare con questa camera, o None."""
+    data = _read_modes()
+    v = data.get(_chiave_scelta(index))
+    try:
+        chiedi = v["chiedi"] and (int(v["chiedi"][0]), int(v["chiedi"][1]))
+        misura = (int(v["misura"][0]), int(v["misura"][1]))
+        if v["modo"] not in [m[0] for m in modes()] or min(misura) <= 0:
+            return None
+        return {"modo": v["modo"], "chiedi": chiedi, "misura": misura}
+    except (TypeError, KeyError, ValueError, IndexError):
+        return None
+
+
+def scegli_misura(index, modo, chiedi, misura):
+    """Da adesso questa camera si apre così. `chiedi`: la misura da chiederle (None = quella che dà da sola)."""
+    with _modes_lock:
+        data = _read_modes()
+        data[_chiave_scelta(index)] = {"modo": modo, "chiedi": list(chiedi) if chiedi else None,
+                                       "misura": [int(misura[0]), int(misura[1])]}
+        _write_modes(data)
+    cam_log(f"camera {index}: misura scelta {misura[0]}×{misura[1]} ({modo})")
+
+
+def _apri_scelta(index, warm, scelta):
+    """-> (cap, modo, fotogramma, nera) alla misura scelta, o None se la camera adesso ne dà un'altra."""
+    modo = next(m for m in modes() if m[0] == scelta["modo"])
+    cap, frame = _prova_modo(index, modo, warm, scelta["chiedi"])
+    if cap is None:
+        return None
+    if frame is None or (frame.shape[1], frame.shape[0]) != scelta["misura"]:
+        cap.release()
+        cam_log(f"camera {index}: non dà la misura scelta, cerco come sempre")
+        return None
+    return cap, modo[0], frame, is_black(frame)
+
+
+def misure_possibili(index, warm=1.0, basta=None, testa=False):
+    """Prova le misure una alla volta (la camera dev'essere chiusa) e dà {"modo", "chiedi", "misura", "foto"} per ogni
+    misura nuova. Conta quella che arriva davvero, non quella chiesta: molte camere rispondono con la più vicina.
+    `basta`: funzione che dice di smettere. testa: prima il formato compresso, che occupa meno l'USB."""
+    win = sys.platform == "win32"
+    nomi = ("dshow-mjpg", "msmf-1080", "dshow") if testa else ("msmf-1080", "dshow-mjpg", "dshow")
+    prove = [("msmf", None), ("dshow-nativa", None)] if win else [("any-nativa", None)]
+    prove += [(n, w) for w in camera_misure.MISURE for n in (nomi if win else ("any",))]
+    per_nome = {m[0]: m for m in modes()}
+    viste, rotti = set(), {}
+    for nome, chiedi in prove:
+        if basta is not None and basta():
+            return
+        if chiedi in viste or rotti.get(nome, 0) >= 2:
+            continue  # misura già avuta, o un modo che con questa camera non va (nero o non si apre)
+        cap, frame = _prova_modo(index, per_nome[nome], warm, chiedi)
+        if cap is not None:
+            cap.release()
+        if frame is None or is_black(frame) or too_small(frame):
+            rotti[nome] = rotti.get(nome, 0) + 1
+            continue
+        rotti[nome] = 0
+        misura = (frame.shape[1], frame.shape[0])
+        if misura not in viste:
+            viste.add(misura)
+            yield {"modo": nome, "chiedi": chiedi, "misura": misura, "foto": frame}
+
+
+def _senza_tagli(index, modo, warm):
+    """La camera, chiusa, in una misura 4:3 con molti punti: inquadra tutto quello che vede il sensore.
+    -> (cap, modo, fotogramma, nera) o None."""
+    if modo[2] is None:
+        return None
+    for want in camera_misure.QUATTRO_TERZI:
+        cap, frame = _prova_modo(index, modo, warm, want)
+        if cap is None:
+            return None
+        m = None if frame is None or is_black(frame) else (frame.shape[1], frame.shape[0])
+        if m and m[0] * m[1] >= POCHI_PUNTI and camera_misure.piu_alta(m, (16, 9)):
+            scegli_misura(index, modo[0], want, m)
+            return cap, modo[0], frame, False
+        cap.release()
+    return None
+
+
 def _prova_modo(index, modo, warm, want=None):
     """Apre la camera in un modo e ne legge un'immagine. -> (cap, fotogramma) oppure (None, None) se non si apre."""
     name, api_name, size, fourcc = modo
@@ -323,6 +412,21 @@ def _prova_modo(index, modo, warm, want=None):
     return cap, frame
 
 
+def _confronto(viste, frame):
+    """La foto nuova inquadra tutto quello che si vedeva nelle precedenti di forma più alta? True, False, None = boh."""
+    esito = True
+    qui = (frame.shape[1], frame.shape[0])
+    for _p, _m, prima in viste:
+        if not camera_misure.piu_alta((prima.shape[1], prima.shape[0]), qui):
+            continue
+        v = camera_misure.quanto_vede(prima, frame)
+        if v is not None and v < camera_misure.TUTTO:
+            return False
+        if v is None:
+            esito = None
+    return esito
+
+
 def open_capture(index, warm=2.5, first=None, only_first=False, size=None):
     """Apre la telecamera nel primo modo che dà un'immagine non nera e abbastanza grande.
     Restituisce (cap, modo, fotogramma, nera) oppure (None, None, None, True) se non si apre in nessun modo.
@@ -331,8 +435,15 @@ def open_capture(index, warm=2.5, first=None, only_first=False, size=None):
     la più grande. 0.25.1: sotto POCHI_PUNTI si provano, una volta sola, tutti i modi e si tiene il più grande; non se
     è la misura della calibrazione (TIENI). Con only_first gli altri modi si provano solo in questi due casi.
     Mai due aperture insieme: la iCAM, tenuta aperta in un modo, negli altri «non si apre» (EF96).
+    1.0: se c'è una misura scelta si apre quella; e la ricerca non passa a un'immagine più grande che inquadra meno
+    piano (Falcon A1, 2CDA): prova prima una misura 4:3 grande, e se non c'è resta com'era.
     size (0.20.0, camera della testa): risoluzione chiesta al posto di quella dei modi."""
-    nere, viste = [], []  # (luminosità, modo) e (punti, modo) delle prove scartate
+    nere, viste = [], []  # (luminosità, modo) e (punti, modo, fotogramma) delle prove scartate
+    scelta = misura_scelta(index) if size is None else None
+    if scelta is not None:
+        r = _apri_scelta(index, warm, scelta)
+        if r is not None:
+            return r
     fatta = None  # l'ultima prova, ancora aperta: (cap, modo, fotogramma, nera)
     tried = _ordered_modes(index, first)
     cerca = size is None and not gia_cercata(index)
@@ -357,12 +468,35 @@ def open_capture(index, warm=2.5, first=None, only_first=False, size=None):
         fatta = (cap, modo[0], frame, False)
         if not too_small(frame) and (misura in TIENI or not cerca
                                      or punti >= (TANTI_PUNTI if viste else POCHI_PUNTI)):
+            if cerca and misura not in TIENI:
+                vede = _confronto(viste, frame)
+                if vede is not True:
+                    cap.release()
+                    fatta = None
+                    larga = _senza_tagli(index, modo, warm)
+                    if larga is not None:
+                        m = larga[2].shape
+                        segna_cercata(index, f"{m[1]}×{m[0]}")
+                        cam_log(f"camera {index}: {misura[0]}×{misura[1]} può tagliare il piano, uso {m[1]}×{m[0]}")
+                        return larga
+                    if vede is False:
+                        cam_log(f"camera {index}: {misura[0]}×{misura[1]} inquadra meno piano, non la uso")
+                        continue
+                    cap, frame = _prova_modo(index, modo, warm, size)  # non si sa: vale quella con più punti
+                    if cap is None:
+                        continue
+                    if frame is None or is_black(frame):
+                        cap.release()
+                        continue
+                    fatta = (cap, modo[0], frame, False)
             remember_mode(index, modo[0])
             if viste and cerca:
                 segna_cercata(index, f"{misura[0]}×{misura[1]}")
                 cam_log(f"camera {index}: uso {modo[0]}, {misura[0]}×{misura[1]}")
             return fatta
-        viste.append((punti, modo[0]))
+        if cerca and _confronto(viste, frame) is False:
+            continue
+        viste.append((punti, modo[0], frame))
     if not viste and not any(b >= 0 for b, _m in nere):
         if fatta is not None:
             fatta[0].release()
@@ -1082,13 +1216,13 @@ class CameraSource(_FrameSource):
     _cap_lock = None  # c'è solo dopo un'apertura vera
     _ident = ""
 
-    def __init__(self, index, width=1920, height=1080, size=None, prefer=None):
+    def __init__(self, index, width=1920, height=1080, size=None, prefer=None, tieni=None):
+        """tieni (1.0, testa): (modo, misura) della sua calibrazione, da ritrovare se si può."""
         self.index = index
         self.black = False
         probe = LAST_PROBE.get(index)
         if size is not None:  # 0.20.0, camera della testa: 1280 × 720, di preferenza MJPG (meno banda USB)
-            first = remembered_mode(index) if remembered_mode(index) in [m[0] for m in modes()] else prefer
-            self.cap, self.mode, frame, self.black = open_patient(index, warm=1.0, first=first, size=size)
+            self.cap, self.mode, frame, self.black = self._apri_testa(index, size, prefer, tieni)
         elif probe and probe.get("mode"):  # la ricerca (in un thread a parte) ha già provato i modi: niente attese qui
             warm = 0.5 if probe.get("black") else 1.0  # già vista nera: inutile aspettare l'esposizione
             self.cap, self.mode, frame, self.black = open_patient(index, warm=warm, first=probe["mode"],
@@ -1110,6 +1244,36 @@ class CameraSource(_FrameSource):
             with self._lock:
                 self._frame, self._t = frame, time.time()
                 self.size = (frame.shape[1], frame.shape[0])
+
+    @staticmethod
+    def _apri_testa(index, size, prefer, tieni):
+        """1.0: la misura scelta con le foto; se no come sempre. Un modo «nativo» non ascolta la misura chiesta (la
+        U20CAM restava a 640 × 480): senza una calibrazione da rispettare si parte da uno che la ascolta."""
+        noti = {m[0]: m for m in modes()}
+        scelta = misura_scelta(index)
+        if scelta is not None:
+            r = open_patient(index, warm=1.0, first=scelta["modo"], only_first=True,
+                             size=scelta["chiedi"] or scelta["misura"])
+            if r[0] is not None and r[2] is not None and (r[2].shape[1], r[2].shape[0]) == scelta["misura"]:
+                return r
+            if r[0] is not None:
+                r[0].release()
+        first = remembered_mode(index)
+        if first not in noti or (tieni is None and noti[first][2] is None and prefer in noti):
+            first = prefer
+        r = open_patient(index, warm=1.0, first=first, size=size)
+        if tieni is None or r[0] is None or r[2] is None or tieni[0] not in noti:
+            return r
+        vuole = (tieni[0], tuple(tieni[1]))
+        if (r[1], (r[2].shape[1], r[2].shape[0])) == vuole:
+            return r
+        r[0].release()
+        t = open_patient(index, warm=1.0, first=tieni[0], only_first=True, size=vuole[1])
+        if t[0] is not None and t[2] is not None and (t[1], (t[2].shape[1], t[2].shape[0])) == vuole:
+            return t
+        if t[0] is not None:
+            t[0].release()
+        return open_patient(index, warm=1.0, first=first, size=size)
 
     def _lock_focus(self):
         """Spegne la messa a fuoco automatica, se la camera lo permette (prima che parta la lettura).
@@ -1441,6 +1605,11 @@ class SimCamera(_FrameSource):
 # ======================================================================= AutoCam
 PERSO_STOP = 1.0  # mm: oltre, la macchina ha perso passi e la calibrazione non vale (0.23.11)
 PERSO_AVVISO = 0.5
+# 1.0: lo stesso controllo già dopo 2, 6 e 18 dischi, quando la camera non è ancora calibrata e la misura è più
+# grossolana. Serve a fermarsi prima che la testa arrivi a un finecorsa, non a dare un voto. I dischi stanno a 12 mm dal
+# bordo: chi perde più di 1,2 mm a disco si ferma al primo, più di 0,4 al secondo, più di 0,1 al terzo, e fra un
+# controllo e l'altro nessuno di questi arriva a 12 mm
+PERSO_PRESTO = {2: 2.5, 6: 2.5, 18: 2.0}  # {dischi incisi: mm oltre cui ci si ferma}
 
 
 def causa_motori(ctl):
@@ -1484,6 +1653,111 @@ class CalibrationCancelled(Exception):
     pass
 
 
+def puntino_vietato(profile):
+    """1.0: il puntino a bassa potenza non si usa con un raggio che non si vede (infrarosso, CO2: nessuno si accorge che
+    è acceso, e la camera non lo vede) né con la potenza regolata dalla manopola (K40: l'«1–3 %» sarebbe la potenza
+    piena della manopola, e il cartone si incide). Stessa regola di Puntino e Lucciola (occhiali.invisibile)."""
+    from . import occhiali
+
+    return bool(getattr(profile, "power_knob", False)) or bool(occhiali.invisibile(profile))
+
+
+def perche_niente_puntino():
+    return tr("Con questo laser il puntino non si usa: il raggio è invisibile, oppure la potenza si regola con la "
+              "manopola e il laser inciderebbe. Scegli il metodo con il bersaglio inciso.")
+
+
+class DiscoVietato(RuntimeError):
+    """1.0: il disco cadrebbe in una zona vietata alla testa. Il programma del disco non è partito e la testa non si è
+    mossa: quel disco si salta, la calibrazione va avanti con gli altri."""
+
+
+class PosizionePersa(RuntimeError):
+    """1.0: un disco di controllo inciso a metà dice che la testa non è più dove la scheda crede."""
+
+    def __init__(self, mm):
+        super().__init__(f"{mm:.1f} mm")
+        self.mm = float(mm)
+
+
+def perso_in_riga(p0, i0, p1, i1, pc, ic):
+    """Come posizione_persa quando c'è solo la prima fila: due dischi della fila (p0 → p1, stessa Y) e un disco di
+    controllo sulla stessa fila. La scala è quella fra i due dischi, uguale nei due versi. -> mm o None."""
+    a = (np.array(i1, float) - np.array(i0, float)) / (p1[0] - p0[0]) if p1[0] != p0[0] else np.zeros(2)
+    scala = float(np.hypot(*a))
+    if scala < 1e-6:
+        return None
+    return float(np.hypot(*(np.array(ic, float) - np.array(i0, float) - a * (pc[0] - p0[0])))) / scala
+
+
+DISCO_LIBERO = 6.0  # mm fra i centri di due dischi (Ø 4) perché nella foto restino due macchie separate
+
+
+def perso_in_curva(p0, i0, i1, i2, passo, pc, ic):
+    """Come perso_in_riga con tre dischi di fila alla stessa distanza `passo` (p0 il primo): la curva che passa per i
+    tre segue anche una lente molto curva, dove la retta fra due dischi sbaglia di oltre 1 mm. -> mm o None."""
+    a, b, c = (np.array(v, float) for v in (i0, i1, i2))
+    scala = float(np.hypot(*(b - a))) / abs(passo) if passo else 0.0
+    if scala < 1e-6:
+        return None
+    t = (pc[0] - p0[0]) / passo
+    atteso = a * (t - 1.0) * (t - 2.0) / 2.0 - b * t * (t - 2.0) + c * t * (t - 1.0) / 2.0
+    return float(np.hypot(*(np.array(ic, float) - atteso))) / scala
+
+
+def perso_vicino(p0, i0, px, ix, py, iy, pc, ic):
+    """Scarto (mm) del disco di controllo pc/ic rispetto al disco p0/i0, con la scala e il verso presi dai due dischi
+    vicini: px sulla stessa fila, py sulla stessa colonna. Vale qualunque lente abbia la camera. -> mm o None."""
+    dx, dy = px[0] - p0[0], py[1] - p0[1]
+    if abs(dx) < 1e-6 or abs(dy) < 1e-6:
+        return None
+    J = np.stack([(np.array(ix, float) - np.array(i0, float)) / dx, (np.array(iy, float) - np.array(i0, float)) / dy],
+                 axis=1)
+    atteso = J @ np.array([pc[0] - p0[0], pc[1] - p0[1]], float)
+    try:
+        err = np.linalg.solve(J, np.array(ic, float) - np.array(i0, float) - atteso)
+    except np.linalg.LinAlgError:
+        return None
+    return float(np.hypot(*err))
+
+
+def coppia_vista(visti, fatti, n):
+    """I primi due dischi vicini della prima fila, già incisi e visti tutti e due. -> (a, a + 1) o None."""
+    for a in range(min(fatti, n) - 1):
+        if a in visti and a + 1 in visti:
+            return a, a + 1
+    return None
+
+
+def sopra(k, n):
+    """Il disco della fila dopo sulla stessa colonna del disco k (la griglia è a serpentina)."""
+    return (k // n + 1) * n + (n - 1 - k % n)
+
+
+def posto_finale(grid, n, k):
+    """Dove incidere il disco di controllo finale: a 8 mm dal disco k, sulla sua fila, verso il centro. None se lì
+    toccherebbe il disco vicino (piani molto piccoli, o margini scelti grandi): un disco che ne tocca un altro nella
+    foto è una macchia sola, e la misura direbbe «posizione persa» a una macchina che non ha perso niente."""
+    if len(grid) < 2 or n < 2:
+        return None
+    passo = abs(grid[1][0] - grid[0][0])
+    if passo - 8.0 < DISCO_LIBERO:
+        return None
+    fila = [g[0] for g in grid[(k // n) * n:(k // n + 1) * n]]
+    x, y = grid[k]
+    return (x + (8.0 if x <= (min(fila) + max(fila)) / 2.0 else -8.0), y)
+
+
+class _Prospettiva:
+    """La sola prospettiva dei dischi visti finora, al posto della calibrazione che ancora non c'è."""
+
+    def __init__(self, pairs):
+        self.H, _ = cv2.findHomography(np.float32([p[0] for p in pairs]), np.float32([p[1] for p in pairs]), cv2.LMEDS)
+
+    def bed_to_img(self, pts):
+        return cv2.perspectiveTransform(np.float64(pts).reshape(-1, 1, 2), self.H).reshape(-1, 2)
+
+
 class BoardRebooted(RuntimeError):
     """0.21.2: la scheda si è riavviata da sola mentre la calibrazione muoveva la testa (rapporti E933 e 44A1)."""
 
@@ -1500,21 +1774,30 @@ class BoardRebooted(RuntimeError):
                             "l'alimentazione del laser, poi rifai l'homing e riprova"))
 
 
-def disc_lines(ux, uy, s, feed):
-    """Un disco pieno Ø 4 mm (quattro cerchi) centrato in (ux, uy), in coordinate di lavoro assolute."""
+def disc_lines(ux, uy, s, feed, vel=giri.VEL_MAX):
+    """Un disco pieno Ø 4 mm (quattro cerchi) centrato in (ux, uy), in coordinate di lavoro assolute. 1.0: ci si va a
+    laser spento con la velocità `vel` scritta, non più in G0 (che va alla velocità massima della scheda)."""
     out = []
     for r in (2.0, 1.5, 1.0, 0.5):
-        out += [f"G0 X{ux + r:.3f} Y{uy:.3f}", f"G1 F{feed:.0f} S{s:.0f}", f"G2 X{ux + r:.3f} Y{uy:.3f} I{-r:.3f} J0",
+        out += [giri.vai(ux + r, uy, vel), f"G1 F{feed:.0f} S{s:.0f}", f"G2 X{ux + r:.3f} Y{uy:.3f} I{-r:.3f} J0",
                 "S0"]
     return out
 
 
-def test_disc_lines(s, feed):
+def test_disc_lines(s, feed, vel=giri.VEL_MAX):
     """0.23.10: un disco di prova dove sta la testa adesso (in relativo, la testa torna al punto di partenza)."""
     out = ["G91 G21", "M4 S0"]
     for r in (2.0, 1.5, 1.0, 0.5):
-        out += [f"G0 X{r:.3f}", f"G1 F{feed:.0f} S{s:.0f}", f"G2 X0 Y0 I{-r:.3f} J0", "S0", f"G0 X{-r:.3f}"]
+        out += [f"G1 X{r:.3f} S0 F{vel:.0f}", f"G1 F{feed:.0f} S{s:.0f}", f"G2 X0 Y0 I{-r:.3f} J0", "S0",
+                f"G1 X{-r:.3f} S0 F{vel:.0f}"]
     return out + ["M5 S0", "G90"]
+
+
+def griglia_incisa(profile):
+    """I dischi dell'ultimo bersaglio inciso con questa macchina, [(x, y, riga, colonna)]: quelli segnati nel profilo, o
+    (cartoni incisi fino alla 0.25.1) la griglia di sempre a 14 mm dai bordi."""
+    q = giri.riquadro_valido(getattr(profile, "dischi_incisi", None), profile.bed_x, profile.bed_y)
+    return cc.seq_grid(profile.bed_x, profile.bed_y) if q is None else cc.seq_grid_in(q)
 
 
 SPOT_MAX_MM = 5.0  # 0.23.13: oltre, una calibrazione del piano non si tiene (e una già salvata si segnala)
@@ -1591,6 +1874,7 @@ class AutoCam(QObject):
         self._reboots0 = getattr(self.ctl, "reboots", 0)
         self._t_start = time.time()  # 0.23.17: un allarme 1 di prima della calibrazione non è colpa sua
         self._homed0 = bool(getattr(self.ctl, "homed", False))  # 0.23.19: bordi imparati solo con lo zero vero
+        self._passata = giri.Passata()  # 1.0: dove la testa è già stata senza toccare niente
         from . import motori_fermi
 
         # 0.23.12 (Jens, Ortur R2): un solo meccanismo per tutte le procedure che parcheggiano e fotografano.
@@ -1698,10 +1982,20 @@ class AutoCam(QObject):
             raise BoardRebooted(self.profile, get() if callable(get) else None)
         if not self.ctl.connected:
             raise RuntimeError(tr("macchina disconnessa"))
-        if finecorsa and (riavviata or self.ctl.last_status.get("state") == "Alarm"):
+        if finecorsa:  # 1.0: anche se lo stato «Alarm» non è ancora arrivato (il messaggio usciva generico)
             # 0.23.17 (Stefano Modena, Falcon A1 Pro, rapporto 9317): finecorsa toccato durante la calibrazione
             tx, ty = self.profile.travel()
-            lato = self._impara_bordo()
+            tocco, lato_vero = self._spiega_tocco()
+            if tocco == "persa":  # 1.0 (evoluzione2, E18 PRO, 30/12): l'area non c'entra, e non c'è nessun bordo nuovo
+                self._note("finecorsa toccato dove la testa era già passata, o dal lato dell'homing: posizione persa")
+                raise RuntimeError(tr(
+                    "la testa ha toccato un finecorsa (allarme 1) in un punto dove non dovrebbe essercene uno: la "
+                    "macchina ha perso la posizione, cioè la testa non era più dove la scheda credeva (oppure il "
+                    "finecorsa è scattato per un disturbo). L'area di lavoro del profilo non c'entra. Controlla che "
+                    "cinghie e pulegge siano ben strette e che cavi e tubo dell'aria non tirino la testa; se succede "
+                    "ancora, abbassa la velocità dei movimenti nella scheda Camera. Poi sblocca, fai "
+                    "l'homing e ricomincia da capo.") + causa_motori(self.ctl))
+            lato = self._impara_bordo(lato_vero)
             # 0.23.19 (prova sul B1): il bordo toccato resta annotato nel profilo e i giri automatici successivi ne
             # stanno lontani; lo si dice in coda alla spiegazione di sempre
             nota = (" " + tr("Ho preso nota del bordo toccato ({0}): da ora i movimenti automatici ne restano più "
@@ -1721,7 +2015,27 @@ class AutoCam(QObject):
         if self.ctl.last_status.get("state") == "Alarm":
             raise RuntimeError(tr("la macchina è in allarme: sblocca o fai l'homing e riprova"))
 
-    def _wait_idle(self, timeout=60):
+    def _vel(self):
+        """1.0: la velocità di ogni spostamento di questa procedura (vedi giri.py)."""
+        return giri.velocita(self.profile, getattr(self, "feed", None))
+
+    def _manda(self, righe):
+        """1.0: un programma di servizio (dischi, puntino, griglia): fermato a metà non si riprende e non conta come
+        lavoro della persona."""
+        self.ctl.prossimo_di_servizio = True
+        self.ctl.stream_job(righe)
+
+    def _segna_passata(self, r=0.0):
+        mp = (getattr(self.ctl, "last_status", None) or {}).get("MPos")
+        if mp and getattr(self, "_passata", None) is not None:
+            try:
+                self._passata.segna(*self.profile.to_bed(float(mp[0]), float(mp[1])), r)
+            except (TypeError, ValueError, IndexError):
+                pass
+
+    def _wait_idle(self, timeout=None):
+        if timeout is None:
+            timeout = giri.attesa(self.profile, self._vel())
         time.sleep(0.3)
         end = time.time() + timeout
         seen, stable = 0.0, 0
@@ -1732,6 +2046,7 @@ class AutoCam(QObject):
                 seen = self.ctl.status_time
                 stable += 1
                 if stable >= 2:
+                    self._segna_passata()
                     return
             elif st != "Idle":
                 stable = 0
@@ -1792,7 +2107,7 @@ class AutoCam(QObject):
                 self._wait_idle()
                 self.park = park
                 self.last_photo = cc._avg(self.cam.frames(3, after=time.time() + 0.3))
-                self.target_grid = [g[:2] for g in cc.seq_grid(self.profile.bed_x, self.profile.bed_y)]
+                self.target_grid = [g[:2] for g in griglia_incisa(self.profile)]
                 self.photo_ready.emit(self)
                 self._fine(None, "")
             except CalibrationCancelled:
@@ -1830,7 +2145,7 @@ class AutoCam(QObject):
         from . import head_camera as hc
 
         self._safe_off()
-        self.feed = self.FEED_PROVA
+        self.feed = min(self.FEED_PROVA, self._vel())
         x0, y0, x1, y1 = hc.safe_box(self.profile, self.ctl)
         cu, cv = self.profile.home_corner()
         a = (x0 if cu <= 0.0 else x1, y0 if cv <= 0.0 else y1)
@@ -1841,9 +2156,9 @@ class AutoCam(QObject):
             self.progress.emit(i, n, tr("Giro di prova a laser spento, passo {0} di {1}: se la testa va verso un bordo, "
                                         "ferma subito.", i + 1, n))
             self._goto_bed(a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f)
-            self._wait_idle(180)
+            self._wait_idle()
         self._check()
-        self.feed = self.FEED_A_MANO
+        self.feed = giri.velocita(self.profile, self.FEED_A_MANO)
 
     def _safe_off(self):
         try:
@@ -1860,10 +2175,17 @@ class AutoCam(QObject):
             return self._testa_method()
         if self.method == "clic":
             return self._clic_method()
-        grid = cc.calibration_grid(bx, by, self.grid_n)
+        # 1.0: anche i punti del puntino stanno nella zona sicura (margine scelto, bordi toccati)
+        q = giri.riquadro_dischi(self.profile, self.ctl, 15.0)
+        grid = cc.calibration_grid_in(q, self.grid_n)
         size = self.cam.size
         if self.method in ("auto", "spot"):
-            pairs = self._spot_method(grid)
+            vietato = puntino_vietato(self.profile)
+            if vietato and self.method == "spot":
+                return None, perche_niente_puntino()
+            if vietato:
+                self._note("calibrazione della camera: puntino saltato (raggio invisibile o potenza dalla manopola)")
+            pairs = None if vietato else self._spot_method(grid)
             if pairs is not None and len(pairs) >= 9:
                 model = cc.fit_with_validation([p[0] for p in pairs], [p[1] for p in pairs], (bx, by), self.cam.size)
                 # 0.23.13 (rapporto 4B3A): scelto a mano, il puntino laser passava con qualunque errore; è stata
@@ -1877,8 +2199,11 @@ class AutoCam(QObject):
                                     "troppo per usarla. Prova il metodo con il bersaglio inciso.", shown_error_mm(model))
             if self.method == "spot":
                 return None, tr("Il puntino laser non è stato visto abbastanza: prova il metodo con bersaglio inciso")
-            self._spot_failed = True  # 0.21.2: nel messaggio del cartone si spiega che i lampi erano il primo metodo
-        pairs = self._sequential_method()
+            self._spot_failed = not vietato  # 0.21.2: nel messaggio del cartone si spiega che i lampi erano il primo metodo
+        try:
+            pairs = self._sequential_method()
+        except PosizionePersa as exc:
+            return None, self._perso(exc.mm, a_meta=True)
         tot = len(self.target_grid or grid)
         if len(pairs) < 9:
             return None, (tr("Trovati solo {0} cerchi su {1}: controlla che il cartone sia nella zona inquadrata e ben illuminato", len(pairs), tot))
@@ -1886,12 +2211,7 @@ class AutoCam(QObject):
         perso = posizione_persa(model, getattr(self, "controllo", None))
         self.perso_mm = perso
         if perso is not None and perso > PERSO_STOP:
-            self._note(f"calibrazione della camera: disco di controllo spostato di {perso:.2f} mm")
-            return None, tr("Durante l'incisione la macchina ha perso la posizione di circa {0:.1f} mm: il disco di "
-                            "controllo, inciso vicino al primo, non è dove dovrebbe. La camera non c'entra: controlla "
-                            "le cinghie (soprattutto quella dell'asse avanti-indietro), che le pulegge non slittino e "
-                            "la corrente dei motori, poi rifai la calibrazione. Prova semplice: incidi un rettangolo "
-                            "grande e guarda se l'ultimo lato si chiude sul primo punto.", perso) + causa_motori(self.ctl)
+            return None, self._perso(perso)
         if self.visible is not None:
             # oltre l'ultimo cerchio la correzione vale ancora per poco
             vis = cc.limit_to_points(model, [p[0] for p in pairs], bx, by)
@@ -1903,6 +2223,27 @@ class AutoCam(QObject):
             txt += tr("\nAttenzione: durante l'incisione la macchina si è spostata di {0:.1f} mm da sola (disco di "
                       "controllo). Se la precisione non basta, controlla le cinghie.", perso) + causa_motori(self.ctl)
         return model, txt
+
+    def _perso(self, mm, a_meta=False):
+        """La macchina ha perso la posizione di mm: si annota, si toglie la fiducia nello zero (la prossima volta si
+        rifà l'homing) e si spiega. -> testo."""
+        self._note(f"calibrazione della camera: disco di controllo spostato di {mm:.2f} mm"
+                   + (", mi fermo qui" if a_meta else ""))
+        self.perso_mm = mm
+        self.last_photo = None  # i dischi sono fuori posto: metterli a mano darebbe una calibrazione sbagliata
+        if getattr(self.ctl, "homed", False) and getattr(self.profile, "homing", False):
+            self.ctl.homed = False
+            try:
+                self.ctl.homed_changed.emit(False, getattr(self.ctl, "negative_space", False))
+            except (AttributeError, RuntimeError):
+                pass
+        return (tr("Durante l'incisione la macchina ha perso la posizione di circa {0:.1f} mm: il disco di "
+                   "controllo, inciso vicino al primo, non è dove dovrebbe. La camera non c'entra: controlla "
+                   "le cinghie (soprattutto quella dell'asse avanti-indietro), che le pulegge non slittino e "
+                   "la corrente dei motori, poi rifai la calibrazione. Prova semplice: incidi un rettangolo "
+                   "grande e guarda se l'ultimo lato si chiude sul primo punto.", mm)
+                + (" " + tr("Mi sono fermato prima della fine perché la testa, continuando, sarebbe potuta arrivare "
+                            "contro un finecorsa.") if a_meta else "") + causa_motori(self.ctl))
 
     def _result_text(self, model, found, total):
         txt = (f"Calibrazione riuscita ({self.used_method}): {found}/{total} punti, "
@@ -1923,7 +2264,29 @@ class AutoCam(QObject):
         for line in (f"M3 S{s:.0f}", "G91 G1 X0.3 F30", "G1 Y0.3", "G1 X-0.3", "G1 Y-0.3", "G90 M5 S0"):
             self.ctl.send_line(line)
 
-    def _impara_bordo(self):
+    def _dove_tocco(self):
+        """Il punto del piano dove la scheda credeva di essere all'allarme, o None."""
+        mp = (self.ctl.last_status or {}).get("MPos")
+        try:
+            return self.profile.to_bed(float(mp[0]), float(mp[1])) if mp else None
+        except (TypeError, ValueError, IndexError):
+            return None
+
+    def _spiega_tocco(self):
+        """1.0: un finecorsa toccato adesso è un bordo vero o una posizione persa? -> vedi giri.spiega_tocco."""
+        if getattr(self, "_meta", None) is None:
+            return "", ""
+        # la posizione vale solo se la scheda l'ha detta dopo l'allarme: quella di prima può essere indietro di molti mm
+        quando = (getattr(self.ctl, "_last_alarm", (0, 0.0)) or (0, 0.0))[1]
+        fine = time.time() + 0.5
+        while getattr(self.ctl, "status_time", 0.0) <= quando and time.time() < fine:
+            time.sleep(0.05)
+        dove = self._dove_tocco() if getattr(self.ctl, "status_time", 0.0) > quando else None
+        meta, verso = self._meta
+        return giri.spiega_tocco(self.profile, getattr(self, "_passata", None) or giri.Passata(), meta, verso, dove,
+                                 bool(getattr(self, "_homed0", False)))
+
+    def _impara_bordo(self, lato_vero=""):
         """0.23.19: dopo un finecorsa in un movimento automatico annota nel profilo il bordo toccato (una volta sola
         per procedura). Ritorna il lato o ""."""
         if getattr(self, "_bordo_fatto", False):
@@ -1933,14 +2296,12 @@ class AutoCam(QObject):
             return ""
         from . import head_camera as hc
 
-        da, verso = self._meta
-        mp = self.ctl.last_status.get("MPos")
-        try:
-            dove = self.profile.to_bed(float(mp[0]), float(mp[1])) if mp else None
-        except (TypeError, ValueError, IndexError):
-            dove = None
+        _da, verso = self._meta
+        dove = self._dove_tocco()
         if dove is None:
             return ""
+        if lato_vero:  # 1.0: in diagonale, il lato che spiega il tocco (non quello verso cui ci si muoveva di più)
+            verso = (verso[0], 0.0) if lato_vero[0] == "x" else (0.0, verso[1])
         lato = hc.impara_bordo(self.profile, dove, verso)
         if lato:
             try:
@@ -1949,12 +2310,18 @@ class AutoCam(QObject):
                 pass
         return lato
 
-    def _goto_bed(self, x, y):
+    def _da_dove(self):
+        """Il punto da cui parte il prossimo spostamento: la meta di quello prima o, al primo, dove la scheda dice di
+        essere (dopo l'homing la testa è nell'angolo di casa: senza questo il primo spostamento non aveva un verso, e
+        un finecorsa toccato lì veniva annotato sul lato sbagliato)."""
         da = getattr(self, "_meta", None)
-        prima = da[0] if da else None
+        return da[0] if da else self._dove_tocco()
+
+    def _goto_bed(self, x, y):
+        prima = self._da_dove()
         self._meta = ((x, y), (x - prima[0], y - prima[1]) if prima else (0.0, 0.0))  # 0.23.19: dove e in che verso
         mx, my = self.profile.to_machine(x, y)
-        self.ctl.goto_machine(mx, my, getattr(self, "feed", 6000))
+        self.ctl.goto_machine(mx, my, self._vel())
 
     # ---- 0.23.19: Autocalibrazione, prima fase — la camera guarda la testa che si muove, a laser spento
     esito_testa = None  # core.autocal_testa.Esito dell'ultimo giro
@@ -2280,31 +2647,120 @@ class AutoCam(QObject):
         wx, wy = self.ctl.wco
         mx, my = self.profile.to_machine(x, y)
         ux, uy = mx - wx, my - wy
-        job = ["G90 G21", "M4 S0"] + disc_lines(ux, uy, self._s(self.target_pct), self.target_feed)
+        prima, meta_prima = self._da_dove(), getattr(self, "_meta", None)
+        self._meta = ((x, y), (x - prima[0], y - prima[1]) if prima else (0.0, 0.0))
+        job = ["G90 G21", "M4 S0"] + disc_lines(ux, uy, self._s(self.target_pct), self.target_feed, self._vel())
         job += ["M5 S0"]
         done = threading.Event()
         result = {}
+        vietato = []
 
         def on_done(ok, msg):
             result.update(ok=ok, msg=msg)
             done.set()
 
+        def on_no(rif):
+            vietato.append(rif)
+
+        rifiuti = getattr(self.ctl, "zone_refused", None)
         self.ctl.job_finished.connect(on_done)
+        if rifiuti is not None:
+            rifiuti.connect(on_no)
         try:
-            self.ctl.stream_job(job)
+            self._manda(job)
             while not done.wait(0.1):
                 self._check()
         finally:
-            try:
-                self.ctl.job_finished.disconnect(on_done)
-            except (RuntimeError, TypeError):
-                pass
+            for segnale, fn in ((self.ctl.job_finished, on_done), (rifiuti, on_no)):
+                try:
+                    if segnale is not None:
+                        segnale.disconnect(fn)
+                except (RuntimeError, TypeError):
+                    pass
+        if not result.get("ok") and vietato:
+            self._meta = meta_prima  # la testa non è partita
+            raise DiscoVietato(result.get("msg", ""))
         if not result.get("ok"):
             # 0.23.18 (riesame della F, problema 6): se il disco si è fermato per un finecorsa toccato adesso, la
             # spiegazione giusta è quella dell'area (la dà _check), non «lavoro interrotto dall'allarme 1»
             self._check()
             raise RuntimeError(result.get("msg", "incisione interrotta"))
         self._wait_idle()
+        self._segna_passata(giri.RAGGIO_DISCO)
+
+    def _disco_di_controllo(self, x, y, prev, park, testo):
+        """Incide un disco in più vicino al primo e lo cerca nella foto. -> ((u, v) o None, foto nuova)."""
+        self._check()
+        self.progress.emit(len(self.target_grid), len(self.target_grid), testo)
+        try:
+            self._burn_disc(x, y)
+        except DiscoVietato:
+            return None, prev
+        self._goto_bed(*park)
+        self._wait_idle()
+        cur = cc._avg(self.cam.frames(3, after=time.time() + 0.25))
+        blobs = cc.find_dark_blobs([prev], [cur], min_area=6)
+        if blobs:
+            blobs.sort(key=lambda b: -b[2])
+            if len(blobs) == 1 or blobs[1][2] <= 0.5 * blobs[0][2]:
+                return (blobs[0][0], blobs[0][1]), cur
+        return None, cur
+
+    def _controllo_presto(self, fatti, grid, n, pairs, prev, park):
+        """1.0 (evoluzione2, E18 PRO, 30/12: 36 dischi incisi, poi contro il finecorsa): lo stesso controllo della fine
+        già dopo 2, 6 e 18 dischi. I dischi in più stanno vicino al primo disco visto (di solito il primo inciso; non
+        lui se la testa parcheggiata lo copre), lontani da tutti almeno 8 mm; se non ci stanno, o se mancano i dischi
+        per misurare, si salta e lo si scrive nel registro. Ferma con PosizionePersa. -> foto nuova."""
+        limite = PERSO_PRESTO.get(fatti)
+        if limite is None:
+            return prev
+        g, mm, perche = self.guess, None, ""
+        testo = tr("Controllo che la testa sia ancora al suo posto…")
+        if fatti <= n:
+            dx = 16.0 if fatti < n else 24.0
+            due = coppia_vista(g, fatti, n)
+            if due is None:
+                perche = "due dischi vicini della prima fila non si vedono"
+            elif abs(grid[due[1]][0] - grid[due[0]][0]) < dx + 8.0:
+                perche = "dischi troppo vicini fra loro"
+            else:
+                a, b = due
+                passo = grid[b][0] - grid[a][0]
+                c = (grid[a][0] + math.copysign(dx, passo), grid[a][1])
+                uv, prev = self._disco_di_controllo(*c, prev, park, testo)
+                if uv is None:
+                    perche = "il disco di controllo non si vede"
+                elif b + 1 < min(fatti, n) and b + 1 in g:
+                    mm = perso_in_curva(grid[a], g[a], g[b], g[b + 1], passo, c, uv)
+                else:
+                    mm = perso_in_riga(grid[a], g[a], grid[b], g[b], c, uv)
+        else:
+            k = min((i for i in g if i < fatti), default=None)
+            if k is None or len(pairs) < 9:
+                perche = "troppo pochi dischi visti"
+            elif abs(grid[n][1] - grid[0][1]) < 18.0:
+                perche = "dischi troppo vicini fra loro"
+            else:
+                c = (grid[k][0], grid[k][1] + math.copysign(8.0, grid[n][1] - grid[0][1]))
+                uv, prev = self._disco_di_controllo(*c, prev, park, testo)
+                # i due vicini del disco k: stessa fila (prima o dopo di lui) e stessa colonna (fila dopo)
+                lato = next((j for j in (k + 1, k - 1) if j in g and 0 <= j < fatti and j // n == k // n), None)
+                su = sopra(k, n)
+                if uv is None:
+                    perche = "il disco di controllo non si vede"
+                elif lato is not None and su in g and su < fatti:
+                    mm = perso_vicino(grid[k], g[k], grid[lato], g[lato], grid[su], g[su], c, uv)
+                else:
+                    m = _Prospettiva(pairs)
+                    mm = None if m.H is None else posizione_persa(m, (grid[k], g[k], c, uv))
+        if mm is None:
+            self._note(f"calibrazione della camera: controllo dopo {fatti} dischi saltato"
+                       + (f" ({perche})" if perche else ""))
+        else:
+            self._note(f"calibrazione della camera: controllo dopo {fatti} dischi, scarto {mm:.1f} mm")
+            if mm > limite:
+                raise PosizionePersa(mm)
+        return prev
 
     def _sequential_method(self, n=6):
         """Incide un disco alla volta su una griglia n×n di tutto il piano e dopo ognuno fotografa con la testa
@@ -2319,7 +2775,13 @@ class AutoCam(QObject):
         self._ask(ask)
         park, cover = self._park()
         self.park = park
-        grid = [g[:2] for g in cc.seq_grid(bx, by, n)]  # stesso ordine di prima (serpentina dallo zero)
+        # 1.0: tutti i dischi nella zona sicura; dove sono stati incisi si ricorda, per metterli a mano anche dopo
+        q = giri.riquadro_dischi(self.profile, self.ctl, cc.SEQ_MARGIN)
+        grid = [g[:2] for g in cc.seq_grid_in(q, n)]  # stesso ordine di prima (serpentina dallo zero)
+        v = self._vel()
+        self._note(f"calibrazione della camera: spostamenti a {v:.0f} mm/min, dischi da X{q[0]:.0f} Y{q[1]:.0f} a "
+                   f"X{q[2]:.0f} Y{q[3]:.0f}, $1={(getattr(self.ctl, 'board_settings', None) or {}).get(1, '?')}, "
+                   f"motori tenuti alimentati: {'sì' if self.keep_motors else 'no'}")
         self.target_grid = grid
         self.guess = {}
         self._goto_bed(*park)
@@ -2327,10 +2789,28 @@ class AutoCam(QObject):
         prev = cc._avg(self.cam.frames(3, after=time.time() + 0.25))
         H_img, W_img = prev.shape[:2]
         pairs = []
+        vietati, ricordato = 0, False
         for i, (x, y) in enumerate(grid):
             self._check()
+            if i:
+                prev = self._controllo_presto(i, grid, n, pairs, prev, park)
             self.progress.emit(i, len(grid), tr("Disco {0} di {1}  ·  X{2:.0f} Y{3:.0f}  ·  visti finora {4}", i + 1, len(grid), x, y, len(pairs)))
-            self._burn_disc(x, y)
+            try:
+                self._burn_disc(x, y)
+            except DiscoVietato:
+                # il disco cadrebbe in una zona vietata alla testa (un morsetto, un perno): prima la calibrazione si
+                # fermava lì, con i dischi già incisi buttati. Si salta: ne bastano nove
+                vietati += 1
+                continue
+            if not ricordato:
+                # il riquadro si ricorda solo quando il primo disco è inciso davvero: fino a lì sul piano può esserci
+                # ancora il cartone di prima, e i suoi dischi vanno cercati dov'erano
+                ricordato = True
+                self.profile.dischi_incisi = [round(float(v), 3) for v in q]
+                try:
+                    self.profile.save()
+                except (OSError, AttributeError):
+                    pass
             self._goto_bed(*park)
             self._wait_idle()
             cur = cc._avg(self.cam.frames(3, after=time.time() + 0.25))
@@ -2352,22 +2832,20 @@ class AutoCam(QObject):
         # la macchina perdeva passi a ogni disco): un disco di controllo inciso a 8 mm dal primo, alla fine. Se nella
         # foto non sta a 8 mm dal primo, la macchina ha perso la posizione durante l'incisione: lo si dice chiaro invece
         # di dare la colpa a «un disco sbagliato» (vedi _calibrate)
+        if vietati:
+            self._note(f"calibrazione della camera: {vietati} dischi saltati perché in una zona vietata alla testa")
+        # 1.0: vicino al primo disco VISTO (il primo inciso può restare sotto la testa parcheggiata: prima, in quel caso,
+        # il controllo non si faceva e nessuno lo sapeva), e solo se il disco in più non tocca il vicino
         self.controllo = None
-        if grid and 0 in self.guess:
-            x0, y0 = grid[0]
-            dx = 8.0 if x0 + 8.0 < bx - 5 else -8.0
-            self._check()
-            self.progress.emit(len(grid), len(grid), tr("Disco di controllo vicino al primo…"))
-            self._burn_disc(x0 + dx, y0)
-            self._goto_bed(*park)
-            self._wait_idle()
-            cur = cc._avg(self.cam.frames(3, after=time.time() + 0.25))
-            blobs = cc.find_dark_blobs([prev], [cur], min_area=6)
-            prev = cur
-            if blobs:
-                blobs.sort(key=lambda b: -b[2])
-                if len(blobs) == 1 or blobs[1][2] <= 0.5 * blobs[0][2]:
-                    self.controllo = ((x0, y0), self.guess[0], (x0 + dx, y0), (blobs[0][0], blobs[0][1]))
+        k = min(self.guess, default=None)
+        c = None if k is None else posto_finale(grid, n, k)
+        if c is None:
+            self._note("calibrazione della camera: disco di controllo finale saltato ("
+                       + ("nessun disco visto" if k is None else "dischi troppo vicini fra loro") + ")")
+        else:
+            uv, prev = self._disco_di_controllo(*c, prev, park, tr("Disco di controllo vicino al primo…"))
+            if uv is not None:
+                self.controllo = (grid[k], self.guess[k], c, uv)
         if len(pairs) >= 6:  # scarto le associazioni sbagliate (riflessi, polvere): devono stare su una prospettiva
             bp = np.float32([p[0] for p in pairs])
             ip = np.float32([p[1] for p in pairs])
@@ -2480,7 +2958,7 @@ class AutoCam(QObject):
             mx, my = self.profile.to_machine(x, y)
             ux, uy = mx - wx, my - wy  # coordinate di lavoro del G-code
             # disco pieno Ø 4 mm: ben visibile anche su cartone scuro o con la camera lontana
-            job += disc_lines(ux, uy, s, self.target_feed)
+            job += disc_lines(ux, uy, s, self.target_feed, self._vel())
         job += ["M5 S0"]
         done = threading.Event()
         result = {}
@@ -2492,7 +2970,7 @@ class AutoCam(QObject):
 
         self.ctl.job_finished.connect(on_done)
         try:
-            self.ctl.stream_job(job)
+            self._manda(job)
             while not done.wait(0.2):
                 self._check()
         finally:

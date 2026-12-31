@@ -74,9 +74,11 @@ def can_resume(lines, upto):
     return True, ""
 
 
-def resume_program(lines, upto, back=0):
+def resume_program(lines, upto, back=0, feed=None):
     """Programma per riprendere dalla riga `upto` (indice nelle righe originali).
-    back: righe di sicurezza da rifare prima del punto (sovrapposizione)."""
+    back: righe di sicurezza da rifare prima del punto (sovrapposizione).
+    feed (0.25.2): velocità dell'andata al punto, a laser spento (profile.approach_speed()); None = G0, la massima. Prima
+    era sempre G0, anche con gli spostamenti lenti accesi, e proprio appena fatto l'homing."""
     start = max(0, upto - back)
     st = analyse(lines, start)
     while start > 0 and st["motion"] in (2, 3):
@@ -92,8 +94,13 @@ def resume_program(lines, upto, back=0):
         out.append(st.get("air_cmd", "M8"))  # lo stesso comando del lavoro
     elif st.get("air_cmd") or st.get("air_off"):
         out.append(st.get("air_off", "M9"))  # un lavoro senza comandi dell'aria resta senza
+    slow = False
     if st["x"] is not None and st["y"] is not None:
-        out.append(f"G0 X{st['x']:.3f} Y{st['y']:.3f}")
+        if feed:
+            out.append(f"G1 X{st['x']:.3f} Y{st['y']:.3f} S0 F{feed:g}")
+            slow = True
+        else:
+            out.append(f"G0 X{st['x']:.3f} Y{st['y']:.3f}")
     if st["laser"] != "M5":
         out.append(f"{st['laser']} S0")
     # 0.23.7: lo stato si rimette com'era, non «sempre G1». Prima la riga era «G1 S… F…» in ogni caso, e allora:
@@ -108,7 +115,9 @@ def resume_program(lines, upto, back=0):
         out.append(f"G1 S{s_now:g} F{st['f']:g}")
     else:
         words = ([f"S{s_now:g}"] if s_now else []) + ([f"F{st['f']:g}"] if st["f"] else [])
-        if words:
+        if slow:  # l'andata lenta ha lasciato in vigore G1: si torna a G0, come dopo l'andata veloce
+            out.append(" ".join(["G0"] + words))
+        elif words:
             out.append(("G0 " if st["motion"] == 0 else "") + " ".join(words))
     out += lines[start:]
     return out

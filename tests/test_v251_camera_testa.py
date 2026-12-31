@@ -629,8 +629,13 @@ ATU.inizio(w, ["G0 X0"])
 check("F16c parte un altro lavoro: quello di prima non si può più usare", w._testa_lavoro is None)
 admin.set_unlocked(w.qs, False)
 win.update_state()
-check("F17 senza le funzioni in prova i pulsanti non ci sono e i lavori non si segnano", not win.b_affina.isVisible()
+check("F17a 1.0, per tutti: senza le funzioni in prova il pulsante c'è lo stesso", win.b_affina.isVisible()
+      and ATU.attiva(w))
+ATU.PER_TUTTI = False
+win.update_state()
+check("F17 rimessa in prova: senza le funzioni in prova i pulsanti non ci sono e i lavori non si segnano", not win.b_affina.isVisible()
       and not win.b_torna.isVisible() and (ATU.inizio(w, []), w._testa_in_corso)[1] is None)
+ATU.PER_TUTTI = True
 admin.set_unlocked(w.qs, True)
 
 # ------------------------------------------------------------------ X. guasti messi apposta

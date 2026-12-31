@@ -139,6 +139,10 @@ class PhoneControl(QObject):
             return False, tr("La Lucciola dal telefono è spenta: si permette sul PC, in Controllo dal telefono.")
         if not ctl.connected:
             return False, tr("Macchina non connessa")
+        if getattr(ctl, "beam_invisible", False):  # 1.0
+            from .. import occhiali
+
+            return False, occhiali.perche_spento()
         if getattr(lz, "_power_knob", False):
             return False, tr("Su questa macchina la Lucciola non c'è: la potenza si regola con la manopola.")
         if ctl.job_active or getattr(ctl, "checking", False):

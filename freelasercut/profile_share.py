@@ -54,6 +54,7 @@ RESET = {"tested_x": False, "tested_y": False, "axes_tested": False, "negative_s
          "zones": [], "head_box": [0.0, 0.0, 0.0, 0.0], "zone_lift": 0.0, "zone_lift_tested": 0.0, "zone_lift_sign": 0,
          # 0.23.19: la calibrazione degli assi è della macchina di chi esporta
          "kinematics": "", "axis_cal": {}, "axis_redo": [],
+         "approach_note": False,  # 0.25.2: è un avviso per la persona, non un dato della macchina
          "pointer": []}  # 0.25.1: anche lo scarto del puntatore rosso
 
 

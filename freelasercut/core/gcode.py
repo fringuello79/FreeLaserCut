@@ -1620,6 +1620,8 @@ def _generate(doc: Document, profile, opts: JobOptions = None) -> GcodeJob:
     w.raw("M5 S0")
     if air_on and air_cmd_off:
         w.raw(air_cmd_off)
+    if w.approach_feed:  # 1.0: anche il ritorno a fine lavoro alla velocità dell'avvicinamento (il laser è spento)
+        w.travel_feed = w.travel_feed or w.approach_feed
     park = None
     if opts.finish == "park" and not opts.rotary and not getattr(profile, "galvo", False):
         # 0.23.18 (rapporto 7DE2): a fine lavoro la testa va al parcheggio del profilo, in tutti i modi di partenza.

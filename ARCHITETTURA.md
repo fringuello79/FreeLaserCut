@@ -26,7 +26,8 @@ Dove sta ogni cosa, per aprire solo i file che servono. Chi usa un file e quali 
 | Nodi e tracciati, operazioni sulle forme | `core/nodes.py`, `core/ops.py`, `core/simplify.py`, `core/trim.py` (Forbici) |
 | Testo, testo su tracciato, testo variabile | `core/text.py`, `ui/dialogs_textpath.py`, `core/variables.py`, `ui/dialogs_vars.py` |
 | Galleria di forme, ingranaggi, puzzle, QR e codici a barre | `core/shapes_lib.py`, `core/gears.py`, `core/puzzle.py`, `core/codes.py` |
-| Aggancio, guide, distanze fisse, misura dei lati | `core/snapping.py`, `core/guides.py`, `core/ties.py` + `ui/ties_ui.py`, `core/lati.py` |
+| Aggancio, guide, misura dei lati | `core/snapping.py`, `core/guides.py`, `core/lati.py` |
+| Quote che tengono la distanza (strumento Quota), pulsante con i due righelli | `core/ties.py` + `ui/ties_ui.py`, `ui/tools.py` (`QuotaTool`), `ui/righello_barra.py` |
 | Coppie di riquadri che si toccano (velocità delle Forbici) | `core/pairs.py` |
 | Incastri, deformazione, nesting | `core/slots.py`, `core/warp.py`, `core/nesting.py` + `ui/dialogs_nest.py`, `ui/nest_manual.py` |
 | Annulla/ripeti, selezione, appunti | `ui/editor.py` (la tela e i pannelli non toccano il documento direttamente) |
@@ -67,11 +68,12 @@ Dove sta ogni cosa, per aprire solo i file che servono. Chi usa un file e quali 
 | Che cosa | Dove |
 | --- | --- |
 | Libreria materiali, test materiale | `core/materials.py`, `core/material_test.py`, `ui/dialogs_materials.py` |
-| Test del kerf (in prova) | `core/kerf_test.py`, `ui/dialogs_kerf.py` |
+| Avvertenze da accettare al primo avvio, occhiali e raggio invisibile | `avvertenze.py` + `ui/dialogs_avvertenze.py`, `occhiali.py` |
+| Test del kerf | `core/kerf_test.py`, `ui/dialogs_kerf.py` |
 | Taratura da foto, materiali imparati | `core/test_photo.py`, `core/burn_curve.py`, `ui/dialogs_testphoto.py`, `ui/dialogs_curves.py` |
 | Taratura in un colpo (camera), limiti di sicurezza | `core/taratura.py`, `core/taratura_limiti.py`, `ui/dialogs_taratura.py` |
 | Correzione della scansione | `core/scan_test.py` + `ui/dialogs_scan.py` |
-| Calibrazione degli assi (in prova): conti, segni da incidere, scrittura sulla scheda | `core/calibra_assi.py`, `core/calibra_assi_lavoro.py`, `calibra_assi_scrivi.py` |
+| Calibrazione degli assi: conti, segni da incidere, scrittura sulla scheda | `core/calibra_assi.py`, `core/calibra_assi_lavoro.py`, `calibra_assi_scrivi.py` |
 
 ### Macchina
 | Che cosa | Dove |
@@ -83,6 +85,7 @@ Dove sta ogni cosa, per aprire solo i file che servono. Chi usa un file e quali 
 | Wi-Fi e rete | `wifi_setup.py` + `ui/dialogs_wifi.py`, `netport.py` + `ui/dialogs_net.py` |
 | K40 (M2 Nano), studio di schede K40 e Ruida | `k40/ponte.py`, `k40/scrittore.py`, `k40/da_gcode.py`, `k40/codici.py`, `studio/` |
 | Movimento della testa, frenata delle frecce, joystick, macro | `ui/jogpad.py`, `frenata.py`, `gamepad.py` + `ui/joystick_fisico.py`, `macros.py` + `ui/macro_ui.py` |
+| Movimenti automatici della testa (velocità, margini, posizione persa) | `giri.py`: la regola unica per tutte le procedure con le telecamere |
 | Asse Z e autofocus, rotativo, motori fermi | `autofocus.py` + `ui/dialogs_autofocus.py`, `ui/dialogs_rotary.py`, `motori_fermi.py` + `ui/motori_ui.py` |
 | Pannelli Laser e Movimento | `ui/panels_machine.py`, `app.py` (pannelli Macchina e Console, chiusura) |
 | Piano di lavoro sullo schermo (griglia, testa in tempo reale) | `workspace.py` |
@@ -97,8 +100,9 @@ Dove sta ogni cosa, per aprire solo i file che servono. Chi usa un file e quali 
 | Camera del piano, calibrazione AutoCam | `camera.py`, `camera_calib.py`, `camera_panel.py`, `ui/dialogs_calibrazione.py`, `ui/dialogs_campoints.py` |
 | Calibrazione della camera del piano: finestra unica; conferma dello 0 sulle macchine senza homing | `ui/calibra_piano.py`, `ui/zero_mano.py` |
 | Autocalibrazione dai lavori: conti (testa, clic, a mano, figure, spessore, reticolato) e precisione | `core/autocal_testa.py`, `core/autocal_clic.py`, `core/autocal_mano.py`, `core/autocal_lavori.py`, `core/autocal_figure.py`, `core/autocal_spessore.py`, `core/autocal_reticolo.py`, `ui/autocal_precisione.py` |
+| Risoluzione delle telecamere: confronto delle inquadrature, finestra con le foto | `camera_misure.py`, `ui/risoluzione_ui.py` |
 | Camera della testa, mosaico | `head_camera.py`, `head_camera_ui.py`, `head_grid.py` |
-| Autocalibrazione della camera della testa con l'ultimo lavoro (in prova): conti, procedura, finestra | `core/autocal_camera_testa.py`, `head_autocal.py`, `ui/autocal_testa_ui.py` |
+| Autocalibrazione della camera della testa con l'ultimo lavoro: conti, procedura, finestra | `core/autocal_camera_testa.py`, `head_autocal.py`, `ui/autocal_testa_ui.py` |
 | Puntatore rosso accanto al laser (in prova): misura, laser sulla croce, croce nel punto scelto | `ui/puntatore_ui.py`, `profile.py` (`pointer`) |
 | Telecamere di rete, foto del piano dal telefono | `ui/dialogs_netcam.py`, `plate_photo.py`, `ui/dialogs_plate.py` |
 | Guardia fiamme; controllo dell'area e del coperchio prima di Avvio, Contorno, parcheggio e calibrazioni | `fire_guard.py` + `ui/fire_ui.py`, `ui/area_gate.py` |

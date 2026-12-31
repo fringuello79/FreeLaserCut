@@ -15,7 +15,8 @@ controlla() rifiuta tutto il resto prima che parta.
 Attenzione scoperta studiando: lo stesso pacchetto mandato con la chiave sbagliata, per la scheda, diventa un altro
 comando. Il saluto (un byte) con una chiave sbagliata diventa 0x57, 0x66 o 0xFF: niente di pericoloso. La lettura
 della memoria invece può diventare un comando di taglio (con le chiavi 0x11 e 0x38 scambiate, 0x00 diventa 0xA8):
-per questo la memoria si legge solo con la chiave che ha risposto al saluto (o, sull'USB, con 0x88).
+per questo la memoria si legge solo con la chiave che ha risposto al saluto (o, sull'USB, con 0x88) e, 1.0, solo dopo
+che la scheda ha risposto bene a una prima lettura (SONDE) che con nessuna chiave sbagliata è un comando di taglio.
 """
 import socket
 import time
@@ -327,6 +328,35 @@ class Scheda:
 PROVE = ("R1", "R2", "R3", "R4")
 MUOVE = {"R3"}
 PASSO_PROVA_MM = 10.0
+# prime letture: con qualsiasi chiave sbagliata i loro byte non diventano mai un taglio (A8–AB), lo controlla la prova.
+# Una risposta giusta (DA 01 con lo stesso indirizzo) c'è solo se la chiave è quella vera
+SONDE = ("stato", "scheda")
+
+
+def chiave_vera(sch):
+    """La scheda risponde a una delle SONDE? Senza risposta non si legge e non si muove niente."""
+    return any(sch.leggi(MEMORIA[n])[0] is not None for n in SONDE)
+
+
+def _apri_provata(diario, link, chiave, prova):
+    """La scheda aperta con la chiave accertata, pronta per le altre letture, oppure None (il motivo è nel diario)."""
+    if chiave is None:
+        chiave = prova_r1(diario, link) if link.somma else 0x88
+        if chiave is None:  # in rete nessuna chiave ha risposto al saluto: provarne una alla cieca non si fa
+            diario.risultato(prova, "nessuna risposta", collegamento=link.nome, motivo="chiave non trovata")
+            return None
+    sch = Scheda(link, chiave)
+    try:
+        sch.apri()
+    except Exception as ex:  # noqa: BLE001
+        diario.risultato(prova, "non collegata", collegamento=link.nome, errore=str(ex))
+        return None
+    if not chiave_vera(sch):
+        sch.chiudi()
+        diario.risultato(prova, "nessuna risposta", collegamento=link.nome, chiave="%02X" % chiave,
+                         motivo="nessuna risposta alla prima lettura: mi fermo")
+        return None
+    return sch
 
 
 def _descrivi(risp):
@@ -359,15 +389,10 @@ def prova_r1(diario, link, chiavi=None):
 
 def prova_r2(diario, link, chiave=None):
     """Lettura della memoria nota (solo lettura). La chiave: quella del saluto; se manca, 0x88."""
-    if chiave is None:
-        chiave = prova_r1(diario, link) if link.somma else None
-        chiave = 0x88 if chiave is None else chiave
-    sch = Scheda(link, chiave)
-    try:
-        sch.apri()
-    except Exception as ex:  # noqa: BLE001
-        diario.risultato("R2", "non collegata", collegamento=link.nome, errore=str(ex))
+    sch = _apri_provata(diario, link, chiave, "R2")
+    if sch is None:
         return None
+    chiave = sch.chiave
     try:
         valori, grezzi = {}, {}
         for nome, addr in MEMORIA.items():
@@ -396,13 +421,10 @@ def prova_r2(diario, link, chiave=None):
 
 def prova_r3(diario, link, chiave=None, ferma=None, attesa=time.sleep):
     """Spostamento rapido di 10 mm in X e ritorno, senza luce; posizione letta prima, dopo e al ritorno."""
-    chiave = 0x88 if chiave is None else chiave
-    sch = Scheda(link, chiave)
-    try:
-        sch.apri()
-    except Exception as ex:  # noqa: BLE001
-        diario.risultato("R3", "non collegata", collegamento=link.nome, errore=str(ex))
+    sch = _apri_provata(diario, link, chiave, "R3")
+    if sch is None:
         return None
+    chiave = sch.chiave
     try:
         def pos():
             x, _r = sch.leggi(MEMORIA["x"])
@@ -451,13 +473,10 @@ def prova_r3(diario, link, chiave=None, ferma=None, attesa=time.sleep):
 def prova_r4(diario, link, chiave=None, ferma=None, avanzamento=None):
     """Lettura estesa (sola lettura) delle zone di memoria della macchina e, dalla 0.22.6, delle impostazioni note
     fuori dalle zone. Nel diario gli indirizzi restano scritti come sul cavo (vedi numero_impostazione)."""
-    chiave = 0x88 if chiave is None else chiave
-    sch = Scheda(link, chiave)
-    try:
-        sch.apri()
-    except Exception as ex:  # noqa: BLE001
-        diario.risultato("R4", "non collegata", collegamento=link.nome, errore=str(ex))
+    sch = _apri_provata(diario, link, chiave, "R4")
+    if sch is None:
         return None
+    chiave = sch.chiave
     try:
         letti, vuoti = {}, 0
         tutti = [a for lo, hi in ZONE_ESTESE for a in range(lo, hi)]

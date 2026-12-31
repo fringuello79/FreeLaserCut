@@ -150,10 +150,9 @@ SCHEDE = [
         "the tabs don't fit", "widen the slots", "fit the box to the thickness", "nothing to separate on the joints",
         "finger joints too tight"]),
     _s("distanza", "Keeping two objects at the same distance",
-       "Select the two objects and use Arrange → «Exact distance…»: type the mm and the one to move goes to that "
-       "distance from the other, horizontally or vertically; the distance stays fixed even when you move the reference "
-       "(the dimensions show with «Fixed distances», double-click to change them). For equal gaps between several "
-       "objects: «Distribute».",
+       "Use the Dimension tool (D), the ruler with the padlock: click the object that stays still, then the one that "
+       "moves, and type the mm. The distance stays even when you move the first one. Double-click the dimension to "
+       "change it, right-click to open the padlock or remove it. For equal gaps between several objects: «Distribute».",
        ["how do I keep two objects the same distance apart", "fixed distance between two shapes",
         "put two pieces 5 mm apart", "space objects by an exact amount", "equal gaps between objects",
         "dimension between two objects", "keep the distance when I move", "align at an exact distance",
@@ -331,8 +330,13 @@ SCHEDE = [
        ["qr code", "make a qr code", "barcode", "bar code"]),
     _s("nesting", "Arranging parts on the material (nesting)",
        "Arrange → «Optimize space (nesting)…»: it arranges the parts with the least waste on the bed, on a rectangle "
-       "or on an offcut. «Merge common cut lines» cuts shared sides only once.",
-       ["nesting", "save material", "arrange the parts on the sheet", "use offcuts", "fit the parts on the panel",
+       "or on an offcut. «Merge common cut lines» cuts shared sides only once."
+       " With «Custom rectangle» the window remembers the size and can draw the sheet border (on layer T1, "
+       "never engraved). It stays open: change a value and press «Arrange again».",
+       ["draw the nesting rectangle border",
+        "nesting without typing the size again every time",
+        "try nesting again with a different size",
+        "nesting", "save material", "arrange the parts on the sheet", "use offcuts", "fit the parts on the panel",
         "waste less space", "arrange objects automatically", "make everything fit on a piece of wood",
         "I have a piece of wood left over", "organise the parts so they fit", "lay out the objects by itself"]),
     _s("linee_comuni", "A shared side cut only once",
@@ -710,7 +714,7 @@ DOMANDE_COMANDI = {
     "dist_v": ["same distance vertically", "evenly spaced rows"],
     "same_w": ["same width", "make two shapes the same"],
     "same_h": ["same height"],
-    "distance": ["put two objects 5 mm apart", "exact distance between two shapes", "keep the distance fixed"],
+    "tool:quota": ["put two objects 5 mm apart", "exact distance between two shapes", "keep the distance fixed"],
     "ties_show": ["see the fixed distances", "dimensions between objects"],
     "ties_clear": ["remove the fixed distances", "free the linked objects"],
     "grid_array": ["lots of copies in rows and columns", "grid of key rings", "repeat 20 times", "array"],
@@ -789,6 +793,10 @@ DOMANDE_COMANDI = {
     "about": ["which version do I have", "information about the program"],
     "whats_new": ["what's new", "what changed in this version", "list of updates", "release notes", "changelog"],
     "thanks": ["thanks", "who helped"],
+    "kerf_test": ["measure the kerf", "how wide is the cut", "parts come out smaller than the drawing",
+                  "cut parts to exact size"],
+    "avvertenze": ["safety warnings", "limitation of liability", "who is liable for damage",
+                   "read the accepted terms again"],
     "send_report": ["report a problem", "send an error", "contact support"],
     "rilevatore": ["calibrate the head detector", "the detector's red line", "head too high or too low"],
     "request_laser": ["my laser is not in the list", "my engraver is missing from the models",
@@ -1099,9 +1107,10 @@ SCHEDE += [
   'titolo': "The engraved piece isn't the right size",
   'risposta': "First check on screen with the «Measure» tool. If it is already wrong there, it comes from the file (SVGs "
               "can arrive at another scale): fix it with width and height and the lock closed. If it is right on screen "
-              "but wrong on the wood, the board has the wrong steps per mm ($100 for X, $101 for Y): send us a report. "
+              "but wrong on the wood, the board has the wrong steps per mm ($100 for X, $101 for Y): "
+              "correct them with Laser → Machine setup → «Calibrate the axes…». "
               "In cuts the beam takes away a few tenths of a millimetre: for precise joints «Offset shapes…» helps.",
-  'refs': ['H:tool:measure', 'H:num:lock', 'H:send_report', 'A:offset'],
+  'refs': ['H:tool:measure', 'H:num:lock', 'A:axis_calib', 'A:offset'],
   'domande': ["the sizes don't match", 'the design comes out smaller than expected',
               'the engraved circle is 48 instead of 50', 'the cut piece is smaller', 'the sizes on the wood are wrong',
               'the design comes out bigger', 'steps per mm', 'imported svg is tiny',
@@ -1462,14 +1471,14 @@ SCHEDE += [
   'domande': ['the cost window counts the pieces', 'how many pieces come out of one job', 'coin bottom left', 'estimated wall socket watts', 'the piece count is wrong', 'show the counted pieces']},
  {'id': 'calibrazione_finecorsa',
   'titolo': 'Camera calibration: the head hits the edges (alarm 1)',
-  'risposta': "It happens when the profile's work area is larger than the machine's real travel. Before every calibration that moves the head FreeLaserCut compares the area with the model's: if it is more than 5 mm larger it asks whether to use the model's area or «Keep my area» (modified machine). If alarm 1 comes, check the area in the Machine tab, unlock, home and redo the calibration from the start.",
+  'risposta': "It happens when the profile's work area is larger than the machine's real travel. Before every calibration that moves the head FreeLaserCut compares the area with the model's: if it is more than 5 mm larger it asks whether to use the model's area or «Keep my area» (modified machine). If alarm 1 comes, read the message: if it is about the area, correct it in the Machine tab; if it says the position was lost, check belts and pulleys and lower the speed next to «Movements:» in the Camera tab. Beside it there is also the distance from the edges: increase it if the limit switches are right next to the engraving area. Then unlock, home and redo the calibration from the start.",
   'refs': ['T:Tengo la mia area'],
-  'domande': ['the head hits during calibration', 'alarm 1 during camera calibration', 'the calibration hits the limit switch', 'wrong work area', 'falcon hits the sides', 'keep my area']},
+  'domande': ['the head hits during calibration', 'alarm 1 during camera calibration', 'the camera calibration moves too fast', 'slow the head down during calibration', 'stay away from the edges during calibration', 'the calibration hits the limit switch', 'wrong work area', 'falcon hits the sides', 'keep my area']},
  {'id': 'calibra_piano_puntino',
   'titolo': "Calibrating the bed camera with the dot (and the machine's measurements)",
-  'risposta': "The command is Laser → Cameras → «Camera calibration…»: in part 2 (the overhead camera) press «Calibrate». The head moves to several points and switches on a weak dot, which the camera finds by itself: you need a flat, light-coloured cardboard and some light. This calibration aligns the photo with the bed; it does not change the machine's measurements. If it is the engraved piece that has the wrong size, it depends on the board's steps per mm ($100 for X, $101 for Y): there is no guided command to tune them yet, so send us a report and we'll help.",
-  'refs': ['A:camera_calib', 'H:send_report'],
-  'domande': ['command to calibrate the bed measurements with the dot', 'calibrate the bed with the dot', 'how do I calibrate the axes', 'axis calibration', 'calibrate the bed measurements', 'where is the dot calibration', 'calibrate the machine measurements']},
+  'risposta': "The command is Laser → Cameras → «Camera calibration…»: in part 2 (the overhead camera) press «Calibrate». The head moves to several points and switches on a weak dot, which the camera finds by itself: you need a flat, light-coloured cardboard and some light. This calibration aligns the photo with the bed; it does not change the machine's measurements. If it is the engraved piece that has the wrong size, it depends on the board's steps per mm ($100 for X, $101 for Y): you correct them with Laser → Machine setup → «Calibrate the axes…».",
+  'refs': ['A:camera_calib', 'A:axis_calib'],
+  'domande': ['command to calibrate the bed measurements with the dot', 'calibrate the bed with the dot', 'calibrate the bed measurements', 'where is the dot calibration']},
  {'id': 'materiali_esporta',
   'titolo': 'Exporting or importing the material library',
   'risposta': "Laser → Materials → «Export the material library…» saves to a .flcmateriali file the entries you added (the manufacturers' tables are already in the program) and, if you want, the materials learned from photos. On the other computer, or for a friend, «Import a material library…»: choose whether to add the entries to yours or replace the whole library, and for duplicates whether to keep yours or the file's. Wrong entries are discarded and the program says which; before writing it makes a copy of your current library by itself. The same two commands are also in the «Material library» window.",
@@ -1527,8 +1536,8 @@ SCHEDE += [{'id': 'misura_strumento',
   'risposta': '«Measure» tool (M): move over a shape to read its width and height, over a side to read its length; '
               'drag from one point to another to measure a distance (the ends snap to nodes, corners and centres). '
               'The measurements are shown on screen and are not left written on the design. To keep two objects at a '
-              'precise distance use Arrange → «Exact distance…».',
-  'refs': ['H:tool:measure', 'H:distance'],
+              'precise distance use the Dimension tool (D), the ruler with the padlock.',
+  'refs': ['H:tool:measure', 'H:tool:quota'],
   'domande': ['can i dimension an object',
               'add dimensions to the drawing',
               'how do i measure an object',
@@ -1557,13 +1566,18 @@ SCHEDE += [{'id': 'misura_strumento',
               'a friend gave me a project']},
  {'id': 'camera_risoluzione',
   'titolo': 'Camera resolution',
-  'risposta': 'The resolution is not set by hand: FreeLaserCut asks the camera for 1920 × 1080 by itself and, if the '
-              'camera does not give it, uses what it sends. If the resolution changes after calibration, the Camera '
-              'panel shows «The camera resolution has changed: recalibrate»: calibrate again. If the picture stays '
-              'small or grainy, open the camera and send us a report (Help → Send a report): it says how the camera '
-              'was opened.',
-  'refs': ['T:La risoluzione della camera è cambiata: ricalibra', 'H:send_report'],
-  'domande': ["i can't set the camera resolution",
+  'risposta': 'FreeLaserCut chooses the resolution, but you can change it: in the Camera panel, under the chosen '
+              'camera, press «Seeing only part of the bed, or not sharp? Change resolution…». It tries the '
+              'resolutions one at a time (about a minute) and shows the photos side by side: tap one that shows the'
+              ' whole bed, the sharpest of those, then «Use this one». Some cameras at 1920 × 1080 cut a strip at '
+              'the top and one at the bottom: it is written next to the photo. The head camera has the same command'
+              ' in its own box, and there sharpness matters most. If you change the resolution the calibration must'
+              ' be redone; the previous one stays saved and is valid again if you go back to its resolution.',
+  'refs': ['T:Vedi solo una parte del piano, o poco nitido? Cambia risoluzione…', 'T:Usa questa'],
+  'domande': ['the camera does not see the whole bed',
+              'the camera cuts the bed at the top and bottom',
+              'go back to the previous camera resolution',
+              "i can't set the camera resolution",
               'set the camera resolution',
               'maximum camera resolution',
               'change the webcam resolution',
@@ -1796,10 +1810,77 @@ SCHEDE += [{'id': 'kerf_segno',
   'domande': ['the head camera is frozen',
               'the head view picture does not update',
               'the head camera stays on the first picture',
-              'the mosaic comes out grey with stripes']}]
-_RISPOSTE_251 = {'camera_risoluzione': 'FreeLaserCut chooses the resolution: it tries the camera modes and keeps the largest, '
-  'usually 1920 × 1080. If the camera is already calibrated at a lower size it leaves it alone, so the calibration is not '
-  'lost: when you calibrate again it asks whether to look for a better one. ⟳ repeats the search. If the resolution '
-  'changes, the Camera panel shows «The camera resolution has changed: recalibrate».'}
-for _sc in SCHEDE:
-    _sc['risposta'] = _RISPOSTE_251.get(_sc['id'], _sc['risposta'])
+              'the mosaic comes out grey with stripes']},
+ {'id': 'partenza_lenta',
+  'titolo': 'The head travels slowly to the start of the design',
+  'risposta': 'That is «Slow approach to the design»: the head travels to the start of the design at the chosen '
+              'speed (3000 mm/min to begin with) instead of full speed, so it is less likely to lose steps. On '
+              'machines added from 0.25.2 on it is already on, and the job start window tells you the first time. '
+              'To turn it off: Laser tab, «Travel moves» section, untick it. If the head loses steps between one '
+              'shape and the next, turn on «Slower travel moves» there instead.',
+  'refs': ['T:Avvicinamento lento al disegno', 'T:Spostamenti a vuoto', 'T:Spostamenti a vuoto più lenti'],
+  'domande': ['why does the head move slowly at the start of the job',
+              'the head takes long to reach the design',
+              'how do i turn off the slow approach',
+              'disable the slow start of the head',
+              'what is the slow approach to the design for',
+              'the head starts at full speed and loses steps',
+              'it loses steps when it starts from homing',
+              'the laser loses steps during travel moves']}]
+SCHEDE += [{'id': 'calibra_assi',  # 1.0
+  'titolo': "Calibrating the axes: the machine doesn't make the right sizes",
+  'risposta': 'Use it when a 100 mm design comes out at 99 or 101. It works with GRBL machines, connected and '
+              'homed. 1) Place and secure a piece of card, or two strips 5 cm wide, along the two sides that start '
+              'from the homing corner, and set the focus. 2) Open Laser → Machine setup → «Calibrate the axes…». 3)'
+              ' Under «What do you measure with?» choose calliper or ruler: the longer the distance, the more '
+              'precise the measurement. 4) Press «Frame» to check that the lines fall on the card, put your goggles'
+              ' on and press «Start»: it engraves two lines for each axis. 5) Measure from centre to centre, or '
+              'from the left edge of one line to the left edge of the other, and type the two numbers. 6) If it '
+              'says it is right, you are done. If it suggests a correction, press «Apply and home again»: it copies'
+              ' the settings, writes the new values to the board and reads them back. 7) Repeat the test to '
+              'confirm. If the difference is over 2 % it asks for a second measurement before changing anything. '
+              "«Put the previous values back» undoes it. It does not help with circles that don't close or zigzag "
+              'lines (that is belts and screws), nor with the few tenths the beam removes when cutting: for those '
+              'use the «Kerf test…».',
+  'refs': ['A:axis_calib', "T:Applica e rifai l'homing", 'T:Rimetti i valori di prima', 'A:kerf_test'],
+  'domande': ['how do I calibrate the axes',
+              'calibrate the x and y axes',
+              'a 100 mm square measures 99',
+              'fix the steps per mm of the axes',
+              'axis calibration',
+              'how to calibrate the axes',
+              'a 100 mm piece comes out 99',
+              'the machine makes the wrong sizes',
+              'correct the steps per millimetre',
+              'change $100 and $101',
+              'calibrate the machine measurements',
+              'undo the axis calibration',
+              'the engraved square is longer on one side']}]
+SCHEDE += [{'id': 'affina_testa',  # 1.0
+  'titolo': 'The design does not match the engraving in the head view',
+  'risposta': 'Use «Refine with the last job…» in the head view, in the «Calibration» box. Engrave a design a few '
+              'centimetres wide on a light material and do not move the workpiece: the head photographs it from '
+              'several points with the laser off and, if the camera has shifted, suggests a correction. «Use this '
+              'one» keeps it, «Back to the previous one» undoes it. The camera must already be calibrated once and '
+              'must move up and down with the laser. It works within an hour of the end of the job.',
+  'refs': ["T:Affina con l'ultimo lavoro…", 'T:Usa questa', 'T:Torna alla precedente'],
+  'domande': ['the design on the video does not match the engraving',
+              'the head camera has shifted',
+              'correct the head camera with a job',
+              'refine the head camera calibration',
+              'the camera on the head is slightly off']}]
+SCHEDE += [{'id': 'sensore_fiamma',  # 1.0
+  'titolo': "Alarm 12: the machine's flame sensor",
+  'risposta': 'Some machines, for example Longer ones, have a flame sensor: when it trips they stop the job and '
+              'send alarm 3 and right after it alarm 12. 1) Check right away whether there is a real fire and put '
+              "it out. 2) If there isn't, the sensor may have been fooled by strong light (sun, spotlight, a lamp "
+              'nearby) or by dirt: remove the light and clean it with the machine off. 3) If it trips while '
+              'cutting, the small flame under the beam is too big: more air, more speed or less power. 4) Then '
+              'unlock the machine ($X) and home again, because the position is lost. Do not remove it: it protects '
+              'you.',
+  'refs': ['A:unlock_m', 'H:home', 'H:fire_guard'],
+  'domande': ['alarm 12',
+              'the machine stops with flame sensor',
+              'the flame sensor trips by itself',
+              'alarm 3 and then alarm 12',
+              'the longer stops and says flame sensor']}]

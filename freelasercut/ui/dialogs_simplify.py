@@ -2,7 +2,7 @@
 """Modifica → Semplifica tracciati (0.19.6): meno nodi, curve lisce e tratti dritti entro una tolleranza in mm.
 
 Anteprima sul piano mentre si cambiano i valori, con nodi e tratti di G-code prima e dopo e lo scarto massimo
-misurato; un solo passo nella cronologia all'OK, nessuno con Annulla (come «Distanza esatta»). Il calcolo è in
+misurato; un solo passo nella cronologia all'OK, nessuno con Annulla. Il calcolo è in
 core/simplify.py; progetto e casi provati nel documento «aggiornamento-0.19.6».
 """
 from PySide6.QtCore import Qt, QTimer

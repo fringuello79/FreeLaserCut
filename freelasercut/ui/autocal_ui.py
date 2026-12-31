@@ -204,6 +204,8 @@ def _prepara(win, lines):
     frame = src.get(after=0, timeout=1.0)
     if frame is None:
         return "la camera del piano non manda immagini"
+    if tuple(cam.model.frame_size) != (frame.shape[1], frame.shape[0]):  # 1.0: calibrata a un'altra risoluzione
+        return "la telecamera dall'alto non è ancora calibrata"
     ox, oy = win._preview_offset(job)
     tratti = AL.tratti_accesi(pv.segs, ox, oy)
     if not len(tratti):

@@ -1,5 +1,5 @@
 # FreeLaserCut — © 2026 fringuello79 — GPL-3.0-or-later
-"""Versione 0.23.19 — «Calibra gli assi» (funzione in prova): finestra, lavoro dei segni e scrittura di $100/$101.
+"""Versione 0.23.19 — «Calibra gli assi» (per tutti dalla 1.0): finestra, lavoro dei segni e scrittura di $100/$101.
 
 Sul simulatore con la meccanica vera
 (`sim.mech`): la scheda crede di avere 80 passi/mm, la macchina ne vuole altri. Controlli numerici sui segni incisi.
@@ -79,6 +79,8 @@ def until(fn, t=30.0):
     return fn()
 
 
+from freelasercut.ui import dialogs_calibra_assi as DCA  # noqa: E402
+
 w = main_window.MainWindow()
 w.resize(1400, 900)
 w.show()
@@ -88,7 +90,10 @@ ctl = w.ctl
 # ------------------------------------------------------------------ A condizioni e password
 admin.set_unlocked(w.qs, False)
 w._apply_admin()
-check("A1 senza password la voce non si vede e la finestra non si apre",
+check("A1 1.0, per tutti: senza password la voce si vede", w.acts["axis_calib"].isVisible())
+DCA.PER_TUTTI = False
+w._apply_admin()
+check("A1b rimessa in prova: senza password la voce non si vede e la finestra non si apre",
       not w.acts["axis_calib"].isVisible() and w.calibra_assi_dialog() is None)
 menu = w.m_laser_groups.get("Configurazione della macchina")
 voci = [a for a in (menu.actions() if menu else [])]
@@ -96,8 +101,12 @@ check("A2 la voce sta in «Configurazione della macchina», dopo la correzione d
       w.acts["axis_calib"] in voci and voci.index(w.acts["axis_calib"]) == voci.index(w.acts["scan_offset"]) + 1)
 admin.set_unlocked(w.qs, True)
 w._apply_admin()
-check("A3 con la password la voce si vede", w.acts["axis_calib"].isVisible())
+check("A3 …con la password sì", w.acts["axis_calib"].isVisible())
+DCA.PER_TUTTI = True
+admin.set_unlocked(w.qs, False)
+w._apply_admin()
 dlg = w.calibra_assi_dialog()
+check("A3b per tutti: la finestra si apre senza password", dlg is not None)
 check("A4 macchina non collegata: Avvia spento e la condizione segnata", dlg is not None and not dlg.b_avvia.isEnabled()
       and "✘ Macchina collegata" in dlg.cond.text(), dlg.cond.text() if dlg else None)
 p = MachineProfile()
@@ -137,10 +146,31 @@ for (bx, by) in ((400, 400), (381, 305), (135, 145)):
           and job.motion_bounds.right() <= bx + 1e-6 and job.motion_bounds.bottom() <= by + 1e-6, (dx, dy, xs, ys))
 pr = MachineProfile(bed_x=400, bed_y=400)
 job = LAV.build(LAV.Spec(dist_x=300, dist_y=300), pr)
-g0 = [l for l in job.lines if l.startswith("G0 ")][:4]
+g0 = [l for l in job.lines if " F3000 S0" in l][:4]
 check("B2 ogni riga si raggiunge dalla stessa parte: 5 mm prima, poi lento a laser spento",
-      g0 == ["G0 X5.000 Y10.000", "G0 X305.000 Y10.000", "G0 X10.000 Y35.000", "G0 X10.000 Y335.000"]
-      and job.lines.count("G1 X10.000 Y10.000 F300 S0") == 1, g0)
+      g0 == ["G1 X5.000 Y10.000 F3000 S0", "G1 X305.000 Y10.000 F3000 S0", "G1 X10.000 Y35.000 F3000 S0",
+             "G1 X10.000 Y335.000 F3000 S0"] and job.lines.count("G1 X10.000 Y10.000 F300 S0") == 1, g0)
+# 1.0: gli spostamenti a vuoto non vanno più alla velocità massima della scheda
+import re as _re  # noqa: E402
+
+
+def _vuoti(j):
+    """Le velocità (F) di tutte le righe di movimento a laser spento, e quante righe G0 ci sono."""
+    return ([float(_re.search(r"F([\d.]+)", l).group(1)) for l in j.lines if l.startswith("G1 ") and l.endswith(" S0")],
+            sum(1 for l in j.lines if _re.match(r"G0\b|G53 G0\b", l)))
+
+
+ff, n0 = _vuoti(job)
+check("B2b nessuna riga G0 in tutto il lavoro: cinque spostamenti a 3000 mm/min (quattro andate e il ritorno) e "
+      "quattro avvicinamenti a 300", n0 == 0 and sorted(ff) == [300.0] * 4 + [3000.0] * 5
+      and job.lines[-2].startswith("G1 X") and job.lines[-2].endswith(" F3000 S0") and job.lines[-1] == "G54", (ff, n0))
+ff, n0 = _vuoti(LAV.build(LAV.Spec(dist_x=300, dist_y=300), MachineProfile(bed_x=400, bed_y=400, vel_giri=1200.0)))
+check("B2c con «Movimenti» scelti a 1200 gli spostamenti vanno a 1200", n0 == 0 and max(ff) == 1200.0, ff)
+ff, n0 = _vuoti(LAV.build(LAV.Spec(dist_x=300, dist_y=300),
+                          MachineProfile(bed_x=400, bed_y=400, travel_feed=9000.0, max_rate_x=2000.0)))
+check("B2d mai oltre 3000 né oltre la velocità massima della scheda (qui 2000)", n0 == 0 and max(ff) == 2000.0, ff)
+ff, n0 = _vuoti(LAV.build(LAV.Spec(dist_x=300, dist_y=300), MachineProfile(bed_x=400, bed_y=400, travel_feed=9000.0)))
+check("B2e spostamenti a vuoto del profilo a 9000: qui restano a 3000", n0 == 0 and max(ff) == 3000.0, ff)
 burn = [l for l in job.lines if l.startswith("G1 ") and " S0" not in l]
 check("B3 si incide muovendo SOLO l'altro asse", burn == ["G1 Y30.000 F1000 S300", "G1 Y30.000 F1000 S300",
                                                           "G1 X30.000 F1000 S300", "G1 X30.000 F1000 S300"], burn)
@@ -314,9 +344,15 @@ ctl.send_line("G0 X40 Y30")
 until(lambda: (ctl.head_mpos() or (0, 0))[0] > 39, 20)
 spin(0.3)
 sim.steps_mode = "classico"
+_mandate = []
+_send = ctl.send_line
+ctl.send_line = lambda riga, *a, **k: (_mandate.append(riga), _send(riga, *a, **k))[1]
 ok, cod, msg, stx = scrivi((80.2, 80.2))
+ctl.send_line = _send
 check("E1 senza finecorsa: prima la testa a MPos 0,0, poi la scrittura", cod == "ok" and stx.index("zero") < stx.index("$100=80.200")
       and abs(ctl.head_mpos()[0]) < 0.02 and abs(ctl.head_mpos()[1]) < 0.02, (cod, stx, ctl.head_mpos()))
+check("E1b 1.0: il ritorno allo zero non è un G0 (velocità massima della scheda): G1 a laser spento a 3000 mm/min",
+      "G53 G1 X0 Y0 S0 F3000" in _mandate and not any(r.startswith(("G0", "G53 G0")) for r in _mandate), _mandate)
 check("E2 a zero passi la posizione resta 0 anche con la scala nuova (modo classico)", abs(sim.pos[0]) < 1e-9 and abs(sim.pos[1]) < 1e-9)
 sim.pos = [40.0, 30.0, 0.0]
 sim._scrivi_passi(100, "80.4")
@@ -380,6 +416,12 @@ w.profile.axis_cal = {"prima": [80.0, 80.0], "dopo": [80.32, 80.32], "correzione
 w.banner.hide()
 check("G1 riconnessione con i valori di prima: avviso", w._check_axis_cal({100: "80.000", 101: "80.000"}) == "persa"
       and w.banner.isVisible())
+w.show_banner("Fai l'homing", "info", [], hint=True)
+w._check_axis_cal({100: "80.000", 101: "80.000"})
+check("G1b l'avviso passa davanti al suggerimento «Fai l'homing»", "80.000" in w.banner_text.text(), w.banner_text.text())
+w.show_banner("Allarme 1", "alarm")
+w._check_axis_cal({100: "80.000", 101: "80.000"})
+check("G1c …ma non copre un allarme", w.banner_text.text() == "Allarme 1")
 w.banner.hide()
 check("G2 con i valori nuovi: niente", w._check_axis_cal({100: "80.320", 101: "80.320"}) == "tenuta" and not w.banner.isVisible())
 check("G3 con un terzo valore: la calibrazione si dimentica in silenzio", w._check_axis_cal({100: "81.000", 101: "80.000"}) == "altro"
@@ -523,12 +565,14 @@ check("X7 guasto: decisione che salta la conferma — il pulsante si accenderebb
       acceso and not dlg.b_applica.isEnabled())
 dlg.campi["X"].clear()
 dlg.campi["Y"].clear()
-# X8 voce visibile senza password
+# X8 voce visibile senza password, con la funzione rimessa in prova
+DCA.PER_TUTTI = False
 admin.set_unlocked(w.qs, False)
 w._apply_admin()
 w.acts["axis_calib"].setVisible(True)
 check("X8 guasto: voce visibile senza password — A1 se ne accorge (e la finestra comunque non si apre)",
       w.acts["axis_calib"].isVisible() and w.calibra_assi_dialog() is None)
+DCA.PER_TUTTI = True
 admin.set_unlocked(w.qs, True)
 w._apply_admin()
 # X9 scrittura con il rotativo acceso / in allarme (lo Scrittore ricontrolla da solo)
@@ -569,6 +613,29 @@ SCR.Scrittore._leggi = vera
 check("X12 guasto: lettura fresca saltata — D10 resta valida perché si confronta con l'ultima lettura (la prova lo mostra)",
       cod == "cambiate")
 sim.settings[100] = sim.settings[101] = "80.000"
+
+# ------------------------------------------------------------------ L Lucio la sa spiegare (domande scritte per la prova)
+from freelasercut.lucio.motore import Lucio  # noqa: E402
+
+DOMANDE = {"it": ("come si tarano gli assi", "come tarare gli assi del laser", "calibrare assi x e y", "devo correggere i passi per mm",
+                  "ho fatto un quadrato da 100 e misura 99", "come rimetto i passi di prima dopo la calibrazione degli assi"),
+           "en": ("how do I calibrate the axes", "my 100 mm square measures 99", "fix the steps per mm of the axes"),
+           "de": ("wie kalibriere ich die achsen", "achsen x und y kalibrieren", "mein quadrat von 100 mm misst 99")}
+
+
+def prima_scheda(lg, d):
+    e, s_ = Lucio(lingua=lg).rispondi(d)
+    return e, [x["id"] for x in s_][:2]
+
+
+male = [(lg, d, prima_scheda(lg, d)) for lg, dd in DOMANDE.items() for d in dd
+        if prima_scheda(lg, d)[0] not in ("risposta", "chiedi") or prima_scheda(lg, d)[1][:1] != ["calibra_assi"]]
+check("L1 Lucio: le domande sugli assi, in tre lingue, trovano per prima la scheda con i passi (o la propongono)", not male, male)
+passi = {lg: next(s_ for s_ in __import__(f"freelasercut.lucio.schede_{lg}", fromlist=["SCHEDE"]).SCHEDE
+                  if s_["id"] == "calibra_assi")["risposta"] for lg in DOMANDE}
+check("L2 …i sette passi ci sono tutti, con gli occhiali e il modo di tornare indietro",
+      all(all(f"{n}) " in t for n in range(1, 8)) for t in passi.values()) and "occhiali" in passi["it"]
+      and "goggles" in passi["en"] and "Schutzbrille" in passi["de"] and "Rimetti i valori di prima" in passi["it"])
 
 dlg.close()
 ctl.disconnect_port()

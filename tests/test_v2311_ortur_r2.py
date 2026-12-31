@@ -155,8 +155,10 @@ check("B4 la macchina perde 0,12 mm a disco (cinghia lenta): la calibrazione si 
 check("B4b …e nomina anche l'altra causa: motori spenti da fermi, con il rimando alla casella (0.23.12, M2)",
       "toglie corrente ai motori" in msg and "adesso 25" in msg
       and "«Tieni alimentati i motori durante la calibrazione» spuntata." in msg, msg[-260:])
-check("B5 lo scarto del disco di controllo è quello dei passi persi (circa 37 dischi × 0,12 mm)",
-      ac.perso_mm is not None and 2.5 < ac.perso_mm < 6.0, ac.perso_mm)
+# 1.0: il controllo dopo 18 dischi misura con i dischi vicini e vede già i 2,2 mm persi fin lì (18 × 0,12); prima
+# si arrivava in fondo, a 37 dischi
+check("B5 lo scarto del disco di controllo è quello dei passi persi (0,12 mm a disco: 18 dischi, o tutti e 37)",
+      ac.perso_mm is not None and 2.0 < ac.perso_mm < 6.0, ac.perso_mm)
 cam.close()
 c.disconnect_port()
 spin(0.3)
@@ -165,9 +167,10 @@ spin(0.3)
 print("X. Guasti voluti")
 vero = CAM.posizione_persa
 CAM.posizione_persa = lambda model, controllo: None  # guasto: niente disco di controllo
+presto, CAM.PERSO_PRESTO = CAM.PERSO_PRESTO, {}  # …e nemmeno i controlli a metà (1.0)
 c, cam, ac, res = calibra(passo=0.12)
 msg = res.get("msg") or ""
-CAM.posizione_persa = vero
+CAM.posizione_persa, CAM.PERSO_PRESTO = vero, presto
 check("X1 senza il disco di controllo i passi persi non si riconoscono (B4 lo vede)", "perso la posizione" not in msg,
       msg[:120])
 cam.close()

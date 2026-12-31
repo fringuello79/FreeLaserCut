@@ -1,8 +1,8 @@
 # FreeLaserCut — © 2026 fringuello79 — GPL-3.0-or-later
-"""Distanze fisse (0.23.0, in prova): una forma «che segue» tiene la distanza da una forma «di riferimento».
+"""Quote che tengono la distanza (0.23.0): una forma «che segue» tiene la distanza da una forma «di riferimento».
 
 Il legame vive nella forma che segue (`Shape.ties`), così annulla, piani, copie e file lo trattano come il resto della
-forma. Qui solo funzioni pure, sugli ingombri sul piano (`Shape.bounds()`, gli stessi di Allinea e Distanza esatta).
+forma. Qui solo funzioni pure, sugli ingombri sul piano (`Shape.bounds()`, gli stessi di Allinea).
 
 Un legame è un dizionario:
 - X o Y: {"ref": id, "axis": "x"|"y", "er": bordo del riferimento, "es": bordo di chi segue, "side": +1|-1, "d": mm}

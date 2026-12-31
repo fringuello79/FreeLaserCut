@@ -108,6 +108,21 @@ DOOR_ALARM = tr("Coperchio o porta della macchina aperti: chiudili. Con il coper
                 "laser e si ferma")
 
 
+# 1.0 (rapporti 5570 e seguenti, Longer B1): quando il sensore di fiamma scatta la scheda scrive «[MSG:!!!Warning!!!
+# --------Flame sensor]», poi «ALARM:3», «[WARNING]flaeme sensor on» (scritto così) e «ALARM:12». 12 non è di GRBL 1.1 e
+# in grblHAL è un finecorsa: vale come fiamma solo con quella riga vista. «FlameSensor on pin» dell'accensione dice solo
+# dov'è collegato. Che cosa controllare: longer.net, «Ray5 Flame Sensor and Motion Sensor Alarm Troubleshooting».
+FLAME_ALARM = tr("Il sensore di fiamma della macchina ha visto una fiamma. Guarda subito se c'è fuoco vero e spegnilo. "
+                 "Se non c'è, può averlo ingannato una luce forte (sole, lampada) o lo sporco sul sensore: togli la luce, "
+                 "pulisci il sensore, poi sblocca e rifai l'homing")
+
+
+def fiamma_nel_testo(line):
+    """La riga della scheda dice che il sensore di fiamma è scattato?"""
+    t = str(line or "").lower()
+    return "warning" in t and ("flame sensor" in t or "flaeme sensor" in t)
+
+
 # 0.25.1: dal 10 in su i numeri degli allarmi, e dal 18 quelli degli errori, cambiano da un firmware all'altro. Con una
 # tabella sola il pulsante di emergenza di una grblHAL («ALARM:10») diventava «Homing fallito: finecorsa doppio».
 # Fonti, lette il 28/12/2026: grblHAL core, alarms.h, alarms.c, errors.h, errors.c; FluidNC, Alarm.h, Error.h, Error.cpp,
@@ -187,13 +202,16 @@ def error_text(code, fw=""):
     return ERRORS_FW.get(fw, {}).get(code) or ERRORS.get(code) or tr("Errore sconosciuto")
 
 
-def alarm_text(line, door_seen=False, fw=""):
-    """Testo di una riga «ALARM:…» della scheda. `fw`: vedi firmware_di."""
+def alarm_text(line, door_seen=False, fw="", flame_seen=False):
+    """Testo di una riga «ALARM:…» della scheda. `fw`: vedi firmware_di. `flame_seen` (1.0): la scheda ha appena
+    scritto che il sensore di fiamma è scattato."""
     body = line.split(":", 1)[1].strip() if ":" in line else ""
     try:
         code = int(body)
     except ValueError:
         code = None
+    if flame_seen and code in (3, 12):
+        return FLAME_ALARM
     if code in ALARMS_FW.get(fw, {}):
         return ALARMS_FW[fw][code]
     if code in ALARMS:

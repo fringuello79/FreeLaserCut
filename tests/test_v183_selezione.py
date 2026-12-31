@@ -201,6 +201,7 @@ check("pezzi che non entrano: restano selezionati solo quelli", 0 < len(ed.selec
 
 # ---------------------------------------------------------------- 9. linee di taglio comuni
 w.qs.setValue("nest_common", True)  # preferenza lasciata dalle versioni fino alla 0.18.2
+w.qs.setValue("nest_area", "bed")  # 1.0: il rettangolo su misura di prima si ricorda; qui serve il piano intero
 shapes = fresh(*[mk(RectShape(40, 30), 20 + 70 * i, 150) for i in range(4)])
 before = ed.doc.snapshot()
 dlg = NestDialog(w)

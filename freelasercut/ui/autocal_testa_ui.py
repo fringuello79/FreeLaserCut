@@ -1,5 +1,5 @@
 # FreeLaserCut — © 2026 fringuello79 — GPL-3.0-or-later
-"""Autocalibrazione della camera della testa: quale lavoro si può usare, domanda prima di muovere, esito (in prova).
+"""Autocalibrazione della camera della testa: quale lavoro si può usare, domanda prima di muovere, esito.
 
 Il lavoro. All'avvio si tiene solo un riferimento al lavoro preparato (niente conti: l'invio non rallenta e non cambia);
 se finisce bene diventa «l'ultimo lavoro». Non vale più se parte un altro lavoro, se la scheda si riavvia, se cambia la
@@ -18,7 +18,12 @@ from ..i18n import tr
 SCADE_S = 3600.0  # dopo un'ora è facile che il pezzo sia stato tolto o spostato
 
 
+PER_TUTTI = True  # 1.0: provata su un Longer B1 il 29/12/2026. False = solo con le funzioni in prova sbloccate
+
+
 def attiva(win):
+    if PER_TUTTI:
+        return True
     from .autocal_ui import calibra_adesso_ok
 
     return calibra_adesso_ok(win)

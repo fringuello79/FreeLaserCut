@@ -121,7 +121,7 @@ class Editor(QObject):
         self.solve_ties()  # 0.23.0: chi segue si sposta dal vivo
         self.live.emit()
 
-    # ================================================================ 0.23.0: distanze fisse (in prova)
+    # ================================================================ 0.23.0: quote che tengono la distanza
     def solve_ties(self, final=False):
         """Sposta le forme che seguono una distanza fissa (core/ties.py). final: a fine modifica, con gli avvisi.
         -> (ids spostati, ids bloccati che non la rispettano, ids nei giri)."""
@@ -138,9 +138,9 @@ class Editor(QObject):
             by = {s.id: s for s in shapes}
             pulled = [i for i in moved if i in sel and not sel.issuperset(ties.ancestors(shapes, i))]
             if stuck:
-                self.message.emit(tr("Distanza fissa non rispettata: «{0}» è bloccata", by[stuck[0]].describe()))
+                self.message.emit(tr("Quota non rispettata: «{0}» è bloccata", by[stuck[0]].describe()))
             elif pulled:
-                self.message.emit(tr("«{0}» ha una distanza fissa: segue il suo riferimento (doppio clic sulla quota "
+                self.message.emit(tr("«{0}» ha una quota: segue il suo riferimento (doppio clic sulla quota "
                                      "per cambiarla)", by[pulled[0]].describe()))
         return moved, stuck, cyc
 
@@ -153,7 +153,7 @@ class Editor(QObject):
         why = ties.check_new(self.doc.shapes, follower, ref, tie["axis"]) if tie else "same"
         if why:
             return why
-        self.begin(tr("Distanza fissa"))
+        self.begin(tr("Quota"))
         ties.add(follower, tie)
         self.commit()
         return ""
@@ -162,7 +162,7 @@ class Editor(QObject):
         """Nuovo valore di una distanza fissa (doppio clic sulla quota): chi segue si sposta."""
         if not (0 <= index < len(follower.ties)):
             return
-        self.begin(tr("Cambia la distanza fissa"))
+        self.begin(tr("Cambia la quota"))
         follower.ties[index] = dict(follower.ties[index], d=max(0.0, min(ties.D_MAX, float(d))))
         self.commit()
 
@@ -181,7 +181,7 @@ class Editor(QObject):
             t.pop("on", None)
         else:
             t["on"] = False
-        self.begin(tr("Riaccendi la distanza fissa") if on else tr("Spegni la distanza fissa"))
+        self.begin(tr("Chiudi il lucchetto della quota") if on else tr("Apri il lucchetto della quota"))
         follower.ties[index] = t
         self.commit()
         return ""
@@ -192,7 +192,7 @@ class Editor(QObject):
         n = sum(len(getattr(s, "ties", None) or ()) for s in shapes) if index is None else 1
         if not n:
             return 0
-        self.begin(tr("Togli la distanza fissa"))
+        self.begin(tr("Togli la quota"))
         if index is None:
             for s in shapes:
                 s.ties = []

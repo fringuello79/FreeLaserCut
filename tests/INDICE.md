@@ -1,7 +1,7 @@
 # Prove automatiche di FreeLaserCut, per area
 
 Generato da `tests/run_tests.py` (non modificare a mano): ogni suite sta nell'area della sua descrizione.
-Suite: 657. Lancio completo: `python tests/run_tests.py`; una sola: `python tests/<file> [banco]`.
+Suite: 674. Lancio completo: `python tests/run_tests.py`; una sola: `python tests/<file> [banco]`.
 
 ## Wi-Fi, rete e telefono (34)
 
@@ -40,7 +40,7 @@ Suite: 657. Lancio completo: `python tests/run_tests.py`; una sola: `python test
 - `test_v2318_frecce_bordi.py` (Banco): 0.23.18 (Falcon A1 di Roberto C., freccia oltre lo 0 e riavvio): dopo l'homing i passi delle frecce restano dentro il piano, un aiuto unico per croce, tastiera, Stampa e taglia e telefono; matrice di 5120 casi con la riga $J= vera (angoli, coordinate negative, rotazioni), clic veloci con la posizione in ritardo, senza homing, K40, galvo e rotativo identici; guasti voluti (Banco)
 - `test_v240_telefono_rifiuti.py`: 0.25.0: una richiesta del telefono rifiutata riceve sempre il motivo, anche con una foto grande, e la connessione non cade; tetto a ciò che si legge; guasto voluto
 
-## Telecamera e guardia fiamme (52)
+## Telecamera e guardia fiamme (57)
 
 - `test_v107.py`: Telecamera: la scelta si ricorda, «Nessuna» non accende la webcam
 - `test_v111.py`: Fiamma con il cuore bianco, nomi sotto i comandi
@@ -94,8 +94,13 @@ Suite: 657. Lancio completo: `python tests/run_tests.py`; una sola: `python test
 - `test_v251_camera_testa.py`: 0.25.1: camera della testa: telecamera ferma che si riapre da sola, foto a mosaico che si ferma, disegno sul video più leggero, autocalibrazione con l'ultimo lavoro (in prova) su foto finte e sul simulatore; guasti voluti
 - `test_v251_camera_testa.py` (Banco): 0.25.1: camera della testa, interfaccia Banco
 - `test_v251_rapporti.py`: 0.25.1: telecamera letta alla risoluzione più alta che dà (iCAM, Falcon), senza toccare chi è calibrato; allarmi ed errori di grblHAL e FluidNC; permesso della macchina in memoria e disegno fermo durante la domanda; puntatore rosso; forme doppie prima dell'avvio; Forbici con Ctrl; catalogo; segno del kerf; guasti voluti
+- `test_v252_camere_testa.py`: 1.0: camera della testa, «Affina con l'ultimo lavoro» con 16 telecamere molto diverse (risoluzione, campo, verso, lente), foto simulate; guasto voluto
+- `test_v252_risoluzione.py`: 1.0: risoluzione delle telecamere (Falcon A1 2CDA, UCB EA2A): la ricerca non passa a un'immagine che taglia il piano, finestra con le foto a confronto, scelta ricordata, camera della testa, calibrazione di un'altra misura non usata; allarme del sensore di fiamma (Longer 5570); guasti voluti
+- `test_v252_risoluzione.py` (Banco): 1.0: risoluzione delle telecamere, interfaccia Banco
+- `test_v252_giri_prudenti.py`: Telecamera, 1.0 (evoluzione2): calibrazioni con movimenti prudenti: velocità sotto controllo e mai G0, margine dai bordi scelto, posizione persa riconosciuta presto e distinta da un bordo vero, niente «Riprendi» per un disco; guasti voluti
+- `test_v252_giri_prudenti.py` (Banco): Telecamera, 1.0: movimenti prudenti, interfaccia Banco
 
-## Nesting e piani di lavoro (19)
+## Nesting e piani di lavoro (21)
 
 - `test_v08.py`: Ottimizza lo spazio (nesting) e modelli di laser pronti
 - `test_v09.py`: QR e codici a barre, testo su tracciato, rotativo, più pannelli e linee comuni
@@ -116,6 +121,8 @@ Suite: 657. Lancio completo: `python tests/run_tests.py`; una sola: `python test
 - `test_v2315_mcp_piani.py`: 0.23.15, collegamento con Claude (MCP): piani di lavoro e note del progetto. flc_plate (elenco, nuovo, scegli, rinomina, duplica, elimina solo con conferma se ha forme, mai l'ultimo né quello in incisione, sposta le forme su un altro piano); «plate» negli strumenti che lavorano sulle forme (chi scrive rende attivo il piano, chi legge no; la persona che cambia piano fra un comando e l'altro; il G-code del piano giusto riga per riga); flc_notes (leggi, aggiungi, sostituisci solo con replace); stato, risposte di prima invariate con un piano solo, schemi MCP allineati al programma, trascinamento in corso; guasti voluti
 - `test_v240_piani_ordine.py`: 0.25.0 (Ale): i piani di lavoro si spostano trascinando la linguetta o il piano nella vista d'insieme: ordine, nomi, piano aperto e in incisione, Annulla, file, G-code identico, mouse vero; guasti voluti
 - `test_v240_piani_ordine.py` (Banco): 0.25.0 (Ale): i piani di lavoro si spostano trascinando la linguetta o il piano nella vista d'insieme: ordine, nomi, piano aperto e in incisione, Annulla, file, G-code identico, mouse vero; guasti voluti (Banco)
+- `test_v252_nesting_bordo.py`: Disegno, 1.0 (Michele): nesting automatico per tentativi: rettangolo su misura ricordato, bordo del foglio su T1, «Disponi di nuovo» che riparte dai pezzi originali; guasto voluto
+- `test_v252_nesting_bordo.py` (Banco): Disegno, 1.0: nesting automatico per tentativi, interfaccia Banco
 
 ## Materiali (27)
 
@@ -147,7 +154,7 @@ Suite: 657. Lancio completo: `python tests/run_tests.py`; una sola: `python test
 - `test_v2319_test_passate.py`: 0.23.19 test materiale con le passate che cambiano a ogni riga: numeri delle righe, ripetizioni e ordine nel G-code, finestra, lingue; guasti
 - `test_v2319_test_passate.py` (Banco): 0.23.19 test materiale con le passate che cambiano a ogni riga: numeri delle righe, ripetizioni e ordine nel G-code, finestra, lingue; guasti, nell'interfaccia Banco
 
-## Foto e immagini (65)
+## Foto e immagini (66)
 
 - `test_v10.py`: Foto veloci, Prepara foto, foto in linee e riempimento, prova foto
 - `test_v102.py`: Anteprima che non copre la foto, zoom a punti veri in Prepara foto
@@ -211,11 +218,12 @@ Suite: 657. Lancio completo: `python tests/run_tests.py`; una sola: `python test
 - `test_v2318_riesame_f.py`: 0.23.18 (riesame della F, punti 5–9 e 11): foto a mosaico, partenza della calibrazione completa e parcheggio salvato restano nella zona sicura delle calibrazioni (numeri del riesame: A1 Pro a 300 × 300, Ray5 Mini con 4 mm in più), con un profilo giusto niente cambia; allarme 1 mentre si incide un disco o seguito dal riavvio della scheda: esce la spiegazione dell'area; messaggio senza «dischi» nelle procedure che non incidono; guasti messi apposta
 - `test_v2317_lucio_schede.py`: 0.23.17: sei schede nuove di Lucio (doppio clic sulla foto, centine della Scultura 3D, K40 con le linee veloci, macro su un altro computer, costi dal disegno e monetina, calibrazione contro il finecorsa) nelle tre lingue; guasto messo apposta
 - `test_v2319_autocal_figure.py`: 0.23.19 Autocalibrazione, il disegno ritrovato dalle righe che si vedono: foto di prima buia e di dopo bianca, calibrazione di partenza sbagliata del 20 %, ruotata o spostata, figure mancanti, righe deboli su bianco pieno; errore in mm con la verità nota, sul lavoro e sul resto del piano; disegni che non c'entrano, specchiati o niente inciso rifiutati; lavori piccolissimi che non peggiorano il resto; guasto messo apposta
+- `test_v252_tempo_in_coda.py`: 1.0 (Schivo): tempo che manca dopo una ripresa: le righe ancora nella coda della scheda non sono fatte; code da 15 a 127 posti, tagli lunghi, foto, macchine più lente o più veloci della stima; guasto voluto
 - `test_v240_foto_insieme.py`: 0.25.0 (Evoluzione2): foto dello stesso livello con le righe in comune: stessi punti e stessa potenza, di serie niente cambia; guasti voluti
 - `test_v240_foto_insieme.py` (Banco): 0.25.0: foto con le righe in comune, interfaccia Banco
 - `test_v240_svg_foto_girata.py`: 0.25.0 (Evoluzione2): una foto girata, specchiata o inclinata si salva in SVG e si riapre com'è, anche da file di altri programmi; foto dritte scritte come prima; gruppi e ritaglio; guasto voluto
 
-## Lavoro e G-code (115)
+## Lavoro e G-code (116)
 
 - `test_gcode.py`: Generatore G-code (eseguito sul simulatore)
 - `test_controller.py`: Controller: verifica, errori, override, ripresa, fire
@@ -271,6 +279,7 @@ Suite: 657. Lancio completo: `python tests/run_tests.py`; una sola: `python test
 - `test_v229_k40.py` (Banco): K40 collegata: contorno e campi della potenza, nell'interfaccia Banco
 - `test_v230_aria.py`: Macchina, pulsante Aria: con un lavoro in corso o in pausa si spegne e si accende subito (comando immediato di GRBL), il pulsante segue l'aria della scheda (rapporto 8595)
 - `test_v230_aria.py` (Banco): Macchina, pulsante Aria subito anche nel Banco
+- `test_v230_distanze_fisse_ui.py`: Disegno, quote sul piano: per tutti, un passo di Annulla, dal vivo, doppio clic e tasto destro, G-code senza quote
 - `test_v231_punto.py` (Banco): Lavoro e G-code, punto di partenza nell'interfaccia Banco
 - `test_v233_rotativo_inverti.py`: Rotativo, «Inverti il senso di rotazione»: G-code con il solo asse del rotativo specchiato (Y e Z), contorno, frecce, «Continuo», joystick, «Prova: un giro», preferenze e rapporto; spunta spenta = G-code di prima
 - `test_v233_rotativo_inverti.py` (Banco): Rotativo, «Inverti il senso di rotazione» nell'interfaccia Banco
@@ -333,7 +342,7 @@ Suite: 657. Lancio completo: `python tests/run_tests.py`; una sola: `python test
 - `test_v240_piccole_cose.py`: 0.25.0: freccette dell'1 %, anteprima delle prove dove verranno incise, proprietà che non escono dal pannello; guasto voluto
 - `test_v250_galleria_anteprime.py`: Galleria, l'anteprima già vista di un lavoro resta sul computer (0.25.0, Ale): si scaricano solo le nuove (tetto di peso e numero, file rovinati o vecchi non usati, «I miei lavori» esclusi); guasto voluto
 
-## Macchina, connessione e profili (139)
+## Macchina, connessione e profili (141)
 
 - `test_v104.py`: Rapporto per l'assistenza, registro della comunicazione, installatore
 - `test_v122.py`: Assi invertibili, velocità in mm/s, MKS DLC32
@@ -464,7 +473,7 @@ Suite: 657. Lancio completo: `python tests/run_tests.py`; una sola: `python test
 - `test_v2318_polacco.py`: 0.23.18: polacco (traduzione di pawliklk-cmyk): catalogo con le stesse voci delle altre lingue, segnaposto e tag HTML uguali all'originale, nomi corti sotto le icone, data in lettere, virgola decimale, «Unisci nodi» e «Collega nodi» con nomi diversi; guasto messo apposta
 - `test_v2319_russo.py`: 0.23.19: russo (traduzione di Halantar-git): catalogo con le stesse voci delle altre lingue, segnaposto, tag e a capo uguali all'originale, comandi diversi con nomi diversi, pulsanti citati nei testi con lo stesso nome, nomi corti sotto le icone, data in lettere, virgola decimale; due guasti messi apposta
 - `test_v2319_catalogo_swift_mini.py`: 0.23.19: Atomstack Swift Mini nel catalogo e riconosciuta dalla scheda vera (734A)
-- `test_v2319_calibra_assi.py`: 0.23.19: Calibra gli assi (in prova): lavoro dei segni, misura sul simulatore con la meccanica vera, scrittura di $100/$101 con rilettura e homing, ritorno ai valori di prima, struttura CoreXY, guasti
+- `test_v2319_calibra_assi.py`: 0.23.19: Calibra gli assi: lavoro dei segni, misura sul simulatore con la meccanica vera, scrittura di $100/$101 con rilettura e homing, ritorno ai valori di prima, struttura CoreXY, guasti
 - `test_v2319_calibra_assi.py` (Banco): 0.23.19: Calibra gli assi nell'interfaccia Banco
 - `test_v2319_novita_evidenza.py`: 0.23.19 la funzione principale della versione in evidenza («★» nel CHANGELOG): lettore, riga della finestra Novità (stella, grassetto, cornice, già aperta), titolo tradotto, note della finestra di aggiornamento; scheda di Lucio «Autocalibrazione» in tre lingue; guasti voluti
 - `test_v240_ripresa.py`: 0.25.0 (Deborah): dopo lo Stop l'avviso con «Riprendi» compare subito, Avvia sullo stesso disegno chiede se riprendere, ripresa dalla riga che la testa stava eseguendo senza tratti saltati anche con 127 movimenti in coda, dopo la chiusura del programma, messaggio sul cavo; guasti voluti
@@ -474,15 +483,17 @@ Suite: 657. Lancio completo: `python tests/run_tests.py`; una sola: `python test
 - `test_v240_assi_segno.py`: 0.25.0 (#46): un asse in positivo e l'altro in negativo: riconoscimento, 64 casi di conti, homing, movimenti e lavoro sul simulatore; guasto voluto
 - `test_v240_assi_segno.py` (Banco): 0.25.0 (#46): assi con segno diverso, interfaccia Banco
 - `test_v240_senza_homing.py` (Banco): 0.25.0 (#47): calibrazione senza homing, interfaccia Banco
+- `test_v252_partenza_lenta.py`: 0.25.2: passi persi negli spostamenti veloci (Evoluzione2, Alberto): macchine nuove con l'avvicinamento lento, ripresa e «Parti da qui» alla velocità scelta, avviso al primo avvio, Lucio; «Riconosci la macchina» che non cancella zone vietate e scelte della persona; guasti voluti
+- `test_v252_verso_1_0.py`: 1.0: avvertenze da accettare con due caselle, occhiali giusti per ogni laser, Puntino e Lucciola spenti con raggio invisibile, avviso della potenza costante, ritorni lenti, Release solo con le prove verdi, pagine del sito; guasti voluti
 
-## Disegno e modifica (49)
+## Disegno e modifica (52)
 
 - `test_editor_ui.py`: Editor: mouse e tastiera sulla tela
 - `test_v04.py`: Progetti .lbrn2, galleria forme, comandi da Claude (MCP)
 - `test_v173.py` (Banco): Riavvio dalle linee DTR/RTS e strumento Misura nell'interfaccia Banco
 - `test_v1713.py`: Raccordo su un angolo solo (rettangolo e strumento Nodi)
-- `test_v1716.py`: Rilievo 3D su tavola (in prova), distanza esatta e forbici
-- `test_v1716.py` (Banco): Rilievo 3D, distanza esatta e forbici nell'interfaccia Banco
+- `test_v1716.py`: Rilievo 3D su tavola (in prova) e forbici
+- `test_v1716.py` (Banco): Rilievo 3D e forbici nell'interfaccia Banco
 - `test_v1717.py`: Forbici: pezzi agganciati in una forma sola; Unisci estremi corretto
 - `test_v182_raggio.py`: Raggio degli angoli nella barra in alto; raggio anche per poligoni e stelle
 - `test_v182_raggio.py` (Banco): Raggio degli angoli nella barra del Banco
@@ -505,9 +516,8 @@ Suite: 657. Lancio completo: `python tests/run_tests.py`; una sola: `python test
 - `test_v211_grigio.py` (Banco): Grigio delle forme nell'interfaccia Banco
 - `test_v202_linee_piatte.py`: Linee orizzontali, verticali e punti dentro la selezione col rettangolo e negli ingombri
 - `test_v202_linee_piatte.py` (Banco): Linee piatte nella selezione nell'interfaccia Banco
-- `test_v230_distanze_fisse.py`: Disegno, distanze fisse (in prova): chi segue tiene la distanza dal riferimento spostato, ridimensionato, ruotato o cambiato nei nodi; catene; giri e due legami sullo stesso asse rifiutati; un passo di Annulla; copie senza legami; file, piano ruotato e gruppi
-- `test_v230_distanze_fisse_ui.py`: Disegno, distanze fisse nell'interfaccia: Distanza esatta con «Mantieni», Misura → «Fissa questa distanza», quote sul piano, doppio clic e tasto destro, comandi solo con il codice
-- `test_v230_distanze_fisse_ui.py` (Banco): Disegno, distanze fisse nell'interfaccia Banco
+- `test_v230_distanze_fisse.py`: Disegno, quote che tengono la distanza: chi segue tiene la distanza dal riferimento spostato, ridimensionato, ruotato o cambiato nei nodi; catene; giri e due legami sullo stesso asse rifiutati; un passo di Annulla; copie senza legami; file, piano ruotato e gruppi
+- `test_v230_distanze_fisse_ui.py` (Banco): Disegno, quote sul piano nell'interfaccia Banco
 - `test_v233_appunti.py`: Copia e Incolla: dopo «Copia» il processo finisce senza errore (le forme copiate escono dagli appunti a fine processo)
 - `test_v233_scala_percento.py`: Barra delle misure, casella della scala in percentuale: scala uniforme attorno al punto di riferimento, un passo di Annulla, di nuovo 100 % (anche con il cursore dentro), limiti, «150%» in L e A ma non negli altri campi, posto nella barra
 - `test_v235_salva_dxf.py`: Salvare il disegno in DXF (Modesto): forme in polilinee e spline esatte, un layer per livello con il suo colore, millimetri e coordinate del piano; andata e ritorno, menu File, nomi dei layer, guasti messi apposta
@@ -524,10 +534,14 @@ Suite: 657. Lancio completo: `python tests/run_tests.py`; una sola: `python test
 - `test_v2315_linea_guide_bordi.py` (Banco): Guida e bordi dello strumento Linea, nell'interfaccia Banco
 - `test_v2319_lucio_lotto_2212.py`: 0.23.19 Lucio: sei schede nuove (strumento Misura, aprire un file ricevuto, risoluzione, velocità in mm/s, salvare il progetto, antivirus) e domande in più per otto schede che c'erano già, dalle domande rimaste senza risposta, nelle tre lingue di Lucio; guasto voluto
 - `test_mappa.py`: 0.25.0 mappa del codice (ARCHITETTURA.md) completa e strumento d'impatto (tools/impatto.py): ogni modulo citato, niente file inventati; guasti messi apposta
+- `test_v252_nodi_annulla.py`: 0.25.2: Annulla e Ripeti con lo strumento Nodi (rapporto 804A): i nodi disegnati sono quelli del documento, la scelta resta e le frecce funzionano subito; guasti voluti
+- `test_v252_nodi_annulla.py` (Banco): 0.25.2: Annulla con i nodi, interfaccia Banco
+- `test_v252_quota.py`: Disegno, 1.0: strumento Quota (righello con il lucchetto): due clic o trascinamento, da che bordi si misura, oggetto bloccato, rifiuti con il motivo, pulsante dei due righelli; guasti voluti
+- `test_v252_quota.py` (Banco): Disegno, 1.0: strumento Quota, interfaccia Banco
 - `test_v240_nodi_posizione.py`: 0.25.0 (Evoluzione2): nodi con le frecce e con X e Y; linea con Maiusc ferma sul nodo; guasto voluto
 - `test_v240_nodi_posizione.py` (Banco): 0.25.0: nodi con le frecce e con X e Y, interfaccia Banco
 
-## Interfaccia (132)
+## Interfaccia (135)
 
 - `test_v06.py`: Lingue: inglese, italiano, spagnolo, francese, portoghese, tedesco
 - `test_v07.py`: Interfaccia Banco: ricerca comandi, strati, percorso, menu radiale, cabina, Officina
@@ -658,6 +672,9 @@ Suite: 657. Lancio completo: `python tests/run_tests.py`; una sola: `python test
 - `test_v2319_barra_compatta.py` (Banco): 0.23.19 barra in basso compatta e messaggi che scorrono, nell'interfaccia Banco
 - `test_v251_barra_banco.py`: Banco (rinosp, 48): barra delle misure spostata e allargata con il mouse, freccetta intera, spazio per la barra di scorrimento
 - `test_v251_rapporti.py` (Banco): 0.25.1: rapporti di fine dicembre, interfaccia Banco
+- `test_v252_partenza_lenta.py` (Banco): 0.25.2: avvicinamento lento, interfaccia Banco
+- `test_v252_verso_1_0.py` (Banco): 1.0: sicurezza e responsabilità, interfaccia Banco
+- `test_v252_tempo_in_coda.py` (Banco): 1.0: tempo che manca dopo una ripresa, interfaccia Banco
 - `test_v240_kerf.py` (Banco): 0.25.0: Test del kerf, interfaccia Banco
 - `test_v240_piccole_cose.py` (Banco): 0.25.0: piccole cose, interfaccia Banco
 - `test_v250_galleria_anteprime.py` (Banco): 0.25.0: anteprime della Galleria tenute, interfaccia Banco

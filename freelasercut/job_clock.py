@@ -20,11 +20,15 @@ Ora:
   mai, scende solo più piano o più in fretta; se però è molto sopra il calcolo (0.23.15: più della metà, e più di
   un minuto) scende senza quel limite, perché è sbagliato e non un'oscillazione;
   in pausa resta fermo; arrotondato (5 s sotto il minuto, 10 s sotto i 10 minuti, poi al minuto).
+- 1.0 (Schivo): le righe confermate ma ancora nella coda della scheda non sono fatte. Prima se ne toglievano sempre 15, e
+  confermata l'ultima il numero andava a zero: con una scheda da 127 posti, o con pochi tagli lunghi, restava 0:00 per
+  minuti. Ora vale la coda dichiarata dalla scheda, e dentro la coda si va avanti con il tempo (vedi JobClock._punto).
 Nessuna dipendenza da Qt: lo usa il controllo della scheda (`grbl.py`), da due fili (lettura e interfaccia).
 """
 import math
 import threading
 import time
+from bisect import bisect_right
 
 PRIOR_S = 10.0  # peso della stima all'inizio, in secondi stimati
 TAU_S = 10.0  # tempo con cui il numero mostrato segue il calcolo
@@ -42,11 +46,23 @@ SCARTO_S = 60.0
 # La scheda conferma una riga quando entra nel suo buffer, non quando è fatta: le ultime righe confermate (circa quante
 # ne tiene il buffer di GRBL) sono ancora da fare. Con i tagli lunghi sono parecchi secondi.
 RIGHE_NEL_BUFFER = 15
+CODA_MAX = 250  # più posti di così non se ne sono visti
+CODA_S = 2.0  # 1.0: la coda vera si misura nei primi secondi, quando la scheda accetta righe più in fretta di come le fa
 
 
 class JobClock:
-    def __init__(self, total, now=None):
+    def __init__(self, total, now=None, coda=None):
+        """coda (1.0): posti nella coda dei movimenti dichiarati dalla scheda (None: quella di GRBL)."""
         self.total = max(0, int(total))
+        try:
+            self.coda = min(max(int(coda or 0), RIGHE_NEL_BUFFER), CODA_MAX)
+        except (TypeError, ValueError):
+            self.coda = RIGHE_NEL_BUFFER
+        self._piena = None  # 1.0: righe che la scheda ha davvero tenuto in coda (misurate, vedi _punto; None: non si sa)
+        self._visto = 0  # righe confermate all'ultima misura del rapporto
+        self._rapporto = 1.0  # 1.0: tempo vero / stimato per il tempo che manca (vedi _punto)
+        self._ritmo_u = None  # senza stima: ultimo ritmo misurato, e tempo di lavoro all'ultima riga confermata
+        self._t_tutte = None
         self._cum = None  # secondi stimati cumulati per riga (indice = riga pulita), o None
         self._lock = threading.Lock()
         self.done = 0
@@ -104,18 +120,46 @@ class JobClock:
         with self._lock:
             n = self.done
             if self._cum is not None:
-                tot = self._est(self.total)
-                fatto = self._est(n - RIGHE_NEL_BUFFER) if n < self.total else tot
-                w = min(PRIOR_S, 0.2 * tot)
-                ratio = (self.active + w) / (fatto + w) if fatto + w > 0 else 1.0
-                return max(0.0, (tot - fatto) * ratio)
+                # finché il lavoro è in corso non si dice zero: la macchina può essere più lenta della stima
+                return max(1.0, (self._est(self.total) - self._punto(n)) * self._rapporto)
             if n < MIN_RIGHE_SENZA_STIMA or self.active <= 0:
                 return None
-            fatte = max(1, n - RIGHE_NEL_BUFFER) if n < self.total else n
-            if fatte >= self.total:
-                return 0.0
+            fatte = max(1, n - self.coda)
+            if n >= self.total:  # tutte confermate: restano quelle in coda, al ritmo misurato fin qui
+                if self._t_tutte is None:
+                    self._t_tutte = self.active
+                if self._ritmo_u is None:
+                    return None
+                return max(0.0, self._ritmo_u * (self.total - fatte) - (self.active - self._t_tutte))
             ritmo = self._ritmo(fatte)
-            return None if ritmo is None else max(0.0, ritmo * (self.total - fatte))
+            if ritmo is None:
+                return None
+            self._ritmo_u = ritmo
+            return max(0.0, ritmo * (self.total - fatte))
+
+    def _punto(self, n):
+        """1.0: secondi stimati già eseguiti davvero, con n righe confermate. Aggiorna anche _rapporto.
+
+        La testa non può essere oltre l'ultima riga confermata, né più indietro di quante righe tiene la coda: due limiti
+        certi per il punto, e quindi per il rapporto fra tempo vero e stimato. Quante righe siano davvero in coda non si
+        può credere alla scheda (chi ne dichiara 63 può riempirne 20): si contano nei primi secondi, sono quelle
+        confermate che non ha avuto il tempo di fare (se sono troppo corte per dirlo, vale la coda dichiarata). Da lì, a ogni conferma nuova il punto è una coda più indietro e il
+        rapporto si misura; se la coda fosse più corta i due limiti lo tengono a posto. Fra una conferma e l'altra, e dopo
+        l'ultima, si va avanti con il tempo di lavoro. Si chiama con il lucchetto preso."""
+        w = min(PRIOR_S, 0.2 * self._est(self.total))
+        if self.active <= CODA_S and self._est(n) > 3.0 * self.active + 1.0:
+            tenute = min(n - bisect_right(self._cum, 2.0 * self.active), CODA_MAX)
+            self._piena = max(self._piena or RIGHE_NEL_BUFFER, tenute)
+            self.coda = max(self.coda, self._piena)
+        lo, hi = self._est(n - self.coda), self._est(n)
+        vero = self.active + w
+        if n != self._visto:
+            self._visto = n
+            coda = self._piena or self.coda
+            if coda < n < self.total:
+                self._rapporto = vero / (self._est(n - coda) + w)
+        self._rapporto = max(vero / (hi + w), min(self._rapporto, vero / (lo + w)))
+        return max(lo, min(hi, vero / self._rapporto - w))
 
     def _ritmo(self, fatte):
         """Senza stima: secondi per riga, misurati sulla seconda metà delle righe fatte finora. None: troppo presto.
@@ -162,7 +206,7 @@ class JobClock:
             giu = MAX_RATE_GIU * dt
             if pred - raw > SCARTO * raw + SCARTO_S:  # 0.23.15: molto sopra il calcolo: è sbagliato, non oscilla
                 giu = float("inf")
-            self._shown = max(0.0, pred + max(-giu, min(MAX_RATE * dt, a * (raw - pred))))
+            self._shown = max(min(raw, 1.0), pred + max(-giu, min(MAX_RATE * dt, a * (raw - pred))))
             if self.done >= self.total:
                 self._shown = min(self._shown, raw + 5.0)
             return self._shown

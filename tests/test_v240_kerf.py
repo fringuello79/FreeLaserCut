@@ -134,15 +134,16 @@ for k in (0.08, 0.2, 0.45):
 w = MainWindow()
 w.show()
 app.processEvents()
-if not admin.unlocked(w.qs):
-    check("D senza la password il comando non si vede e non si apre", not w.acts["kerf_test"].isVisible() and w.kerf_dialog() is None)
-w.qs.setValue(admin.KEY, True)
 vero = admin.unlocked
+admin.unlocked = lambda qs=None: False
+w._apply_admin()
+check("D 1.0: per tutti, il comando si vede anche senza la password", w.acts["kerf_test"].isVisible())
+w.qs.setValue(admin.KEY, True)
 admin.unlocked = lambda qs=None: True
 w.editor.doc.layer(2).mode = "line"
 w.editor.doc.layer(2).kerf = 0.0
 dlg = w.kerf_dialog()
-check("D con la password si apre, e una finestra sola", dlg is not None and w.kerf_dialog() is dlg)
+check("D si apre, e una finestra sola", dlg is not None and w.kerf_dialog() is dlg)
 dlg.livello.setCurrentIndex(dlg.livello.findData(2))
 mandati = []
 dlg.action.disconnect()
@@ -156,6 +157,8 @@ check("D il risultato si legge e niente è ancora scritto", "0.20" in dlg.esito.
       and w.editor.doc.layer(2).kerf == 0.0, dlg.esito.text())
 n = w.editor.doc.layer(2)
 dlg.b_usa.click()
+check("D dopo «Usa nel livello» dice che vale solo in questo progetto e come averla sempre",
+      "solo in questo progetto" in dlg.esito.text() and "progetti nuovi" in dlg.esito.text(), dlg.esito.text())
 check("D «Usa nel livello» scrive 0,2 nel livello scelto e in nessun altro", w.editor.doc.layer(2).kerf == 0.2
       and all(c.kerf == 0 for i, c in w.editor.doc.layers.items() if i != 2), {i: c.kerf for i, c in w.editor.doc.layers.items()})
 w.editor.undo()
