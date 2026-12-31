@@ -15,6 +15,7 @@ QMessageBox.question = staticmethod(lambda *a, **k: QMessageBox.Yes)
 QMessageBox.information = staticmethod(lambda *a, **k: QMessageBox.Ok)
 QMessageBox.warning = staticmethod(lambda *a, **k: QMessageBox.Ok)
 QMessageBox.exec = lambda self: 0
+from freelasercut import __version__ as freelasercut_version
 from freelasercut import diag
 from freelasercut.grbl import SIM_PORT
 from freelasercut.profile import config_dir
@@ -96,7 +97,7 @@ check("contenuto: sistema, comunicazione, impostazioni GRBL, errori, registri sa
       and any(n.startswith("diagnostica/") for n in names), names)
 s = body["sistema.txt"]
 check("sistema.txt: versione, Python, Qt, schermo, librerie e profilo della macchina",
-      "FreeLaserCut 0." in s and "Python" in s and "Qt" in s and "Schermo 1" in s and "numpy" in s and "bed_x" in s)
+      ("FreeLaserCut " + freelasercut_version) in s and "Python" in s and "Qt" in s and "Schermo 1" in s and "numpy" in s and "bed_x" in s)
 check("impostazioni GRBL nel rapporto", "$30=" in body["impostazioni-grbl.txt"] or "$130=" in body["impostazioni-grbl.txt"])
 leak = [n for n, t in body.items() if home in t]
 check("nessun percorso personale nel rapporto", not leak and "~/progetti/x.py" in body["flc.log"], leak)

@@ -142,7 +142,9 @@ check("M1 …gli altri strumenti del menu sono quelli di prima, nello stesso ord
 # ================================================================== M3 / M4. barra di sinistra (interfaccia classica)
 items = bar_items()
 names = [next((k for k, v in w.tool_actions.items() if v is act), None) or
-         ("makerhub_site" if act is a["makerhub_site"] else "btn_tools" if wd is btn else "?") for act, wd in items]
+         ("makerhub_site" if act is a["makerhub_site"] else "btn_tools" if wd is btn else
+          "measure" if wd is getattr(w, "ruler", None) else "?")  # 1.0: Misura e Quota stanno in un pulsante solo
+         for act, wd in items]
 check("M3 barra di sinistra, dall'alto: gli attrezzi di prima, poi Misura, Posiziona laser, Strumenti, MakerHub",
       names == ["select", "nodes", "trim", "line", "freehand", "rect", "ellipse", "polygon", "star", "special", "text",
                 "measure", "position", "btn_tools", "makerhub_site"], names)  # 0.19.6: Mano libera dopo Linee e curve

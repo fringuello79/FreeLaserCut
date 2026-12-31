@@ -104,7 +104,7 @@ QFrame#rulerBox QLabel#rulerKey {{ color: {C['muted']}; }}
         self._hover = _Hover(self)
         button.installEventFilter(self._hover)
         self.installEventFilter(self._hover)
-        win.canvas.tool_changed.connect(lambda _n: self.close_bar())
+        win.canvas.tool_changed.connect(self._strumento_cambiato)
 
     def misura(self):
         m = [b.layout().sizeHint() for b in self.righe.values()]
@@ -129,6 +129,10 @@ QFrame#rulerBox QLabel#rulerKey {{ color: {C['muted']}; }}
         self.move(max(4, min(x, win.width() - self.width() - 4)), max(4, min(y, win.height() - self.height() - 4)))
         self.show()
         self.raise_()
+
+    def _strumento_cambiato(self, _nome=None):
+        """Scelto uno strumento, la barretta si chiude (metodo e non lambda: la barretta può sparire prima del piano)."""
+        self.close_bar()
 
     def close_bar(self):
         self._show_t.stop()
