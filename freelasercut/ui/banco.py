@@ -301,6 +301,14 @@ def save_mode(mode, qs=None):
     qs.sync()
 
 
+
+def tasti_mac(testo, piattaforma=None):
+    """1.0 (rinosp): sul Mac la ricerca si apre con ⌘F: Qt sposta da sé «Ctrl» sul tasto Comando, ma i testi
+    dicevano ancora Ctrl+F (in tedesco Strg+F). Sugli altri sistemi il testo resta com'è."""
+    if (piattaforma or sys.platform) != "darwin":
+        return testo
+    return testo.replace("Ctrl+F", "⌘F").replace("Strg+F", "⌘F")
+
 class ChoiceDialog(QDialog):
     """Primo avvio: Banco o Classica (si cambia poi da Impostazioni → Interfaccia)."""
 
@@ -2678,7 +2686,7 @@ class Banco(QObject):
         left.setMinimumWidth(120)  # 0.23.17: era 220; il nome lungo del progetto si accorcia
         h.addWidget(left)
         h.addStretch(1)
-        self.search = _ElideButton(tr("Cosa vuoi fare? Cerca tra tutti i comandi…") + "      Ctrl+F", min_w=150,
+        self.search = _ElideButton(tr("Cosa vuoi fare? Cerca tra tutti i comandi…") + "      " + tasti_mac("Ctrl+F"), min_w=150,
                                    short=tr("Cosa vuoi fare? Cerca tra tutti i comandi…"))
         self.search.setObjectName("bcSearch")
         self.search.setIcon(style.icon("zoom_in", tc("#94A0B8")))
@@ -2811,7 +2819,7 @@ class Banco(QObject):
         for k in ("zoom_out", "fit", "zoom_in"):
             gh.addWidget(_act_button(win.acts[k], "bcTool", 18))
         self.view_box = g
-        self.hint = _label(tr("Tasto destro sul piano: menu radiale · Ctrl+F: tutti i comandi"), "bcMuted")
+        self.hint = _label(tasti_mac(tr("Tasto destro sul piano: menu radiale · Ctrl+F: tutti i comandi")), "bcMuted")
         self.hint.setParent(win.canvas)
         self.hint.setAttribute(Qt.WA_TransparentForMouseEvents)
         self.hint.setFont(style.ui_font(7.5))

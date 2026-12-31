@@ -339,6 +339,12 @@ class CalibrazioneCamere(QDialog):
     def metodo(self):
         return self.panel.method.currentData()
 
+    def _niente_puntino(self):
+        """1.0: con questo laser il puntino non parte (raggio invisibile o potenza dalla manopola)."""
+        from .. import camera as camera_mod
+
+        return camera_mod.puntino_vietato(self.panel.win.profile)
+
     def _calibra_alto(self):
         if self.metodo() == "raw":  # «senza calibrazione»: niente da avviare, basta mostrare la foto
             self.panel.chk_live.setChecked(True)
@@ -424,9 +430,12 @@ class CalibrazioneCamere(QDialog):
             self.a3.imposta(FATTO if s["alto_cal"] else ORA, tr("Collega il laser per calibrare."))
         else:
             self.a3.imposta(FATTO if s["alto_cal"] and not s["alto_occupata"] else ORA,
+                            tr("Incide piccoli cerchi su un cartone.")
+                            if self.metodo() == "target" or (self.metodo() == "auto" and self._niente_puntino()) else
                             tr("Non incide niente: la testa visita 25 punti con un puntino all'1–3 %.")
-                            if self.metodo() in ("auto", "spot") else
-                            tr("Incide piccoli cerchi su un cartone.") if self.metodo() == "target" else
+                            if self.metodo() == "spot" else
+                            tr("Prova prima un puntino all'1–3 %; se la camera non lo vede, incide piccoli cerchi su "
+                               "un cartone.") if self.metodo() == "auto" else
                             tr("La foto non è allineata al piano: va bene per guardare, non per posizionare."))
         self.b_annulla.setVisible(s["alto_occupata"])
         self.b_cal_alto.setVisible(not s["alto_occupata"])

@@ -1653,6 +1653,20 @@ class CalibrationCancelled(Exception):
     pass
 
 
+def puntino_vietato(profile):
+    """1.0: il puntino a bassa potenza non si usa con un raggio che non si vede (infrarosso, CO2: nessuno si accorge che
+    è acceso, e la camera non lo vede) né con la potenza regolata dalla manopola (K40: l'«1–3 %» sarebbe la potenza
+    piena della manopola, e il cartone si incide). Stessa regola di Puntino e Lucciola (occhiali.invisibile)."""
+    from . import occhiali
+
+    return bool(getattr(profile, "power_knob", False)) or bool(occhiali.invisibile(profile))
+
+
+def perche_niente_puntino():
+    return tr("Con questo laser il puntino non si usa: il raggio è invisibile, oppure la potenza si regola con la "
+              "manopola e il laser inciderebbe. Scegli il metodo con il bersaglio inciso.")
+
+
 class DiscoVietato(RuntimeError):
     """1.0: il disco cadrebbe in una zona vietata alla testa. Il programma del disco non è partito e la testa non si è
     mossa: quel disco si salta, la calibrazione va avanti con gli altri."""
@@ -2166,7 +2180,12 @@ class AutoCam(QObject):
         grid = cc.calibration_grid_in(q, self.grid_n)
         size = self.cam.size
         if self.method in ("auto", "spot"):
-            pairs = self._spot_method(grid)
+            vietato = puntino_vietato(self.profile)
+            if vietato and self.method == "spot":
+                return None, perche_niente_puntino()
+            if vietato:
+                self._note("calibrazione della camera: puntino saltato (raggio invisibile o potenza dalla manopola)")
+            pairs = None if vietato else self._spot_method(grid)
             if pairs is not None and len(pairs) >= 9:
                 model = cc.fit_with_validation([p[0] for p in pairs], [p[1] for p in pairs], (bx, by), self.cam.size)
                 # 0.23.13 (rapporto 4B3A): scelto a mano, il puntino laser passava con qualunque errore; è stata
@@ -2180,7 +2199,7 @@ class AutoCam(QObject):
                                     "troppo per usarla. Prova il metodo con il bersaglio inciso.", shown_error_mm(model))
             if self.method == "spot":
                 return None, tr("Il puntino laser non è stato visto abbastanza: prova il metodo con bersaglio inciso")
-            self._spot_failed = True  # 0.21.2: nel messaggio del cartone si spiega che i lampi erano il primo metodo
+            self._spot_failed = not vietato  # 0.21.2: nel messaggio del cartone si spiega che i lampi erano il primo metodo
         try:
             pairs = self._sequential_method()
         except PosizionePersa as exc:

@@ -1494,10 +1494,15 @@ class CameraPanel(QWidget):
         if not self._piu_nitida():
             return
         method = self.method.currentData()
+        # 1.0: con il raggio invisibile o la potenza dalla manopola (K40) il puntino non parte; «automatico» va ai dischi
+        vietato = method in ("auto", "spot") and camera_mod.puntino_vietato(self.win.profile)
+        if vietato and method == "spot":
+            self.cal_text.setText(camera_mod.perche_niente_puntino())
+            return
         txt = (tr("La testa visiterà 25 punti del piano. In ogni punto il laser si accende "
-               "all'1–3% per circa due secondi.\n") if method != "target" else
-               tr("La testa farà prima un giro del piano a laser spento per capire quale zona vede la camera, "
-               "poi inciderà piccoli cerchi su un cartone solo in quella zona.\n"))
+               "all'1–3% per circa due secondi.\n") if method != "target" and not vietato else
+               tr("La testa inciderà piccoli cerchi su un cartone che copre il piano, uno alla volta; fra uno e "
+                  "l'altro si sposta per lasciare libera la foto.\n"))
         ans = QMessageBox.question(
             self, tr("Calibrazione AutoCam"),
             txt + tr("\nPrima di iniziare:\n•  non spostare la camera durante la calibrazione\n"

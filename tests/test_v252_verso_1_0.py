@@ -175,6 +175,46 @@ check("B4 testi: 450, 1064, 10600, i due moduli, e senza numero", [occhiali.per(
       and occhiali.per(GEN) == "la lunghezza d'onda del tuo laser")
 check("B5 invisibile solo con infrarosso e CO2; con due moduli o se non si sa niente si toglie",
       [occhiali.invisibile(x) for x in (B1, IR, CO2, K40, DUE, GEN, mio)] == [False, True, True, True, False, False, False])
+# 1.0: anche il puntino della calibrazione dall'alto segue la stessa regola (prima accendeva il laser con qualunque
+# macchina: con la K40 alla potenza della manopola, con l'infrarosso senza che nessuno lo vedesse)
+from freelasercut import camera as CAM  # noqa: E402
+
+MANOPOLA = MachineProfile(power_knob=True)  # potenza dalla manopola anche senza sapere che laser è
+check("B5b il puntino della calibrazione non si usa con raggio invisibile o potenza dalla manopola; con il diodo blu, "
+      "con due moduli o se non si sa resta com'era", [CAM.puntino_vietato(x) for x in (B1, IR, CO2, K40, DUE, GEN, mio, MANOPOLA)]
+      == [False, True, True, True, False, False, False, True])
+
+
+class _FintaCam:
+    size = (640, 480)
+
+
+def _prova_metodo(prof, metodo):
+    """Fa partire la scelta del metodo senza macchina: -> (che cosa è stato chiamato, modello, messaggio, note)."""
+    ac = CAM.AutoCam.__new__(CAM.AutoCam)
+    ac.profile, ac.ctl, ac.cam, ac.method, ac.grid_n = prof, None, _FintaCam(), metodo, 5
+    ac.target_grid, ac._spot_failed, ac.used_method = None, False, ""
+    fatto, note = [], []
+    ac._spot_method = lambda grid: fatto.append("puntino") or []
+    ac._sequential_method = lambda: fatto.append("dischi") or []
+    ac._note = note.append
+    model, msg = ac._calibrate()
+    return fatto, model, msg, note, ac._spot_failed
+
+
+f, m, msg, note, fallito = _prova_metodo(K40, "auto")
+check("B5c K40, metodo automatico: il puntino non parte, si passa ai dischi e il registro lo dice",
+      f == ["dischi"] and not fallito and any("puntino saltato" in n for n in note), (f, note))
+f, m, msg, note, fallito = _prova_metodo(IR, "spot")
+check("B5d infrarosso, «solo puntino»: non parte niente e il messaggio dice perché e che cosa scegliere",
+      f == [] and m is None and "raggio è invisibile" in msg and "bersaglio inciso" in msg, (f, msg))
+f, m, msg, note, fallito = _prova_metodo(B1, "auto")
+check("B5e diodo blu, automatico: come prima, prima il puntino e poi i dischi", f == ["puntino", "dischi"] and fallito, f)
+_vero = CAM.puntino_vietato
+CAM.puntino_vietato = lambda prof: False
+f, m, msg, note, fallito = _prova_metodo(K40, "auto")
+CAM.puntino_vietato = _vero
+check("X0 guasto «il puntino parte con tutte le macchine»: se ne accorge B5c", f == ["puntino", "dischi"], f)
 fissi = []
 for base, _d, files in os.walk(os.path.join(ROOT, "freelasercut")):
     for x in files:
@@ -425,6 +465,12 @@ acts = w.m_help.actions()
 check("G7 Aiuto → Avvertenze e responsabilità, e Lucio la trova", w.acts["avvertenze"] in acts
       and w.show_avvertenze().windowTitle() == "Avvertenze e responsabilità"
       and "limitazione di responsabilità" in motore.lingua("it").domande_comandi.get("avvertenze", []))
+
+from freelasercut.ui import banco as _banco  # noqa: E402
+
+check("G9 rinosp: sul Mac i testi della ricerca dicono ⌘F (anche in tedesco, dove era Strg+F); altrove restano com'erano",
+      _banco.tasti_mac("x · Ctrl+F: y", "darwin") == "x · ⌘F: y" and _banco.tasti_mac("Strg+F: alle", "darwin") == "⌘F: alle"
+      and _banco.tasti_mac("x · Ctrl+F: y", "win32") == "x · Ctrl+F: y" and _banco.tasti_mac("Ctrl+F", "linux") == "Ctrl+F")
 
 # ================================================================ H  guasti voluti
 prima = occhiali.invisibile
