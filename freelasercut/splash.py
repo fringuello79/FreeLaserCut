@@ -123,6 +123,10 @@ STAGE_PX, STAGE_PX_MIN = 10, 8  # il carattere della pastiglia (mai sotto 8 pixe
 STAGE_W_MAX = 130.0  # la pastiglia non è mai più larga di così: le traduzioni lunghe rimpiccioliscono
 STAGE_H, STAGE_PAD, STAGE_GAP = 18.0, 8.0, 6.0  # altezza, margine del testo, spazio dalla versione
 STAGE_COLORS = {"road": ("#FF8A1E", "#FFC58A"), "preview": ("#29AAFF", "#A8DCFF")}  # (bordo, testo)
+# 1.0: il numero dell'edizione in grande, sopra la fine del nome (si legge «FreeLaserCut 1.0»)
+EDITION_RECT = (440.0, 40.0, 92.0, 38.0)  # x, y, larghezza, altezza
+EDITION_PX = 25
+EDITION_COLORS = ("#FFB85C", "#FF7A14", "#081640")  # sfumatura da sinistra a destra, testo
 HINT_Y, HINT_H, HINT_PX = 286.0, 12.0, 10  # «Clic per continuare»: sotto la versione, piccola
 HINT_RGBA = (140, 156, 196, 215)
 
@@ -144,6 +148,15 @@ def stage_kind(version=None, preview=None):
     if v < (1, 0):
         return "road"
     return "preview" if preview else ""
+
+
+def edition_text(version=None, preview=None):
+    """1.0: il numero dell'edizione («1.0», «1.1»…) da scrivere in grande accanto al nome, dalla prima versione
+    stabile in poi. Sotto la 1.0, nel canale anteprima e con un numero illeggibile: niente."""
+    v = _version_tuple(__version__ if version is None else version)
+    if not v or v < (1, 0) or stage_kind(version, preview):
+        return ""
+    return f"{v[0]}.{v[1] if len(v) > 1 else 0}"
 
 
 def stage_text(kind):
@@ -342,8 +355,36 @@ def _foreground(dpr=None, layout=None):
     beam.setColorAt(1.0, QColor(255, 138, 30, 0))
     p.fillRect(QRectF(60, 250, W - 120, 2), beam)
     _version_badge(p, layout)
+    _edition_badge(p)
     p.end()
     return pm
+
+
+def _edition_badge(p):
+    """1.0: l'edizione in grande, arancio pieno come la fine del raggio. -> il rettangolo, o None se non si scrive"""
+    text = edition_text()
+    if not text:
+        return None
+    r = QRectF(*EDITION_RECT)
+    for grow, alpha in ((6.0, 22), (3.0, 40)):  # alone morbido intorno
+        halo = QPainterPath()
+        g = r.adjusted(-grow, -grow, grow, grow)
+        halo.addRoundedRect(g, g.height() / 2, g.height() / 2)
+        p.fillPath(halo, QColor(255, 138, 30, alpha))
+    path = QPainterPath()
+    path.addRoundedRect(r, r.height() / 2, r.height() / 2)
+    fill = QLinearGradient(r.left(), 0, r.right(), 0)
+    fill.setColorAt(0.0, QColor(EDITION_COLORS[0]))
+    fill.setColorAt(1.0, QColor(EDITION_COLORS[1]))
+    p.fillPath(path, fill)
+    p.setPen(QPen(QColor(255, 226, 180, 210), 1.0))
+    p.drawPath(path)
+    f = name_font(EDITION_PX, 800)
+    f.setItalic(True)
+    p.setFont(f)
+    p.setPen(QColor(EDITION_COLORS[2]))
+    p.drawText(r, Qt.AlignCenter, text)
+    return r
 
 
 def logo_rect(size):
