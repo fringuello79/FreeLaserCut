@@ -116,7 +116,7 @@ os.environ.pop("FLC_UPDATE_MODE")
 P = updater.DOWNLOAD_PREFIX
 
 
-def api(tag="v0.99.0", setup=True, appimage=True, sums=True, extra=()):
+def api(tag="v9.99.0", setup=True, appimage=True, sums=True, extra=()):
     v = tag.lstrip("v")
     assets = list(extra)
     if setup:
@@ -132,9 +132,9 @@ def api(tag="v0.99.0", setup=True, appimage=True, sums=True, extra=()):
 
 r = updater.parse_release(api())
 check("Release con installatore e AppImage: Windows prende l'installatore",
-      r.asset("setup")[1] == "FreeLaserCut-0.99.0-Setup.exe" and r.setup_name == "FreeLaserCut-0.99.0-Setup.exe")
-check("…e Linux prende l'AppImage", r.asset("appimage") == (P + "v0.99.0/FreeLaserCut-0.99.0-x86_64.AppImage",
-                                                          "FreeLaserCut-0.99.0-x86_64.AppImage", 20))
+      r.asset("setup")[1] == "FreeLaserCut-9.99.0-Setup.exe" and r.setup_name == "FreeLaserCut-9.99.0-Setup.exe")
+check("…e Linux prende l'AppImage", r.asset("appimage") == (P + "v9.99.0/FreeLaserCut-9.99.0-x86_64.AppImage",
+                                                          "FreeLaserCut-9.99.0-x86_64.AppImage", 20))
 r = updater.parse_release(api(appimage=False))
 check("Release senza AppImage (la parte Linux non è passata): Windows non cambia, Linux non ha il file",
       r.setup_url and r.asset("appimage") == (None, None, 0))
@@ -145,15 +145,15 @@ except updater.UpdateError as exc:
     msg = str(exc)
 check("…e su Linux lo dice chiaramente (manca la versione per Linux)", "Linux" in msg and "AppImage" in msg, msg)
 r = updater.parse_release(api(appimage=False, extra=[
-    {"name": "FreeLaserCut-0.98.0-x86_64.AppImage", "browser_download_url": P + "v0.99.0/FreeLaserCut-0.98.0-x86_64.AppImage"},
-    {"name": "FreeLaserCut-0.99.0-x86_64.AppImage", "browser_download_url": "https://altrove.example/FreeLaserCut-0.99.0-x86_64.AppImage"}]))
+    {"name": "FreeLaserCut-9.98.0-x86_64.AppImage", "browser_download_url": P + "v9.99.0/FreeLaserCut-9.98.0-x86_64.AppImage"},
+    {"name": "FreeLaserCut-9.99.0-x86_64.AppImage", "browser_download_url": "https://altrove.example/FreeLaserCut-9.99.0-x86_64.AppImage"}]))
 check("AppImage con numero diverso o da un altro sito: ignorata", r.appimage_url is None)
 r = updater.parse_release(api(setup=False))
 check("Release con la sola AppImage: per Windows manca l'installatore", r.setup_url is None and r.appimage_url)
 
 # ------------------------------------------------------------------ A. scaricamento vero (server locale)
 PAYLOAD = os.urandom(300_000)
-NAME = "FreeLaserCut-0.99.0-x86_64.AppImage"
+NAME = "FreeLaserCut-9.99.0-x86_64.AppImage"
 FILES = {}
 
 
@@ -180,11 +180,11 @@ BASE = f"http://127.0.0.1:{srv.server_port}/dl"
 
 def rel_local(sha=None):
     FILES[NAME] = PAYLOAD
-    FILES["FreeLaserCut-0.99.0-Setup.exe"] = b"setup"
-    FILES["SHA256SUMS.txt"] = (f"{hashlib.sha256(b'setup').hexdigest()}  FreeLaserCut-0.99.0-Setup.exe\n"
+    FILES["FreeLaserCut-9.99.0-Setup.exe"] = b"setup"
+    FILES["SHA256SUMS.txt"] = (f"{hashlib.sha256(b'setup').hexdigest()}  FreeLaserCut-9.99.0-Setup.exe\n"
                                f"{sha or hashlib.sha256(PAYLOAD).hexdigest()}  {NAME}\n").encode()
-    return updater.Release("0.99.0", "v0.99.0", "x", "", "", f"{BASE}/FreeLaserCut-0.99.0-Setup.exe",
-                           "FreeLaserCut-0.99.0-Setup.exe", 5, f"{BASE}/SHA256SUMS.txt",
+    return updater.Release("9.99.0", "v9.99.0", "x", "", "", f"{BASE}/FreeLaserCut-9.99.0-Setup.exe",
+                           "FreeLaserCut-9.99.0-Setup.exe", 5, f"{BASE}/SHA256SUMS.txt",
                            (f"{BASE}/{NAME}", NAME, len(PAYLOAD)))
 
 

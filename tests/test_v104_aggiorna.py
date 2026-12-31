@@ -53,7 +53,7 @@ os.environ["FLC_UPDATE_MODE"] = "installer"
 
 # ------------------------------------------------------------------ Release di GitHub
 P = updater.DOWNLOAD_PREFIX
-def api(tag="v0.99.0", setup=True, sums=True, extra=()):
+def api(tag="v9.99.0", setup=True, sums=True, extra=()):
     assets = list(extra)
     if setup:
         assets.append({"name": f"FreeLaserCut-{tag.lstrip('v')}-Setup.exe", "browser_download_url": P + f"{tag}/FreeLaserCut-{tag.lstrip('v')}-Setup.exe", "size": 10})
@@ -62,23 +62,23 @@ def api(tag="v0.99.0", setup=True, sums=True, extra=()):
     return {"tag_name": tag, "name": f"FreeLaserCut {tag}", "body": "## Novità\n- **aggiornamento** dal programma",
             "html_url": f"https://github.com/{updater.REPO}/releases/tag/{tag}", "draft": False, "prerelease": False, "assets": assets}
 r = updater.parse_release(api())
-check("Release letta: versione, installatore, SHA256SUMS e note", r and r.version == "0.99.0" and r.setup_name == "FreeLaserCut-0.99.0-Setup.exe"
+check("Release letta: versione, installatore, SHA256SUMS e note", r and r.version == "9.99.0" and r.setup_name == "FreeLaserCut-9.99.0-Setup.exe"
       and r.sums_url.endswith("SHA256SUMS.txt") and "aggiornamento" in r.notes, repr(r))
-evil = {"name": "FreeLaserCut-0.99.0-Setup.exe", "browser_download_url": "https://example.com/FreeLaserCut-0.99.0-Setup.exe", "size": 1}
+evil = {"name": "FreeLaserCut-9.99.0-Setup.exe", "browser_download_url": "https://example.com/FreeLaserCut-9.99.0-Setup.exe", "size": 1}
 r = updater.parse_release(api(setup=False, extra=[evil]))
 check("un installatore che non sta nella Release di github.com/fringuello79 viene ignorato", r is not None and r.setup_url is None)
-r = updater.parse_release(api(extra=[{"name": "FreeLaserCut-0.98.0-Setup.exe", "browser_download_url": P + "x/FreeLaserCut-0.98.0-Setup.exe"}], setup=False))
+r = updater.parse_release(api(extra=[{"name": "FreeLaserCut-9.98.0-Setup.exe", "browser_download_url": P + "x/FreeLaserCut-9.98.0-Setup.exe"}], setup=False))
 check("installatore di un'altra versione ignorato", r is not None and r.setup_url is None)
 check("bozze e versioni di prova ignorate", updater.parse_release({**api(), "draft": True}) is None
       and updater.parse_release({**api(), "prerelease": True}) is None)
 sha = "a" * 64
 check("SHA256SUMS: formato di sha256sum (anche «*nome» e maiuscole)",
-      updater.expected_sha(f"{sha}  FreeLaserCut-0.99.0-Setup.exe\n", "freelasercut-0.99.0-setup.exe") == sha
-      and updater.expected_sha(f"{'B' * 64} *build/FreeLaserCut-0.99.0-Setup.exe", "FreeLaserCut-0.99.0-Setup.exe") == "b" * 64
+      updater.expected_sha(f"{sha}  FreeLaserCut-9.99.0-Setup.exe\n", "freelasercut-9.99.0-setup.exe") == sha
+      and updater.expected_sha(f"{'B' * 64} *build/FreeLaserCut-9.99.0-Setup.exe", "FreeLaserCut-9.99.0-Setup.exe") == "b" * 64
       and updater.expected_sha("niente", "x.exe") is None)
-cmd = updater.installer_command(r"C:\Temp\FreeLaserCut-0.99.0-Setup.exe", r"C:\Users\Ale Rossi\AppData\Local\Programs\FreeLaserCut")
+cmd = updater.installer_command(r"C:\Temp\FreeLaserCut-9.99.0-Setup.exe", r"C:\Users\Ale Rossi\AppData\Local\Programs\FreeLaserCut")
 check("riga di comando dell'installatore: /AGGIORNA e /D= per ultimo, senza virgolette anche con gli spazi",
-      cmd.startswith('"C:\\Temp\\FreeLaserCut-0.99.0-Setup.exe" /AGGIORNA /D=') and cmd.endswith("Ale Rossi\\AppData\\Local\\Programs\\FreeLaserCut")
+      cmd.startswith('"C:\\Temp\\FreeLaserCut-9.99.0-Setup.exe" /AGGIORNA /D=') and cmd.endswith("Ale Rossi\\AppData\\Local\\Programs\\FreeLaserCut")
       and '"/D=' not in cmd, cmd)
 
 # ------------------------------------------------------------------ server locale al posto di GitHub
@@ -101,11 +101,11 @@ threading.Thread(target=srv.serve_forever, daemon=True).start()
 BASE = f"http://127.0.0.1:{srv.server_address[1]}"
 good_sha = hashlib.sha256(PAYLOAD).hexdigest()
 FILES["/setup.exe"] = PAYLOAD
-FILES["/sums"] = f"{good_sha}  FreeLaserCut-0.99.0-Setup.exe\n".encode()
-FILES["/badsums"] = f"{'0' * 64}  FreeLaserCut-0.99.0-Setup.exe\n".encode()
+FILES["/sums"] = f"{good_sha}  FreeLaserCut-9.99.0-Setup.exe\n".encode()
+FILES["/badsums"] = f"{'0' * 64}  FreeLaserCut-9.99.0-Setup.exe\n".encode()
 def rel(sums="/sums"):
-    return updater.Release("0.99.0", "v0.99.0", "FreeLaserCut 0.99.0", "## Novità\n- prova", f"https://github.com/{updater.REPO}/releases",
-                           BASE + "/setup.exe", "FreeLaserCut-0.99.0-Setup.exe", len(PAYLOAD), BASE + sums if sums else None)
+    return updater.Release("9.99.0", "v9.99.0", "FreeLaserCut 9.99.0", "## Novità\n- prova", f"https://github.com/{updater.REPO}/releases",
+                           BASE + "/setup.exe", "FreeLaserCut-9.99.0-Setup.exe", len(PAYLOAD), BASE + sums if sums else None)
 dest = tempfile.mkdtemp()
 prog = []
 path = updater.download(rel(), dest, progress=lambda d, t: prog.append((d, t)))
@@ -118,16 +118,16 @@ def err(fn):
         return str(e)
 dest = tempfile.mkdtemp()
 e1 = err(lambda: updater.download(rel("/badsums"), dest))
-check("SHA-256 diverso: rifiutato e cancellato", e1 and "SHA-256" in e1 and not os.path.exists(os.path.join(dest, "FreeLaserCut-0.99.0-Setup.exe"))
-      and not os.path.exists(os.path.join(dest, "FreeLaserCut-0.99.0-Setup.exe.part")), str(e1))
+check("SHA-256 diverso: rifiutato e cancellato", e1 and "SHA-256" in e1 and not os.path.exists(os.path.join(dest, "FreeLaserCut-9.99.0-Setup.exe"))
+      and not os.path.exists(os.path.join(dest, "FreeLaserCut-9.99.0-Setup.exe.part")), str(e1))
 e2 = err(lambda: updater.download(rel(None), dest))
 check("senza SHA256SUMS.txt non scarica", e2 and "SHA256SUMS" in e2, str(e2))
 e3 = err(lambda: updater.download(rel(), dest, cancelled=lambda: True))
 check("annullato: nessun file a metà", e3 and "annullato" in e3 and not os.listdir(dest), f"{e3} {os.listdir(dest)}")
 e4 = err(lambda: updater.download(types.SimpleNamespace(**{**vars(rel()), "setup_size": len(PAYLOAD) + 5}), dest))
 check("dimensione diversa da quella della Release: scaricamento incompleto", e4 and "incompleto" in e4, str(e4))
-FILES["/api"] = json.dumps(api("v0.99.0")).encode()
-check("lettura dell'ultima Release dall'API", updater.fetch_latest(5, BASE + "/api").version == "0.99.0")
+FILES["/api"] = json.dumps(api("v9.99.0")).encode()
+check("lettura dell'ultima Release dall'API", updater.fetch_latest(5, BASE + "/api").version == "9.99.0")
 e5 = err(lambda: updater.fetch_latest(5, BASE + "/nessuna"))
 check("nessuna Release pubblicata: messaggio chiaro", e5 and "nessuna versione" in e5, str(e5))
 e6 = err(lambda: updater.fetch_latest(2, "http://127.0.0.1:1/api"))
@@ -157,16 +157,16 @@ check("controllo automatico al massimo una volta al giorno", not um.due())
 w.qs.setValue("update_last", time.time() - 25 * 3600)
 check("dopo un giorno si controlla di nuovo", um.due())
 
-newer = updater.Release("0.99.0", "v0.99.0", "FreeLaserCut 0.99.0", "## Novità\n- prova", f"https://github.com/{updater.REPO}/releases",
-                        BASE + "/setup.exe", "FreeLaserCut-0.99.0-Setup.exe", len(PAYLOAD), BASE + "/sums")
+newer = updater.Release("9.99.0", "v9.99.0", "FreeLaserCut 9.99.0", "## Novità\n- prova", f"https://github.com/{updater.REPO}/releases",
+                        BASE + "/setup.exe", "FreeLaserCut-9.99.0-Setup.exe", len(PAYLOAD), BASE + "/sums")
 um._on_checked(newer, None, False)
 btns = [w.banner_buttons.itemAt(i).widget().text() for i in range(w.banner_buttons.count())]
-check("versione nuova trovata in automatico: avviso in alto con tre scelte", w.banner.isVisible() and "0.99.0" in w.banner_text.text()
+check("versione nuova trovata in automatico: avviso in alto con tre scelte", w.banner.isVisible() and "9.99.0" in w.banner_text.text()
       and len(btns) == 3, str(btns))
 um.skip(newer)
 w.banner.hide()
 um._on_checked(newer, None, False)
-check("«Salta questa versione»: per la 0.99.0 non avvisa più", not w.banner.isVisible() and w.qs.value("update_skip") == "0.99.0")
+check("«Salta questa versione»: per la 9.99.0 non avvisa più", not w.banner.isVisible() and w.qs.value("update_skip") == "9.99.0")
 infos.clear()
 um._on_checked(updater.Release(__version__, "v" + __version__, "", "", "", None, None, 0, None), None, True)
 check("Cerca aggiornamenti con l'ultima versione già installata: lo dice", infos and "ultima versione" in infos[-1], str(infos[-1:]))
@@ -174,16 +174,16 @@ boxes.clear()
 um._on_checked(None, "Non riesco a collegarmi a GitHub (prova).", True)
 check("Cerca aggiornamenti senza rete: messaggio d'errore", boxes and "GitHub" in boxes[-1])
 um.busy = False
-FILES["/api"] = json.dumps(api("v0.99.0")).encode()
+FILES["/api"] = json.dumps(api("v9.99.0")).encode()
 real_fetch = updater.fetch_latest
 updater.fetch_latest = lambda timeout=10.0, url=None: real_fetch(timeout, BASE + "/api")
 seen = []
 um.checked.connect(lambda r, e, m: seen.append((r, e, m)))
 um.release_dialog = (lambda orig: (lambda r: (seen.append("dialog"), types.SimpleNamespace(exec=lambda: 0, choice=None))[1]))(um.release_dialog)
 um.check(manual=True)
-check("Cerca aggiornamenti… in sottofondo: trova la 0.99.0 e mostra le novità",
+check("Cerca aggiornamenti… in sottofondo: trova la 9.99.0 e mostra le novità",
       until(lambda: "dialog" in seen and any(isinstance(x, tuple) for x in seen))  # 0.18.1: i due segnali possono
-      and next(x for x in seen if isinstance(x, tuple))[0].version == "0.99.0", str(seen[:2]))  # arrivare in due giri
+      and next(x for x in seen if isinstance(x, tuple))[0].version == "9.99.0", str(seen[:2]))  # arrivare in due giri
 updater.fetch_latest = real_fetch
 del um.release_dialog
 
@@ -231,7 +231,7 @@ um.release = newer
 check("Scarica e installa: parte lo scaricamento", um.install(newer) is True)
 check("scaricato e controllato, chiede conferma, FreeLaserCut si chiude e parte l'installatore",
       until(lambda: launched, 15) and asked and "Installo adesso" in asked[-1] and not w.isVisible()
-      and launched[0][0].endswith("FreeLaserCut-0.99.0-Setup.exe") and open(launched[0][0], "rb").read() == PAYLOAD,
+      and launched[0][0].endswith("FreeLaserCut-9.99.0-Setup.exe") and open(launched[0][0], "rb").read() == PAYLOAD,
       f"{launched} visibile={w.isVisible()}")
 updater.launch_installer = real_launch
 

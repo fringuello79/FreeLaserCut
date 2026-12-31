@@ -64,9 +64,12 @@ cases = [("0.23.11", False, "road"), ("0.23.11", True, "road"), ("0.99.99", Fals
 bad = [(v, p, splash.stage_kind(v, p), k) for v, p, k in cases if splash.stage_kind(v, p) != k]
 check("A1 sotto la 1.0 «Verso la 1.0»; dalla 1.0 «Anteprima» solo nel canale anteprima, niente nella stabile o "
       "con un numero illeggibile (11 casi)", not bad, bad)
-check("A2 la versione di adesso (sotto la 1.0, nessun canale anteprima dichiarato) ha «Verso la 1.0»",
-      freelasercut.__version__.startswith("0.") and not getattr(freelasercut, "__preview__", False)
-      and splash.stage_kind() == "road")
+check("A2 la versione di adesso (dalla 1.0, stabile, nessun canale anteprima dichiarato) non ha nessuna pastiglia",
+      not freelasercut.__version__.startswith("0.") and not getattr(freelasercut, "__preview__", False)
+      and splash.stage_kind() == "" and splash.band_layout()["stage"] is None)
+# 1.0: da qui in poi la prova disegna la schermata come la vede una versione sotto la 1.0, l'unica con la pastiglia
+# arancione: posizioni e colori restano controllati anche se la versione pubblicata non la mostra più
+splash.__version__ = "0.25.1"
 freelasercut.__preview__ = True
 k_pre = splash.stage_kind("1.0.0")
 del freelasercut.__preview__
