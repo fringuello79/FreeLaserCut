@@ -4,7 +4,7 @@
 (A) regole: velocità, attese, riquadro dei dischi, lati dell'homing, che cosa dice un finecorsa toccato; (B) nessun
 programma di servizio contiene G0 e nessuna procedura ha una velocità scritta nel codice; (C) calibrazioni intere sul
 simulatore con una macchina che perde passi oltre una certa velocità, con i finecorsa veri, con i motori che mollano, con
-la corsa più corta del profilo, piccola, ruotata, con coordinate negative; (D) il pannello, i bordi annotati, niente
+la corsa più corta del profilo, piccola, ruotata, con il primo disco coperto dalla testa, con una zona vietata; (D) il pannello, i bordi annotati, niente
 «Riprendi» per un disco; (X) guasti voluti.
 Uso: python tests/test_v252_giri_prudenti.py [classica|banco]
 """
@@ -126,6 +126,42 @@ check("A14 i dischi si ritrovano dove sono stati incisi; cartoni vecchi e valori
 check("A15 controllo con la sola prima fila: misura lo scarto in X e in Y", abs(CAM.perso_in_riga(
     (14, 14), (100, 500), (74, 14), (220, 500), (30, 14), (132, 492)) - 4.0) < 1e-6 and CAM.perso_in_riga(
     (14, 14), (100, 500), (74, 14), (220, 500), (30, 14), (132, 500)) < 1e-6)
+
+# ---- riesame del 30/12: dischi di controllo
+g365 = [x[:2] for x in cc.seq_grid_in((14.0, 14.0, 351.0, 291.0))]
+g80 = [x[:2] for x in cc.seq_grid_in((14.0, 14.0, 66.0, 66.0))]
+g100m = [x[:2] for x in cc.seq_grid_in(giri.riquadro_dischi(prof(100, 100, margine_giri=25.0)))]
+check("A16 disco di controllo finale: a 8 mm dal primo disco visto, verso il centro della sua fila",
+      CAM.posto_finale(g365, 6, 0) == (22.0, 14.0) and CAM.posto_finale(g365, 6, 5) == (343.0, 14.0)
+      and CAM.posto_finale(g365, 6, 8)[0] < g365[8][0] and CAM.posto_finale(g365, 6, 8)[1] == g365[8][1])
+check("A17 …e non si incide se toccherebbe il disco vicino (80 × 80; 100 × 100 con 25 mm di margine)",
+      CAM.posto_finale(g80, 6, 0) is None and CAM.posto_finale(g100m, 6, 0) is None
+      and CAM.posto_finale([x[:2] for x in cc.seq_grid_in((14.0, 14.0, 86.0, 86.0))], 6, 0) == (22.0, 14.0))
+check("A18 i controlli partono dai dischi visti: i primi due vicini della prima fila; il disco sopra, a serpentina",
+      CAM.coppia_vista({0: 1, 1: 1}, 2, 6) == (0, 1) and CAM.coppia_vista({1: 1, 2: 1, 4: 1}, 6, 6) == (1, 2)
+      and CAM.coppia_vista({1: 1}, 2, 6) is None and CAM.coppia_vista({0: 1, 2: 1, 4: 1}, 6, 6) is None
+      and CAM.coppia_vista({4: 1, 5: 1, 6: 1}, 18, 6) == (4, 5) and (CAM.sopra(0, 6), CAM.sopra(3, 6), CAM.sopra(7, 6))
+      == (11, 8, 16) and all(g365[CAM.sopra(k, 6)][0] == g365[k][0] for k in range(30)))
+
+
+def _lente(x, y):  # una camera con la lente molto curva: pixel di un punto del piano
+    u, v = (x - 180.0) / 300.0, (y - 150.0) / 300.0
+    d = 1.0 / (1.0 + 0.3 * (u * u + v * v))
+    return (640.0 + 900.0 * u * d, 360.0 - 900.0 * v * d)
+
+
+_a, _b, _c3, _su = g365[0], g365[1], g365[2], g365[11]
+_curva = CAM.perso_in_curva(_a, _lente(*_a), _lente(*_b), _lente(*_c3), _b[0] - _a[0], (38.0, 14.0), _lente(38.0, 14.0))
+_retta = CAM.perso_in_riga(_a, _lente(*_a), _b, _lente(*_b), (38.0, 14.0), _lente(38.0, 14.0))
+_vic = CAM.perso_vicino(_a, _lente(*_a), _b, _lente(*_b), _su, _lente(*_su), (14.0, 22.0), _lente(14.0, 22.0))
+_vic3 = CAM.perso_vicino(_a, _lente(*_a), _b, _lente(*_b), _su, _lente(*_su), (14.0, 22.0), _lente(14.0, 25.0))
+check("A19 lente molto curva, macchina ferma: i controlli con tre dischi misurano meno di 0,5 mm (la retta fra due "
+      "dischi oltre 1 mm); uno spostamento vero di 3 mm si vede",
+      _curva < 0.5 and _vic < 0.6 and _retta > 1.0 and 2.0 < _vic3 < 4.0, (_curva, _retta, _vic, _vic3))
+_libero = CAM.DISCO_LIBERO
+CAM.DISCO_LIBERO = 0.0
+check("X4 guasto «il disco finale si incide anche se tocca il vicino»: se ne accorge A17", CAM.posto_finale(g80, 6, 0) is not None)
+CAM.DISCO_LIBERO = _libero
 
 # ================================================================ B  programmi e codice
 plan = HG.GridPlan(5.0, 1.2, 5, 5)
@@ -313,6 +349,56 @@ if not quattro:
     r = calibra(p5, c)
     check("C13 piano piccolo (110 × 110): i controlli presto che non ci stanno si saltano, la calibrazione finisce",
           "msg" in r and "posizione" not in r["msg"] and r["dischi"] >= 36, (r.get("msg"), r["dischi"]))
+    # ---- riesame del 30/12
+    c.disconnect_port()
+    c = scheda(80, 80)
+    r = calibra(prof(80, 80), c)
+    check("C14 piano 80 × 80: riesce (prima il disco di controllo, a contatto con il vicino, faceva dire «posizione persa» "
+          "a una macchina che non aveva perso niente)", r["model"] is not None and r["dischi"] == 36
+          and r["slip"] == (0.0, 0.0), (r.get("msg"), r["dischi"]))
+    c.disconnect_port()
+    # il primo disco resta sotto la testa parcheggiata: i controlli si fanno lo stesso, dal primo disco visto
+    c = scheda(365, 305)
+    _park = CAM.AutoCam._park
+    CAM.AutoCam._park = lambda self: ((15.0, 15.0), 0.0)
+    giri.VEL_MAX = 6000.0
+    r = calibra(prof(travel_feed=6000.0), c, lambda s: setattr(s, "passi_persi", PASSI))
+    giri.VEL_MAX = vero
+    check("C15 primo disco coperto dalla testa e macchina che perde passi: ci si ferma lo stesso prima del finecorsa",
+          r["model"] is None and 0 not in r["ac"].guess and "ha perso la posizione" in r["msg"]
+          and "prima della fine" in r["msg"] and c.last_status.get("state") != "Alarm", (r.get("msg"), r["dischi"]))
+    rimetti(c)
+    r = calibra(prof(), c)
+    CAM.AutoCam._park = _park
+    check("C16 primo disco coperto, macchina sana: riesce, con i controlli (38 dischi o più)", r["model"] is not None
+          and 0 not in r["ac"].guess and r["dischi"] >= 38 and r["ac"].controllo is not None, (r.get("msg"), r["dischi"]))
+    c.disconnect_port()
+    # piano ruotato (casa dietro a sinistra), macchina più corta del profilo: il primo spostamento parte dall'angolo di
+    # casa e tocca subito. Il bordo annotato deve essere quello vero (prima: «sinistro», e rifacendo toccava ancora)
+    p6 = prof(view_rot=3)
+    c = scheda(*p6.travel())
+    corta = (-1.0, -1.0, p6.travel()[0] - 24.0, p6.travel()[1] + 1.0)
+    r = calibra(p6, c, lambda s: setattr(s, "finecorsa_veri", corta))
+    check("C17 piano ruotato, corsa più corta: al primo spostamento il bordo annotato è quello davanti, vicino al vero",
+          r["model"] is None and set(p6.bordi_toccati) == {"y0"} and abs(p6.bordi_toccati["y0"] - 24.0) < 12.0,
+          (r.get("msg"), p6.bordi_toccati))
+    rimetti(c)
+    r = calibra(p6, c, lambda s: setattr(s, "finecorsa_veri", corta))
+    check("C18 …e rifatta riesce", r["model"] is not None and r["dischi"] >= 36, (r.get("msg"), r["dischi"]))
+    c.disconnect_port()
+    # zona vietata alla testa in mezzo al piano: i dischi che ci cadono si saltano
+    from freelasercut.core import zona as Z  # noqa: E402
+
+    c = scheda(365, 305)
+    gz = Z.Guardia([Z.vietata_nel_telaio({"forma": "rett", "x": 150.0, "y": 100.0, "w": 60.0, "h": 60.0})],
+                   limiti=(-1, -1, 366, 306), nomi=["morsetto"])
+    c.zone_source = lambda: gz
+    c.zone_need_home = lambda: True
+    r = calibra(prof(), c)
+    dentro = [m for m in r["segni"] if 150.0 <= m[0] <= 210.0 and 100.0 <= m[1] <= 160.0]
+    check("C19 zona vietata in mezzo al piano: i dischi che ci cadono si saltano e la calibrazione riesce (prima si "
+          "fermava a metà)", r["model"] is not None and not dentro and 30 <= r["dischi"] < 40, (r.get("msg"), r["dischi"]))
+    c.zone_source = None
 c.disconnect_port()
 
 # ================================================================ D  finestra

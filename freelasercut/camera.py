@@ -1653,6 +1653,11 @@ class CalibrationCancelled(Exception):
     pass
 
 
+class DiscoVietato(RuntimeError):
+    """1.0: il disco cadrebbe in una zona vietata alla testa. Il programma del disco non è partito e la testa non si è
+    mossa: quel disco si salta, la calibrazione va avanti con gli altri."""
+
+
 class PosizionePersa(RuntimeError):
     """1.0: un disco di controllo inciso a metà dice che la testa non è più dove la scheda crede."""
 
@@ -1669,6 +1674,64 @@ def perso_in_riga(p0, i0, p1, i1, pc, ic):
     if scala < 1e-6:
         return None
     return float(np.hypot(*(np.array(ic, float) - np.array(i0, float) - a * (pc[0] - p0[0])))) / scala
+
+
+DISCO_LIBERO = 6.0  # mm fra i centri di due dischi (Ø 4) perché nella foto restino due macchie separate
+
+
+def perso_in_curva(p0, i0, i1, i2, passo, pc, ic):
+    """Come perso_in_riga con tre dischi di fila alla stessa distanza `passo` (p0 il primo): la curva che passa per i
+    tre segue anche una lente molto curva, dove la retta fra due dischi sbaglia di oltre 1 mm. -> mm o None."""
+    a, b, c = (np.array(v, float) for v in (i0, i1, i2))
+    scala = float(np.hypot(*(b - a))) / abs(passo) if passo else 0.0
+    if scala < 1e-6:
+        return None
+    t = (pc[0] - p0[0]) / passo
+    atteso = a * (t - 1.0) * (t - 2.0) / 2.0 - b * t * (t - 2.0) + c * t * (t - 1.0) / 2.0
+    return float(np.hypot(*(np.array(ic, float) - atteso))) / scala
+
+
+def perso_vicino(p0, i0, px, ix, py, iy, pc, ic):
+    """Scarto (mm) del disco di controllo pc/ic rispetto al disco p0/i0, con la scala e il verso presi dai due dischi
+    vicini: px sulla stessa fila, py sulla stessa colonna. Vale qualunque lente abbia la camera. -> mm o None."""
+    dx, dy = px[0] - p0[0], py[1] - p0[1]
+    if abs(dx) < 1e-6 or abs(dy) < 1e-6:
+        return None
+    J = np.stack([(np.array(ix, float) - np.array(i0, float)) / dx, (np.array(iy, float) - np.array(i0, float)) / dy],
+                 axis=1)
+    atteso = J @ np.array([pc[0] - p0[0], pc[1] - p0[1]], float)
+    try:
+        err = np.linalg.solve(J, np.array(ic, float) - np.array(i0, float) - atteso)
+    except np.linalg.LinAlgError:
+        return None
+    return float(np.hypot(*err))
+
+
+def coppia_vista(visti, fatti, n):
+    """I primi due dischi vicini della prima fila, già incisi e visti tutti e due. -> (a, a + 1) o None."""
+    for a in range(min(fatti, n) - 1):
+        if a in visti and a + 1 in visti:
+            return a, a + 1
+    return None
+
+
+def sopra(k, n):
+    """Il disco della fila dopo sulla stessa colonna del disco k (la griglia è a serpentina)."""
+    return (k // n + 1) * n + (n - 1 - k % n)
+
+
+def posto_finale(grid, n, k):
+    """Dove incidere il disco di controllo finale: a 8 mm dal disco k, sulla sua fila, verso il centro. None se lì
+    toccherebbe il disco vicino (piani molto piccoli, o margini scelti grandi): un disco che ne tocca un altro nella
+    foto è una macchia sola, e la misura direbbe «posizione persa» a una macchina che non ha perso niente."""
+    if len(grid) < 2 or n < 2:
+        return None
+    passo = abs(grid[1][0] - grid[0][0])
+    if passo - 8.0 < DISCO_LIBERO:
+        return None
+    fila = [g[0] for g in grid[(k // n) * n:(k // n + 1) * n]]
+    x, y = grid[k]
+    return (x + (8.0 if x <= (min(fila) + max(fila)) / 2.0 else -8.0), y)
 
 
 class _Prospettiva:
@@ -2228,9 +2291,15 @@ class AutoCam(QObject):
                 pass
         return lato
 
-    def _goto_bed(self, x, y):
+    def _da_dove(self):
+        """Il punto da cui parte il prossimo spostamento: la meta di quello prima o, al primo, dove la scheda dice di
+        essere (dopo l'homing la testa è nell'angolo di casa: senza questo il primo spostamento non aveva un verso, e
+        un finecorsa toccato lì veniva annotato sul lato sbagliato)."""
         da = getattr(self, "_meta", None)
-        prima = da[0] if da else None
+        return da[0] if da else self._dove_tocco()
+
+    def _goto_bed(self, x, y):
+        prima = self._da_dove()
         self._meta = ((x, y), (x - prima[0], y - prima[1]) if prima else (0.0, 0.0))  # 0.23.19: dove e in che verso
         mx, my = self.profile.to_machine(x, y)
         self.ctl.goto_machine(mx, my, self._vel())
@@ -2559,28 +2628,39 @@ class AutoCam(QObject):
         wx, wy = self.ctl.wco
         mx, my = self.profile.to_machine(x, y)
         ux, uy = mx - wx, my - wy
-        da = getattr(self, "_meta", None)
-        prima = da[0] if da else None
+        prima, meta_prima = self._da_dove(), getattr(self, "_meta", None)
         self._meta = ((x, y), (x - prima[0], y - prima[1]) if prima else (0.0, 0.0))
         job = ["G90 G21", "M4 S0"] + disc_lines(ux, uy, self._s(self.target_pct), self.target_feed, self._vel())
         job += ["M5 S0"]
         done = threading.Event()
         result = {}
+        vietato = []
 
         def on_done(ok, msg):
             result.update(ok=ok, msg=msg)
             done.set()
 
+        def on_no(rif):
+            vietato.append(rif)
+
+        rifiuti = getattr(self.ctl, "zone_refused", None)
         self.ctl.job_finished.connect(on_done)
+        if rifiuti is not None:
+            rifiuti.connect(on_no)
         try:
             self._manda(job)
             while not done.wait(0.1):
                 self._check()
         finally:
-            try:
-                self.ctl.job_finished.disconnect(on_done)
-            except (RuntimeError, TypeError):
-                pass
+            for segnale, fn in ((self.ctl.job_finished, on_done), (rifiuti, on_no)):
+                try:
+                    if segnale is not None:
+                        segnale.disconnect(fn)
+                except (RuntimeError, TypeError):
+                    pass
+        if not result.get("ok") and vietato:
+            self._meta = meta_prima  # la testa non è partita
+            raise DiscoVietato(result.get("msg", ""))
         if not result.get("ok"):
             # 0.23.18 (riesame della F, problema 6): se il disco si è fermato per un finecorsa toccato adesso, la
             # spiegazione giusta è quella dell'area (la dà _check), non «lavoro interrotto dall'allarme 1»
@@ -2593,7 +2673,10 @@ class AutoCam(QObject):
         """Incide un disco in più vicino al primo e lo cerca nella foto. -> ((u, v) o None, foto nuova)."""
         self._check()
         self.progress.emit(len(self.target_grid), len(self.target_grid), testo)
-        self._burn_disc(x, y)
+        try:
+            self._burn_disc(x, y)
+        except DiscoVietato:
+            return None, prev
         self._goto_bed(*park)
         self._wait_idle()
         cur = cc._avg(self.cam.frames(3, after=time.time() + 0.25))
@@ -2606,28 +2689,55 @@ class AutoCam(QObject):
 
     def _controllo_presto(self, fatti, grid, n, pairs, prev, park):
         """1.0 (evoluzione2, E18 PRO, 30/12: 36 dischi incisi, poi contro il finecorsa): lo stesso controllo della fine
-        già dopo 2, 6 e 18 dischi. I dischi in più stanno fra il primo e i suoi vicini, lontani da tutti almeno 8 mm;
-        se il piano è così piccolo che non ci stanno, si salta. Ferma con PosizionePersa. -> foto nuova."""
+        già dopo 2, 6 e 18 dischi. I dischi in più stanno vicino al primo disco visto (di solito il primo inciso; non
+        lui se la testa parcheggiata lo copre), lontani da tutti almeno 8 mm; se non ci stanno, o se mancano i dischi
+        per misurare, si salta e lo si scrive nel registro. Ferma con PosizionePersa. -> foto nuova."""
         limite = PERSO_PRESTO.get(fatti)
-        if limite is None or 0 not in self.guess:
+        if limite is None:
             return prev
-        (x0, y0), visti = grid[0], dict(pairs)
+        g, mm, perche = self.guess, None, ""
         testo = tr("Controllo che la testa sia ancora al suo posto…")
         if fatti <= n:
             dx = 16.0 if fatti < n else 24.0
-            if 1 not in self.guess or abs(grid[1][0] - x0) < dx + 8.0:
-                return prev
-            c = (x0 + math.copysign(dx, grid[1][0] - x0), y0)
-            uv, prev = self._disco_di_controllo(*c, prev, park, testo)
-            mm = None if uv is None else perso_in_riga(grid[0], self.guess[0], grid[1], self.guess[1], c, uv)
+            due = coppia_vista(g, fatti, n)
+            if due is None:
+                perche = "due dischi vicini della prima fila non si vedono"
+            elif abs(grid[due[1]][0] - grid[due[0]][0]) < dx + 8.0:
+                perche = "dischi troppo vicini fra loro"
+            else:
+                a, b = due
+                passo = grid[b][0] - grid[a][0]
+                c = (grid[a][0] + math.copysign(dx, passo), grid[a][1])
+                uv, prev = self._disco_di_controllo(*c, prev, park, testo)
+                if uv is None:
+                    perche = "il disco di controllo non si vede"
+                elif b + 1 < min(fatti, n) and b + 1 in g:
+                    mm = perso_in_curva(grid[a], g[a], g[b], g[b + 1], passo, c, uv)
+                else:
+                    mm = perso_in_riga(grid[a], g[a], grid[b], g[b], c, uv)
         else:
-            if len(visti) < 9 or abs(grid[n][1] - y0) < 18.0:
-                return prev
-            c = (x0, y0 + math.copysign(8.0, grid[n][1] - y0))
-            uv, prev = self._disco_di_controllo(*c, prev, park, testo)
-            m = _Prospettiva(pairs) if uv is not None else None
-            mm = None if m is None or m.H is None else posizione_persa(m, (grid[0], self.guess[0], c, uv))
-        if mm is not None:
+            k = min((i for i in g if i < fatti), default=None)
+            if k is None or len(pairs) < 9:
+                perche = "troppo pochi dischi visti"
+            elif abs(grid[n][1] - grid[0][1]) < 18.0:
+                perche = "dischi troppo vicini fra loro"
+            else:
+                c = (grid[k][0], grid[k][1] + math.copysign(8.0, grid[n][1] - grid[0][1]))
+                uv, prev = self._disco_di_controllo(*c, prev, park, testo)
+                # i due vicini del disco k: stessa fila (prima o dopo di lui) e stessa colonna (fila dopo)
+                lato = next((j for j in (k + 1, k - 1) if j in g and 0 <= j < fatti and j // n == k // n), None)
+                su = sopra(k, n)
+                if uv is None:
+                    perche = "il disco di controllo non si vede"
+                elif lato is not None and su in g and su < fatti:
+                    mm = perso_vicino(grid[k], g[k], grid[lato], g[lato], grid[su], g[su], c, uv)
+                else:
+                    m = _Prospettiva(pairs)
+                    mm = None if m.H is None else posizione_persa(m, (grid[k], g[k], c, uv))
+        if mm is None:
+            self._note(f"calibrazione della camera: controllo dopo {fatti} dischi saltato"
+                       + (f" ({perche})" if perche else ""))
+        else:
             self._note(f"calibrazione della camera: controllo dopo {fatti} dischi, scarto {mm:.1f} mm")
             if mm > limite:
                 raise PosizionePersa(mm)
@@ -2649,11 +2759,6 @@ class AutoCam(QObject):
         # 1.0: tutti i dischi nella zona sicura; dove sono stati incisi si ricorda, per metterli a mano anche dopo
         q = giri.riquadro_dischi(self.profile, self.ctl, cc.SEQ_MARGIN)
         grid = [g[:2] for g in cc.seq_grid_in(q, n)]  # stesso ordine di prima (serpentina dallo zero)
-        self.profile.dischi_incisi = [round(float(v), 3) for v in q]
-        try:
-            self.profile.save()
-        except (OSError, AttributeError):
-            pass
         v = self._vel()
         self._note(f"calibrazione della camera: spostamenti a {v:.0f} mm/min, dischi da X{q[0]:.0f} Y{q[1]:.0f} a "
                    f"X{q[2]:.0f} Y{q[3]:.0f}, $1={(getattr(self.ctl, 'board_settings', None) or {}).get(1, '?')}, "
@@ -2665,12 +2770,28 @@ class AutoCam(QObject):
         prev = cc._avg(self.cam.frames(3, after=time.time() + 0.25))
         H_img, W_img = prev.shape[:2]
         pairs = []
+        vietati, ricordato = 0, False
         for i, (x, y) in enumerate(grid):
             self._check()
             if i:
                 prev = self._controllo_presto(i, grid, n, pairs, prev, park)
             self.progress.emit(i, len(grid), tr("Disco {0} di {1}  ·  X{2:.0f} Y{3:.0f}  ·  visti finora {4}", i + 1, len(grid), x, y, len(pairs)))
-            self._burn_disc(x, y)
+            try:
+                self._burn_disc(x, y)
+            except DiscoVietato:
+                # il disco cadrebbe in una zona vietata alla testa (un morsetto, un perno): prima la calibrazione si
+                # fermava lì, con i dischi già incisi buttati. Si salta: ne bastano nove
+                vietati += 1
+                continue
+            if not ricordato:
+                # il riquadro si ricorda solo quando il primo disco è inciso davvero: fino a lì sul piano può esserci
+                # ancora il cartone di prima, e i suoi dischi vanno cercati dov'erano
+                ricordato = True
+                self.profile.dischi_incisi = [round(float(v), 3) for v in q]
+                try:
+                    self.profile.save()
+                except (OSError, AttributeError):
+                    pass
             self._goto_bed(*park)
             self._wait_idle()
             cur = cc._avg(self.cam.frames(3, after=time.time() + 0.25))
@@ -2692,13 +2813,20 @@ class AutoCam(QObject):
         # la macchina perdeva passi a ogni disco): un disco di controllo inciso a 8 mm dal primo, alla fine. Se nella
         # foto non sta a 8 mm dal primo, la macchina ha perso la posizione durante l'incisione: lo si dice chiaro invece
         # di dare la colpa a «un disco sbagliato» (vedi _calibrate)
+        if vietati:
+            self._note(f"calibrazione della camera: {vietati} dischi saltati perché in una zona vietata alla testa")
+        # 1.0: vicino al primo disco VISTO (il primo inciso può restare sotto la testa parcheggiata: prima, in quel caso,
+        # il controllo non si faceva e nessuno lo sapeva), e solo se il disco in più non tocca il vicino
         self.controllo = None
-        if grid and 0 in self.guess:
-            x0, y0 = grid[0]
-            dx = 8.0 if x0 + 8.0 < bx - 5 else -8.0
-            uv, prev = self._disco_di_controllo(x0 + dx, y0, prev, park, tr("Disco di controllo vicino al primo…"))
+        k = min(self.guess, default=None)
+        c = None if k is None else posto_finale(grid, n, k)
+        if c is None:
+            self._note("calibrazione della camera: disco di controllo finale saltato ("
+                       + ("nessun disco visto" if k is None else "dischi troppo vicini fra loro") + ")")
+        else:
+            uv, prev = self._disco_di_controllo(*c, prev, park, tr("Disco di controllo vicino al primo…"))
             if uv is not None:
-                self.controllo = ((x0, y0), self.guess[0], (x0 + dx, y0), uv)
+                self.controllo = (grid[k], self.guess[k], c, uv)
         if len(pairs) >= 6:  # scarto le associazioni sbagliate (riflessi, polvere): devono stare su una prospettiva
             bp = np.float32([p[0] for p in pairs])
             ip = np.float32([p[1] for p in pairs])
