@@ -270,7 +270,9 @@ def write_index():
 
 
 # 0.20.0: suite lente (secondi): sui server di GitHub la camera della testa simulata supera i 900 s
-SLOW = {"test_v200_camera_testa.py": 2400, "test_v202_camera_testa.py": 2400}  # 0.20.6: casi «grandangolo» e «lente»
+SLOW = {"test_v200_camera_testa.py": 2400, "test_v202_camera_testa.py": 2400,  # 0.20.6: casi «grandangolo» e «lente»
+        # 1.0: una ventina di calibrazioni simulate dall'inizio alla fine; su Windows, da sola, arriva a 895 s
+        "test_v252_giri_prudenti.py": 2400}
 
 
 def parallel_from(argv, env):

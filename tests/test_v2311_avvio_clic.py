@@ -70,6 +70,7 @@ check("A2 la versione di adesso (dalla 1.0, stabile, nessun canale anteprima dic
 # 1.0: da qui in poi la prova disegna la schermata come la vede una versione sotto la 1.0, l'unica con la pastiglia
 # arancione: posizioni e colori restano controllati anche se la versione pubblicata non la mostra più
 splash.__version__ = "0.25.1"
+splash.display_version = lambda: "0.25.1"  # anche il numero scritto: la sua larghezza sposta autore e messaggio
 freelasercut.__preview__ = True
 k_pre = splash.stage_kind("1.0.0")
 del freelasercut.__preview__
