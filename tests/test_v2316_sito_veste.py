@@ -247,9 +247,9 @@ for lettera, cosa in (("A", "struttura a posto: marcatori chiusi, identificativi
     check(f"{lettera} {cosa}", not miei, miei[:3])
 
 schermate = sorted(set(re.findall(r'src="(screenshot/[^"]+)"', PAGINA)))
-check("D le schermate per lingua sono dieci (cinque scene per due lingue)", len(schermate) == 10, schermate)
+check("D le schermate per lingua sono quattordici (sette scene per due lingue)", len(schermate) == 14, schermate)
 tot = sum(os.path.getsize(os.path.join(DOCS, s)) for s in schermate) / 1024
-check(f"I tutte le schermate insieme sotto 1 MB ({tot:.0f} KB), e se ne scarica solo metà", tot < 1024)
+check(f"I tutte le schermate insieme sotto 1,5 MB ({tot:.0f} KB), e se ne scarica solo metà", tot < 1536)
 
 # ------------------------------------------------------------------ X guasti messi apposta
 UNA = schermate[0]
